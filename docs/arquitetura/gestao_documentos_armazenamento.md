@@ -93,19 +93,27 @@ Comportamento:
 1. Resolve o documento pelo tipo (`processo`, `fiscal`, `suprimento`, `verba_*`, etc.).
 2. Valida autorizacao contextual (ownership/perfil), com bypass apenas para superuser/auditoria.
 3. Registra trilha de acesso em `RegistroAcessoArquivoProcessual`.
-4. Retorna `FileResponse` com o arquivo.
+4. Valida que o caminho resolvido fica dentro de `MEDIA_ROOT` (proteção contra path traversal).
+5. Retorna resposta vazia com o cabeçalho `X-Accel-Redirect: /media/<caminho>`; o nginx entrega o arquivo.
+   Sem nginx na frente (ex.: `runserver`), o corpo da resposta fica vazio.
 
 Na maior parte das telas de negocio, os links de visualizacao/download usam esse endpoint seguro.
 
 ## 7. Exposição de /media no Nginx
 
-No `nginx.conf`, existe mapeamento direto:
+No `nginx/nginx.conf`, `/media/` é um location **interno**:
 
-- `location /media/ { alias /app/media/; }`
+```nginx
+location /media/ {
+    internal;
+    alias /app/media/;
+    add_header X-Content-Type-Options "nosniff";
+}
+```
 
-Isso permite servir arquivos por URL direta de media quando um link usa `arquivo.url`.
+Com `internal`, o nginx só entrega arquivos de `/media/` em resposta a um `X-Accel-Redirect` emitido pelo Django (seção 6). Uma requisição direta do navegador a `/media/...` recebe **404**.
 
-Hoje, o uso predominante da UI para documentos processuais e de verbas e via rota segura. Ainda assim, pontos fora do fluxo principal podem usar URL direta de media (por exemplo, tela de assinaturas), o que bypassa validacoes contextuais da view segura.
+Consequência: qualquer tela que use URL direta de media (`arquivo.url` ou `default_storage.url`) não funciona atrás do nginx, embora funcione em desenvolvimento. Exemplo conhecido: a pré-visualização dos comprovantes fatiados na baixa em lote ([BUG-036](../qualidade/bugs_conhecidos.md#bug-036)). Novos links para arquivos devem passar pela rota segura.
 
 ## 8. Limpeza de arquivos (delete/substituição)
 
@@ -140,5 +148,5 @@ Exemplo: consolidação de PDFs do processo lê por `doc.arquivo.open("rb")` + `
 - O banco guarda caminho relativo; o arquivo vive no storage (`MEDIA_ROOT`/volume).
 - A convenção de pastas e majoritariamente centralizada em `caminho_documento`.
 - O acesso seguro existe e é auditado por registro de acesso.
-- Há exposição HTTP de `/media/` no Nginx para links diretos.
+- `/media/` é `internal` no Nginx: arquivos só saem via rota segura (`X-Accel-Redirect`); links diretos de media respondem 404.
 - A validação de upload é por MIME real e bloqueia formatos fora de PDF/JPEG/PNG.
