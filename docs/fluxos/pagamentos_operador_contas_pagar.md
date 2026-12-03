@@ -211,6 +211,8 @@ Observação: no dia a dia, o operador normalmente executa a trilha até confer�
 
 - `PAGO - EM CONFERÊNCIA`
 
+> Como o PDF é fatiado e como cada comprovante é associado ao processo (soma dos valores selecionados = valor líquido): [Processamento de Comprovantes de Pagamento](../desenvolvedor/processamento_comprovantes_pagamento.md).
+
 ---
 
 ## 3.9 Conferência pós-pagamento

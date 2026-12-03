@@ -66,6 +66,8 @@ flowchart TD
 |---|---|---|
 | `vincular_comprovantes_action` | criação inline de `DocumentoProcesso` e `ComprovanteDePagamento` + `processo.avancar_status(...)` | anexa comprovantes, atualiza data de pagamento e leva o processo a `PAGO - EM CONFERÊNCIA` |
 
+Detalhamento do fatiamento, da extração e das regras de vinculação: [Processamento de Comprovantes de Pagamento](processamento_comprovantes_pagamento.md).
+
 ## Leitura prática
 
 - O núcleo das transições em lote aqui é `_processar_acao_lote`.

@@ -103,6 +103,7 @@ nav:
       - Inventário de Actions: desenvolvedor/inventario_actions.md
       - Inventário de Actions — Pagamentos / Pré-pagamento: desenvolvedor/inventario_actions_pagamentos_pre_payment.md
       - Inventário de Actions — Pagamentos / Payment: desenvolvedor/inventario_actions_pagamentos_payment.md
+      - Processamento de Comprovantes de Pagamento: desenvolvedor/processamento_comprovantes_pagamento.md
       - Inventário de Actions — Pagamentos / Pós-pagamento: desenvolvedor/inventario_actions_pagamentos_post_payment.md
       - Inventário de Actions — Pagamentos / Support: desenvolvedor/inventario_actions_pagamentos_support.md
       - Inventário de Actions — Verbas / Processo e Diárias: desenvolvedor/inventario_actions_verbas_processo_diarias.md
