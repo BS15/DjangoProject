@@ -110,3 +110,6 @@ nav:
       - Inventário de Actions — Fiscal, Suprimentos e Credores: desenvolvedor/inventario_actions_fiscal_suprimentos_credores.md
       - Funcionalidades Transversais: desenvolvedor/funcionalidades_transversais.md
       - Referência de API: api.md
+  - Qualidade e Testes:
+      - Estratégia de Testes: qualidade/estrategia_testes.md
+      - Registro de Defeitos Conhecidos: qualidade/bugs_conhecidos.md
