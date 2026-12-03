@@ -16,12 +16,12 @@ def gerenciar_reunioes_view(request):
     ordem, direcao, order_field = resolver_parametros_ordenacao(
         request,
         campos_permitidos={
-            "id": "id",
-            "data": "data",
-            "descricao": "descricao",
-            "status": "encerrada",
+            "numero": "numero",
+            "data": "data_reuniao",
+            "trimestre": "trimestre_referencia",
+            "status": "status",
         },
-        default_ordem="data",
+        default_ordem="numero",
         default_direcao="desc",
     )
     reunioes = ReuniaoConselho.objects.all().order_by(order_field, "-id")

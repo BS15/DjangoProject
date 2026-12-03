@@ -20,7 +20,12 @@ def separar_para_lancamento_bancario_action(request: HttpRequest) -> HttpRespons
         messages.warning(request, "Nenhum processo foi selecionado.")
         return redirect("pagamentos:contas_a_pagar_list")
 
-    request.session["processos_lancamento"] = [int(pid) for pid in selecionados]
+    ids_validos = [int(pid) for pid in selecionados if str(pid).strip().isdigit()]
+    if not ids_validos:
+        messages.warning(request, "Nenhum processo válido foi selecionado.")
+        return redirect("pagamentos:contas_a_pagar_list")
+
+    request.session["processos_lancamento"] = ids_validos
     return redirect("pagamentos:lancamento_bancario_list")
 
 

@@ -17,6 +17,7 @@ from apps.pagamentos.domain_models import (
     CancelamentoProcessual,
     DevolucaoProcessual,
     ProcessoStatus,
+    StatusOpcoesProcesso,
 )
 from apps.suprimentos.models import (
     DespesaSuprimento,
@@ -247,7 +248,6 @@ class TestCancelamentoSuprimento:
         suprimento = novo_suprimento()
         assert gestor.get(reverse("suprimentos:cancelar_suprimento_spoke", args=[suprimento.pk])).status_code == 200
 
-    @pytest.mark.known_bug("BUG-029")
     def test_cancelamento_de_suprimento_aberto(self, novo_suprimento, gestor):
         suprimento = novo_suprimento()
         self._cancelar(gestor, suprimento, justificativa="Concessão em duplicidade")
@@ -262,9 +262,17 @@ class TestCancelamentoSuprimento:
         assert resposta.status_code < 500
 
     def _encerrar(self, suprimento):
+        """Reproduz o encerramento da prestação: suprimento ENCERRADO e processo PAGO - EM CONFERÊNCIA
+        (apps/suprimentos/views/helpers.py::_atualizar_status_apos_fechamento)."""
         status, _ = StatusChoicesSuprimentoDeFundos.objects.get_or_create(status_choice="ENCERRADO")
         suprimento.status = status
         suprimento.save(update_fields=["status"])
+        processo = suprimento.processo
+        processo.status, _ = StatusOpcoesProcesso.objects.get_or_create(
+            opcao_status__iexact=ProcessoStatus.PAGO_EM_CONFERENCIA,
+            defaults={"opcao_status": ProcessoStatus.PAGO_EM_CONFERENCIA},
+        )
+        processo.save(update_fields=["status"])
 
     def test_suprimento_encerrado_sem_devolucao_e_recusado(self, novo_suprimento, gestor):
         suprimento = novo_suprimento()
@@ -273,7 +281,6 @@ class TestCancelamentoSuprimento:
         assert _status_suprimento(suprimento) == "ENCERRADO"
         assert resposta.status_code < 500
 
-    @pytest.mark.known_bug("BUG-020")
     def test_suprimento_encerrado_com_devolucao_cancela_atomicamente(self, novo_suprimento, gestor):
         suprimento = novo_suprimento()
         self._encerrar(suprimento)

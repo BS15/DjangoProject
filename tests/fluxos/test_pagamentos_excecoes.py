@@ -178,7 +178,6 @@ class TestMaquinaDeEstados:
         assert "conselho_queue" not in personas["conselheiro"].client.session
         _sem_erro_servidor(resposta)
 
-    @pytest.mark.known_bug("BUG-021")
     def test_ids_invalidos_na_separacao_de_lancamento_nao_quebram(self, personas):
         resposta = personas["operador"].post(
             reverse("pagamentos:separar_para_lancamento_bancario_action"), {"processos_selecionados": ["abc"]}
@@ -240,14 +239,13 @@ class TestTurnpikes:
         assert status_de(processo) == S.AGUARDANDO_LIQUIDACAO
         _sem_erro_servidor(resposta)
 
-    @pytest.mark.known_bug("BUG-009")
     def test_comprovante_com_valor_divergente_e_bloqueado(self, builder, personas):
         from apps.pagamentos.views.payment.comprovantes.actions import (
             vincular_comprovantes_action,
         )
 
         processo = builder.em_status(S.LANCADO_AGUARDANDO_COMPROVANTE, com_lastro=False)
-        temp = default_storage.save("temp_comprovantes/div.pdf", ContentFile(pdf_bytes()))
+        temp = default_storage.save("temp/temp_comprovante_0000d1f0_pag1.pdf", ContentFile(pdf_bytes()))
         corpo = {"processo_id": processo.pk, "comprovantes": [{"temp_path": temp, "valor_pago": "1.00"}]}
         request = RequestFactory().post("/x", data=json.dumps(corpo), content_type="application/json")
         request.user = personas["operador"].user

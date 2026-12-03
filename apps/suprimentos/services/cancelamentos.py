@@ -59,6 +59,6 @@ def cancelar_suprimento(suprimento, justificativa: str, usuario, dados_devolucao
             justificativa=justificativa,
             usuario=usuario,
             dados_devolucao=dados_devolucao,
-            tipo_cancelamento_relacional="suprimento_fundos", # Equivalente ao CancelamentoProcessual.TIPO_SUPRIMENTO
+            tipo_cancelamento_relacional="SUPRIMENTO",  # CancelamentoProcessual.TIPO_SUPRIMENTO (sem importar pagamentos)
             kwargs_relacional={"suprimento": suprimento},
         )

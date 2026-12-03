@@ -27,7 +27,7 @@ BUGS: dict[str, dict] = {
         "observado": "Actions e templates usam nomes legados sem namespace/renomeados ('painel_autorizacao', "
                   "'painel_contabilizacao', 'painel_conselho', 'painel_conferencia', 'lancamento_bancario', "
                   "'contas_a_pagar', 'painel_comprovantes', 'analise_reuniao', 'processo_detail', "
-                  "'documentos_fiscais', 'criar_reuniao_action', 'api_*' ...). O reverse() levanta NoReverseMatch e "
+                  "'documentos_fiscais', 'api_*' ...). O reverse() levanta NoReverseMatch e "
                   "o usuário recebe HTTP 500 — muitas vezes DEPOIS de o status já ter sido gravado.",
         "doc": "docs/fluxos/pagamentos.md §§9-16; docs/arquitetura/manager_worker.md",
         "local": "apps/pagamentos/views/** (actions e helpers de redirect) e apps/pagamentos/templates/**",
@@ -103,14 +103,6 @@ BUGS: dict[str, dict] = {
         "doc": "docs/fluxos/pagamentos.md §8",
         "local": "apps/pagamentos/views/pre_payment/empenho/actions.py:22",
     },
-    "BUG-009": {
-        "titulo": "Vínculo de comprovante falha com IntegrityError (tipo_id NULL)",
-        "severidade": "S1-CRÍTICA", "area": "pagamentos",
-        "esperado": "Vincular comprovante leva LANÇADO → PAGO - EM CONFERÊNCIA; valor divergente é bloqueado pelo turnpike.",
-        "observado": "ComprovantePagamento é criado sem 'tipo' (NOT NULL) → IntegrityError → HTTP 500.",
-        "doc": "docs/fluxos/pagamentos.md §13; docs/desenvolvedor/processamento_comprovantes_pagamento.md §8",
-        "local": "apps/pagamentos/views/payment/comprovantes/** (api_vincular_comprovantes)",
-    },
     "BUG-010": {
         "titulo": "Etapas sem rota: ateste de NF e painel de comprovantes",
         "severidade": "S1-CRÍTICA", "area": "pagamentos",
@@ -161,35 +153,7 @@ BUGS: dict[str, dict] = {
         "doc": "docs/fluxos/retencoes.md §§5-6",
         "local": "apps/retencoes/services/impostos.py:115,163; apps/retencoes/views/impostos/actions.py",
     },
-    "BUG-016": {
-        "titulo": "Preparar revisão de agrupamento redireciona para nome inexistente (500)",
-        "severidade": "S1-CRÍTICA", "area": "retencoes",
-        "esperado": "Redirect para retencoes:revisar_agrupamento_detail?ids=...",
-        "observado": "reverse('revisar_agrupamento_retencoes_view') → NoReverseMatch.",
-        "doc": "docs/fluxos/retencoes.md §3.1",
-        "local": "apps/retencoes/views/impostos/actions.py:34",
-    },
     # ------------------------------------------------------------------ S2
-    "BUG-032": {
-        "titulo": "Vínculo de comprovantes aceita temp_path arbitrário (leitura de qualquer arquivo do storage)",
-        "severidade": "S1-CRÍTICA", "area": "pagamentos / segurança",
-        "esperado": "A vinculação só aceita os PDFs gerados pelo fatiamento (temp/temp_comprovante_*.pdf).",
-        "observado": "temp_path vem do JSON do navegador e é lido de default_storage sem validação: um operador pode "
-                  "anexar ao processo (e depois baixar) qualquer arquivo do storage, inclusive documentos de outros "
-                  "processos. Hoje mascarado por BUG-009/BUG-010.",
-        "doc": "docs/desenvolvedor/processamento_comprovantes_pagamento.md §§8.1-8.2",
-        "local": "apps/pagamentos/views/payment/comprovantes/actions.py:54-65",
-        "sugestao": "Aceitar apenas caminhos que casem com ^temp/temp_comprovante_[0-9a-f]{8}_pag\\d+\\.pdf$ (sem '..'); "
-                 "idealmente devolver ao front um identificador opaco em vez do caminho.",
-    },
-    "BUG-017": {
-        "titulo": "Gestão de reuniões do conselho quebrada (campo 'data' inexistente)",
-        "severidade": "S2-ALTA", "area": "pagamentos",
-        "esperado": "Conselheiro lista e cria reuniões (pagamentos.md §16.1).",
-        "observado": "Consulta/criação usa 'data' em vez de 'data_reuniao' → FieldError/500 em reunioes_list e na criação.",
-        "doc": "docs/fluxos/pagamentos.md §16.1",
-        "local": "apps/pagamentos/views/post_payment/reunioes/{panels,actions}.py",
-    },
     "BUG-018": {
         "titulo": "Contingência: ordenador, contador e conselheiro canônicos recebem 403 na análise",
         "severidade": "S2-ALTA", "area": "pagamentos / governança",
@@ -206,24 +170,6 @@ BUGS: dict[str, dict] = {
         "doc": "docs/fluxos/pagamentos.md §5",
         "local": "apps/pagamentos/views/support/contingencia/actions.py (abertura)",
         "sugestao": "Serializar com DjangoJSONEncoder ou converter para str.",
-    },
-    "BUG-020": {
-        "titulo": "Extrator de devolução duplicado em commons lê campos errados",
-        "severidade": "S2-ALTA", "area": "suprimentos / verbas",
-        "esperado": "Campos 'comprovante_devolucao' e 'motivo_devolucao' (cancelamento.md §1).",
-        "observado": "commons/shared/views.py lê 'comprovante' e 'motivo' — cancelar suprimento/jeton/reembolso/auxílio "
-                  "pago com devolução é sempre recusado ('O comprovante da devolução é obrigatório').",
-        "doc": "docs/fluxos/cancelamento.md §1",
-        "local": "commons/shared/views.py:58",
-        "sugestao": "Remover a cópia e usar apps.pagamentos.services.cancelamentos.extrair_dados_devolucao_do_post.",
-    },
-    "BUG-021": {
-        "titulo": "IDs não numéricos em ações de lote causam 500",
-        "severidade": "S2-ALTA", "area": "pagamentos",
-        "esperado": "Entrada inválida gera mensagem, não erro de servidor.",
-        "observado": "int('abc') não tratado em separar_para_lancamento_bancario_action → ValueError/500.",
-        "doc": "docs/fluxos/pagamentos.md §12",
-        "local": "apps/pagamentos/views/payment/lancamento/actions.py:15",
     },
     "BUG-022": {
         "titulo": "Templates/telas quebradas fora da esteira (500)",
@@ -255,17 +201,6 @@ BUGS: dict[str, dict] = {
         "doc": "docs/desenvolvedor/processamento_comprovantes_pagamento.md §7",
         "local": "apps/retencoes/templates/fiscal/painel_comprovantes.html (renderizarTabela, calcularSomaSelecionados, solicitarVinculo)",
         "sugestao": "Gravar cada edição em comprovantesEmMemoria (listener input/change) e calcular soma e payload a partir do estado em memória.",
-    },
-    "BUG-034": {
-        "titulo": "Falha do turnpike na vinculação de comprovantes vira HTTP 500 ('Erro de conexão')",
-        "severidade": "S2-ALTA", "area": "pagamentos",
-        "esperado": "Soma divergente ou documentação de impostos incompleta é recusada com mensagem ao operador.",
-        "observado": "A action captura só OSError/TypeError/ValueError; o ValidationError de avancar_status sobe como 500. "
-                  "404 (processo inexistente) e 403 também não são JSON: no navegador, r.json() falha e aparece "
-                  "'Erro de conexão'.",
-        "doc": "docs/desenvolvedor/processamento_comprovantes_pagamento.md §8.3",
-        "local": "apps/pagamentos/views/payment/comprovantes/actions.py:101-105; painel_comprovantes.html (fetch de vínculo)",
-        "sugestao": "Capturar ValidationError e devolver {'sucesso': False, 'erro': '; '.join(exc.messages)}; no front, checar r.ok antes de r.json().",
     },
     "BUG-035": {
         "titulo": "Vinculação de comprovantes sem bloqueio: duas submissões simultâneas duplicam a baixa",
@@ -320,14 +255,6 @@ BUGS: dict[str, dict] = {
         "doc": "docs/fluxos/suprimento_fundos.md §3",
         "local": "apps/suprimentos/views/prestacao_contas/actions.py",
     },
-    "BUG-029": {
-        "titulo": "Cancelamento de suprimento grava tipo divergente",
-        "severidade": "S3-MÉDIA", "area": "suprimentos",
-        "esperado": "CancelamentoProcessual.tipo == TIPO_SUPRIMENTO ('SUPRIMENTO').",
-        "observado": "Gravado como 'suprimento_fundos' — filtros/relatórios por tipo não o encontram.",
-        "doc": "docs/fluxos/cancelamento.md",
-        "local": "apps/suprimentos/services/cancelamentos.py",
-    },
     "BUG-030": {
         "titulo": "Diária em RASCUNHO sem processo não pode ser cancelada",
         "severidade": "S3-MÉDIA", "area": "verbas_indenizatorias",
@@ -346,17 +273,6 @@ BUGS: dict[str, dict] = {
         "local": "commons/shared/pdf_tools.py:166; nginx/nginx.conf:17-18",
         "sugestao": "Servir os temporários por view autenticada (permissão operador_contas_a_pagar) com X-Accel-Redirect.",
     },
-    "BUG-037": {
-        "titulo": "Comprovante selecionado cujo arquivo temporário sumiu é ignorado em silêncio",
-        "severidade": "S3-MÉDIA", "area": "pagamentos",
-        "esperado": "A vinculação recusa (ou avisa) quando um comprovante enviado não pode ser gravado.",
-        "observado": "Itens sem temp_path ou com arquivo inexistente são pulados sem aviso. Fora de suprimento o turnpike "
-                  "barra pela soma; em suprimento (sem checagem de soma) o processo avança com menos comprovantes "
-                  "do que o operador confirmou.",
-        "doc": "docs/desenvolvedor/processamento_comprovantes_pagamento.md §8.2",
-        "local": "apps/pagamentos/views/payment/comprovantes/actions.py:55-63",
-        "sugestao": "Validar a existência de todos os arquivos antes do atomic e recusar listando os ausentes.",
-    },
     "BUG-038": {
         "titulo": "Sugestão de credor falha em formatos comuns de agência, conta e CPF/CNPJ",
         "severidade": "S3-MÉDIA", "area": "pagamentos",
@@ -367,15 +283,6 @@ BUGS: dict[str, dict] = {
         "doc": "docs/desenvolvedor/processamento_comprovantes_pagamento.md §§5.1, 6",
         "local": "apps/pagamentos/views/payment/comprovantes/helpers.py:34,73,89; commons/shared/text_tools.py:30",
         "sugestao": "Regex case-insensitive e tolerante a acento, agência [\\dXx-]+; comparar CPF/CNPJ, agência e conta só por dígitos (e X).",
-    },
-    "BUG-039": {
-        "titulo": "Número de autenticação do comprovante é extraído mas nunca gravado",
-        "severidade": "S3-MÉDIA", "area": "pagamentos",
-        "esperado": "numero_comprovante extraído no modo auto é persistido em ComprovantePagamento.",
-        "observado": "O payload de solicitarVinculo não inclui numero_comprovante; o campo fica NULL.",
-        "doc": "docs/desenvolvedor/processamento_comprovantes_pagamento.md §7",
-        "local": "apps/retencoes/templates/fiscal/painel_comprovantes.html (solicitarVinculo)",
-        "sugestao": "Incluir numero_comprovante no payload (e torná-lo editável no modo manual).",
     },
     "BUG-040": {
         "titulo": "Comprovantes fatiados e não vinculados acumulam em temp/ sem limpeza",
@@ -406,14 +313,5 @@ BUGS: dict[str, dict] = {
         "doc": "docs/fluxos/retencoes.md §4",
         "local": "apps/retencoes/views/impostos/actions.py:104",
         "sugestao": "Decidir qual é o correto e alinhar código ou documentação.",
-    },
-    "BUG-042": {
-        "titulo": "Painel de comprovantes usa tolerâncias diferentes para destacar e para bloquear",
-        "severidade": "S4-BAIXA", "area": "pagamentos",
-        "esperado": "Um mesmo critério de igualdade (R$ 0,01) para destaque e para validação.",
-        "observado": "O destaque exige |diferença| < 0,01; o bloqueio só ocorre com > 0,01. Diferença de exatamente "
-                  "R$ 0,01 não é destacada, mas é aceita (e o turnpike também aceita).",
-        "doc": "docs/desenvolvedor/processamento_comprovantes_pagamento.md §7",
-        "local": "apps/retencoes/templates/fiscal/painel_comprovantes.html (atualizarBarraTotal, solicitarVinculo)",
     },
 }

@@ -20,7 +20,6 @@ PAGINAS_SEM_PARAMETRO = [r for r in todas_rotas() if not r.parametros and not r.
 # nome da rota -> BUG-ID (preenchido na triagem)
 PAGINAS_QUEBRADAS_CONHECIDAS = {
     "pagamentos:contas_a_pagar_list": "BUG-001",
-    "pagamentos:reunioes_list": "BUG-017",
     "verbas_indenizatorias:importar_diarias_detail": "BUG-002",
     "cadastros:template_csv_credores": "BUG-022",
     "desenvolvedor:gerar_dados_fake_list": "BUG-022",

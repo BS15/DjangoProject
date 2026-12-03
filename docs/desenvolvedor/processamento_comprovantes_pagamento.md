@@ -6,7 +6,7 @@ Esta página detalha o funcionamento técnico da etapa **"Baixa em Lote de Compr
     O resumo operacional da etapa está em [Fluxo de Pagamentos — seção 13](../fluxos/pagamentos.md#13-upload-de-comprovantes) e no [Guia do operador — seção 3.8](../fluxos/pagamentos_operador_contas_pagar.md#38-upload-e-vinculo-de-comprovantes). Esta página é a referência de implementação.
 
 !!! danger "Estado atual: etapa inoperante"
-    No código atual a etapa **não funciona de ponta a ponta**: as rotas não estão registradas ([BUG-010](../qualidade/bugs_conhecidos.md#bug-010)) e, mesmo chamada diretamente, a vinculação falha com `IntegrityError` ([BUG-009](../qualidade/bugs_conhecidos.md#bug-009)). Os demais defeitos da etapa estão listados na [seção 10](#10-defeitos-conhecidos-e-pontos-de-evolucao). Esta página descreve o comportamento **implementado**, apontando onde ele diverge do esperado.
+    No código atual a etapa **não é acessível pela interface**: as rotas não estão registradas ([BUG-010](../qualidade/bugs_conhecidos.md#bug-010)). A lógica da vinculação funciona quando chamada diretamente (coberta por testes). Os demais defeitos da etapa estão listados na [seção 10](#10-defeitos-conhecidos-e-pontos-de-evolucao). Esta página descreve o comportamento **implementado**, apontando onde ele diverge do esperado.
 
 ## 1. Visão geral
 
@@ -65,7 +65,7 @@ sequenceDiagram
     Op->>UI: Clica no processo e confirma
     UI->>V: POST JSON {processo_id, comprovantes[]}
     V->>DB: checa status (fora da transação)
-    V->>DB: transaction.atomic: cria documentos, avança status (turnpike + hooks), data_pagamento, competências
+    V->>DB: transaction.atomic: cria documentos, data_pagamento, competências, avança status (turnpike + hooks)
     V->>S: remove arquivos temporários usados
     V-->>UI: sucesso → remove comprovantes e processo das listas
 ```
@@ -168,8 +168,8 @@ Toda a associação comprovante ↔ processo é feita no navegador (`painel_comp
 1. Os comprovantes ficam em memória (`comprovantesEmMemoria`), com filtros e ordenação por página, credor, valor e data.
 2. Credor, valor e data de cada linha são campos editáveis, e o que segue para o servidor é o **valor lido do DOM** no momento do envio. As edições **não são gravadas em memória**: qualquer filtro ou ordenação redesenha a tabela com os valores extraídos e descarta o que o operador digitou ([BUG-033](../qualidade/bugs_conhecidos.md#bug-033)).
 3. O operador marca um ou mais comprovantes. A soma dos valores selecionados é recalculada a cada marcação, lendo o campo de valor de cada linha no DOM. Um comprovante selecionado mas oculto por filtro entra na soma como R$ 0,00 e vai no payload com credor e data vazios (BUG-033).
-4. Processos cujo `valor_liquido` difere da soma em **menos** de R$ 0,01 recebem destaque (`selecionavel-ativo`) — é esse o **critério de associação**: valor, não credor.
-5. Ao clicar num processo, `solicitarVinculo` bloqueia a operação se não houver comprovantes carregados/selecionados ou se `|soma − valor_liquido| > 0,01`, mostrando a diferença. Com diferença de exatamente R$ 0,01 o processo não é destacado, mas o vínculo é aceito ([BUG-042](../qualidade/bugs_conhecidos.md#bug-042)).
+4. Processos cujo `valor_liquido` difere da soma em até R$ 0,01 recebem destaque (`selecionavel-ativo`) — é esse o **critério de associação**: valor, não credor.
+5. Ao clicar num processo, `solicitarVinculo` bloqueia a operação se não houver comprovantes carregados/selecionados ou se `|soma − valor_liquido| > 0,01`, mostrando a diferença. Destaque e bloqueio usam o mesmo critério: diferença de até R$ 0,01 é aceita.
 6. Após confirmação, envia `POST` JSON:
 
 ```json
@@ -177,18 +177,15 @@ Toda a associação comprovante ↔ processo é feita no navegador (`painel_comp
   "processo_id": 123,
   "comprovantes": [
     {"temp_path": "temp/temp_comprovante_ab12cd34_pag1.pdf", "valor_pago": 1500.0,
-     "credor_nome": "FORNECEDOR X", "data_pagamento": "2026-11-28"}
+     "credor_nome": "FORNECEDOR X", "data_pagamento": "2026-11-28",
+     "numero_comprovante": "A.1B2.C3D.4E5.F6A.7B8"}
   ]
 }
 ```
 
-Vários comprovantes podem compor um único processo (pagamento parcelado em mais de uma transação). Em caso de sucesso, os comprovantes usados e o processo saem das listas, sem recarregar a página. Qualquer resposta que não seja JSON (500, 404, 403) cai no `.catch` e aparece como **"Erro de conexão"** ([BUG-034](../qualidade/bugs_conhecidos.md#bug-034)).
+Vários comprovantes podem compor um único processo (pagamento parcelado em mais de uma transação). Em caso de sucesso, os comprovantes usados e o processo saem das listas, sem recarregar a página. Recusas do servidor chegam como `{"sucesso": false, "erro": ...}` e são exibidas como "Erro ao vincular: <mensagem>". Uma resposta que não seja JSON (403, 404 ou 500) também é tratada como erro, com o código HTTP na mensagem.
 
-!!! note "Número do comprovante — BUG-039"
-    `numero_comprovante` é extraído no modo `auto` e aceito pela action, mas o front-end atual **não o envia** no payload — o campo é gravado como `NULL`. Ver [BUG-039](../qualidade/bugs_conhecidos.md#bug-039).
-
-!!! danger "`temp_path` controlado pelo cliente — BUG-032"
-    O `temp_path` enviado é usado pela action sem validação: qualquer caminho existente no storage é lido e anexado ao processo, não apenas os arquivos de `temp/`. Ver [BUG-032](../qualidade/bugs_conhecidos.md#bug-032).
+`numero_comprovante` segue no payload com o valor extraído no modo `auto` (vazio no modo manual, onde o campo não é exibido).
 
 ## 8. Vinculação (`vincular_comprovantes_action`)
 
@@ -201,22 +198,26 @@ Vários comprovantes podem compor um único processo (pagamento parcelado em mai
 | Processo inexistente | HTTP 404 (página HTML, não JSON) |
 | Status ≠ `LANÇADO - AGUARDANDO COMPROVANTE` | `"Processo #N não está no status correto..."` |
 | Corpo não-JSON | `"JSON inválido no corpo da requisição."` |
+| Algum `temp_path` ausente ou fora do padrão `temp/temp_comprovante_<hex8>_pag<N>.pdf` | `"Comprovante(s) com arquivo inválido na(s) posição(ões): ..."` |
+| Algum arquivo temporário não existe mais no storage | `"Arquivo(s) temporário(s) não encontrado(s): <caminhos>. Refaça o fatiamento..."` |
+
+A validação dos comprovantes é feita **antes** de qualquer gravação, para a lista inteira: basta um item inválido para nada ser gravado. O padrão aceito é o que `split_pdf_to_temp_pages` gera (com o sufixo opcional que o storage acrescenta em caso de colisão de nome), o que impede que o cliente aponte para arquivos de outros processos.
 
 O processo é lido e o status é checado **fora** da transação e sem `select_for_update`; duas submissões simultâneas para o mesmo processo podem passar ambas pela checagem ([BUG-035](../qualidade/bugs_conhecidos.md#bug-035)).
 
 ### 8.2 Gravação
 
 1. Obtém (ou cria) o `TiposDeDocumento` **"Comprovante de Pagamento"** — ainda fora da transação.
-2. Abre `transaction.atomic` e, para cada comprovante (itens sem `temp_path` ou cujo arquivo não existe mais no storage são **ignorados silenciosamente** — [BUG-037](../qualidade/bugs_conhecidos.md#bug-037)):
-    - lê o arquivo indicado por `temp_path` (sem validar o caminho — BUG-032);
+2. Abre `transaction.atomic` e, para cada comprovante (todos já validados em 8.1):
+    - lê o arquivo temporário;
     - cria `DocumentoProcesso` (`tipo` = Comprovante de Pagamento, `ordem=99`, arquivo `Comprovante_Proc_<id>_<n>.pdf`);
-    - cria `ComprovantePagamento` com `credor_nome`, `valor_pago`, `data_pagamento`, `numero_comprovante` e cópia do mesmo arquivo. **Não informa `tipo`**, que é obrigatório em `DocumentoBase`; a criação falha com `IntegrityError`, que não é capturado (HTTP 500, transação desfeita) — [BUG-009](../qualidade/bugs_conhecidos.md#bug-009).
-3. `processo.avancar_status(PAGO - EM CONFERÊNCIA, usuario=request.user)`, que:
-    - executa o turnpike (seção 8.3) e lança `ValidationError` se ele reprovar;
+    - cria `ComprovantePagamento` (mesmo `tipo`) com `credor_nome`, `valor_pago`, `data_pagamento`, `numero_comprovante` e cópia do mesmo arquivo.
+3. Se algum comprovante trouxe data, a **primeira data não vazia** vira `processo.data_pagamento`. Esse passo roda **antes** da transição de status: a partir de `PAGO`, o selo de domínio do `Processo` bloqueia alterações diretas em `data_pagamento`.
+4. Com a nova data, re-salva as retenções das notas fiscais cujo código tem `regra_competencia = "pagamento"`. O `save()` de `RetencaoImposto` recalcula `competencia` como o 1º dia do mês da data-base, que é a **`data_pagamento` da própria retenção, se preenchida**, e só na falta dela a `data_pagamento` do processo.
+5. `processo.avancar_status(PAGO - EM CONFERÊNCIA, usuario=request.user)`, que:
+    - executa o turnpike (seção 8.3) e lança `ValidationError` se ele reprovar (a transação inteira é desfeita, inclusive a data e as competências dos passos 3 e 4);
     - grava o novo status (histórico atribuído ao usuário);
     - dispara `gerar_documentos_automaticos_processo` e `sincronizar_relacoes_apos_transicao`. Ao entrar em `PAGO`, os hooks de `verbas_indenizatorias` **geram os anexos** de cada verba vinculada (PCD de diárias, requerimento de reembolso de combustível, recibos de jeton e de auxílio-representação) e **marcam essas verbas como `PAGA`**. Os hooks de `suprimentos` são neutros nessa transição.
-4. Se algum comprovante trouxe data, a **primeira data não vazia** vira `processo.data_pagamento`. Esse passo roda **depois** de `avancar_status`, então os hooks do passo 3 ainda veem a data anterior (hoje nenhum deles a usa).
-5. Com a nova data, re-salva as retenções das notas fiscais cujo código tem `regra_competencia = "pagamento"`. O `save()` de `RetencaoImposto` recalcula `competencia` como o 1º dia do mês da data-base, que é a **`data_pagamento` da própria retenção, se preenchida**, e só na falta dela a `data_pagamento` do processo.
 
 Depois do commit, os arquivos temporários usados são removidos (falhas só geram `warning`). Cada vinculação registra `mutation=vincular_comprovantes` no log e o histórico (`simple_history`) atribui a mudança de status ao usuário.
 
@@ -230,8 +231,8 @@ Definido em `apps/pagamentos/validators.py` (`verificar_turnpike`), repete no se
 
 Se o turnpike falhar, `ValidationError` desfaz a transação inteira (nenhum documento fica gravado e os temporários são preservados).
 
-!!! warning "Tratamento de erro — BUG-034"
-    A action captura apenas `json.JSONDecodeError`, `OSError`, `TypeError` e `ValueError`. O `ValidationError` do turnpike e o `IntegrityError` do BUG-009 não são capturados e resultam em HTTP 500; o 404 de processo inexistente e o 403 de falta de permissão também não são JSON. No navegador, a falha de `r.json()` aparece como "Erro de conexão" em vez da mensagem de validação. Ver [BUG-034](../qualidade/bugs_conhecidos.md#bug-034).
+!!! note "Tratamento de erro"
+    A action devolve `{"sucesso": false, "erro": ...}` para `ValidationError` (turnpike ou validação de modelo, com as mensagens concatenadas), `json.JSONDecodeError`, `OSError`, `TypeError` e `ValueError`. O 404 de processo inexistente e o 403 de falta de permissão continuam sendo respostas HTML; o front-end as trata como erro e mostra o código HTTP.
 
 ## 9. Ciclo de vida dos arquivos temporários
 
@@ -247,28 +248,23 @@ Defeitos registrados em [Registro de Defeitos Conhecidos](../qualidade/bugs_conh
 
 | Ordem | ID | Sev. | Resumo |
 |---|---|---|---|
-| 1 | [BUG-032](../qualidade/bugs_conhecidos.md#bug-032) | S1 | Validar `temp_path` (só `temp/temp_comprovante_*.pdf`) |
-| 2 | [BUG-010](../qualidade/bugs_conhecidos.md#bug-010) / [BUG-001](../qualidade/bugs_conhecidos.md#bug-001) | S1 | Restabelecer as rotas em `apps/pagamentos/urls.py` |
-| 3 | [BUG-009](../qualidade/bugs_conhecidos.md#bug-009) | S1 | Informar `tipo` ao criar `ComprovantePagamento` |
-| 4 | [BUG-034](../qualidade/bugs_conhecidos.md#bug-034) | S2 | Capturar `ValidationError` e tratar respostas não-JSON no front |
-| 5 | [BUG-033](../qualidade/bugs_conhecidos.md#bug-033) | S2 | Guardar edições em memória e calcular soma/payload a partir dela |
-| 6 | [BUG-035](../qualidade/bugs_conhecidos.md#bug-035) | S2 | Checar status dentro do `atomic` com `select_for_update` |
-| 7 | [BUG-036](../qualidade/bugs_conhecidos.md#bug-036) | S3 | Servir temporários por view autenticada |
-| 8 | [BUG-037](../qualidade/bugs_conhecidos.md#bug-037) | S3 | Recusar vinculação com arquivo ausente |
-| 9 | [BUG-038](../qualidade/bugs_conhecidos.md#bug-038) | S3 | Regex tolerante (caixa, acento, `X`) e comparação por dígitos |
-| 10 | [BUG-039](../qualidade/bugs_conhecidos.md#bug-039) | S3 | Enviar `numero_comprovante` no payload |
-| 11 | [BUG-040](../qualidade/bugs_conhecidos.md#bug-040) | S3 | Limpar periodicamente `temp/temp_comprovante_*` |
-| 12 | [BUG-041](../qualidade/bugs_conhecidos.md#bug-041) | S3 | Limitar tamanho e páginas do upload |
-| 13 | [BUG-042](../qualidade/bugs_conhecidos.md#bug-042) | S4 | Unificar a tolerância de destaque e de bloqueio |
+| 1 | [BUG-010](../qualidade/bugs_conhecidos.md#bug-010) / [BUG-001](../qualidade/bugs_conhecidos.md#bug-001) | S1 | Restabelecer as rotas em `apps/pagamentos/urls.py` |
+| 2 | [BUG-033](../qualidade/bugs_conhecidos.md#bug-033) | S2 | Guardar edições em memória e calcular soma/payload a partir dela |
+| 3 | [BUG-035](../qualidade/bugs_conhecidos.md#bug-035) | S2 | Checar status dentro do `atomic` com `select_for_update` |
+| 4 | [BUG-036](../qualidade/bugs_conhecidos.md#bug-036) | S3 | Servir temporários por view autenticada |
+| 5 | [BUG-038](../qualidade/bugs_conhecidos.md#bug-038) | S3 | Regex tolerante (caixa, acento, `X`) e comparação por dígitos |
+| 6 | [BUG-040](../qualidade/bugs_conhecidos.md#bug-040) | S3 | Limpar periodicamente `temp/temp_comprovante_*` |
+| 7 | [BUG-041](../qualidade/bugs_conhecidos.md#bug-041) | S3 | Limitar tamanho e páginas do upload |
 
-Os testes que reproduzem esses defeitos ficam em `tests/fluxos/test_comprovantes_pagamento.py` e `tests/fluxos/test_pagamentos_fluxo_feliz.py`. Os defeitos que vivem só no JavaScript (BUG-033, BUG-039, BUG-042) e os de operação (BUG-035, BUG-040, BUG-041) não têm reprodução automatizada.
+Já corrigidos: tipo ausente em `ComprovantePagamento` (antigo BUG-009), validação de `temp_path` (BUG-032), erro do turnpike como JSON (BUG-034), arquivo ausente recusado (BUG-037), envio de `numero_comprovante` (BUG-039), tolerância única (BUG-042) e gravação de `data_pagamento` antes da transição (bloqueada pelo selo de domínio, revelado ao corrigir o BUG-009).
+
+Os testes ficam em `tests/fluxos/test_comprovantes_pagamento.py` e `tests/fluxos/test_pagamentos_fluxo_feliz.py`. O defeito que vive só no JavaScript (BUG-033) e os de operação (BUG-035, BUG-040, BUG-041) não têm reprodução automatizada.
 
 Pontos de evolução que não são defeitos:
 
 - Avaliar suporte a comprovantes com mais de uma página ou mais de um comprovante por página.
 - Mover o template para `apps/pagamentos/templates/`.
 - Persistir o arquivo uma única vez (hoje duplicado em `DocumentoProcesso` e `ComprovantePagamento`).
-- Gravar `data_pagamento` antes de `avancar_status`, para que futuros hooks de transição vejam a data correta.
 - Remover os imports sem uso de `apis.py` (`json`, `ValidationError`, `transaction`, `ContentFile`, `default_storage`, `get_object_or_404` e os modelos).
 
 ## Referências

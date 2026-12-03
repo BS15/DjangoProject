@@ -31,7 +31,7 @@ def preparar_revisao_agrupamento_action(request: HttpRequest) -> HttpResponse:
         return redirect('retencoes:impostos_list')
 
     ids_param = ",".join(str(i) for i in selecionados)
-    url = reverse("revisar_agrupamento_retencoes_view") + f"?ids={ids_param}"
+    url = reverse("retencoes:revisar_agrupamento_detail") + f"?ids={ids_param}"
     return redirect(url)
 
 

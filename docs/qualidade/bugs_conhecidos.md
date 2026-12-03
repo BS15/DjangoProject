@@ -4,16 +4,16 @@
     Gerado por `pytest --known-bugs-report=docs/qualidade/bugs_conhecidos.md`.
     A fonte da verdade é `tests/known_bugs.py`; não edite este arquivo à mão.
 
-Última geração: 2026-12-03 · Total de defeitos: 42
+Última geração: 2026-12-03 · Total de defeitos: 31
 
 ## Resumo por severidade
 
 | Severidade | Significado | Qtd. |
 |---|---|---|
-| S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 17 |
-| S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 10 |
-| S3-MÉDIA | Divergência funcional com contorno disponível. | 13 |
-| S4-BAIXA | Divergência documentação × código sem impacto funcional direto. | 2 |
+| S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 14 |
+| S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 6 |
+| S3-MÉDIA | Divergência funcional com contorno disponível. | 10 |
+| S4-BAIXA | Divergência documentação × código sem impacto funcional direto. | 1 |
 
 ## Índice
 
@@ -27,40 +27,29 @@
 | [BUG-006](#bug-006) | S1-CRÍTICA | pagamentos | Aprovação direta de contabilização aceita processo fora de 'PAGO - A CONTABILIZAR' | 🔴 reproduz |
 | [BUG-007](#bug-007) | S1-CRÍTICA | pagamentos | Aprovação direta do conselho ignora status e reunião ativa | 🔴 reproduz |
 | [BUG-008](#bug-008) | S1-CRÍTICA | pagamentos | Registro de empenho impossível: metadado criado antes do arquivo (ValidationError → 500) | 🔴 reproduz |
-| [BUG-009](#bug-009) | S1-CRÍTICA | pagamentos | Vínculo de comprovante falha com IntegrityError (tipo_id NULL) | 🔴 reproduz |
 | [BUG-010](#bug-010) | S1-CRÍTICA | pagamentos | Etapas sem rota: ateste de NF e painel de comprovantes | 🔴 reproduz |
 | [BUG-011](#bug-011) | S1-CRÍTICA | pagamentos / governança | Perfis canônicos de backoffice não criam nem editam processos (403) | 🔴 reproduz |
 | [BUG-012](#bug-012) | S1-CRÍTICA | pagamentos | Contingência fica APROVADA mesmo quando a aplicação dos dados falha | 🔴 reproduz |
 | [BUG-013](#bug-013) | S1-CRÍTICA | verbas_indenizatorias | Diária: solicitar autorização a partir de qualquer status | 🔴 reproduz |
 | [BUG-014](#bug-014) | S1-CRÍTICA | retencoes / governança | Permissão retencoes.acesso_backoffice não é provisionada — módulo fiscal só para superusuário | 🔴 reproduz |
 | [BUG-015](#bug-015) | S1-CRÍTICA | retencoes | Processo de IMPOSTOS nunca satisfaz o turnpike de comprovantes | 🔴 reproduz |
-| [BUG-016](#bug-016) | S1-CRÍTICA | retencoes | Preparar revisão de agrupamento redireciona para nome inexistente (500) | 🔴 reproduz |
-| [BUG-032](#bug-032) | S1-CRÍTICA | pagamentos / segurança | Vínculo de comprovantes aceita temp_path arbitrário (leitura de qualquer arquivo do storage) | 🔴 reproduz |
-| [BUG-017](#bug-017) | S2-ALTA | pagamentos | Gestão de reuniões do conselho quebrada (campo 'data' inexistente) | 🔴 reproduz |
 | [BUG-018](#bug-018) | S2-ALTA | pagamentos / governança | Contingência: ordenador, contador e conselheiro canônicos recebem 403 na análise | 🔴 reproduz |
 | [BUG-019](#bug-019) | S2-ALTA | pagamentos | Abertura de contingência com novo valor líquido: Decimal não serializável (500) | 🔴 reproduz |
-| [BUG-020](#bug-020) | S2-ALTA | suprimentos / verbas | Extrator de devolução duplicado em commons lê campos errados | 🔴 reproduz |
-| [BUG-021](#bug-021) | S2-ALTA | pagamentos | IDs não numéricos em ações de lote causam 500 | 🔴 reproduz |
 | [BUG-022](#bug-022) | S2-ALTA | cadastros / desenvolvedor | Templates/telas quebradas fora da esteira (500) | 🔴 reproduz |
 | [BUG-023](#bug-023) | S2-ALTA | verbas_indenizatorias | Views sem @permission_required | 🔴 reproduz |
 | [BUG-033](#bug-033) | S2-ALTA | pagamentos | Painel de comprovantes descarta edições do operador e envia comprovantes filtrados zerados | não executado |
-| [BUG-034](#bug-034) | S2-ALTA | pagamentos | Falha do turnpike na vinculação de comprovantes vira HTTP 500 ('Erro de conexão') | 🔴 reproduz |
 | [BUG-035](#bug-035) | S2-ALTA | pagamentos | Vinculação de comprovantes sem bloqueio: duas submissões simultâneas duplicam a baixa | não executado |
 | [BUG-024](#bug-024) | S3-MÉDIA | pagamentos | Pauta do conselho aceita processos não contabilizados | 🔴 reproduz |
 | [BUG-025](#bug-025) | S3-MÉDIA | pagamentos | Cancelamento de processo arquivado ou já cancelado é aceito | 🔴 reproduz |
 | [BUG-026](#bug-026) | S3-MÉDIA | pagamentos | Contingência pré-autorização sem ordenador pula a contadora | 🔴 reproduz |
 | [BUG-027](#bug-027) | S3-MÉDIA | suprimentos / governança | Suprimento: hub barra o backoffice e grupo canônico não concede suprimento | 🔴 reproduz |
 | [BUG-028](#bug-028) | S3-MÉDIA | suprimentos | Suprimento: despesa aceita após envio da prestação | 🔴 reproduz |
-| [BUG-029](#bug-029) | S3-MÉDIA | suprimentos | Cancelamento de suprimento grava tipo divergente | 🔴 reproduz |
 | [BUG-030](#bug-030) | S3-MÉDIA | verbas_indenizatorias | Diária em RASCUNHO sem processo não pode ser cancelada | 🔴 reproduz |
 | [BUG-036](#bug-036) | S3-MÉDIA | pagamentos / infraestrutura | Pré-visualização dos comprovantes fatiados responde 404 em produção (/media/ internal) | 🔴 reproduz |
-| [BUG-037](#bug-037) | S3-MÉDIA | pagamentos | Comprovante selecionado cujo arquivo temporário sumiu é ignorado em silêncio | 🔴 reproduz |
 | [BUG-038](#bug-038) | S3-MÉDIA | pagamentos | Sugestão de credor falha em formatos comuns de agência, conta e CPF/CNPJ | 🔴 reproduz |
-| [BUG-039](#bug-039) | S3-MÉDIA | pagamentos | Número de autenticação do comprovante é extraído mas nunca gravado | não executado |
 | [BUG-040](#bug-040) | S3-MÉDIA | pagamentos / infraestrutura | Comprovantes fatiados e não vinculados acumulam em temp/ sem limpeza | não executado |
 | [BUG-041](#bug-041) | S3-MÉDIA | pagamentos / segurança | Fatiamento de comprovantes não limita tamanho nem número de páginas do PDF | não executado |
 | [BUG-031](#bug-031) | S4-BAIXA | retencoes | Agrupamento de retenções redireciona ao detalhe, não à edição do processo | 🔴 reproduz |
-| [BUG-042](#bug-042) | S4-BAIXA | pagamentos | Painel de comprovantes usa tolerâncias diferentes para destacar e para bloquear | não executado |
 
 ## Detalhamento
 
@@ -71,7 +60,7 @@
 - **Severidade:** S1-CRÍTICA
 - **Área:** pagamentos
 - **Comportamento documentado:** Após cada transição (autorizar, recusar, lançar, conferir, contabilizar, conselho) a action redireciona ao painel da etapa com mensagem.
-- **Comportamento observado:** Actions e templates usam nomes legados sem namespace/renomeados ('painel_autorizacao', 'painel_contabilizacao', 'painel_conselho', 'painel_conferencia', 'lancamento_bancario', 'contas_a_pagar', 'painel_comprovantes', 'analise_reuniao', 'processo_detail', 'documentos_fiscais', 'criar_reuniao_action', 'api_*' ...). O reverse() levanta NoReverseMatch e o usuário recebe HTTP 500 — muitas vezes DEPOIS de o status já ter sido gravado.
+- **Comportamento observado:** Actions e templates usam nomes legados sem namespace/renomeados ('painel_autorizacao', 'painel_contabilizacao', 'painel_conselho', 'painel_conferencia', 'lancamento_bancario', 'contas_a_pagar', 'painel_comprovantes', 'analise_reuniao', 'processo_detail', 'documentos_fiscais', 'api_*' ...). O reverse() levanta NoReverseMatch e o usuário recebe HTTP 500 — muitas vezes DEPOIS de o status já ter sido gravado.
 - **Referência na documentação:** docs/fluxos/pagamentos.md §§9-16; docs/arquitetura/manager_worker.md
 - **Local provável no código:** apps/pagamentos/views/** (actions e helpers de redirect) e apps/pagamentos/templates/**
 - **Sugestão de correção:** Trocar todos os nomes pelos registrados em apps/pagamentos/urls.py (namespace 'pagamentos:'). tests/integridade/test_integridade_rotas.py lista cada referência quebrada.
@@ -102,7 +91,6 @@
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[conselho_processo]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[contabilizacao_processo]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[contas_a_pagar]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[criar_reuniao_action]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[gerar_parecer_conselho]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[lancamento_bancario]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[pagamentos:processo_detail]`
@@ -242,20 +230,6 @@
     - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_empenho_com_pdf_siscac_avanca_para_aguardando_liquidacao`
     - `tests/fluxos/test_pagamentos_fluxo_feliz.py::test_esteira_completa_via_http`
 
-### BUG-009
-
-**Vínculo de comprovante falha com IntegrityError (tipo_id NULL)**
-
-- **Severidade:** S1-CRÍTICA
-- **Área:** pagamentos
-- **Comportamento documentado:** Vincular comprovante leva LANÇADO → PAGO - EM CONFERÊNCIA; valor divergente é bloqueado pelo turnpike.
-- **Comportamento observado:** ComprovantePagamento é criado sem 'tipo' (NOT NULL) → IntegrityError → HTTP 500.
-- **Referência na documentação:** docs/fluxos/pagamentos.md §13; docs/desenvolvedor/processamento_comprovantes_pagamento.md §8
-- **Local provável no código:** apps/pagamentos/views/payment/comprovantes/** (api_vincular_comprovantes)
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_pagamentos_excecoes.py::TestTurnpikes::test_comprovante_com_valor_divergente_e_bloqueado`
-    - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_vincular_comprovante_avanca_para_pago_em_conferencia`
-
 ### BUG-010
 
 **Etapas sem rota: ateste de NF e painel de comprovantes**
@@ -345,48 +319,6 @@
 - **Testes que reproduzem:**
     - `tests/fluxos/test_retencoes.py::TestFluxoFelizRetencoes::test_processo_impostos_documentado_passa_no_turnpike_de_comprovantes`
 
-### BUG-016
-
-**Preparar revisão de agrupamento redireciona para nome inexistente (500)**
-
-- **Severidade:** S1-CRÍTICA
-- **Área:** retencoes
-- **Comportamento documentado:** Redirect para retencoes:revisar_agrupamento_detail?ids=...
-- **Comportamento observado:** reverse('revisar_agrupamento_retencoes_view') → NoReverseMatch.
-- **Referência na documentação:** docs/fluxos/retencoes.md §3.1
-- **Local provável no código:** apps/retencoes/views/impostos/actions.py:34
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_retencoes.py::TestFluxoFelizRetencoes::test_preparar_revisao_redireciona_com_ids`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[revisar_agrupamento_retencoes_view]`
-
-### BUG-032
-
-**Vínculo de comprovantes aceita temp_path arbitrário (leitura de qualquer arquivo do storage)**
-
-- **Severidade:** S1-CRÍTICA
-- **Área:** pagamentos / segurança
-- **Comportamento documentado:** A vinculação só aceita os PDFs gerados pelo fatiamento (temp/temp_comprovante_*.pdf).
-- **Comportamento observado:** temp_path vem do JSON do navegador e é lido de default_storage sem validação: um operador pode anexar ao processo (e depois baixar) qualquer arquivo do storage, inclusive documentos de outros processos. Hoje mascarado por BUG-009/BUG-010.
-- **Referência na documentação:** docs/desenvolvedor/processamento_comprovantes_pagamento.md §§8.1-8.2
-- **Local provável no código:** apps/pagamentos/views/payment/comprovantes/actions.py:54-65
-- **Sugestão de correção:** Aceitar apenas caminhos que casem com ^temp/temp_comprovante_[0-9a-f]{8}_pag\d+\.pdf$ (sem '..'); idealmente devolver ao front um identificador opaco em vez do caminho.
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_comprovantes_pagamento.py::TestVinculacao::test_temp_path_fora_de_temp_e_recusado`
-
-### BUG-017
-
-**Gestão de reuniões do conselho quebrada (campo 'data' inexistente)**
-
-- **Severidade:** S2-ALTA
-- **Área:** pagamentos
-- **Comportamento documentado:** Conselheiro lista e cria reuniões (pagamentos.md §16.1).
-- **Comportamento observado:** Consulta/criação usa 'data' em vez de 'data_reuniao' → FieldError/500 em reunioes_list e na criação.
-- **Referência na documentação:** docs/fluxos/pagamentos.md §16.1
-- **Local provável no código:** apps/pagamentos/views/post_payment/reunioes/{panels,actions}.py
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_conselheiro_cria_reuniao`
-    - `tests/integridade/test_smoke_paginas.py::test_pagina_abre_sem_erro[pagamentos:reunioes_list]`
-
 ### BUG-018
 
 **Contingência: ordenador, contador e conselheiro canônicos recebem 403 na análise**
@@ -416,33 +348,6 @@
 - **Sugestão de correção:** Serializar com DjangoJSONEncoder ou converter para str.
 - **Testes que reproduzem:**
     - `tests/fluxos/test_pagamentos_excecoes.py::TestContingencia::test_abertura_propondo_novo_valor_liquido`
-
-### BUG-020
-
-**Extrator de devolução duplicado em commons lê campos errados**
-
-- **Severidade:** S2-ALTA
-- **Área:** suprimentos / verbas
-- **Comportamento documentado:** Campos 'comprovante_devolucao' e 'motivo_devolucao' (cancelamento.md §1).
-- **Comportamento observado:** commons/shared/views.py lê 'comprovante' e 'motivo' — cancelar suprimento/jeton/reembolso/auxílio pago com devolução é sempre recusado ('O comprovante da devolução é obrigatório').
-- **Referência na documentação:** docs/fluxos/cancelamento.md §1
-- **Local provável no código:** commons/shared/views.py:58
-- **Sugestão de correção:** Remover a cópia e usar apps.pagamentos.services.cancelamentos.extrair_dados_devolucao_do_post.
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_suprimentos.py::TestCancelamentoSuprimento::test_suprimento_encerrado_com_devolucao_cancela_atomicamente`
-
-### BUG-021
-
-**IDs não numéricos em ações de lote causam 500**
-
-- **Severidade:** S2-ALTA
-- **Área:** pagamentos
-- **Comportamento documentado:** Entrada inválida gera mensagem, não erro de servidor.
-- **Comportamento observado:** int('abc') não tratado em separar_para_lancamento_bancario_action → ValueError/500.
-- **Referência na documentação:** docs/fluxos/pagamentos.md §12
-- **Local provável no código:** apps/pagamentos/views/payment/lancamento/actions.py:15
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_pagamentos_excecoes.py::TestMaquinaDeEstados::test_ids_invalidos_na_separacao_de_lancamento_nao_quebram`
 
 ### BUG-022
 
@@ -488,20 +393,6 @@
 - **Referência na documentação:** docs/desenvolvedor/processamento_comprovantes_pagamento.md §7
 - **Local provável no código:** apps/retencoes/templates/fiscal/painel_comprovantes.html (renderizarTabela, calcularSomaSelecionados, solicitarVinculo)
 - **Sugestão de correção:** Gravar cada edição em comprovantesEmMemoria (listener input/change) e calcular soma e payload a partir do estado em memória.
-
-### BUG-034
-
-**Falha do turnpike na vinculação de comprovantes vira HTTP 500 ('Erro de conexão')**
-
-- **Severidade:** S2-ALTA
-- **Área:** pagamentos
-- **Comportamento documentado:** Soma divergente ou documentação de impostos incompleta é recusada com mensagem ao operador.
-- **Comportamento observado:** A action captura só OSError/TypeError/ValueError; o ValidationError de avancar_status sobe como 500. 404 (processo inexistente) e 403 também não são JSON: no navegador, r.json() falha e aparece 'Erro de conexão'.
-- **Referência na documentação:** docs/desenvolvedor/processamento_comprovantes_pagamento.md §8.3
-- **Local provável no código:** apps/pagamentos/views/payment/comprovantes/actions.py:101-105; painel_comprovantes.html (fetch de vínculo)
-- **Sugestão de correção:** Capturar ValidationError e devolver {'sucesso': False, 'erro': '; '.join(exc.messages)}; no front, checar r.ok antes de r.json().
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_comprovantes_pagamento.py::TestVinculacao::test_falha_do_turnpike_vira_json_e_nao_erro_500`
 
 ### BUG-035
 
@@ -583,19 +474,6 @@
 - **Testes que reproduzem:**
     - `tests/fluxos/test_suprimentos.py::TestExcecoesSuprimento::test_despesa_bloqueada_apos_envio_da_prestacao`
 
-### BUG-029
-
-**Cancelamento de suprimento grava tipo divergente**
-
-- **Severidade:** S3-MÉDIA
-- **Área:** suprimentos
-- **Comportamento documentado:** CancelamentoProcessual.tipo == TIPO_SUPRIMENTO ('SUPRIMENTO').
-- **Comportamento observado:** Gravado como 'suprimento_fundos' — filtros/relatórios por tipo não o encontram.
-- **Referência na documentação:** docs/fluxos/cancelamento.md
-- **Local provável no código:** apps/suprimentos/services/cancelamentos.py
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_suprimentos.py::TestCancelamentoSuprimento::test_cancelamento_de_suprimento_aberto`
-
 ### BUG-030
 
 **Diária em RASCUNHO sem processo não pode ser cancelada**
@@ -623,20 +501,6 @@
 - **Testes que reproduzem:**
     - `tests/fluxos/test_comprovantes_pagamento.py::TestArquivosTemporarios::test_url_do_temporario_nao_depende_de_media_interno`
 
-### BUG-037
-
-**Comprovante selecionado cujo arquivo temporário sumiu é ignorado em silêncio**
-
-- **Severidade:** S3-MÉDIA
-- **Área:** pagamentos
-- **Comportamento documentado:** A vinculação recusa (ou avisa) quando um comprovante enviado não pode ser gravado.
-- **Comportamento observado:** Itens sem temp_path ou com arquivo inexistente são pulados sem aviso. Fora de suprimento o turnpike barra pela soma; em suprimento (sem checagem de soma) o processo avança com menos comprovantes do que o operador confirmou.
-- **Referência na documentação:** docs/desenvolvedor/processamento_comprovantes_pagamento.md §8.2
-- **Local provável no código:** apps/pagamentos/views/payment/comprovantes/actions.py:55-63
-- **Sugestão de correção:** Validar a existência de todos os arquivos antes do atomic e recusar listando os ausentes.
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_comprovantes_pagamento.py::TestVinculacao::test_comprovante_ausente_e_informado_ao_operador`
-
 ### BUG-038
 
 **Sugestão de credor falha em formatos comuns de agência, conta e CPF/CNPJ**
@@ -653,18 +517,6 @@
     - `tests/fluxos/test_comprovantes_pagamento.py::TestSugestaoDeCredor::test_agencia_com_digito_verificador_x`
     - `tests/fluxos/test_comprovantes_pagamento.py::TestSugestaoDeCredor::test_cpf_cnpj_cadastrado_sem_mascara`
     - `tests/fluxos/test_comprovantes_pagamento.py::TestSugestaoDeCredor::test_rotulos_com_acento_ou_caixa_mista`
-
-### BUG-039
-
-**Número de autenticação do comprovante é extraído mas nunca gravado**
-
-- **Severidade:** S3-MÉDIA
-- **Área:** pagamentos
-- **Comportamento documentado:** numero_comprovante extraído no modo auto é persistido em ComprovantePagamento.
-- **Comportamento observado:** O payload de solicitarVinculo não inclui numero_comprovante; o campo fica NULL.
-- **Referência na documentação:** docs/desenvolvedor/processamento_comprovantes_pagamento.md §7
-- **Local provável no código:** apps/retencoes/templates/fiscal/painel_comprovantes.html (solicitarVinculo)
-- **Sugestão de correção:** Incluir numero_comprovante no payload (e torná-lo editável no modo manual).
 
 ### BUG-040
 
@@ -703,15 +555,4 @@
 - **Sugestão de correção:** Decidir qual é o correto e alinhar código ou documentação.
 - **Testes que reproduzem:**
     - `tests/fluxos/test_retencoes.py::TestFluxoFelizRetencoes::test_agrupar_redireciona_para_edicao_do_processo`
-
-### BUG-042
-
-**Painel de comprovantes usa tolerâncias diferentes para destacar e para bloquear**
-
-- **Severidade:** S4-BAIXA
-- **Área:** pagamentos
-- **Comportamento documentado:** Um mesmo critério de igualdade (R$ 0,01) para destaque e para validação.
-- **Comportamento observado:** O destaque exige |diferença| < 0,01; o bloqueio só ocorre com > 0,01. Diferença de exatamente R$ 0,01 não é destacada, mas é aceita (e o turnpike também aceita).
-- **Referência na documentação:** docs/desenvolvedor/processamento_comprovantes_pagamento.md §7
-- **Local provável no código:** apps/retencoes/templates/fiscal/painel_comprovantes.html (atualizarBarraTotal, solicitarVinculo)
 

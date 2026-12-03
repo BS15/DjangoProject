@@ -1,9 +1,9 @@
 """Baixa em lote de comprovantes — docs/desenvolvedor/processamento_comprovantes_pagamento.md.
 
-Reproduz, isolados do roteamento (BUG-010), os defeitos da extração, da sugestão
-de credor, da vinculação e da entrega dos arquivos temporários. Os defeitos que
-vivem só no JavaScript do painel (BUG-033, BUG-039, BUG-042) e os de operação
-(BUG-035, BUG-040, BUG-041) não têm reprodução automatizada aqui.
+Cobre, isoladas do roteamento (BUG-010), a validação da vinculação e os defeitos
+ainda abertos da extração, da sugestão de credor e da entrega dos arquivos
+temporários. Os defeitos que vivem só no JavaScript do painel (BUG-033) e os de
+operação (BUG-035, BUG-040, BUG-041) não têm reprodução automatizada aqui.
 """
 
 import json
@@ -44,7 +44,6 @@ def _vincular(user, corpo):
 # Vinculação (actions.py)
 # ---------------------------------------------------------------------------
 class TestVinculacao:
-    @pytest.mark.known_bug("BUG-032")
     def test_temp_path_fora_de_temp_e_recusado(self, builder, personas):
         """Um temp_path forjado não pode anexar arquivo arbitrário do storage ao processo."""
         processo = builder.em_status(ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE, com_lastro=False)
@@ -59,28 +58,30 @@ class TestVinculacao:
         assert json.loads(resposta.content)["sucesso"] is False
         assert not processo.documentos.exists(), "Arquivo fora de temp/ foi anexado ao processo."
 
-    @pytest.mark.known_bug("BUG-034")
     def test_falha_do_turnpike_vira_json_e_nao_erro_500(self, builder, personas):
-        """ValidationError do turnpike deve voltar como {"sucesso": false, "erro": ...}."""
+        """ValidationError do turnpike volta como {"sucesso": false, "erro": ...} e desfaz a gravação."""
         processo = builder.em_status(ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE, com_lastro=False)
+        temp = default_storage.save("temp/temp_comprovante_00000034_pag1.pdf", ContentFile(pdf_bytes()))
         corpo = {
             "processo_id": processo.pk,
-            # Arquivo inexistente: nada é gravado e o turnpike reprova (sem comprovante).
-            "comprovantes": [{"temp_path": "temp/temp_comprovante_inexistente_pag1.pdf", "valor_pago": "1.00"}],
+            # Soma divergente do valor líquido: o turnpike reprova.
+            "comprovantes": [{"temp_path": temp, "valor_pago": "1.00"}],
         }
 
         resposta = _vincular(personas["operador"].user, corpo)
 
+        assert resposta.status_code == 200
         dados = json.loads(resposta.content)
         assert dados["sucesso"] is False
-        assert dados["erro"]
+        assert "Soma dos comprovantes" in dados["erro"]
         assert status_de(processo) == ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE
+        assert not processo.documentos.exists(), "A transação deveria ter sido desfeita."
+        assert default_storage.exists(temp), "O temporário deve ser preservado para nova tentativa."
 
-    @pytest.mark.known_bug("BUG-037")
     def test_comprovante_ausente_e_informado_ao_operador(self, builder, personas):
         """Um comprovante selecionado cujo arquivo sumiu não pode ser descartado em silêncio."""
         processo = builder.em_status(ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE, com_lastro=False)
-        ausente = "temp/temp_comprovante_sumiu_pag3.pdf"
+        ausente = "temp/temp_comprovante_5a5a5a5a_pag3.pdf"
         corpo = {
             "processo_id": processo.pk,
             "comprovantes": [{"temp_path": ausente, "valor_pago": str(processo.valor_liquido)}],
@@ -90,7 +91,8 @@ class TestVinculacao:
 
         dados = json.loads(resposta.content)
         assert dados["sucesso"] is False
-        assert ausente in dados["erro"] or "pag3" in dados["erro"]
+        assert ausente in dados["erro"]
+        assert not processo.documentos.exists()
 
 
 # ---------------------------------------------------------------------------

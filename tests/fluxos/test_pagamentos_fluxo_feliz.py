@@ -235,7 +235,6 @@ class TestEtapasHTTP:
         assert rota_por_view("painel_comprovantes_view") is not None, "painel_comprovantes_view sem rota."
         assert rota_por_view("vincular_comprovantes_action") is not None, "vincular_comprovantes_action sem rota."
 
-    @pytest.mark.known_bug("BUG-009")
     def test_vincular_comprovante_avanca_para_pago_em_conferencia(self, builder, personas):
         """Lógica da action isolada do roteamento (RequestFactory)."""
         from apps.pagamentos.views.payment.comprovantes.actions import (
@@ -244,7 +243,7 @@ class TestEtapasHTTP:
 
         processo = builder.em_status(ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE, com_lastro=False)
         builder.documento_orcamentario(processo)
-        temp = default_storage.save("temp_comprovantes/c1.pdf", ContentFile(pdf_bytes()))
+        temp = default_storage.save("temp/temp_comprovante_000000c1_pag1.pdf", ContentFile(pdf_bytes()))
         corpo = {
             "processo_id": processo.pk,
             "comprovantes": [
@@ -256,7 +255,7 @@ class TestEtapasHTTP:
         request.user = personas["operador"].user
         resposta = vincular_comprovantes_action(request)
 
-        assert json.loads(resposta.content)["sucesso"] is True
+        assert json.loads(resposta.content)["sucesso"] is True, resposta.content.decode()
         assert status_de(processo) == ProcessoStatus.PAGO_EM_CONFERENCIA
         assert processo.data_pagamento == date(2026, 2, 20)
         doc = processo.documentos.get(tipo__tipo_documento__iexact="Comprovante de Pagamento")
@@ -294,7 +293,6 @@ class TestEtapasHTTP:
         assert resposta.status_code == 302
 
     # §16 / guia 3.11 ----------------------------------------------------------
-    @pytest.mark.known_bug("BUG-017")
     def test_conselheiro_cria_reuniao(self, personas):
         from apps.pagamentos.domain_models import ReuniaoConselho
 
@@ -381,7 +379,7 @@ def test_esteira_completa_via_http(builder, personas, persona_factory):
 
     rota_comp = rota_por_view("vincular_comprovantes_action")
     assert rota_comp, "vínculo de comprovantes sem rota"
-    temp = default_storage.save("temp_comprovantes/e2e.pdf", ContentFile(pdf_bytes()))
+    temp = default_storage.save("temp/temp_comprovante_00000e2e_pag1.pdf", ContentFile(pdf_bytes()))
     ok(operador.post(rota_comp.url_exemplo(), data=json.dumps({"processo_id": processo.pk, "comprovantes": [
         {"temp_path": temp, "valor_pago": str(processo.valor_liquido), "data_pagamento": "2026-02-20"}]}),
         content_type="application/json"), "comprovante")

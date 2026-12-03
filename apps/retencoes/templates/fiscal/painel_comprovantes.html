@@ -397,7 +397,7 @@
 
         document.querySelectorAll('.processo-row').forEach(row => {
             const vliq = parseFloat(row.getAttribute('data-valor') || 0);
-            if (qtd > 0 && Math.abs(soma - vliq) < 0.01) {
+            if (qtd > 0 && Math.abs(soma - vliq) <= 0.01) {
                 row.classList.add('selecionavel-ativo');
             } else {
                 row.classList.remove('selecionavel-ativo');
@@ -580,6 +580,7 @@
                 valor_pago: parseFloat(valorInput ? valorInput.value : 0) || 0,
                 credor_nome: credorInput ? credorInput.value.trim() : '',
                 data_pagamento: dataInput ? dataInput.value : '',
+                numero_comprovante: comprovantesEmMemoria[idx].numero_comprovante || '',
             };
         });
 
@@ -590,7 +591,13 @@
             headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
             body: JSON.stringify({ processo_id: processoId, comprovantes: comprovantesParaEnviar })
         })
-        .then(r => r.json())
+        .then(r => {
+            const tipo = r.headers.get('Content-Type') || '';
+            if (!tipo.includes('application/json')) {
+                throw new Error(`o servidor respondeu HTTP ${r.status} sem detalhar o erro.`);
+            }
+            return r.json();
+        })
         .then(data => {
             if (data.sucesso) {
                 const indicesSelecionados = [...selecionados].sort((a, b) => b - a);
@@ -610,7 +617,7 @@
                 alert('Erro ao vincular: ' + data.erro);
             }
         })
-        .catch(err => alert('Erro de conexão: ' + err.message))
+        .catch(err => alert('Erro ao vincular: ' + err.message))
         .finally(() => {
             document.querySelectorAll('.processo-row button').forEach(b => b.disabled = false);
         });

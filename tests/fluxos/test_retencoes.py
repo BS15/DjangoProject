@@ -102,7 +102,6 @@ class TestFluxoFelizRetencoes:
     def test_painel_abre(self, fiscal):
         assert fiscal.get(reverse("retencoes:impostos_list")).status_code == 200
 
-    @pytest.mark.known_bug("BUG-016")
     def test_preparar_revisao_redireciona_com_ids(self, fiscal, nova_retencao):
         r1, r2 = nova_retencao(), nova_retencao()
         resposta = fiscal.post(reverse("retencoes:preparar_revisao_agrupamento_action"), {"retencao_ids": [r1.pk, r2.pk]})

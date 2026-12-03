@@ -56,13 +56,19 @@ def render_filtered_list(
 from commons.shared.text_tools import parse_brl_decimal
 
 def extrair_dados_devolucao_do_post(request) -> dict | None:
-    """Extrai campos de devolução do POST/FILES do request."""
+    """Extrai campos de devolução do POST/FILES do request.
+
+    Implementação única, usada pelos cancelamentos de processo, verbas e suprimentos.
+    Os nomes dos campos seguem o formulário de cancelamento
+    (``valor_devolvido``, ``data_devolucao``, ``motivo_devolucao``, ``comprovante_devolucao``).
+    Retorna None quando ``valor_devolvido`` não foi preenchido.
+    """
     valor_raw = (request.POST.get("valor_devolvido") or "").strip()
     if not valor_raw:
         return None
     return {
         "valor_devolvido": parse_brl_decimal(valor_raw),
         "data_devolucao": (request.POST.get("data_devolucao") or "").strip() or None,
-        "motivo": (request.POST.get("motivo") or "").strip() or None,
-        "comprovante": request.FILES.get("comprovante") or None,
+        "motivo": (request.POST.get("motivo_devolucao") or "").strip(),
+        "comprovante": request.FILES.get("comprovante_devolucao"),
     }
