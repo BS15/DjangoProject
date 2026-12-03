@@ -227,6 +227,8 @@ Duas filas simultâneas: pendentes de autorização e já autorizados.
 4. `data_pagamento` do processo é atualizado.
 5. Retenções com `codigo.regra_competencia == "pagamento"` têm sua competência recalculada.
 
+> Detalhes técnicos do fatiamento do PDF, extração de dados, sugestão de credor e critérios de vinculação: [Processamento de Comprovantes de Pagamento](../desenvolvedor/processamento_comprovantes_pagamento.md).
+
 ---
 
 ## 14. Conferência
