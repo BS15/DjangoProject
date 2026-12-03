@@ -1,0 +1,62 @@
+"""RBAC global (docs/governanca/matriz_permissoes.md, docs/arquitetura/domain_knowledge.md §4).
+
+* Anônimo: toda rota redireciona ao login (GlobalLoginRequiredMiddleware).
+* Usuário autenticado SEM permissões: toda rota responde 403 — nenhuma tela ou
+  ação deve ficar acessível só por estar logado.
+"""
+
+import pytest
+from django.contrib.auth import get_user_model
+from django.test import Client
+
+from tests.integridade.rotas import todas_rotas
+
+pytestmark = [pytest.mark.excecao, pytest.mark.django_db]
+
+ROTAS = todas_rotas()
+LIVRES_PARA_LOGADO = {
+    "pagamentos:home_detail",
+    # Acesso contextual por desenho (controle_acesso_contextual.md): resposta filtrada/negada por objeto.
+    "pagamentos:liquidacoes_list",
+    "pagamentos:arquivo_seguro_detail",
+}
+
+# nome da rota -> BUG-ID (preenchido na triagem)
+ROTAS_ACESSIVEIS_SEM_PERMISSAO_CONHECIDAS = {}
+
+
+@pytest.mark.parametrize("rota", ROTAS, ids=[r.nome for r in ROTAS])
+def test_anonimo_e_redirecionado_ao_login(rota):
+    resposta = Client(raise_request_exception=False).get(rota.url_exemplo())
+    assert resposta.status_code == 302
+    assert "/accounts/login/" in resposta["Location"]
+
+
+@pytest.fixture
+def cliente_sem_permissao():
+    user = get_user_model().objects.create_user("sem_perm_rbac", "s@ex.com", "x")
+    client = Client(raise_request_exception=False)
+    client.force_login(user)
+    return client
+
+
+@pytest.mark.parametrize(
+    "rota",
+    [
+        pytest.param(
+            r,
+            id=r.nome,
+            marks=[pytest.mark.known_bug(ROTAS_ACESSIVEIS_SEM_PERMISSAO_CONHECIDAS[r.nome])]
+            if r.nome in ROTAS_ACESSIVEIS_SEM_PERMISSAO_CONHECIDAS
+            else [],
+        )
+        for r in ROTAS
+        if r.nome not in LIVRES_PARA_LOGADO
+    ],
+)
+def test_usuario_sem_permissao_recebe_403(rota, cliente_sem_permissao):
+    url = rota.url_exemplo()
+    resposta = cliente_sem_permissao.get(url)
+    if resposta.status_code == 405:
+        resposta = cliente_sem_permissao.post(url)
+    assert resposta.status_code == 403, f"{url} -> HTTP {resposta.status_code} para usuário sem permissão"

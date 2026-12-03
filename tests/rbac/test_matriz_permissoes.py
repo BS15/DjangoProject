@@ -1,0 +1,85 @@
+"""Matriz de permissões por perfil canônico — segregação de funções.
+
+Fontes: docs/governanca/matriz_permissoes.md, docs/governanca/catalogo_permissoes_grupos.md,
+docs/fluxos/pagamentos.md (permissão citada em cada etapa).
+
+Para cada operação documentada declaramos quais perfis canônicos (grupos do
+``setup_headstart``) DEVEM conseguir executá-la. Os demais perfis DEVEM receber
+403. "Conseguir" aqui significa apenas passar pelo RBAC (resposta ≠ 403); o
+resultado funcional é verificado nas suítes de fluxo.
+"""
+
+import pytest
+from django.urls import reverse
+
+from tests.conftest import GRUPOS_CANONICOS
+
+pytestmark = [pytest.mark.excecao, pytest.mark.django_db]
+
+TODOS = set(GRUPOS_CANONICOS)
+BACKOFFICE = {"operador", "supervisor"}
+
+# (rota, método, kwargs, perfis autorizados, referência na documentação)
+MATRIZ = [
+    ("pagamentos:processo_create", "get", {}, BACKOFFICE, "pagamentos.md §6 / guia 3.1"),
+    ("pagamentos:add_process_action", "post", {}, BACKOFFICE, "pagamentos.md §6 / guia 3.1"),
+    ("pagamentos:processo_edit_detail", "get", {"pk": 1}, BACKOFFICE, "pagamentos.md §7 / guia 3.2"),
+    ("pagamentos:a_empenhar_list", "get", {}, BACKOFFICE, "pagamentos.md §8"),
+    ("pagamentos:registrar_empenho_action", "post", {}, BACKOFFICE, "pagamentos.md §8"),
+    ("pagamentos:avancar_para_pagamento_action", "post", {"pk": 1}, BACKOFFICE, "pagamentos.md §9"),
+    ("pagamentos:contas_a_pagar_list", "get", {}, BACKOFFICE, "pagamentos.md §10"),
+    ("pagamentos:enviar_para_autorizacao_action", "post", {}, BACKOFFICE, "pagamentos.md §10"),
+    ("pagamentos:painel_autorizacao", "get", {}, {"ordenador"}, "pagamentos.md §11"),
+    ("pagamentos:autorizar_pagamento_action", "post", {}, {"ordenador"}, "pagamentos.md §11"),
+    ("pagamentos:recusar_autorizacao_action", "post", {"pk": 1}, {"ordenador"}, "pagamentos.md §11"),
+    ("pagamentos:lancamento_bancario_list", "get", {}, BACKOFFICE, "pagamentos.md §12"),
+    ("pagamentos:marcar_como_lancado_action", "post", {}, BACKOFFICE, "pagamentos.md §12"),
+    ("pagamentos:conferencia_list", "get", {}, BACKOFFICE, "pagamentos.md §14"),
+    ("pagamentos:iniciar_conferencia_action", "post", {}, BACKOFFICE, "pagamentos.md §14"),
+    ("pagamentos:contabilizacao_list", "get", {}, {"contador"}, "pagamentos.md §15"),
+    ("pagamentos:aprovar_contabilizacao_action", "post", {"pk": 1}, {"contador"}, "pagamentos.md §15"),
+    ("pagamentos:recusar_contabilizacao_action", "post", {"pk": 1}, {"contador"}, "pagamentos.md §15"),
+    ("pagamentos:conselho_list", "get", {}, {"conselheiro"}, "pagamentos.md §16"),
+    ("pagamentos:gerenciar_reunioes_action", "post", {}, {"conselheiro"}, "pagamentos.md §16"),
+    ("pagamentos:aprovar_conselho_action", "post", {"pk": 1}, {"conselheiro"}, "pagamentos.md §16"),
+    ("pagamentos:arquivamento_list", "get", {}, BACKOFFICE, "pagamentos.md §17 + catálogo de grupos"),
+    ("pagamentos:arquivar_processo_action", "post", {"pk": 1}, BACKOFFICE, "pagamentos.md §17 + catálogo"),
+    ("pagamentos:cancelar_processo_action", "post", {"pk": 1}, BACKOFFICE, "cancelamento.md §1"),
+    ("pagamentos:auditoria_list", "get", {}, {"conselheiro"}, "matriz: painel consolidado de auditoria"),
+    # Contingência: cada aprovador canônico precisa alcançar a ação de análise da sua etapa.
+    ("pagamentos:analisar_contingencia_action", "post", {"pk": 1},
+     # operador passa pelo RBAC; a guarda de etapa (mensagem + redirect) é testada em test_pagamentos_excecoes.
+     TODOS, "pagamentos.md §5 (tabela de permissões por etapa)"),
+    ("cadastros:credores_list", "get", {}, BACKOFFICE, "matriz: domínio credores"),
+]
+
+# (rota, perfil) -> BUG-ID (preenchido na triagem)
+DIVERGENCIAS_CONHECIDAS = {
+    **{(r, p): "BUG-011" for r in ("pagamentos:processo_create", "pagamentos:add_process_action",
+                                   "pagamentos:processo_edit_detail") for p in ("operador", "supervisor")},
+    **{("pagamentos:analisar_contingencia_action", p): "BUG-018" for p in ("ordenador", "contador", "conselheiro")},
+}
+
+
+def _casos():
+    for rota, metodo, kwargs, autorizados, ref in MATRIZ:
+        for perfil in sorted(TODOS):
+            esperado = "permite" if perfil in autorizados else "nega"
+            bug = DIVERGENCIAS_CONHECIDAS.get((rota, perfil))
+            yield pytest.param(
+                rota, metodo, kwargs, perfil, esperado, ref,
+                id=f"{rota.split(':')[1]}-{perfil}-{esperado}",
+                marks=[pytest.mark.known_bug(bug)] if bug else [],
+            )
+
+
+@pytest.mark.parametrize("rota,metodo,kwargs,perfil,esperado,ref", list(_casos()))
+def test_matriz_de_permissoes(personas, builder, rota, metodo, kwargs, perfil, esperado, ref):
+    if "pk" in kwargs:
+        kwargs = {"pk": builder.em_status("A EMPENHAR", com_lastro=False).pk}
+    persona = personas[perfil]
+    resposta = getattr(persona, metodo)(reverse(rota, kwargs=kwargs))
+    if esperado == "permite":
+        assert resposta.status_code != 403, f"{perfil} deveria acessar {rota} ({ref})"
+    else:
+        assert resposta.status_code == 403, f"{perfil} NÃO deveria acessar {rota} ({ref}); HTTP {resposta.status_code}"

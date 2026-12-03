@@ -1,0 +1,217 @@
+"""Fluxo de Diárias — docs/fluxos/diarias.md e docs/arquitetura/controle_acesso_contextual.md §1.
+
+Fluxo feliz: RASCUNHO → SOLICITADA → APROVADA (pelo proponente) → vinculada a processo.
+Exceções: autorização por terceiro, autorização fora de SOLICITADA, vínculo após autorização,
+devolução acima do valor, cancelamento (justificativa, entidade paga, rascunho).
+"""
+
+import uuid
+from datetime import date, timedelta
+from decimal import Decimal
+
+import pytest
+from django.urls import reverse
+
+from apps.pagamentos.domain_models import CancelamentoProcessual, ProcessoStatus
+from apps.verbas_indenizatorias.constants import (
+    STATUS_VERBA_APROVADA,
+    STATUS_VERBA_CANCELADA,
+    STATUS_VERBA_PAGA,
+    STATUS_VERBA_RASCUNHO,
+    STATUS_VERBA_SOLICITADA,
+)
+from apps.verbas_indenizatorias.models import (
+    DevolucaoDiaria,
+    Diaria,
+    MeiosDeTransporte,
+    StatusChoicesVerbasIndenizatorias,
+)
+from tests.conftest import status_de
+
+pytestmark = pytest.mark.django_db
+
+PERMS_GESTOR_DIARIAS = [
+    "verbas_indenizatorias.pode_criar_diarias",
+    "verbas_indenizatorias.pode_gerenciar_diarias",
+    "pagamentos.operador_contas_a_pagar",
+]
+
+
+@pytest.fixture
+def gestor(persona_factory):
+    return persona_factory("gestor_diarias", perms=PERMS_GESTOR_DIARIAS)
+
+
+@pytest.fixture
+def proponente(persona_factory):
+    return persona_factory("proponente", perms=["verbas_indenizatorias.pode_gerenciar_diarias"])
+
+
+@pytest.fixture
+def nova_diaria(builder, proponente):
+    seq = {"n": 0}
+
+    def criar(status=STATUS_VERBA_RASCUNHO, processo=None, valor_total=Decimal("450.00")):
+        seq["n"] += 1
+        status_obj, _ = StatusChoicesVerbasIndenizatorias.objects.get_or_create(
+            status_choice__iexact=status, defaults={"status_choice": status}
+        )
+        meio, _ = MeiosDeTransporte.objects.get_or_create(meio_de_transporte="VEICULO PROPRIO")
+        saida = date(2026, 4, 1) + timedelta(days=seq["n"] * 30)
+        diaria = Diaria(
+            processo=processo, beneficiario=builder.credor(tipo="PF"), proponente=proponente.user,
+            criado_por=proponente.user, tipo_solicitacao="INICIAL", data_saida=saida,
+            data_retorno=saida + timedelta(days=1), cidade_origem="FLORIANOPOLIS", cidade_destino="BRASILIA",
+            objetivo=f"Reunião {uuid.uuid4().hex[:4]}", quantidade_diarias=Decimal("1.5"),
+            meio_de_transporte=meio, status=status_obj, valor_total=valor_total,
+        )
+        diaria._bypass_domain_seal = True
+        diaria.save()
+        diaria._bypass_domain_seal = False
+        return diaria
+    return criar
+
+
+def _status(diaria):
+    diaria.refresh_from_db()
+    return (diaria.status.status_choice or "").upper()
+
+
+@pytest.mark.fluxo_feliz
+class TestFluxoFelizDiaria:
+    def test_solicitar_autorizacao(self, nova_diaria, gestor):
+        diaria = nova_diaria()
+        gestor.post(reverse("verbas_indenizatorias:solicitar_autorizacao_diaria_action", args=[diaria.pk]))
+        assert _status(diaria) == STATUS_VERBA_SOLICITADA
+
+    def test_proponente_autoriza(self, nova_diaria, proponente):
+        diaria = nova_diaria(STATUS_VERBA_SOLICITADA)
+        resposta = proponente.post(reverse("verbas_indenizatorias:autorizar_diaria_action", args=[diaria.pk]))
+        assert _status(diaria) == STATUS_VERBA_APROVADA
+        diaria.refresh_from_db()
+        assert diaria.autorizada is True
+        assert resposta.status_code == 302
+
+    def test_vinculo_a_processo_pre_autorizacao_sincroniza_processo(self, nova_diaria, gestor, builder):
+        """diarias.md §4: recalcula totais, força tipo VERBAS INDENIZATÓRIAS e zera extraorçamentário."""
+        processo = builder.criar(ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO, extraorcamentario=True)
+        diaria = nova_diaria(STATUS_VERBA_APROVADA)
+        resposta = gestor.post(
+            reverse("verbas_indenizatorias:vincular_diaria_processo_action", args=[diaria.pk]), {"processo_id": processo.pk}
+        )
+        assert resposta.status_code == 302
+        diaria.refresh_from_db()
+        processo.refresh_from_db()
+        assert diaria.processo_id == processo.pk
+        assert processo.tipo_pagamento.tipo_pagamento.upper() == "VERBAS INDENIZATÓRIAS"
+        assert processo.extraorcamentario is False
+        assert processo.valor_bruto == diaria.valor_total
+
+    @pytest.mark.known_bug("BUG-002")
+    def test_hub_e_spokes_da_diaria_abrem(self, nova_diaria, gestor):
+        diaria = nova_diaria(STATUS_VERBA_APROVADA)
+        for nome in ("diaria_detail", "vinculo_diaria_spoke", "devolucao_diaria_spoke", "cancelar_diaria_spoke"):
+            resposta = gestor.get(reverse(f"verbas_indenizatorias:{nome}", args=[diaria.pk]))
+            assert resposta.status_code == 200, f"{nome} -> {resposta.status_code}"
+
+    def test_registrar_devolucao_dentro_do_valor(self, nova_diaria, gestor):
+        diaria = nova_diaria(STATUS_VERBA_APROVADA)
+        gestor.post(
+            reverse("verbas_indenizatorias:registrar_devolucao_diaria_action", args=[diaria.pk]),
+            {"valor_devolvido": "100.00", "data_devolucao": "2026-05-10", "motivo": "Retorno antecipado"},
+        )
+        assert DevolucaoDiaria.objects.filter(diaria=diaria).exists()
+        assert _status(diaria) == STATUS_VERBA_APROVADA, "Devolução é registro paralelo; não altera a diária."
+
+
+@pytest.mark.excecao
+class TestExcecoesDiaria:
+    @pytest.mark.known_bug("BUG-002")
+    def test_somente_o_proponente_autoriza(self, nova_diaria, persona_factory):
+        """controle_acesso_contextual.md §1.2: mensagem de erro + redirect, sem 403/500."""
+        outro = persona_factory("outro", perms=["verbas_indenizatorias.pode_gerenciar_diarias"])
+        diaria = nova_diaria(STATUS_VERBA_SOLICITADA)
+        resposta = outro.post(reverse("verbas_indenizatorias:autorizar_diaria_action", args=[diaria.pk]))
+        assert _status(diaria) == STATUS_VERBA_SOLICITADA
+        assert resposta.status_code == 302
+
+    @pytest.mark.known_bug("BUG-002")
+    def test_autorizacao_exige_status_solicitada(self, nova_diaria, proponente):
+        diaria = nova_diaria(STATUS_VERBA_RASCUNHO)
+        resposta = proponente.post(reverse("verbas_indenizatorias:autorizar_diaria_action", args=[diaria.pk]))
+        assert _status(diaria) == STATUS_VERBA_RASCUNHO
+        assert resposta.status_code == 302
+
+    @pytest.mark.known_bug("BUG-013")
+    @pytest.mark.parametrize("origem", [STATUS_VERBA_APROVADA, STATUS_VERBA_CANCELADA, STATUS_VERBA_PAGA])
+    def test_solicitar_autorizacao_so_a_partir_de_rascunho(self, nova_diaria, gestor, origem):
+        """diarias.md (diagrama): solicitar_autorizacao_diaria_action é RASCUNHO → SOLICITADA."""
+        diaria = nova_diaria(origem)
+        gestor.post(reverse("verbas_indenizatorias:solicitar_autorizacao_diaria_action", args=[diaria.pk]))
+        assert _status(diaria) == origem
+
+    @pytest.mark.parametrize("status_processo", [ProcessoStatus.A_PAGAR_AUTORIZADO, ProcessoStatus.PAGO_EM_CONFERENCIA])
+    def test_vinculo_bloqueado_apos_autorizacao_do_processo(self, nova_diaria, gestor, builder, status_processo):
+        processo = builder.criar(status_processo)
+        diaria = nova_diaria(STATUS_VERBA_APROVADA)
+        resposta = gestor.post(
+            reverse("verbas_indenizatorias:vincular_diaria_processo_action", args=[diaria.pk]), {"processo_id": processo.pk}
+        )
+        diaria.refresh_from_db()
+        assert diaria.processo_id is None
+        assert resposta.status_code < 500
+
+    def test_beneficiario_sem_permissao_de_backoffice_nao_vincula(self, nova_diaria, proponente, builder):
+        processo = builder.criar(ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO)
+        diaria = nova_diaria(STATUS_VERBA_APROVADA)
+        resposta = proponente.post(
+            reverse("verbas_indenizatorias:vincular_diaria_processo_action", args=[diaria.pk]), {"processo_id": processo.pk}
+        )
+        assert resposta.status_code == 403
+
+    def test_devolucao_acima_do_valor_total_e_recusada(self, nova_diaria, gestor):
+        diaria = nova_diaria(STATUS_VERBA_APROVADA, valor_total=Decimal("100.00"))
+        resposta = gestor.post(
+            reverse("verbas_indenizatorias:registrar_devolucao_diaria_action", args=[diaria.pk]),
+            {"valor_devolvido": "150.00", "data_devolucao": "2026-05-10", "motivo": "x"},
+        )
+        assert not DevolucaoDiaria.objects.filter(diaria=diaria).exists()
+        assert resposta.status_code < 500
+
+
+@pytest.mark.excecao
+class TestCancelamentoDiaria:
+    def _cancelar(self, gestor, diaria, **dados):
+        return gestor.post(reverse("verbas_indenizatorias:cancelar_diaria_action", args=[diaria.pk]), dados)
+
+    def test_cancelamento_de_diaria_vinculada_nao_paga(self, nova_diaria, gestor, builder):
+        processo = builder.criar(ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO, tipo="VERBAS INDENIZATÓRIAS")
+        diaria = nova_diaria(STATUS_VERBA_APROVADA, processo=processo)
+        self._cancelar(gestor, diaria, justificativa="Viagem cancelada")
+        assert _status(diaria) == STATUS_VERBA_CANCELADA
+        diaria.refresh_from_db()
+        assert diaria.autorizada is False
+        assert status_de(processo) == ProcessoStatus.CANCELADO_ANULADO
+        assert CancelamentoProcessual.objects.get(diaria=diaria).tipo == CancelamentoProcessual.TIPO_DIARIA
+
+    def test_cancelamento_exige_justificativa(self, nova_diaria, gestor, builder):
+        processo = builder.criar(ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO)
+        diaria = nova_diaria(STATUS_VERBA_APROVADA, processo=processo)
+        resposta = self._cancelar(gestor, diaria, justificativa="")
+        assert _status(diaria) == STATUS_VERBA_APROVADA
+        assert resposta.status_code < 500
+
+    def test_diaria_paga_sem_devolucao_e_recusada(self, nova_diaria, gestor, builder):
+        processo = builder.criar(ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO)
+        diaria = nova_diaria(STATUS_VERBA_PAGA, processo=processo)
+        resposta = self._cancelar(gestor, diaria, justificativa="Erro")
+        assert _status(diaria) == STATUS_VERBA_PAGA
+        assert resposta.status_code < 500
+
+    @pytest.mark.known_bug("BUG-030")
+    def test_rascunho_sem_processo_pode_ser_cancelado(self, nova_diaria, gestor):
+        """diarias.md (diagrama): RASCUNHO → CANCELADA_ANULADA via cancelar_diaria_action."""
+        diaria = nova_diaria(STATUS_VERBA_RASCUNHO)
+        resposta = self._cancelar(gestor, diaria, justificativa="Solicitação criada por engano")
+        assert _status(diaria) == STATUS_VERBA_CANCELADA
+        assert resposta.status_code == 302
