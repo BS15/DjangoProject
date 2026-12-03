@@ -114,3 +114,4 @@ nav:
   - Qualidade e Testes:
       - Estratégia de Testes: qualidade/estrategia_testes.md
       - Registro de Defeitos Conhecidos: qualidade/bugs_conhecidos.md
+      - Plano de Ação Corretiva: qualidade/plano_acao_testes.md
