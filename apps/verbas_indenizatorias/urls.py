@@ -60,13 +60,13 @@ app_name = 'verbas_indenizatorias'
 
 urlpatterns = [
     # Processo Verbas
-    path('processo/<int:pk>/editar-verbas/', verbas_panels.editar_processo_verbas_view, name='editar_processo_verbas_detail'),
-    path('processo/<int:pk>/editar-verbas/capa/', verbas_panels.editar_processo_verbas_capa_view, name='editar_processo_verbas_capa_detail'),
+    path('processo/<int:pk>/editar-verbas/', verbas_panels.editar_processo_verbas_view, name='processo_verbas_detail'),
+    path('processo/<int:pk>/editar-verbas/capa/', verbas_panels.editar_processo_verbas_capa_view, name='processo_verbas_edit_capa'),
     path('processo/<int:pk>/editar-verbas/capa/action/', verbas_actions.editar_processo_verbas_capa_action, name='editar_processo_verbas_capa_action'),
-    path('processo/<int:pk>/editar-verbas/pendencias/', verbas_panels.editar_processo_verbas_pendencias_view, name='editar_processo_verbas_pendencias_detail'),
+    path('processo/<int:pk>/editar-verbas/pendencias/', verbas_panels.editar_processo_verbas_pendencias_view, name='processo_verbas_edit_pendencias'),
     path('processo/<int:pk>/editar-verbas/pendencias/action/', verbas_actions.editar_processo_verbas_pendencias_action, name='editar_processo_verbas_pendencias_action'),
     path('processo/<int:pk>/editar-verbas/itens/', verbas_panels.editar_processo_verbas_itens_view, name='editar_processo_verbas_itens_detail'),
-    path('processo/<int:pk>/editar-verbas/documentos/', verbas_panels.editar_processo_verbas_documentos_view, name='editar_processo_verbas_documentos_detail'),
+    path('processo/<int:pk>/editar-verbas/documentos/', verbas_panels.editar_processo_verbas_documentos_view, name='processo_verbas_edit_documentos'),
     path('processo/<int:pk>/editar-verbas/documentos/action/', verbas_actions.editar_processo_verbas_documentos_action, name='editar_processo_verbas_documentos_action'),
     path('api/verba/<str:tipo_verba>/<int:pk>/add-documento/', verbas_apis.api_add_documento_verba, name='api_add_documento_verba'),
 

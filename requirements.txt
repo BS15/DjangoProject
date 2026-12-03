@@ -6,6 +6,10 @@ django-filter>=23.1
 
 django-simple-history==3.11.0
 
+django-debug-toolbar>=6.0.0
+
+Faker>=30.0.0
+
 gunicorn>=22.0.0
 
 pdfplumber==0.11.9

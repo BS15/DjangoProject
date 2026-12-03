@@ -199,8 +199,21 @@ ORGAO_BANCO_CONTA = os.getenv('ORGAO_BANCO_CONTA', '')
 # Comma-separated list of trusted origins for CSRF when running behind a
 # reverse proxy such as Nginx.  Example: http://10.0.0.5,https://myapp.example.com
 _csrf_trusted = os.getenv('CSRF_TRUSTED_ORIGINS', '')
-if _csrf_trusted:
-    CSRF_TRUSTED_ORIGINS = [o.strip() for o in _csrf_trusted.split(',') if o.strip()]
+_default_csrf_origins = [
+    'http://localhost',
+    'http://localhost:8000',
+    'https://localhost',
+    'https://localhost:8000',
+    'http://127.0.0.1',
+    'http://127.0.0.1:8000',
+    'https://127.0.0.1',
+    'https://127.0.0.1:8000',
+    'https://*.app.github.dev',
+]
+CSRF_TRUSTED_ORIGINS = list(dict.fromkeys(
+    _default_csrf_origins
+    + [o.strip() for o in _csrf_trusted.split(',') if o.strip()]
+))
 
 # Trust the X-Forwarded-Proto header set by Nginx so Django knows the original
 # request was HTTPS even though Gunicorn itself only sees HTTP.
