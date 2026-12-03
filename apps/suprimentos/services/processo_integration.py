@@ -8,18 +8,24 @@ logger = logging.getLogger(__name__)
 def criar_processo_para_suprimento(suprimento, detalhamento):
     """Cria processo de pagamento para suprimento de fundos em transação atômica."""
     from django.db import transaction
-    from apps.pagamentos.models import Processo, StatusChoicesProcesso, TiposDePagamento
+    from apps.pagamentos.models import FormasDePagamento, Processo, StatusChoicesProcesso, TiposDePagamento
 
     # Definir status padrão
     status_padrao, _ = StatusChoicesProcesso.objects.get_or_create(
-        status_choice__iexact="A EMPENHAR",
-        defaults={"status_choice": "A EMPENHAR"},
+        opcao_status__iexact="A EMPENHAR",
+        defaults={"opcao_status": "A EMPENHAR"},
     )
 
     # Definir tipo de pagamento
     tipo_pagamento_suprimento, _ = TiposDePagamento.objects.get_or_create(
-        tipo_de_pagamento__iexact="SUPRIMENTO DE FUNDOS",
-        defaults={"tipo_de_pagamento": "SUPRIMENTO DE FUNDOS"},
+        tipo_pagamento__iexact="SUPRIMENTO DE FUNDOS",
+        defaults={"tipo_pagamento": "SUPRIMENTO DE FUNDOS"},
+    )
+
+    # Forma de pagamento padrão (obrigatória no Processo); ajustável no hub enquanto A EMPENHAR.
+    forma_pagamento_padrao, _ = FormasDePagamento.objects.get_or_create(
+        forma_pagamento__iexact="TRANSFERÊNCIA (TED)",
+        defaults={"forma_pagamento": "TRANSFERÊNCIA (TED)"},
     )
 
     with transaction.atomic():
@@ -30,6 +36,7 @@ def criar_processo_para_suprimento(suprimento, detalhamento):
             detalhamento=detalhamento,
             status=status_padrao,
             tipo_pagamento=tipo_pagamento_suprimento,
+            forma_pagamento=forma_pagamento_padrao,
         )
 
         suprimento.processo = novo_processo

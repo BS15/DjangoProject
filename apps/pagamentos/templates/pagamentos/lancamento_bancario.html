@@ -46,7 +46,7 @@
 					<tr><th>#</th><th>Credor</th><th>Conta</th><th>Valor Líquido</th><th>Empenho</th><th class="text-center">Ação</th></tr>
 				</thead>
 				<tbody>
-					{% for processo in processos_a_pagar %}
+					{% for item in processos_a_pagar %}{% with processo=item.processo %}
 					<tr>
 						<td class="fw-bold text-muted">#{{ processo.id }}</td>
 						<td>{{ processo.credor|default:"-" }}</td>
@@ -59,6 +59,7 @@
 							</a>
 						</td>
 					</tr>
+					{% endwith %}
 					{% empty %}
 					<tr><td colspan="6" class="text-center py-3 text-muted">Nenhum processo a pagar.</td></tr>
 					{% endfor %}
@@ -79,13 +80,14 @@
 					<tr><th>#</th><th>Credor</th><th>Valor Líquido</th><th>Empenho</th></tr>
 				</thead>
 				<tbody>
-					{% for processo in processos_lancados %}
+					{% for item in processos_lancados %}{% with processo=item.processo %}
 					<tr>
 						<td class="fw-bold text-muted">#{{ processo.id }}</td>
 						<td>{{ processo.credor|default:"-" }}</td>
 						<td class="fw-bold">R$ {{ processo.valor_liquido|default:"0,00" }}</td>
 						<td>{{ processo.n_nota_empenho|default:"-" }}</td>
 					</tr>
+					{% endwith %}
 					{% empty %}
 					<tr><td colspan="4" class="text-center py-3 text-muted">Nenhum processo lançado.</td></tr>
 					{% endfor %}

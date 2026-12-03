@@ -13,6 +13,13 @@ from apps.pagamentos.views.payment.autorizacao import (
 from apps.pagamentos.views.payment.autorizacao import (
     panels as payment_autorizacao_panels,
 )
+from apps.pagamentos.views.payment.comprovantes import (
+    actions as payment_comprovantes_actions,
+)
+from apps.pagamentos.views.payment.comprovantes import apis as payment_comprovantes_apis
+from apps.pagamentos.views.payment.comprovantes import (
+    panels as payment_comprovantes_panels,
+)
 from apps.pagamentos.views.payment.contas_a_pagar import (
     actions as payment_contas_actions,
 )
@@ -130,6 +137,8 @@ urlpatterns = [
     path('processo/<int:pk>/editar/pendencias/', pre_payment_cadastro_panels.editar_processo_pendencias_view, name='processo_pendencias_detail'),
     path('processo/<int:pk>/editar/pendencias/action/', pre_payment_cadastro_actions.editar_processo_pendencias_action, name='editar_processo_pendencias_action'),
     path('processo/<int:pk>/editar/fiscais/', pre_payment_cadastro_panels.documentos_fiscais_view, name='processo_fiscais_detail'),
+    path('processo/<int:processo_pk>/editar/fiscais/documentos/<int:documento_pk>/toggle/action/', pre_payment_cadastro_actions.toggle_documento_fiscal_action, name='toggle_documento_fiscal_action'),
+    path('processo/<int:processo_pk>/editar/fiscais/notas/<int:nota_pk>/salvar/action/', pre_payment_cadastro_actions.salvar_nota_fiscal_action, name='salvar_nota_fiscal_action'),
     path('processo/<int:processo_id>/pdf/', pagamentos_pdf_views.visualizar_pdf_processo, name='processo_pdf_detail'),
     path('api/processo/<int:pk>/extrair-codigos-barras/', payment_contas_apis.api_extrair_codigos_barras_processo, name='api_extrair_codigos_barras_processo'),
     path('api/extrair-codigos-barras-upload/', pre_payment_cadastro_apis.api_extrair_codigos_barras_upload, name='api_extrair_codigos_barras_upload'),
@@ -199,6 +208,9 @@ urlpatterns = [
     path('api/detalhes-pagamento/', pagamentos_api_views.api_detalhes_pagamento, name='api_detalhes_pagamento'),
     path('processos/separar-lancamento/action/', payment_lancamento_actions.separar_para_lancamento_bancario_action, name='separar_para_lancamento_bancario_action'),
     path('processos/lancamento-bancario/', payment_lancamento_panels.lancamento_bancario, name='lancamento_bancario_list'),
+    path('processos/comprovantes/', payment_comprovantes_panels.painel_comprovantes_view, name='comprovantes_list'),
+    path('processos/comprovantes/vincular/action/', payment_comprovantes_actions.vincular_comprovantes_action, name='vincular_comprovantes_action'),
+    path('api/comprovantes/fatiar/', payment_comprovantes_apis.api_fatiar_comprovantes, name='api_fatiar_comprovantes'),
     path('processos/marcar-lancado/action/', payment_lancamento_actions.marcar_como_lancado_action, name='marcar_como_lancado_action'),
     path('processos/desmarcar-lancamento/action/', payment_lancamento_actions.desmarcar_lancamento_action, name='desmarcar_lancamento_action'),
     path('api/processo/<int:processo_id>/documentos/', pagamentos_auditing_views.api_documentos_processo, name='api_documentos_processo'),

@@ -19,55 +19,6 @@ SEVERIDADES = {
 
 BUGS: dict[str, dict] = {
     # ------------------------------------------------------------------ S1
-    "BUG-001": {
-        "titulo": "Redirects da esteira de pagamentos apontam para nomes de URL inexistentes (HTTP 500)",
-        "severidade": "S1-CRÍTICA", "area": "pagamentos",
-        "esperado": "Após cada transição (autorizar, recusar, lançar, conferir, contabilizar, conselho) a action "
-                 "redireciona ao painel da etapa com mensagem.",
-        "observado": "Actions e templates usam nomes legados sem namespace/renomeados ('painel_autorizacao', "
-                  "'painel_contabilizacao', 'painel_conselho', 'painel_conferencia', 'lancamento_bancario', "
-                  "'contas_a_pagar', 'painel_comprovantes', 'analise_reuniao', 'processo_detail', "
-                  "'documentos_fiscais', 'criar_reuniao_action', 'api_*' ...). O reverse() levanta NoReverseMatch e "
-                  "o usuário recebe HTTP 500 — muitas vezes DEPOIS de o status já ter sido gravado.",
-        "doc": "docs/fluxos/pagamentos.md §§9-16; docs/arquitetura/manager_worker.md",
-        "local": "apps/pagamentos/views/** (actions e helpers de redirect) e apps/pagamentos/templates/**",
-        "sugestao": "Trocar todos os nomes pelos registrados em apps/pagamentos/urls.py (namespace 'pagamentos:'). "
-                 "tests/integridade/test_integridade_rotas.py lista cada referência quebrada.",
-    },
-    "BUG-002": {
-        "titulo": "Hub/painéis de Diárias e Verbas referenciam nomes de URL inexistentes (HTTP 500)",
-        "severidade": "S1-CRÍTICA", "area": "verbas_indenizatorias",
-        "esperado": "Hub da diária, importação e recusa de autorização funcionam e redirecionam corretamente.",
-        "observado": "'gerar_pcd', 'painel_autorizacao_diarias', 'download_template_diarias_xlsx', "
-                  "'painel_contingencias_diarias', 'painel_revisar_solicitacoes', 'verbas_indenizatorias:importar_diarias', "
-                  "'...:sincronizar_diarias', '...:prestacao_detail', '...:processo_verbas_*' não existem. O hub "
-                  "diaria_detail e a tela de importação dão 500; negar autorização (terceiro ou fora de SOLICITADA) dá 500.",
-        "doc": "docs/fluxos/diarias.md; docs/arquitetura/controle_acesso_contextual.md §1.2",
-        "local": "apps/verbas_indenizatorias/views/** e templates/verbas/**",
-        "sugestao": "Alinhar com apps/verbas_indenizatorias/urls.py.",
-    },
-    "BUG-003": {
-        "titulo": "Prestação de contas de suprimento referencia nomes de URL inexistentes (HTTP 500)",
-        "severidade": "S1-CRÍTICA", "area": "suprimentos",
-        "esperado": "Painel de revisão de prestações e aprovação/recusa funcionam (suprimento_fundos.md §4).",
-        "observado": "'revisar_prestacao_suprimento', 'revisar_prestacoes_suprimento', 'painel_revisar_prestacoes', "
-                  "'adicionar_despesa_view', 'gerar_relatorio_prestacao_contas', 'gerar_termo_prestacao_contas' "
-                  "não existem: /suprimentos/prestacoes/revisar/ e a aprovação da prestação dão 500.",
-        "doc": "docs/fluxos/suprimento_fundos.md §4",
-        "local": "apps/suprimentos/views/prestacao_contas/** e templates/suprimentos/**",
-    },
-    "BUG-004": {
-        "titulo": "Renomeação incompleta status_choice → opcao_status em StatusChoicesProcesso (FieldError/500)",
-        "severidade": "S1-CRÍTICA", "area": "pagamentos / retencoes / suprimentos",
-        "esperado": "Separar para lançamento, agrupar retenções e conceder suprimento criam/movem processos.",
-        "observado": "StatusChoicesProcesso é alias de StatusOpcoesProcesso (campo 'opcao_status'), mas chamadas "
-                  "get_or_create(status_choice__iexact=...) permanecem: FieldError → HTTP 500. Concessão de "
-                  "suprimento, agrupamento de retenções e separação para lançamento bancário estão inoperantes.",
-        "doc": "docs/fluxos/pagamentos.md §12; retencoes.md §4; suprimento_fundos.md §2",
-        "local": "apps/suprimentos/services/processo_integration.py:15; apps/retencoes/views/impostos/actions.py:68; "
-              "apps/pagamentos/views/payment/lancamento/panels.py:23-26",
-        "sugestao": "grep -rn 'status_choice' em consultas a StatusChoicesProcesso e trocar por opcao_status.",
-    },
     "BUG-005": {
         "titulo": "Recusa de autorização aceita processo em qualquer status (máquina de estados violada)",
         "severidade": "S1-CRÍTICA", "area": "pagamentos",
@@ -112,11 +63,12 @@ BUGS: dict[str, dict] = {
         "local": "apps/pagamentos/views/payment/comprovantes/** (api_vincular_comprovantes)",
     },
     "BUG-010": {
-        "titulo": "Etapas sem rota: ateste de NF e painel de comprovantes",
+        "titulo": "Etapa sem rota: ateste de nota fiscal",
         "severidade": "S1-CRÍTICA", "area": "pagamentos",
-        "esperado": "alternar_ateste_nota_action e painel_comprovantes_view acessíveis pela UI.",
-        "observado": "As views existem mas não estão em urls.py; ateste e vínculo de comprovantes inviáveis pela interface.",
-        "doc": "docs/fluxos/pagamentos.md §§9, 13",
+        "esperado": "alternar_ateste_nota_action acessível pela UI.",
+        "observado": "A view existe mas não está em urls.py; o ateste é inviável pela interface. "
+                     "(Painel e vínculo de comprovantes foram roteados na correção do BUG-001.)",
+        "doc": "docs/fluxos/pagamentos.md §9",
         "local": "apps/pagamentos/urls.py",
     },
     "BUG-011": {
@@ -295,7 +247,7 @@ BUGS: dict[str, dict] = {
         "titulo": "Agrupamento de retenções redireciona ao detalhe, não à edição do processo",
         "severidade": "S4-BAIXA", "area": "retencoes",
         "esperado": "Redirect para editar_processo (retencoes.md §4).",
-        "observado": "Redireciona para pagamentos:processo_detail. (Hoje mascarado por BUG-004.)",
+        "observado": "Redireciona para pagamentos:processo_detail.",
         "doc": "docs/fluxos/retencoes.md §4",
         "local": "apps/retencoes/views/impostos/actions.py:104",
         "sugestao": "Decidir qual é o correto e alinhar código ou documentação.",

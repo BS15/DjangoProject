@@ -14,7 +14,7 @@ from apps.retencoes.services.impostos import (
     anexar_relatorio_agrupamento_retencoes_no_processo,
     anexar_guia_comprovante_relatorio_em_processos,
 )
-from apps.pagamentos.domain_models import Processo, StatusChoicesProcesso, TiposDePagamento
+from apps.pagamentos.domain_models import FormasDePagamento, Processo, StatusChoicesProcesso, TiposDePagamento
 import logging
 
 logger = logging.getLogger(__name__)
@@ -67,8 +67,8 @@ def agrupar_retencoes_action(request: HttpRequest) -> HttpResponse:
             return redirect('retencoes:impostos_list')
 
         status_padrao, _ = StatusChoicesProcesso.objects.get_or_create(
-            status_choice__iexact="A PAGAR - PENDENTE AUTORIZAÇÃO",
-            defaults={"status_choice": "A PAGAR - PENDENTE AUTORIZAÇÃO"},
+            opcao_status__iexact="A PAGAR - PENDENTE AUTORIZAÇÃO",
+            defaults={"opcao_status": "A PAGAR - PENDENTE AUTORIZAÇÃO"},
         )
 
         credor_orgao, _ = Credor.objects.get_or_create(
@@ -80,6 +80,12 @@ def agrupar_retencoes_action(request: HttpRequest) -> HttpResponse:
             tipo_pagamento="IMPOSTOS"
         )
 
+        # Forma de pagamento padrão (obrigatória no Processo): guias são quitadas por código de barras.
+        forma_pagamento_guia, _ = FormasDePagamento.objects.get_or_create(
+            forma_pagamento__iexact="GERENCIADOR/BOLETO BANCÁRIO",
+            defaults={"forma_pagamento": "GERENCIADOR/BOLETO BANCÁRIO"},
+        )
+
         novo_processo = Processo.objects.create(
             credor=credor_orgao,
             valor_bruto=total_impostos,
@@ -88,6 +94,7 @@ def agrupar_retencoes_action(request: HttpRequest) -> HttpResponse:
             observacao="Gerado automaticamente.",
             status=status_padrao,
             tipo_pagamento=tipo_pagamento_impostos,
+            forma_pagamento=forma_pagamento_guia,
         )
         logger.info("mutation=agrupar_retencoes novo_processo_id=%s user_id=%s", novo_processo.id, request.user.pk)
 
@@ -101,7 +108,7 @@ def agrupar_retencoes_action(request: HttpRequest) -> HttpResponse:
         )
 
     messages.success(request, f"Processo #{novo_processo.id} para recolhimento gerado com sucesso!")
-    return redirect("pagamentos:processo_detail", pk=novo_processo.id)
+    return redirect("pagamentos:process_detail", pk=novo_processo.id)
 
 
 @require_POST

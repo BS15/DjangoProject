@@ -47,7 +47,6 @@ def _sem_erro_servidor(resposta):
 # §2 Devoluções de etapa (recusas)
 # ---------------------------------------------------------------------------
 class TestRecusas:
-    @pytest.mark.known_bug("BUG-001")
     def test_recusa_de_autorizacao_volta_para_pendente_com_pendencia(self, builder, personas, dados_pendencia):
         processo = builder.em_status(S.A_PAGAR_ENVIADO_PARA_AUTORIZACAO)
         resposta = personas["ordenador"].post(
@@ -57,14 +56,12 @@ class TestRecusas:
         assert Pendencia.objects.filter(processo=processo, status__opcao_status="A RESOLVER").exists()
         _sem_erro_servidor(resposta)
 
-    @pytest.mark.known_bug("BUG-001")
     def test_desfazer_lancamento_volta_para_autorizado(self, builder, personas):
         processo = builder.em_status(S.LANCADO_AGUARDANDO_COMPROVANTE)
         resposta = personas["operador"].post(reverse("pagamentos:desmarcar_lancamento_action"), {"processo_id": processo.pk})
         assert status_de(processo) == S.A_PAGAR_AUTORIZADO
         _sem_erro_servidor(resposta)
 
-    @pytest.mark.known_bug("BUG-001")
     def test_recusa_de_contabilizacao_na_fila_volta_para_conferencia(self, builder, personas, dados_pendencia):
         processo = builder.em_status(S.PAGO_A_CONTABILIZAR)
         contador = personas["contador"]
@@ -76,7 +73,6 @@ class TestRecusas:
         assert processo.pendencias.exists()
         _sem_erro_servidor(resposta)
 
-    @pytest.mark.known_bug("BUG-001")
     def test_recusa_de_contabilizacao_rota_direta(self, builder, personas, dados_pendencia):
         processo = builder.em_status(S.PAGO_A_CONTABILIZAR)
         resposta = personas["contador"].post(
@@ -85,7 +81,6 @@ class TestRecusas:
         assert status_de(processo) == S.PAGO_EM_CONFERENCIA
         _sem_erro_servidor(resposta)
 
-    @pytest.mark.known_bug("BUG-001")
     def test_recusa_do_conselho_volta_para_contabilizar(self, builder, personas, dados_pendencia):
         processo = builder.em_status(S.CONTABILIZADO_CONSELHO)
         conselheiro = personas["conselheiro"]
@@ -99,7 +94,6 @@ class TestRecusas:
         assert status_de(processo) == S.PAGO_A_CONTABILIZAR
         _sem_erro_servidor(resposta)
 
-    @pytest.mark.known_bug("BUG-001")
     def test_recusa_sem_dados_de_pendencia_nao_altera_status(self, builder, personas):
         processo = builder.em_status(S.A_PAGAR_ENVIADO_PARA_AUTORIZACAO)
         resposta = personas["ordenador"].post(reverse("pagamentos:recusar_autorizacao_action", args=[processo.pk]), {})
@@ -185,7 +179,6 @@ class TestMaquinaDeEstados:
         )
         _sem_erro_servidor(resposta)
 
-    @pytest.mark.known_bug("BUG-001")
     def test_selecao_vazia_em_lote_emite_aviso(self, personas):
         resposta = personas["ordenador"].post(reverse("pagamentos:autorizar_pagamento_action"), {})
         _sem_erro_servidor(resposta)
@@ -232,7 +225,6 @@ class TestTurnpikes:
             processo.avancar_status(S.A_PAGAR_PENDENTE_AUTORIZACAO)
         assert status_de(processo) == S.AGUARDANDO_LIQUIDACAO
 
-    @pytest.mark.known_bug("BUG-001")
     def test_liquidacao_bloqueada_via_http_informa_sem_erro(self, builder, personas):
         processo = builder.em_status(S.AGUARDANDO_LIQUIDACAO, com_lastro=False)
         builder.nota_fiscal(processo, atestada=False)

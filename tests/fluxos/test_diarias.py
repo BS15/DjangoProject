@@ -107,7 +107,6 @@ class TestFluxoFelizDiaria:
         assert processo.extraorcamentario is False
         assert processo.valor_bruto == diaria.valor_total
 
-    @pytest.mark.known_bug("BUG-002")
     def test_hub_e_spokes_da_diaria_abrem(self, nova_diaria, gestor):
         diaria = nova_diaria(STATUS_VERBA_APROVADA)
         for nome in ("diaria_detail", "vinculo_diaria_spoke", "devolucao_diaria_spoke", "cancelar_diaria_spoke"):
@@ -126,7 +125,6 @@ class TestFluxoFelizDiaria:
 
 @pytest.mark.excecao
 class TestExcecoesDiaria:
-    @pytest.mark.known_bug("BUG-002")
     def test_somente_o_proponente_autoriza(self, nova_diaria, persona_factory):
         """controle_acesso_contextual.md §1.2: mensagem de erro + redirect, sem 403/500."""
         outro = persona_factory("outro", perms=["verbas_indenizatorias.pode_gerenciar_diarias"])
@@ -135,7 +133,6 @@ class TestExcecoesDiaria:
         assert _status(diaria) == STATUS_VERBA_SOLICITADA
         assert resposta.status_code == 302
 
-    @pytest.mark.known_bug("BUG-002")
     def test_autorizacao_exige_status_solicitada(self, nova_diaria, proponente):
         diaria = nova_diaria(STATUS_VERBA_RASCUNHO)
         resposta = proponente.post(reverse("verbas_indenizatorias:autorizar_diaria_action", args=[diaria.pk]))
