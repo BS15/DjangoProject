@@ -34,7 +34,6 @@
 | [BUG-013](#bug-013) | S1-CRÍTICA | verbas_indenizatorias | Diária: solicitar autorização a partir de qualquer status | 🔴 reproduz |
 | [BUG-014](#bug-014) | S1-CRÍTICA | retencoes / governança | Permissão retencoes.acesso_backoffice não é provisionada — módulo fiscal só para superusuário | 🔴 reproduz |
 | [BUG-015](#bug-015) | S1-CRÍTICA | retencoes | Processo de IMPOSTOS nunca satisfaz o turnpike de comprovantes | 🔴 reproduz |
-| [BUG-016](#bug-016) | S1-CRÍTICA | retencoes | Preparar revisão de agrupamento redireciona para nome inexistente (500) | 🔴 reproduz |
 | [BUG-032](#bug-032) | S1-CRÍTICA | pagamentos / segurança | Vínculo de comprovantes aceita temp_path arbitrário (leitura de qualquer arquivo do storage) | 🔴 reproduz |
 | [BUG-017](#bug-017) | S2-ALTA | pagamentos | Gestão de reuniões do conselho quebrada (campo 'data' inexistente) | 🔴 reproduz |
 | [BUG-018](#bug-018) | S2-ALTA | pagamentos / governança | Contingência: ordenador, contador e conselheiro canônicos recebem 403 na análise | 🔴 reproduz |
@@ -61,6 +60,7 @@
 | [BUG-041](#bug-041) | S3-MÉDIA | pagamentos / segurança | Fatiamento de comprovantes não limita tamanho nem número de páginas do PDF | não executado |
 | [BUG-031](#bug-031) | S4-BAIXA | retencoes | Agrupamento de retenções redireciona ao detalhe, não à edição do processo | 🔴 reproduz |
 | [BUG-042](#bug-042) | S4-BAIXA | pagamentos | Painel de comprovantes usa tolerâncias diferentes para destacar e para bloquear | não executado |
+| [BUG-052](#bug-052) | S1-CRÍTICA | pagamentos / retencoes | Cadastro de nota fiscal e retenções sem rota: a aba 'Liquidações e retenções' quebra | 🔴 reproduz |
 | [BUG-043](#bug-043) | S1-CRÍTICA | retencoes | Anexação de guia e comprovante de retenções sem formulário na interface | 🔴 reproduz |
 | [BUG-044](#bug-044) | S3-MÉDIA | retencoes | Status da retenção nunca sai de 'A RETER' | 🔴 reproduz |
 | [BUG-045](#bug-045) | S3-MÉDIA | retencoes | Coluna 'documentação completa' do painel de retenções nunca fica verdadeira | 🔴 reproduz |
@@ -80,7 +80,7 @@
 - **Severidade:** S1-CRÍTICA
 - **Área:** pagamentos
 - **Comportamento documentado:** Após cada transição (autorizar, recusar, lançar, conferir, contabilizar, conselho) a action redireciona ao painel da etapa com mensagem.
-- **Comportamento observado:** Actions e templates usam nomes legados sem namespace/renomeados ('painel_autorizacao', 'painel_contabilizacao', 'painel_conselho', 'painel_conferencia', 'lancamento_bancario', 'contas_a_pagar', 'painel_comprovantes', 'analise_reuniao', 'processo_detail', 'documentos_fiscais', 'criar_reuniao_action', 'api_*' ...). O reverse() levanta NoReverseMatch e o usuário recebe HTTP 500 — muitas vezes DEPOIS de o status já ter sido gravado.
+- **Comportamento observado:** Actions e templates usam nomes legados sem namespace/renomeados ('painel_autorizacao', 'painel_contabilizacao', 'painel_conselho', 'painel_conferencia', 'lancamento_bancario', 'contas_a_pagar', 'painel_comprovantes', 'analise_reuniao', 'documentos_fiscais', 'criar_reuniao_action', 'api_*' ...). O reverse() levanta NoReverseMatch e o usuário recebe HTTP 500 — muitas vezes DEPOIS de o status já ter sido gravado.
 - **Referência na documentação:** docs/fluxos/pagamentos.md §§9-16; docs/arquitetura/manager_worker.md
 - **Local provável no código:** apps/pagamentos/views/** (actions e helpers de redirect) e apps/pagamentos/templates/**
 - **Sugestão de correção:** Trocar todos os nomes pelos registrados em apps/pagamentos/urls.py (namespace 'pagamentos:'). tests/integridade/test_integridade_rotas.py lista cada referência quebrada.
@@ -92,8 +92,6 @@
     - `tests/fluxos/test_pagamentos_excecoes.py::TestRecusas::test_recusa_de_contabilizacao_rota_direta`
     - `tests/fluxos/test_pagamentos_excecoes.py::TestRecusas::test_recusa_do_conselho_volta_para_contabilizar`
     - `tests/fluxos/test_pagamentos_excecoes.py::TestRecusas::test_recusa_sem_dados_de_pendencia_nao_altera_status`
-    - `tests/fluxos/test_pagamentos_excecoes.py::TestTurnpikes::test_liquidacao_bloqueada_via_http_informa_sem_erro`
-    - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_avancar_para_pagamento_com_notas_atestadas`
     - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_conferencia_aprova_para_pago_a_contabilizar`
     - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_contabilizacao_aprova_via_fila`
     - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_contabilizacao_aprova_via_rota_direta`
@@ -102,13 +100,8 @@
     - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_marcar_como_lancado`
     - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_montar_pauta_e_aprovar_no_conselho`
     - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_ordenador_autoriza_em_lote`
-    - `tests/fluxos/test_retencoes.py::TestFluxoFelizRetencoes::test_painel_abre_com_retencoes[individual]`
-    - `tests/fluxos/test_retencoes.py::TestFluxoFelizRetencoes::test_painel_abre_com_retencoes[nf]`
-    - `tests/fluxos/test_retencoes.py::TestFluxoFelizRetencoes::test_painel_abre_com_retencoes[processo]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[analise_reuniao]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[api_fatiar_comprovantes]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[api_salvar_nota_fiscal]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[api_toggle_documento_fiscal]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[api_vincular_comprovantes]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[conferencia_processo]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[conselho_processo]`
@@ -117,7 +110,6 @@
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[criar_reuniao_action]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[gerar_parecer_conselho]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[lancamento_bancario]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[pagamentos:processo_detail]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[painel_autorizacao]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[painel_comprovantes]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[painel_conferencia]`
@@ -125,10 +117,6 @@
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[painel_contabilizacao]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[painel_pendencias_action]`
     - `tests/integridade/test_smoke_paginas.py::test_pagina_abre_sem_erro[pagamentos:contas_a_pagar_list]`
-    - `tests/integridade/test_smoke_paginas.py::test_tela_de_processo_abre_sem_erro[processo_fiscais_detail[A EMPENHAR]]`
-    - `tests/integridade/test_smoke_paginas.py::test_tela_de_processo_abre_sem_erro[processo_fiscais_detail[A PAGAR - PENDENTE AUTORIZA\xc7\xc3O]]`
-    - `tests/integridade/test_smoke_paginas.py::test_tela_de_processo_abre_sem_erro[processo_fiscais_detail[ARQUIVADO]]`
-    - `tests/integridade/test_smoke_paginas.py::test_tela_de_processo_abre_sem_erro[processo_fiscais_detail[PAGO - EM CONFER\xcaNCIA]]`
 
 ### BUG-002
 
@@ -356,20 +344,6 @@
 - **Local provável no código:** apps/retencoes/services/impostos.py:115,163; apps/retencoes/views/impostos/actions.py
 - **Testes que reproduzem:**
     - `tests/fluxos/test_retencoes.py::TestFluxoFelizRetencoes::test_processo_impostos_documentado_passa_no_turnpike_de_comprovantes`
-
-### BUG-016
-
-**Preparar revisão de agrupamento redireciona para nome inexistente (500)**
-
-- **Severidade:** S1-CRÍTICA
-- **Área:** retencoes
-- **Comportamento documentado:** Redirect para retencoes:revisar_agrupamento_detail?ids=...
-- **Comportamento observado:** reverse('revisar_agrupamento_retencoes_view') → NoReverseMatch.
-- **Referência na documentação:** docs/fluxos/retencoes.md §3.1
-- **Local provável no código:** apps/retencoes/views/impostos/actions.py:34
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_retencoes.py::TestFluxoFelizRetencoes::test_preparar_revisao_redireciona_com_ids`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[revisar_agrupamento_retencoes_view]`
 
 ### BUG-032
 
@@ -726,6 +700,23 @@
 - **Comportamento observado:** O destaque exige |diferença| < 0,01; o bloqueio só ocorre com > 0,01. Diferença de exatamente R$ 0,01 não é destacada, mas é aceita (e o turnpike também aceita).
 - **Referência na documentação:** docs/desenvolvedor/processamento_comprovantes_pagamento.md §7
 - **Local provável no código:** apps/retencoes/templates/fiscal/painel_comprovantes.html (atualizarBarraTotal, solicitarVinculo)
+
+### BUG-052
+
+**Cadastro de nota fiscal e retenções sem rota: a aba 'Liquidações e retenções' quebra**
+
+- **Severidade:** S1-CRÍTICA
+- **Área:** pagamentos / retencoes
+- **Comportamento documentado:** Na spoke documentos_fiscais o operador marca o documento como fiscal e salva a nota com as retenções (retencoes.md §1) — é a origem de toda retenção.
+- **Comportamento observado:** As views toggle_documento_fiscal_action e salvar_nota_fiscal_action existem (expostas como api_toggle_documento_fiscal / api_salvar_nota_fiscal), mas não há rota em apps/pagamentos/urls.py. O template usa {% url 'api_toggle_documento_fiscal' %} → NoReverseMatch: a tela dá HTTP 500 nos status editáveis e nenhuma retenção pode ser registrada pela interface.
+- **Referência na documentação:** docs/fluxos/retencoes.md §1; docs/fluxos/pagamentos.md §9
+- **Local provável no código:** apps/pagamentos/urls.py; apps/retencoes/templates/fiscal/documentos_fiscais.html:205, 219, 416
+- **Sugestão de correção:** Rotear as duas actions (POST, nomes *_action no namespace pagamentos) e cobrir salvar_nota_fiscal_action com testes antes de liberar: hoje esse código nunca executou.
+- **Testes que reproduzem:**
+    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[api_salvar_nota_fiscal]`
+    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[api_toggle_documento_fiscal]`
+    - `tests/integridade/test_smoke_paginas.py::test_tela_de_processo_abre_sem_erro[processo_fiscais_detail[A EMPENHAR]]`
+    - `tests/integridade/test_smoke_paginas.py::test_tela_de_processo_abre_sem_erro[processo_fiscais_detail[A PAGAR - PENDENTE AUTORIZA\xc7\xc3O]]`
 
 ### BUG-043
 

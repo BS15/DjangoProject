@@ -26,7 +26,7 @@ BUGS: dict[str, dict] = {
                  "redireciona ao painel da etapa com mensagem.",
         "observado": "Actions e templates usam nomes legados sem namespace/renomeados ('painel_autorizacao', "
                   "'painel_contabilizacao', 'painel_conselho', 'painel_conferencia', 'lancamento_bancario', "
-                  "'contas_a_pagar', 'painel_comprovantes', 'analise_reuniao', 'processo_detail', "
+                  "'contas_a_pagar', 'painel_comprovantes', 'analise_reuniao', "
                   "'documentos_fiscais', 'criar_reuniao_action', 'api_*' ...). O reverse() levanta NoReverseMatch e "
                   "o usuário recebe HTTP 500 — muitas vezes DEPOIS de o status já ter sido gravado.",
         "doc": "docs/fluxos/pagamentos.md §§9-16; docs/arquitetura/manager_worker.md",
@@ -160,14 +160,6 @@ BUGS: dict[str, dict] = {
                   "criar_documentos_pagamento_impostos não é chamado por nenhum código de produção.",
         "doc": "docs/fluxos/retencoes.md §§5-6",
         "local": "apps/retencoes/services/impostos.py:115,163; apps/retencoes/views/impostos/actions.py",
-    },
-    "BUG-016": {
-        "titulo": "Preparar revisão de agrupamento redireciona para nome inexistente (500)",
-        "severidade": "S1-CRÍTICA", "area": "retencoes",
-        "esperado": "Redirect para retencoes:revisar_agrupamento_detail?ids=...",
-        "observado": "reverse('revisar_agrupamento_retencoes_view') → NoReverseMatch.",
-        "doc": "docs/fluxos/retencoes.md §3.1",
-        "local": "apps/retencoes/views/impostos/actions.py:34",
     },
     # ------------------------------------------------------------------ S2
     "BUG-032": {
@@ -417,6 +409,20 @@ BUGS: dict[str, dict] = {
         "local": "apps/retencoes/templates/fiscal/painel_comprovantes.html (atualizarBarraTotal, solicitarVinculo)",
     },
     # ------------------------------------------------- Retenções (diagnóstico 2026-12)
+    "BUG-052": {
+        "titulo": "Cadastro de nota fiscal e retenções sem rota: a aba 'Liquidações e retenções' quebra",
+        "severidade": "S1-CRÍTICA", "area": "pagamentos / retencoes",
+        "esperado": "Na spoke documentos_fiscais o operador marca o documento como fiscal e salva a nota com as "
+                 "retenções (retencoes.md §1) — é a origem de toda retenção.",
+        "observado": "As views toggle_documento_fiscal_action e salvar_nota_fiscal_action existem (expostas como "
+                  "api_toggle_documento_fiscal / api_salvar_nota_fiscal), mas não há rota em apps/pagamentos/urls.py. "
+                  "O template usa {% url 'api_toggle_documento_fiscal' %} → NoReverseMatch: a tela dá HTTP 500 nos "
+                  "status editáveis e nenhuma retenção pode ser registrada pela interface.",
+        "doc": "docs/fluxos/retencoes.md §1; docs/fluxos/pagamentos.md §9",
+        "local": "apps/pagamentos/urls.py; apps/retencoes/templates/fiscal/documentos_fiscais.html:205, 219, 416",
+        "sugestao": "Rotear as duas actions (POST, nomes *_action no namespace pagamentos) e cobrir "
+                 "salvar_nota_fiscal_action com testes antes de liberar: hoje esse código nunca executou.",
+    },
     "BUG-043": {
         "titulo": "Anexação de guia e comprovante de retenções sem formulário na interface",
         "severidade": "S1-CRÍTICA", "area": "retencoes",

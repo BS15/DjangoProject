@@ -46,7 +46,7 @@ stateDiagram-v2
 
 ## 2. Painel de retenções (hub operacional fiscal)
 
-**View:** `painel_impostos_view` — GET `retencao-impostos/`  
+**View:** `painel_impostos_view` — GET `/retencoes/impostos/`  
 **Permissão:** `retencoes.acesso_backoffice`
 
 Três visões selecionáveis via `?visao=`:
@@ -73,13 +73,13 @@ O fluxo de agrupamento é composto por duas etapas consecutivas para garantir qu
 ### 3.1 Etapa 1 — Preparar revisão (POST)
 
 **Action:** `preparar_revisao_agrupamento_action`  
-**URL:** `POST impostos/preparar-revisao/`  
+**URL:** `POST /retencoes/impostos/preparar-revisao/action/`  
 **Permissão:** `retencoes.acesso_backoffice`
 
 Recebe os `retencao_ids` do formulário do painel. Valida que ao menos um ID foi enviado e redireciona para a página de revisão com os IDs como query param:
 
 ```
-GET /impostos/revisar-agrupamento/?ids=1,2,3
+GET /retencoes/impostos/revisar-agrupamento/?ids=1,2,3
 ```
 
 !!! note "Transferência de estado stateless"
@@ -88,7 +88,7 @@ GET /impostos/revisar-agrupamento/?ids=1,2,3
 ### 3.2 Etapa 2 — Página de revisão (GET)
 
 **View:** `revisar_agrupamento_retencoes_view`  
-**URL:** `GET impostos/revisar-agrupamento/?ids=1,2,3`  
+**URL:** `GET /retencoes/impostos/revisar-agrupamento/?ids=1,2,3`  
 **Template:** `fiscal/revisar_agrupamento_retencoes.html`  
 **Permissão:** `retencoes.acesso_backoffice`
 
@@ -114,7 +114,7 @@ O template exibe:
 ## 4. Confirmação e criação do processo de recolhimento
 
 **Action:** `agrupar_retencoes_action`  
-**URL:** `POST impostos/agrupar/`  
+**URL:** `POST /retencoes/impostos/agrupar/action/`  
 **Permissão:** `retencoes.acesso_backoffice`
 
 Executado somente após confirmação explícita na página de revisão.
@@ -135,7 +135,7 @@ Redireciona para `editar_processo` do processo criado.
 
 ### Relatório PDF de agrupamento
 
-`anexar_relatorio_agrupamento_retencoes_no_processo` (em `retencoes/services/impostos.py`):
+`anexar_relatorio_agrupamento_retencoes_no_processo` (em `apps/retencoes/services/impostos.py`):
 
 - Gera PDF via ReportLab com todos os campos canônicos de cada retenção.
 - Empurra todos os documentos existentes do processo uma posição (`ordem += 1`).
@@ -149,7 +149,7 @@ Redireciona para `editar_processo` do processo criado.
 ## 5. Anexação mensal de documentos no processo agrupado
 
 **Action:** `anexar_documentos_retencoes_action`  
-**URL:** `POST impostos/anexar-documentos/`  
+**URL:** `POST /retencoes/impostos/anexar-documentos/action/`  
 **Permissão:** `retencoes.acesso_backoffice`
 
 **Entradas obrigatórias:**
@@ -181,7 +181,7 @@ Redireciona para `editar_processo` do processo criado.
 Na transição `LANÇADO - AGUARDANDO COMPROVANTE` → `PAGO - EM CONFERÊNCIA`, o validador `verificar_turnpike` (em `apps/pagamentos/validators.py`) aplica regra adicional para processos do tipo IMPOSTOS:
 
 1. Chama `validar_completude_recolhimento_impostos`.
-2. Que chama `verificar_completude_documentos_impostos` (em `retencoes/services/impostos.py`).
+2. Que chama `verificar_completude_documentos_impostos` (em `apps/retencoes/services/impostos.py`).
 3. Bloqueia a transição se qualquer retenção vinculada ao processo não possuir `DocumentoPagamentoImposto` com os três arquivos preenchidos (`relatorio_retencoes`, `guia_recolhimento`, `comprovante_pagamento`).
 
 ---
@@ -192,8 +192,8 @@ Na transição `LANÇADO - AGUARDANDO COMPROVANTE` → `PAGO - EM CONFERÊNCIA`,
 |-----------|------------|
 | Registro de nota fiscal e retenções | `apps/pagamentos/views/pre_payment/cadastro/actions.py` |
 | Turnpikes de transição de status | `apps/pagamentos/validators.py` |
-| Painel e página de revisão (GET) | `retencoes/views/impostos/panels.py` |
-| Actions de seleção, agrupamento e anexação (POST) | `retencoes/views/impostos/actions.py` |
-| Serviços: PDF, CSV, anexação | `retencoes/services/impostos.py` |
-| Modelos fiscais | `retencoes/models.py` |
-| URLs fiscais | `DjangoProject/urlconf/retencoes.py` |
+| Painel e página de revisão (GET) | `apps/retencoes/views/impostos/panels.py` |
+| Actions de seleção, agrupamento e anexação (POST) | `apps/retencoes/views/impostos/actions.py` |
+| Serviços: PDF, CSV, anexação | `apps/retencoes/services/impostos.py` |
+| Modelos fiscais | `apps/retencoes/models.py` |
+| URLs fiscais | `apps/retencoes/urls.py` |

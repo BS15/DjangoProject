@@ -173,7 +173,6 @@ class TestEtapasHTTP:
         nota.refresh_from_db()
         assert nota.atestada
 
-    @pytest.mark.known_bug("BUG-001")
     def test_avancar_para_pagamento_com_notas_atestadas(self, builder, personas):
         processo = builder.em_status(ProcessoStatus.AGUARDANDO_LIQUIDACAO)
         resposta = personas["operador"].post(reverse("pagamentos:avancar_para_pagamento_action", args=[processo.pk]))

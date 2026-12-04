@@ -232,7 +232,6 @@ class TestTurnpikes:
             processo.avancar_status(S.A_PAGAR_PENDENTE_AUTORIZACAO)
         assert status_de(processo) == S.AGUARDANDO_LIQUIDACAO
 
-    @pytest.mark.known_bug("BUG-001")
     def test_liquidacao_bloqueada_via_http_informa_sem_erro(self, builder, personas):
         processo = builder.em_status(S.AGUARDANDO_LIQUIDACAO, com_lastro=False)
         builder.nota_fiscal(processo, atestada=False)
