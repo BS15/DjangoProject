@@ -21,7 +21,6 @@ flowchart TD
     editar_processo_verbas_pendencias_action --> PendenciaFormSet_save[PendenciaFormSet.save]
     editar_processo_verbas_pendencias_action --> _forcar_campos_canonicos_processo_verbas
     editar_processo_verbas_documentos_action --> DocumentoFormSet_save[DocumentoFormSet.save]
-    add_documento_verba_action --> _salvar_documento_upload
 ```
 
 | Action | Worker/helper/service acionado | Efeito principal |
@@ -30,7 +29,6 @@ flowchart TD
 | `editar_processo_verbas_capa_action` | `_forcar_campos_canonicos_processo_verbas` + `ProcessoForm.save()` | salva capa do processo de verbas e reaplica campos canônicos |
 | `editar_processo_verbas_pendencias_action` | `PendenciaFormSet.save()` + `_forcar_campos_canonicos_processo_verbas` | atualiza pendências do processo de verbas |
 | `editar_processo_verbas_documentos_action` | `DocumentoFormSet.save()` | persiste documentos do processo de verbas |
-| `add_documento_verba_action` | `_salvar_documento_upload` | adiciona um documento pontual ao item ou processo de verba |
 
 ## Namespace `verbas/diarias`
 

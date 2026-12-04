@@ -188,7 +188,7 @@ def mesclar_pdfs_em_memoria(lista_arquivos):
         output_pdf.seek(0)
         return output_pdf
     except (PdfReadError, OSError, TypeError, ValueError) as exc:
-        logger.exception("Erro na mesclagem de PDFs em memória: %s", exc)
+        logger.exception("Erro na mesclagem de PDFs em memória")
         raise PdfMergeError("Falha técnica ao mesclar PDFs em memória.") from exc
     finally:
         for stream in streams_temporarios:

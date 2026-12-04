@@ -3,7 +3,7 @@
 import io
 import logging
 import random
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 from unittest.mock import MagicMock
@@ -18,6 +18,7 @@ from django.core.files.base import ContentFile
 from django.db import IntegrityError
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 from faker import Faker
 
@@ -373,7 +374,7 @@ def _create_fake_processos(n):
     if not credores or not contas or not status_list:
         return 0
 
-    current_year = date.today().year
+    current_year = timezone.localdate().year
     created = 0
     for i in range(n):
         data_empenho = _fake_generator.date_between(start_date="-2y", end_date="today")
@@ -456,7 +457,7 @@ def _create_fake_documentos_fiscais(n, processos):
             pool_fiscais = fiscais_contrato or fiscais_gerais
             fiscal = random.choice(pool_fiscais) if pool_fiscais else None
 
-        end_date = processo.data_pagamento or date.today()
+        end_date = processo.data_pagamento or timezone.localdate()
         start_date = end_date - timedelta(days=180)
         data_emissao = _fake_generator.date_between(start_date=start_date, end_date=end_date)
 
@@ -598,7 +599,7 @@ def _create_fake_diarias(n, credores_pf):
         data_retorno = data_saida + timedelta(days=dias)
         quantidade = Decimal(str(round(random.uniform(0.5, float(dias)), 1)))
 
-        ano_ref = date.today().year
+        ano_ref = timezone.localdate().year
         prefixo = f"DIA{ano_ref}"
         sequencial = Diaria.objects.filter(numero_siscac__startswith=prefixo).count() + 1
         numero_seq = f"{prefixo}{str(sequencial).zfill(5)}"

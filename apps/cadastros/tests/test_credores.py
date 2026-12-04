@@ -6,6 +6,7 @@ Os testes são organizados em conftest.py (fixtures) e módulos específicos por
 
 
 import pytest
+from django.db import IntegrityError
 
 from apps.cadastros.models import Credor
 
@@ -44,7 +45,7 @@ class TestCredorModel:
 
     def test_nome_obrigatorio(self, db):
         """Campo nome é obrigatório."""
-        with pytest.raises(Exception):  # Pode ser ValidationError ou IntegrityError
+        with pytest.raises(IntegrityError):
             Credor.objects.create(
                 nome=None,
                 cpf_cnpj="00000000000191",

@@ -2,14 +2,14 @@
 
 import io
 import zipfile
-from datetime import date
 
 from django.http import HttpResponse
+from django.utils import timezone
 
 
 def parse_competencia(request, *, allow_all=False):
     """Retorna (mes, ano, todos) com fallback para a data atual."""
-    today = date.today()
+    today = timezone.localdate()
     todos = allow_all and request.GET.get("todos") == "1"
 
     if todos:

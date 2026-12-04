@@ -46,9 +46,11 @@ def validar_completude_recolhimento_impostos(processo):
 
     lista = ", ".join(str(ret_id) for ret_id in pendentes[:10])
     return [
-        "Para avançar o processo de recolhimento de impostos, todas as retenções devem possuir "
-        "DocumentoPagamentoImposto completo (relatório, guia e comprovante). "
-        f"Retenção(ões) pendente(s): {lista}."
+        (
+            "Para avançar o processo de recolhimento de impostos, todas as retenções devem possuir "
+            "DocumentoPagamentoImposto completo (relatório, guia e comprovante). "
+            f"Retenção(ões) pendente(s): {lista}."
+        )
     ]
 
 
@@ -97,7 +99,7 @@ def verificar_turnpike(processo, status_anterior, status_novo):
                             reader = PdfReader(io.BytesIO(conteudo))
                             if len(reader.pages) == 0:
                                 continue
-                        except Exception as exc:
+                        except Exception as exc:  # noqa: BLE001 — pypdf levanta tipos variados em PDF corrompido; apenas registra e segue
                             logger.warning(
                                 "evento=erro_leitura_pdf_turnpike processo_id=%s documento_id=%s erro=%s",
                                 getattr(processo, "id", None),

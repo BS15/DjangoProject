@@ -197,7 +197,7 @@ class PCDDocument(BasePDFDocument):
         if diaria.quantidade_diarias and diaria.valor_total:
             try:
                 valor_unitario = diaria.valor_total / diaria.quantidade_diarias
-            except Exception as exc:
+            except (ArithmeticError, TypeError) as exc:
                 logger.warning(
                     "evento=erro_calculo_valor_unitario_diaria diaria_id=%s erro=%s",
                     getattr(diaria, "id", None),

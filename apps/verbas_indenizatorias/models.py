@@ -379,11 +379,6 @@ class Diaria(StatusVerbaDomainMixin, models.Model):
         campos_avaliados = _expandir_update_fields(update_fields, campos_sensiveis)
         alterados = [campo for campo in campos_avaliados if getattr(self, campo) != getattr(original, campo)]
 
-        status_processo = ""
-        if self.processo and self.processo.status:
-            status_processo = (self.processo.status.opcao_status or "").upper()
-        processo_pago = status_processo.startswith("PAGO")
-
         # O número SISCAC da diária pode ser reconciliado pela rotina de sync
         # sem exigir contingência, inclusive em estágios pós-pagamento.
         if alterados and set(alterados).issubset(self._CAMPOS_LIBERADOS_SYNC_SISCAC):

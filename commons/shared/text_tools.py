@@ -110,7 +110,7 @@ def parse_br_date(date_str):
     try:
         if not date_str:
             return None
-        return datetime.strptime(date_str.strip(), "%d/%m/%Y").strftime("%Y-%m-%d")
+        return datetime.strptime(date_str.strip(), "%d/%m/%Y").strftime("%Y-%m-%d")  # noqa: DTZ007 — data sem horário, fuso irrelevante
     except ValueError as exc:
         logger.warning("evento=erro_parse_data_br valor=%s erro=%s", date_str, exc)
         return None

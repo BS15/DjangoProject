@@ -317,7 +317,7 @@ class Processo(models.Model):
         from apps.pagamentos.domain_models.documentos import DocumentoOrcamentario
 
         if isinstance(data_empenho, str):
-            data_empenho = datetime.strptime(data_empenho, "%Y-%m-%d").date()
+            data_empenho = datetime.strptime(data_empenho, "%Y-%m-%d").date()  # noqa: DTZ007 — data sem horário, fuso irrelevante
 
         if data_empenho and not ano_exercicio:
             ano_exercicio = data_empenho.year

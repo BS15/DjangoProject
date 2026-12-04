@@ -41,7 +41,7 @@ def _salvar_despesa_manual(
         raise ValidationError("Dados incompletos para registrar despesa.")
 
     try:
-        data_obj = datetime.strptime(data_raw, "%Y-%m-%d").date()
+        data_obj = datetime.strptime(data_raw, "%Y-%m-%d").date()  # noqa: DTZ007 — data sem horário, fuso irrelevante
     except ValueError as exc:
         raise ValidationError("Data da despesa inválida.") from exc
 

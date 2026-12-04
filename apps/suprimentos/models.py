@@ -115,13 +115,11 @@ class SuprimentoDeFundos(models.Model):
         """Valida que fim_periodo é posterior ou igual a inicio_periodo."""
         errors = {}
         
-        if self.fim_periodo and self.inicio_periodo:
-            if self.fim_periodo < self.inicio_periodo:
-                errors['fim_periodo'] = 'Data final do período não pode ser anterior ao início.'
+        if self.fim_periodo and self.inicio_periodo and self.fim_periodo < self.inicio_periodo:
+            errors['fim_periodo'] = 'Data final do período não pode ser anterior ao início.'
         
-        if self.data_devolucao_saldo and self.data_recibo:
-            if self.data_devolucao_saldo < self.data_recibo:
-                errors['data_devolucao_saldo'] = 'Data de devolução não pode ser anterior à data de carga na conta.'
+        if self.data_devolucao_saldo and self.data_recibo and self.data_devolucao_saldo < self.data_recibo:
+            errors['data_devolucao_saldo'] = 'Data de devolução não pode ser anterior à data de carga na conta.'
         
         if errors:
             raise DjangoValidationError(errors)

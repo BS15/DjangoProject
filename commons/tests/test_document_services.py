@@ -71,7 +71,7 @@ def test_sem_tipo_pagamento_usa_tipo_geral():
 @pytest.mark.django_db
 def test_case_insensitive_lookup(processo_factory):
     from apps.pagamentos.domain_models import TiposDocumento
-    processo = processo_factory()
+    processo_factory()
     TiposDocumento.objects.create(tipo_documento="CONTRATO DE SERVICO", tipo_pagamento=None)
     tipo = obter_ou_criar_tipo_documento("contrato de servico")
     assert tipo is not None

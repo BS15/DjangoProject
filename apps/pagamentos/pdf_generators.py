@@ -5,7 +5,8 @@ Este módulo implementa classes para geração de PDFs de termos, autorizações
 
 import logging
 import textwrap
-from datetime import date
+
+from django.utils import timezone
 
 from commons.shared.pdf_tools import (
     BasePDFDocument,
@@ -447,7 +448,7 @@ class TermoAuditoriaDocument(BasePDFDocument):
         c.drawString(
             margin_left,
             y,
-            f"Data de Auditoria: {date.today().strftime('%d/%m/%Y')}",
+            f"Data de Auditoria: {timezone.localdate().strftime('%d/%m/%Y')}",
         )
         y -= 24
 

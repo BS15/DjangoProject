@@ -12,12 +12,13 @@ def user_can_access_document(user, document):
     from .access_utils import user_is_entity_owner
     if user_is_entity_owner(user, document):
         return True
-    # Example: process-based access
-    if hasattr(document, "processo") and hasattr(document.processo, "responsavel"):
-        if document.processo.responsavel == user:
-            return True
+    # Process-based access
     # TODO: Add department/group-based rules as needed
-    return False
+    return (
+        hasattr(document, "processo")
+        and hasattr(document.processo, "responsavel")
+        and document.processo.responsavel == user
+    )
 
 
 def user_is_entity_owner(user, entidade):

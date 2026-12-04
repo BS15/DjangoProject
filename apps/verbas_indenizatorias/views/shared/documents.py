@@ -61,11 +61,10 @@ def _salvar_documento_upload(
 
     try:
         return _anexar_documento(modelo_documento, fk_name, entidade, arquivo, tipo_id), None
-    except (DatabaseError, OSError, TypeError, ValueError) as exc:
+    except (DatabaseError, OSError, TypeError, ValueError):
         logger.exception(
-            "Erro ao salvar documento de verba para entidade %s: %s",
+            "Erro ao salvar documento de verba para entidade %s",
             getattr(entidade, "id", None),
-            exc,
         )
         return None, "Erro ao salvar o documento. Tente novamente."
 

@@ -116,9 +116,11 @@ def processar_pdf_comprovantes(pdf_file):
     resultados = []
 
     for pagina_info in paginas_temp:
-        with default_storage.open(pagina_info["temp_path"], "rb") as arquivo_temp:
-            with pdfplumber.open(arquivo_temp) as pdf_leitor:
-                texto = pdf_leitor.pages[0].extract_text() or ""
+        with (
+            default_storage.open(pagina_info["temp_path"], "rb") as arquivo_temp,
+            pdfplumber.open(arquivo_temp) as pdf_leitor,
+        ):
+            texto = pdf_leitor.pages[0].extract_text() or ""
 
         texto_flat = re.sub(r"\s+", " ", texto)
         campos_extraidos = _extract_comprovante_fields(texto_flat)

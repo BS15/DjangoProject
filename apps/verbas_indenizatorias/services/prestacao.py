@@ -62,7 +62,7 @@ def _anexar_comprovantes_ao_processo(prestacao, processo):
         finally:
             try:
                 comprovante.arquivo.close()
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 — falha ao fechar arquivo do storage não deve interromper o fluxo
                 logger.warning(
                     "evento=erro_ao_fechar_arquivo_comprovante comprovante_id=%s erro=%s",
                     comprovante.id,

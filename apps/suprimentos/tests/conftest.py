@@ -2,12 +2,13 @@
 
 import io
 import uuid
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
+from django.utils import timezone
 from pypdf import PdfWriter
 
 from apps.cadastros.models import Credor
@@ -118,9 +119,9 @@ def suprimento_factory(db, credor_factory, processo_factory, status_factory):
         suprido=None,
     ):
         if inicio_periodo is None:
-            inicio_periodo = date.today()
+            inicio_periodo = timezone.localdate()
         if fim_periodo is None:
-            fim_periodo = date.today() + timedelta(days=30)
+            fim_periodo = timezone.localdate() + timedelta(days=30)
         if status is None:
             status = status_factory("ABERTO")
         if suprido is None:
@@ -155,7 +156,7 @@ def despesa_factory(db, suprimento_factory):
         if suprimento is None:
             suprimento = suprimento_factory()
         if data is None:
-            data = date.today()
+            data = timezone.localdate()
 
         return DespesaSuprimento.objects.create(
             suprimento=suprimento,

@@ -5,6 +5,8 @@
 Este módulo implementa utilitários para importação de dados via CSV, painel de importação e download de templates.
 """
 
+import csv
+
 from django.contrib.auth.decorators import permission_required
 from django.db import DatabaseError
 from django.http import HttpResponse
@@ -82,11 +84,12 @@ def painel_importacao_view(request):
                 context["resultados"] = resultados
             context["tipo_importacao"] = "Credores"
         elif "importar_contas" in request.POST:
-            if "file_contas" not in request.FILES:
-                context["resultados"] = {"sucessos": 0, "erros": ["Nenhum arquivo foi enviado."]}
-            else:
-                resultados = importar_contas_fixas_csv(request.FILES["file_contas"])
-                context["resultados"] = resultados
+            # A rotina de importação de contas fixas não existe neste código (antes a
+            # chamada a `importar_contas_fixas_csv` estourava NameError / HTTP 500).
+            context["resultados"] = {
+                "sucessos": 0,
+                "erros": ["A importação de contas fixas por CSV ainda não está disponível."],
+            }
             context["tipo_importacao"] = "Contas Fixas"
     return render(request, "pagamentos/painel_importacao.html", context)
 

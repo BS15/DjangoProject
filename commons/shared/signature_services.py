@@ -52,7 +52,7 @@ def disparar_assinatura_rascunho_com_signatarios(assinatura):
     finally:
         try:
             assinatura.arquivo.close()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 — falha ao fechar arquivo do storage não deve interromper o fluxo
             log_recoverable(
                 logger,
                 "erro_ao_fechar_arquivo_assinatura",

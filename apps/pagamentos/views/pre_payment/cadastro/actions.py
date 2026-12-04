@@ -2,7 +2,7 @@
 
 import json
 import logging
-from datetime import date, datetime
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
@@ -13,6 +13,7 @@ from django.db import DatabaseError, transaction
 from django.db.models import Sum
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 from pypdf.errors import PdfReadError
 
@@ -149,7 +150,7 @@ def _atualizar_campos_nota(nota, body):
         return _erro_fiscal("Data de emissão é obrigatória.")
 
     try:
-        nota.data_emissao = datetime.strptime(data_emissao, "%Y-%m-%d").date()
+        nota.data_emissao = datetime.strptime(data_emissao, "%Y-%m-%d").date()  # noqa: DTZ007 — data sem horário, fuso irrelevante
     except ValueError:
         return _erro_fiscal("Data de emissão inválida.")
 
@@ -228,7 +229,7 @@ def add_process_action(request: HttpRequest) -> HttpResponse:
 @permission_required("pagamentos.pode_editar_processos_pagamento", raise_exception=True)
 def editar_processo_capa_action(request: HttpRequest, pk: int) -> HttpResponse:
     """Persiste alterações da capa do processo."""
-    processo, status_inicial, redirecionamento, somente_documentos = obter_contexto_edicao(request, pk)
+    processo, _status_inicial, redirecionamento, somente_documentos = obter_contexto_edicao(request, pk)
     if redirecionamento:
         return redirecionamento
     if somente_documentos:
@@ -543,7 +544,7 @@ def toggle_documento_fiscal_action(request, processo_pk, documento_pk):
         content_type=ContentType.objects.get_for_model(DocumentoProcesso),
         object_id=doc.id,
         numero_nota_fiscal=f"DOC-{doc.ordem}",
-        data_emissao=date.today(),
+        data_emissao=timezone.localdate(),
         valor_bruto=Decimal(0),
         valor_liquido=Decimal(0),
     )

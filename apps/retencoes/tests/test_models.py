@@ -5,6 +5,8 @@ from decimal import Decimal
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError
+from django.utils import timezone
 
 from apps.retencoes.models import (
     DocumentoFiscal,
@@ -31,7 +33,7 @@ class TestDocumentoFiscalModel:
 
     def test_validacao_valor_liquido_maior_que_bruto(self, documento_fiscal_factory):
         """Valor líquido não pode ser maior que valor bruto."""
-        with pytest.raises(ValidationError) as exc_info:
+        with pytest.raises(ValidationError):
             doc = documento_fiscal_factory(
                 valor_bruto=Decimal("100.00"),
                 valor_liquido=Decimal("150.00"),
@@ -87,13 +89,13 @@ class TestDocumentoFiscalModel:
         )
 
         # Tentar criar outra com mesmo número em mesmo processo
-        with pytest.raises(Exception):  # IntegrityError esperado
+        with pytest.raises(IntegrityError):
             DocumentoFiscal.objects.create(
                 processo=processo,
                 nome_emitente=doc1.nome_emitente,
                 cnpj_emitente=doc1.cnpj_emitente,
                 numero_nota_fiscal="NF-001",
-                data_emissao=date.today(),
+                data_emissao=timezone.localdate(),
                 valor_bruto=Decimal("100.00"),
                 valor_liquido=Decimal("100.00"),
             )
@@ -223,7 +225,7 @@ class TestLiquidacaoDocumentoFiscalModel:
 
     def test_create_liquidacao(self, documento_fiscal_factory, user_factory):
         """Deve criar liquidação vinculada a documento fiscal."""
-        user = user_factory()
+        user_factory()
         doc = documento_fiscal_factory()
 
         # Documento fiscal cria liquidação automaticamente

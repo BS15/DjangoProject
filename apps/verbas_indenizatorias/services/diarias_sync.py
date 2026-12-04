@@ -61,7 +61,7 @@ def sincronizar_numero_siscac_csv(csv_file):
             resultados["erros"].append(f"Linha {line_num}: ID de diaria invalido ('{diaria_id_raw}').")
         except Diaria.DoesNotExist:
             resultados["erros"].append(f"Linha {line_num}: diaria ID {diaria_id_raw} nao encontrada.")
-        except Exception as exc:  # pragma: no cover - seguranca para erro inesperado por linha
+        except Exception as exc:  # noqa: BLE001  # pragma: no cover - seguranca para erro inesperado por linha
             resultados["erros"].append(
                 f"Linha {line_num}: erro ao sincronizar diaria ID {diaria_id_raw}: {exc}"
             )

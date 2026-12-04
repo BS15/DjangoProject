@@ -130,7 +130,7 @@ def normalizar_dados_propostos_contingencia(dados_propostos):
                 data_ok = None
                 for fmt in ("%Y-%m-%d", "%d/%m/%Y"):
                     try:
-                        data_ok = datetime.strptime(valor, fmt).date()
+                        data_ok = datetime.strptime(valor, fmt).date()  # noqa: DTZ007 — data sem horário, fuso irrelevante
                         break
                     except ValueError as exc:
                         logger.warning(
@@ -182,9 +182,11 @@ def aplicar_aprovacao_contingencia(contingencia):
         if abs(novo_valor_liquido - Decimal(str(soma_comprovantes))) > Decimal("0.01"):
             return (
                 False,
-                "A contingência não pode ser aprovada. O novo valor líquido proposto não corresponde à "
-                "soma dos comprovantes bancários anexados no sistema. O setor responsável deve anexar "
-                "os comprovantes restantes antes da aprovação.",
+                (
+                    "A contingência não pode ser aprovada. O novo valor líquido proposto não corresponde à "
+                    "soma dos comprovantes bancários anexados no sistema. O setor responsável deve anexar "
+                    "os comprovantes restantes antes da aprovação."
+                ),
             )
 
     with transaction.atomic():
