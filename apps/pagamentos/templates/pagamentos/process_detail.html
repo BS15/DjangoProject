@@ -102,12 +102,38 @@
 	</div>
 </div>
 
+{# Retenções #}
+<div class="card shadow-sm border-0 mb-3">
+	<div class="card-header bg-white border-bottom py-2">
+		<h6 class="mb-0 fw-bold text-secondary small"><i class="bi bi-percent"></i> Retenções</h6>
+	</div>
+	<div class="card-body p-0">
+		<table class="table table-sm table-hover mb-0">
+			<thead class="table-light"><tr><th>#NF</th><th>Código</th><th>Beneficiário</th><th>Valor Retido</th><th>Pagamento</th><th>Status</th></tr></thead>
+			<tbody>
+				{% for ret in retencoes_page %}
+				<tr>
+					<td>{{ ret.nota_fiscal.numero_nota_fiscal|default:"-" }}</td>
+					<td>{{ ret.codigo|default:"-" }}</td>
+					<td>{{ ret.beneficiario|default:"-" }}</td>
+					<td>R$ {{ ret.valor|default:"0,00" }}</td>
+					<td>{{ ret.data_pagamento|date:"d/m/Y"|default:"-" }}</td>
+					<td>{% if ret.status %}<span class="badge bg-secondary">{{ ret.status.status_choice }}</span>{% else %}-{% endif %}</td>
+				</tr>
+				{% empty %}
+				<tr><td colspan="6" class="text-center text-muted py-2">Sem retenções.</td></tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+</div>
+
 {% endblock %}
 
 {% block detail_actions %}
 <a href="{% url 'pagamentos:home_detail' %}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Voltar</a>
 <a href="{% url 'pagamentos:contingencia_create' %}?processo_id={{ processo.id }}" class="btn btn-outline-warning text-dark"><i class="bi bi-exclamation-triangle"></i> Informar Contingência</a>
-<a href="{% url 'pagamentos:process_detail' pk=processo.id %}" class="btn btn-primary fw-bold"><i class="bi bi-pencil-square"></i> Editar</a>
+<a href="{% url 'pagamentos:processo_edit_detail' pk=processo.id %}" class="btn btn-primary fw-bold"><i class="bi bi-pencil-square"></i> Editar</a>
 {% if processo.status.opcao_status != 'CANCELADO / ANULADO' %}
 <a href="{% url 'pagamentos:cancelar_processo_spoke_detail' pk=processo.id %}" class="btn btn-outline-danger btn-sm mt-2 w-100"><i class="bi bi-x-circle"></i> Cancelar Processo</a>
 {% endif %}
