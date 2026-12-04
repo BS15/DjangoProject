@@ -32,7 +32,7 @@ Campos usados em cada entrada:
 | Validações | exige seleção; soma de retenções deve ser maior que zero |
 | Worker | sem worker dedicado (orquestração na própria action) |
 | Efeitos | cria `Processo` de recolhimento e atualiza `RetencaoImposto.processo_pagamento` |
-| Redirect | sucesso: `editar_processo(pk)`; erro: `painel_impostos_view` |
+| Redirect | sucesso: `pagamentos:process_detail(pk)`; erro: `painel_impostos_view` |
 | Feedback | mensagens de warning/success via `messages` |
 
 ### anexar_documentos_retencoes_action

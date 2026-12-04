@@ -131,7 +131,7 @@ Dentro de `transaction.atomic()` com `select_for_update`:
 4. Vincula cada retenção ao processo criado (`retencao.processo_pagamento = novo_processo`).
 5. Chama `anexar_relatorio_agrupamento_retencoes_no_processo`.
 
-Redireciona para `editar_processo` do processo criado.
+Redireciona para o detalhe do processo criado (`pagamentos:process_detail`). O detalhe, e não a edição, é o destino porque o operador de retenções tem acesso de leitura aos processos de pagamento, mas não os edita (segregação de funções).
 
 ### Relatório PDF de agrupamento
 

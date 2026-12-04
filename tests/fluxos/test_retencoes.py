@@ -139,13 +139,12 @@ class TestFluxoFelizRetencoes:
         relatorio = processo.documentos.get(ordem=1)
         assert "RETENÇÕES AGRUPADAS" in relatorio.tipo.tipo_documento.upper()
 
-    @pytest.mark.known_bug("BUG-031")
-    def test_agrupar_redireciona_para_edicao_do_processo(self, fiscal, nova_retencao):
-        """retencoes.md §4: 'Redireciona para editar_processo do processo criado'."""
+    def test_agrupar_redireciona_para_detalhe_do_processo(self, fiscal, nova_retencao):
+        """retencoes.md §4: após agrupar, vai ao detalhe (o operador de retenções não edita processos)."""
         r1 = nova_retencao()
         resposta = _agrupar(fiscal, r1)
         processo = _processo_agrupado(r1)
-        assert resposta.url == reverse("pagamentos:processo_edit_detail", kwargs={"pk": processo.pk})
+        assert resposta.url == reverse("pagamentos:process_detail", kwargs={"pk": processo.pk})
 
     def test_anexar_documentos_mensais(self, fiscal, retencao_agrupada):
         r1 = retencao_agrupada()

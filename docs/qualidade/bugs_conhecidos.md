@@ -4,7 +4,7 @@
     Gerado por `pytest --known-bugs-report=docs/qualidade/bugs_conhecidos.md`.
     A fonte da verdade é `tests/known_bugs.py`; não edite este arquivo à mão.
 
-Última geração: 2026-12-04 · Total de defeitos: 50
+Última geração: 2026-12-04 · Total de defeitos: 49
 
 ## Resumo por severidade
 
@@ -13,7 +13,7 @@
 | S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 18 |
 | S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 14 |
 | S3-MÉDIA | Divergência funcional com contorno disponível. | 15 |
-| S4-BAIXA | Divergência documentação × código sem impacto funcional direto. | 3 |
+| S4-BAIXA | Divergência documentação × código sem impacto funcional direto. | 2 |
 
 ## Índice
 
@@ -57,7 +57,6 @@
 | [BUG-039](#bug-039) | S3-MÉDIA | pagamentos | Número de autenticação do comprovante é extraído mas nunca gravado | não executado |
 | [BUG-040](#bug-040) | S3-MÉDIA | pagamentos / infraestrutura | Comprovantes fatiados e não vinculados acumulam em temp/ sem limpeza | não executado |
 | [BUG-041](#bug-041) | S3-MÉDIA | pagamentos / segurança | Fatiamento de comprovantes não limita tamanho nem número de páginas do PDF | não executado |
-| [BUG-031](#bug-031) | S4-BAIXA | retencoes | Agrupamento de retenções redireciona ao detalhe, não à edição do processo | 🔴 reproduz |
 | [BUG-042](#bug-042) | S4-BAIXA | pagamentos | Painel de comprovantes usa tolerâncias diferentes para destacar e para bloquear | não executado |
 | [BUG-053](#bug-053) | S1-CRÍTICA | suprimentos | Concessão de suprimento não cria o processo: campo e obrigatoriedade divergentes no Processo | 🔴 reproduz |
 | [BUG-052](#bug-052) | S1-CRÍTICA | pagamentos / retencoes | Cadastro de nota fiscal e retenções sem rota: a aba 'Liquidações e retenções' quebra | 🔴 reproduz |
@@ -659,20 +658,6 @@
 - **Referência na documentação:** docs/desenvolvedor/processamento_comprovantes_pagamento.md §4
 - **Local provável no código:** apps/pagamentos/views/payment/comprovantes/apis.py:52-67
 - **Sugestão de correção:** Validar tamanho e assinatura (validar_arquivo_seguro) e recusar PDFs acima de um limite de páginas.
-
-### BUG-031
-
-**Agrupamento de retenções redireciona ao detalhe, não à edição do processo**
-
-- **Severidade:** S4-BAIXA
-- **Área:** retencoes
-- **Comportamento documentado:** Redirect para editar_processo (retencoes.md §4).
-- **Comportamento observado:** Redireciona para pagamentos:processo_detail. (Hoje mascarado por BUG-004.)
-- **Referência na documentação:** docs/fluxos/retencoes.md §4
-- **Local provável no código:** apps/retencoes/views/impostos/actions.py:104
-- **Sugestão de correção:** Decidir qual é o correto e alinhar código ou documentação.
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_retencoes.py::TestFluxoFelizRetencoes::test_agrupar_redireciona_para_edicao_do_processo`
 
 ### BUG-042
 

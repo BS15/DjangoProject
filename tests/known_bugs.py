@@ -378,15 +378,6 @@ BUGS: dict[str, dict] = {
         "sugestao": "Validar tamanho e assinatura (validar_arquivo_seguro) e recusar PDFs acima de um limite de páginas.",
     },
     # ------------------------------------------------------------------ S4
-    "BUG-031": {
-        "titulo": "Agrupamento de retenções redireciona ao detalhe, não à edição do processo",
-        "severidade": "S4-BAIXA", "area": "retencoes",
-        "esperado": "Redirect para editar_processo (retencoes.md §4).",
-        "observado": "Redireciona para pagamentos:processo_detail. (Hoje mascarado por BUG-004.)",
-        "doc": "docs/fluxos/retencoes.md §4",
-        "local": "apps/retencoes/views/impostos/actions.py:104",
-        "sugestao": "Decidir qual é o correto e alinhar código ou documentação.",
-    },
     "BUG-042": {
         "titulo": "Painel de comprovantes usa tolerâncias diferentes para destacar e para bloquear",
         "severidade": "S4-BAIXA", "area": "pagamentos",
