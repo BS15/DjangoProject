@@ -116,8 +116,12 @@ class TestEtapasHTTP:
     # §7 -------------------------------------------------------------------------
     def test_hub_de_edicao_abre_para_operador(self, builder, personas):
         processo = builder.em_status(ProcessoStatus.A_EMPENHAR)
-        resposta = personas["operador"].get(reverse("pagamentos:processo_edit_detail", args=[processo.pk]))
+        resposta = personas["operador"].get(
+            reverse("pagamentos:processo_edit_detail", args=[processo.pk]), follow=True
+        )
         assert resposta.status_code == 200
+        # Hub único: a rota legada do hub de edição leva ao detalhe do processo.
+        assert resposta.redirect_chain[-1][0] == reverse("pagamentos:process_detail", args=[processo.pk])
 
     @pytest.mark.parametrize("perfil", ["operador", "supervisor"])
     @pytest.mark.parametrize("spoke", ["processo_edit_detail", "processo_capa_detail", "processo_documentos_detail",
@@ -125,7 +129,7 @@ class TestEtapasHTTP:
     def test_backoffice_abre_hub_e_spokes_de_edicao(self, builder, personas, perfil, spoke):
         """BUG-011: os grupos canônicos de contas a pagar recebem pagamentos.pode_editar_processos_pagamento."""
         processo = builder.em_status(ProcessoStatus.A_EMPENHAR)
-        resposta = personas[perfil].get(reverse(f"pagamentos:{spoke}", args=[processo.pk]))
+        resposta = personas[perfil].get(reverse(f"pagamentos:{spoke}", args=[processo.pk]), follow=True)
         assert resposta.status_code == 200
 
     def test_operador_edita_a_capa_do_processo(self, builder, personas):

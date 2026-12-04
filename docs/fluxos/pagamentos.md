@@ -134,22 +134,29 @@ stateDiagram-v2
 
 ---
 
-## 7. Hub de edição modular
+## 7. Hub do processo
 
-**View:** `editar_processo` (GET)  
-**Template:** `pagamentos/editar_processo_hub.html`
+**View:** `process_detail_view` (GET) — rota `pagamentos:process_detail`  
+**Template:** `pagamentos/process_detail.html`  
+**Permissão:** `pagamentos.pode_visualizar_processos_pagamento`
 
-O hub é um **Command Center somente-leitura** com cartões de acesso às spokes:
+O Hub é o **Command Center somente-leitura** único do processo. Consolida indicadores
+(documentos, notas fiscais não atestadas, pendências abertas) e tabelas paginadas de
+documentos, pendências, notas fiscais/liquidações e retenções.
 
-- **Capa** — dados principais do processo.
-- **Documentos** — anexos e documentos orçamentários.
-- **Pendências** — pendências administrativas.
-- **Liquidações e retenções** — notas fiscais, ateste e dados fiscais.
+Os cartões de spoke são exibidos conforme a permissão do usuário e o status do processo
+(regras em `regras_edicao_processo`):
 
-Exibe peek tables paginadas de documentos recentes, liquidações e pendências.
+| Spoke | Exige | Oculto quando |
+| --- | --- | --- |
+| Capa, Pendências, Liquidações e retenções | `pode_editar_processos_pagamento` | status bloqueado, somente-documentos ou processo de Verbas |
+| Documentos | `pode_editar_processos_pagamento` | status bloqueado ou processo de Verbas |
+| Editar no módulo de Verbas | `pode_editar_processos_pagamento` | processo não é de Verbas Indenizatórias |
+| Informar Contingência | `operador_contas_a_pagar` | — |
+| Cancelar Processo | `operador_contas_a_pagar` | processo já cancelado/anulado |
 
-!!! note
-    Retenções não possuem card/tabela própria no hub; estão consolidadas sob "Liquidações e retenções" conforme a spoke `documentos_fiscais`.
+A rota legada `pagamentos:processo_edit_detail` (`processo/<pk>/editar/`) apenas redireciona
+para o Hub, mantendo a exigência de `pode_editar_processos_pagamento`.
 
 ---
 
