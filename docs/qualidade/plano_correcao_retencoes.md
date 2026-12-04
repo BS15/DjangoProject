@@ -33,7 +33,8 @@ tem tela; a EFD-Reinf gera XML com lacunas.
 | ID | Título | Impacto na Release A |
 |---|---|---|
 | BUG-052 (S1) | Cadastro de nota fiscal e retenções sem rota: a aba "Liquidações e retenções" quebra nos status editáveis | **Corrigido** (ver abaixo). |
-| BUG-053 (S1) | Concessão de suprimento: campo `tipo_de_pagamento` inexistente e `forma_pagamento` ausente | Fora do módulo; era mascarado pelo BUG-004. |
+| BUG-053 (S1) | Concessão de suprimento: campo `tipo_de_pagamento` inexistente e `forma_pagamento` ausente | **Corrigido**: campo `tipo_pagamento` e forma `CARTÃO PRÉ-PAGO` (ver `suprimento_fundos.md` §2). |
+| BUG-055 (S1) | Agrupamento de verbas indenizatórias sem `forma_pagamento` (mesmo defeito do BUG-053) | Registrado com teste reprodutor; aguarda decisão da forma de pagamento das verbas. |
 | BUG-054 (S2) | Botão "Gerar Lote" da Reinf envia `MM/AAAA` e a action só aceita `AAAA-MM` (400) | Entra no item 9.6 (Release C). |
 
 **BUG-052 corrigido** (pré-requisito do deploy da Release A): as duas actions da tela fiscal

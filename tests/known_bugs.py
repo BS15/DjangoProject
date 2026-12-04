@@ -371,17 +371,6 @@ BUGS: dict[str, dict] = {
         "local": "apps/retencoes/templates/fiscal/painel_comprovantes.html (atualizarBarraTotal, solicitarVinculo)",
     },
     # ------------------------------------------------- Retenções (diagnóstico 2026-12)
-    "BUG-053": {
-        "titulo": "Concessão de suprimento não cria o processo: campo e obrigatoriedade divergentes no Processo",
-        "severidade": "S1-CRÍTICA", "area": "suprimentos",
-        "esperado": "Conceder suprimento cria o processo A EMPENHAR (suprimento_fundos.md §1).",
-        "observado": "criar_processo_para_suprimento consulta TiposDePagamento por 'tipo_de_pagamento' (o campo é "
-                  "'tipo_pagamento') → FieldError/500; e não informa forma_pagamento, que é NOT NULL em Processo. "
-                  "Ficava mascarado pelo BUG-004 (corrigido).",
-        "doc": "docs/fluxos/suprimento_fundos.md §1",
-        "local": "apps/suprimentos/services/processo_integration.py:20-33",
-        "sugestao": "Corrigir o nome do campo e definir a forma de pagamento do suprimento (decisão de negócio).",
-    },
     "BUG-054": {
         "titulo": "EFD-Reinf: botão 'Gerar Lote' envia a competência em formato que a action recusa (HTTP 400)",
         "severidade": "S2-ALTA", "area": "retencoes / reinf",
@@ -391,6 +380,18 @@ BUGS: dict[str, dict] = {
         "doc": "docs/desenvolvedor/dicionarios_operacionais.md (gerar_lote_reinf_action)",
         "local": "apps/retencoes/views/reinf/panels.py:20; apps/retencoes/views/reinf/actions.py:18-31",
         "sugestao": "Aceitar MM/AAAA e AAAA-MM em _parse_competencia_post (plano, item 9.6).",
+    },
+    "BUG-055": {
+        "titulo": "Agrupamento de verbas indenizatórias não cria o processo: forma de pagamento ausente",
+        "severidade": "S1-CRÍTICA",
+        "area": "verbas indenizatórias",
+        "esperado": "Agrupar diárias/reembolsos/jetons/auxílios cria o processo de pagamento (A PAGAR - PENDENTE AUTORIZAÇÃO).",
+        "observado": "criar_processo_e_vincular_verbas cria Processo sem forma_pagamento, que é NOT NULL → "
+                     "IntegrityError; nenhum processo de verbas é gerado pela interface. Achado durante a correção do BUG-053.",
+        "doc": "docs/fluxos/diarias.md; docs/fluxos/pagamentos.md §6",
+        "local": "apps/verbas_indenizatorias/services/processo_integration.py:31",
+        "sugestao": "Definir a forma de pagamento das verbas (decisão de negócio: PIX, TED ou remessa bancária) "
+                    "e informá-la na criação, como em suprimentos.",
     },
     "BUG-043": {
         "titulo": "Anexação de guia e comprovante de retenções sem formulário na interface",

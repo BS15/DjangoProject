@@ -215,3 +215,17 @@ class TestCancelamentoDiaria:
         resposta = self._cancelar(gestor, diaria, justificativa="Solicitação criada por engano")
         assert _status(diaria) == STATUS_VERBA_CANCELADA
         assert resposta.status_code == 302
+
+
+@pytest.mark.known_bug("BUG-055")
+def test_agrupamento_de_verbas_cria_processo_com_forma_de_pagamento(builder):
+    """diarias.md: o agrupamento de verbas cria o processo de pagamento. ``Processo.forma_pagamento`` é
+    obrigatória; o serviço não a informa (mesmo defeito do BUG-053 em suprimentos)."""
+    from apps.verbas_indenizatorias.services.processo_integration import (
+        criar_processo_e_vincular_verbas,
+    )
+
+    processo, falhas = criar_processo_e_vincular_verbas([], "diaria", builder.credor())
+
+    assert processo.pk and processo.forma_pagamento_id
+    assert falhas == []

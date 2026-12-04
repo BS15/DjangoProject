@@ -56,8 +56,8 @@
 | [BUG-040](#bug-040) | S3-MÉDIA | pagamentos / infraestrutura | Comprovantes fatiados e não vinculados acumulam em temp/ sem limpeza | não executado |
 | [BUG-041](#bug-041) | S3-MÉDIA | pagamentos / segurança | Fatiamento de comprovantes não limita tamanho nem número de páginas do PDF | não executado |
 | [BUG-042](#bug-042) | S4-BAIXA | pagamentos | Painel de comprovantes usa tolerâncias diferentes para destacar e para bloquear | não executado |
-| [BUG-053](#bug-053) | S1-CRÍTICA | suprimentos | Concessão de suprimento não cria o processo: campo e obrigatoriedade divergentes no Processo | 🔴 reproduz |
 | [BUG-054](#bug-054) | S2-ALTA | retencoes / reinf | EFD-Reinf: botão 'Gerar Lote' envia a competência em formato que a action recusa (HTTP 400) | 🔴 reproduz |
+| [BUG-055](#bug-055) | S1-CRÍTICA | verbas indenizatórias | Agrupamento de verbas indenizatórias não cria o processo: forma de pagamento ausente | 🔴 reproduz |
 | [BUG-043](#bug-043) | S1-CRÍTICA | retencoes | Anexação de guia e comprovante de retenções sem formulário na interface | 🔴 reproduz |
 | [BUG-044](#bug-044) | S3-MÉDIA | retencoes | Status da retenção nunca sai de 'A RETER' | 🔴 reproduz |
 | [BUG-045](#bug-045) | S3-MÉDIA | retencoes | Coluna 'documentação completa' do painel de retenções nunca fica verdadeira | 🔴 reproduz |
@@ -634,20 +634,6 @@
 - **Referência na documentação:** docs/desenvolvedor/processamento_comprovantes_pagamento.md §7
 - **Local provável no código:** apps/retencoes/templates/fiscal/painel_comprovantes.html (atualizarBarraTotal, solicitarVinculo)
 
-### BUG-053
-
-**Concessão de suprimento não cria o processo: campo e obrigatoriedade divergentes no Processo**
-
-- **Severidade:** S1-CRÍTICA
-- **Área:** suprimentos
-- **Comportamento documentado:** Conceder suprimento cria o processo A EMPENHAR (suprimento_fundos.md §1).
-- **Comportamento observado:** criar_processo_para_suprimento consulta TiposDePagamento por 'tipo_de_pagamento' (o campo é 'tipo_pagamento') → FieldError/500; e não informa forma_pagamento, que é NOT NULL em Processo. Ficava mascarado pelo BUG-004 (corrigido).
-- **Referência na documentação:** docs/fluxos/suprimento_fundos.md §1
-- **Local provável no código:** apps/suprimentos/services/processo_integration.py:20-33
-- **Sugestão de correção:** Corrigir o nome do campo e definir a forma de pagamento do suprimento (decisão de negócio).
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_suprimentos.py::TestFluxoFelizSuprimento::test_concessao_cria_processo_a_empenhar`
-
 ### BUG-054
 
 **EFD-Reinf: botão 'Gerar Lote' envia a competência em formato que a action recusa (HTTP 400)**
@@ -661,6 +647,20 @@
 - **Sugestão de correção:** Aceitar MM/AAAA e AAAA-MM em _parse_competencia_post (plano, item 9.6).
 - **Testes que reproduzem:**
     - `tests/fluxos/test_reinf.py::test_botao_gerar_lote_do_painel_funciona`
+
+### BUG-055
+
+**Agrupamento de verbas indenizatórias não cria o processo: forma de pagamento ausente**
+
+- **Severidade:** S1-CRÍTICA
+- **Área:** verbas indenizatórias
+- **Comportamento documentado:** Agrupar diárias/reembolsos/jetons/auxílios cria o processo de pagamento (A PAGAR - PENDENTE AUTORIZAÇÃO).
+- **Comportamento observado:** criar_processo_e_vincular_verbas cria Processo sem forma_pagamento, que é NOT NULL → IntegrityError; nenhum processo de verbas é gerado pela interface. Achado durante a correção do BUG-053.
+- **Referência na documentação:** docs/fluxos/diarias.md; docs/fluxos/pagamentos.md §6
+- **Local provável no código:** apps/verbas_indenizatorias/services/processo_integration.py:31
+- **Sugestão de correção:** Definir a forma de pagamento das verbas (decisão de negócio: PIX, TED ou remessa bancária) e informá-la na criação, como em suprimentos.
+- **Testes que reproduzem:**
+    - `tests/fluxos/test_diarias.py::test_agrupamento_de_verbas_cria_processo_com_forma_de_pagamento`
 
 ### BUG-043
 

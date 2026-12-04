@@ -11,12 +11,16 @@ from decimal import Decimal
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.db import DatabaseError
 from django.urls import reverse
 
 from apps.pagamentos.domain_models import (
     CancelamentoProcessual,
     DevolucaoProcessual,
+    FormasDePagamento,
+    Processo,
     ProcessoStatus,
+    TiposDePagamento,
 )
 from apps.suprimentos.models import (
     DespesaSuprimento,
@@ -24,6 +28,7 @@ from apps.suprimentos.models import (
     StatusChoicesSuprimentoDeFundos,
     SuprimentoDeFundos,
 )
+from apps.suprimentos.services.processo_integration import FORMA_PAGAMENTO_SUPRIMENTO
 from tests.conftest import pdf_upload, status_de
 
 pytestmark = pytest.mark.django_db
@@ -73,6 +78,15 @@ def novo_suprimento(suprido, builder):
     return criar
 
 
+def _dados_concessao(suprido, **extra):
+    dados = {
+        "suprido": suprido.credor.pk, "lotacao": "Fiscalização", "valor_liquido": "500.00", "taxa_saque": "10.00",
+        "inicio_periodo": "2026-01-01", "fim_periodo": "2026-01-31", "data_recibo": "2026-01-02",
+    }
+    dados.update(extra)
+    return dados
+
+
 def _despesa(suprido, suprimento, valor="200.00"):
     return suprido.post(reverse("suprimentos:adicionar_despesa_action", args=[suprimento.pk]), {
         "data": "2026-01-10", "estabelecimento": "Papelaria Central", "nota_fiscal": "123",
@@ -97,21 +111,49 @@ def _status_suprimento(suprimento):
 
 @pytest.mark.fluxo_feliz
 class TestFluxoFelizSuprimento:
-    @pytest.mark.known_bug("BUG-053")
     def test_concessao_cria_processo_a_empenhar(self, gestor, suprido):
         assert gestor.get(reverse("suprimentos:suprimento_create")).status_code == 200
-        resposta = gestor.post(reverse("suprimentos:add_suprimento_action"), {
-            "suprido": suprido.credor.pk, "lotacao": "Fiscalização", "valor_liquido": "500.00", "taxa_saque": "10.00",
-            "inicio_periodo": "2026-01-01", "fim_periodo": "2026-01-31", "data_recibo": "2026-01-02",
-        })
+        resposta = gestor.post(reverse("suprimentos:add_suprimento_action"), _dados_concessao(suprido))
         assert resposta.status_code == 302
         suprimento = SuprimentoDeFundos.objects.latest("id")
         assert _status_suprimento(suprimento) == "ABERTO"
         processo = suprimento.processo
         assert processo is not None
         assert processo.tipo_pagamento.tipo_pagamento.upper() == "SUPRIMENTO DE FUNDOS"
+        assert processo.forma_pagamento.forma_pagamento == FORMA_PAGAMENTO_SUPRIMENTO
+        assert processo.credor == suprido.credor
         assert status_de(processo) == ProcessoStatus.A_EMPENHAR
         assert processo.valor_bruto == Decimal("510.00")  # valor_liquido + taxa_saque
+        assert processo.valor_liquido == Decimal("500.00")
+        assert processo.detalhamento == "Referente a suprimento de fundos da Fiscalização - mês 1/2026"
+
+    def test_concessao_reutiliza_catalogos_existentes(self, gestor, suprido, builder):
+        """Tipo e forma de pagamento já cadastrados (setup_headstart) são reaproveitados, sem duplicatas."""
+        tipo = builder.tipo_pagamento("SUPRIMENTO DE FUNDOS")
+        forma = builder.forma_pagamento(FORMA_PAGAMENTO_SUPRIMENTO)
+
+        gestor.post(reverse("suprimentos:add_suprimento_action"), _dados_concessao(suprido))
+        gestor.post(reverse("suprimentos:add_suprimento_action"), _dados_concessao(suprido))
+
+        processos = [s.processo for s in SuprimentoDeFundos.objects.all()]
+        assert len(processos) == 2
+        assert {p.tipo_pagamento_id for p in processos} == {tipo.pk}
+        assert {p.forma_pagamento_id for p in processos} == {forma.pk}
+        assert TiposDePagamento.objects.filter(tipo_pagamento__iexact="SUPRIMENTO DE FUNDOS").count() == 1
+        assert FormasDePagamento.objects.filter(forma_pagamento__iexact=FORMA_PAGAMENTO_SUPRIMENTO).count() == 1
+
+    def test_falha_ao_criar_processo_nao_deixa_suprimento_orfao(self, gestor, suprido, monkeypatch):
+        from apps.suprimentos.views.cadastro import actions
+
+        def falha(*args, **kwargs):
+            raise DatabaseError("falha simulada")
+
+        monkeypatch.setattr(actions, "criar_processo_para_suprimento", falha)
+        resposta = gestor.post(reverse("suprimentos:add_suprimento_action"), _dados_concessao(suprido))
+
+        assert resposta.status_code == 302
+        assert not SuprimentoDeFundos.objects.exists()
+        assert not Processo.objects.exists()
 
     def test_suprido_lanca_despesa_com_prestacao_aberta(self, novo_suprimento, suprido):
         suprimento = novo_suprimento()
