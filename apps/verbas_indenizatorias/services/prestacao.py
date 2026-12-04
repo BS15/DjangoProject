@@ -6,9 +6,12 @@ from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.utils import timezone
 
-from commons.shared.document_services import obter_proxima_ordem_documento
 from apps.pagamentos.models import DocumentoProcesso
-from apps.verbas_indenizatorias.models import DocumentoComprovacao, PrestacaoContasDiaria
+from apps.verbas_indenizatorias.models import (
+    DocumentoComprovacao,
+    PrestacaoContasDiaria,
+)
+from commons.shared.document_services import obter_proxima_ordem_documento
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +62,7 @@ def _anexar_comprovantes_ao_processo(prestacao, processo):
         finally:
             try:
                 comprovante.arquivo.close()
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 — falha ao fechar arquivo do storage não deve interromper o fluxo
                 logger.warning(
                     "evento=erro_ao_fechar_arquivo_comprovante comprovante_id=%s erro=%s",
                     comprovante.id,

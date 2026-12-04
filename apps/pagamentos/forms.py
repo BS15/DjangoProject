@@ -2,20 +2,21 @@
 
 from django import forms
 from django.forms import inlineformset_factory
+
+from apps.cadastros.models import ContasBancarias
+from apps.pagamentos.domain_models import ContaFixa
 from apps.pagamentos.models import (
-    Processo,
-    DocumentoProcesso,
     ComprovanteDePagamento,
-    DocumentoOrcamentario,
-    Pendencia,
     Devolucao,
+    DocumentoOrcamentario,
+    DocumentoProcesso,
+    Pendencia,
+    Processo,
     StatusChoicesPendencias,
     TiposDePagamento,
 )
+from apps.pagamentos.validators import STATUS_BLOQUEADOS_FORM, validar_regras_processo
 from apps.retencoes.models import DadosContribuinte
-from apps.cadastros.models import ContasBancarias
-from apps.pagamentos.domain_models import ContaFixa
-from apps.pagamentos.validators import validar_regras_processo, STATUS_BLOQUEADOS_FORM
 
 SUPRIMENTO_DE_FUNDOS = 'SUPRIMENTO DE FUNDOS'
 
@@ -92,9 +93,8 @@ class ProcessoForm(forms.ModelForm):
                     self.fields['credor'].required = False
 
         qs = TiposDePagamento.objects.exclude(tipo_pagamento__iexact=SUPRIMENTO_DE_FUNDOS)
-        if self.instance and self.instance.pk and self.instance.tipo_pagamento:
-            if self.instance.tipo_pagamento.tipo_pagamento.upper() == SUPRIMENTO_DE_FUNDOS:
-                qs = TiposDePagamento.objects.all()
+        if self.instance and self.instance.pk and self.instance.tipo_pagamento and self.instance.tipo_pagamento.tipo_pagamento.upper() == SUPRIMENTO_DE_FUNDOS:
+            qs = TiposDePagamento.objects.all()
         self.fields['tipo_pagamento'].queryset = qs
 
         contribuinte = DadosContribuinte.objects.first()
@@ -108,25 +108,22 @@ class ProcessoForm(forms.ModelForm):
     def clean_credor(self):
         """Preserva o credor original quando o processo está em estágio bloqueado."""
         credor_enviado = self.cleaned_data.get('credor')
-        if self.instance and self.instance.pk and self.instance.status:
-            if self.instance.status.opcao_status.upper() in getattr(self, 'status_bloqueados', []):
-                return self.instance.credor
+        if self.instance and self.instance.pk and self.instance.status and self.instance.status.opcao_status.upper() in getattr(self, 'status_bloqueados', []):
+            return self.instance.credor
         return credor_enviado
 
     def clean_valor_liquido(self):
         """Evita alteração de valor líquido em estágios bloqueados."""
         valor_enviado = self.cleaned_data.get('valor_liquido')
-        if self.instance and self.instance.pk and self.instance.status:
-            if self.instance.status.opcao_status.upper() in getattr(self, 'status_bloqueados', []):
-                return self.instance.valor_liquido
+        if self.instance and self.instance.pk and self.instance.status and self.instance.status.opcao_status.upper() in getattr(self, 'status_bloqueados', []):
+            return self.instance.valor_liquido
         return valor_enviado
 
     def clean_valor_bruto(self):
         """Evita alteração de valor bruto em estágios bloqueados."""
         valor_enviado = self.cleaned_data.get('valor_bruto')
-        if self.instance and self.instance.pk and self.instance.status:
-            if self.instance.status.opcao_status.upper() in getattr(self, 'status_bloqueados', []):
-                return self.instance.valor_bruto
+        if self.instance and self.instance.pk and self.instance.status and self.instance.status.opcao_status.upper() in getattr(self, 'status_bloqueados', []):
+            return self.instance.valor_bruto
         return valor_enviado
 
     def clean(self):

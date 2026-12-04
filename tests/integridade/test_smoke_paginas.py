@@ -18,9 +18,7 @@ pytestmark = [pytest.mark.integridade, pytest.mark.django_db]
 PAGINAS_SEM_PARAMETRO = [r for r in todas_rotas() if not r.parametros and not r.eh_action and "api" not in r.nome]
 
 # nome da rota -> BUG-ID (preenchido na triagem)
-PAGINAS_QUEBRADAS_CONHECIDAS = {
-    "cadastros:template_csv_credores": "BUG-022",
-}
+PAGINAS_QUEBRADAS_CONHECIDAS: dict[str, str] = {}
 DETALHES_QUEBRADOS_CONHECIDOS = {  # (rota, status|"*") -> BUG-ID
     # Status editáveis renderizam os botões que usam as rotas inexistentes; pós-pagamento é só leitura.
 }

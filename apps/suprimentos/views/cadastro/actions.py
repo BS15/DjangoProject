@@ -11,7 +11,9 @@ from django.views.decorators.http import require_POST
 
 from apps.suprimentos.forms import SuprimentoForm
 from apps.suprimentos.models import StatusChoicesSuprimentoDeFundos
-from apps.suprimentos.services.processo_integration import criar_processo_para_suprimento
+from apps.suprimentos.services.processo_integration import (
+    criar_processo_para_suprimento,
+)
 
 logger = logging.getLogger(__name__)
 

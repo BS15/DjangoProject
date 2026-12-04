@@ -1,15 +1,19 @@
 """Testes de guarda: valida bloqueio de operações em processo já pago."""
 
+import uuid
 from datetime import date
 from decimal import Decimal
-import uuid
 
 import pytest
 from django.core.exceptions import ValidationError
 
 from apps.cadastros.models import Credor
 from apps.pagamentos.domain_models import ProcessoStatus, StatusChoicesProcesso
-from apps.verbas_indenizatorias.models import AuxilioRepresentacao, Jeton, ReembolsoCombustivel
+from apps.verbas_indenizatorias.models import (
+    AuxilioRepresentacao,
+    Jeton,
+    ReembolsoCombustivel,
+)
 
 
 def _credor_pf():

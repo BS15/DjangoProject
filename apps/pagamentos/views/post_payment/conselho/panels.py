@@ -4,7 +4,12 @@ from django.contrib.auth.decorators import permission_required
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
-from apps.pagamentos.domain_models import Processo, ProcessoStatus, ReuniaoConselho, ReuniaoConselhoStatus
+from apps.pagamentos.domain_models import (
+    Processo,
+    ProcessoStatus,
+    ReuniaoConselho,
+    ReuniaoConselhoStatus,
+)
 
 
 @require_GET

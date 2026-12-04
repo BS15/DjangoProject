@@ -37,7 +37,7 @@ def add_contingencia_diaria_action(request, pk):
             justificativa=cd["justificativa"],
             valor_anterior=cd.get("valor_anterior", ""),
         )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — erro do serviço é exibido ao usuário no formulário
         messages.error(request, f"Erro ao abrir contingencia: {exc}")
         return redirect("verbas_indenizatorias:contingencia_diaria_create", pk=pk)
 

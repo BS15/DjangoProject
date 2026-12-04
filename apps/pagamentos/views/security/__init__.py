@@ -9,7 +9,6 @@ from django.http import Http404, HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 
-from commons.shared.access_utils import user_is_entity_owner
 from apps.pagamentos.models import (
     AssinaturaEletronica,
     ComprovantePagamento,
@@ -26,6 +25,7 @@ from apps.verbas_indenizatorias.models import (
     DocumentoJeton,
     DocumentoReembolso,
 )
+from commons.shared.access_utils import user_is_entity_owner
 
 
 def _resolve_documento(tipo_documento, documento_id):
@@ -86,7 +86,9 @@ def _has_access(user, tipo_documento, objeto_pai):
         return True
 
     if tipo_documento == "verba_diaria_comprov":
-        from apps.verbas_indenizatorias.views.diarias.access import _pode_acessar_prestacao
+        from apps.verbas_indenizatorias.views.diarias.access import (
+            _pode_acessar_prestacao,
+        )
 
         return _pode_acessar_prestacao(user, objeto_pai)
 

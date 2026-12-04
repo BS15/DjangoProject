@@ -4,18 +4,17 @@ Este módulo define modelos para controle de suprimentos de fundos, despesas, do
 """
 
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models.signals import post_delete, pre_save
 from django.dispatch import receiver
 from simple_history.models import HistoricalRecords
-from django.core.validators import MinValueValidator
-from django.core.exceptions import ValidationError as DjangoValidationError
-from django.utils import timezone
 
 from commons.shared.file_validators import validar_arquivo_seguro
 from commons.shared.models import DocumentoBase
 from commons.shared.processo_guards import is_processo_selado as _is_processo_selado
-from commons.shared.storage_utils import caminho_documento, _delete_file
+from commons.shared.storage_utils import _delete_file, caminho_documento
 
 
 class SealedMutationQuerySet(models.QuerySet):
@@ -116,13 +115,11 @@ class SuprimentoDeFundos(models.Model):
         """Valida que fim_periodo é posterior ou igual a inicio_periodo."""
         errors = {}
         
-        if self.fim_periodo and self.inicio_periodo:
-            if self.fim_periodo < self.inicio_periodo:
-                errors['fim_periodo'] = 'Data final do período não pode ser anterior ao início.'
+        if self.fim_periodo and self.inicio_periodo and self.fim_periodo < self.inicio_periodo:
+            errors['fim_periodo'] = 'Data final do período não pode ser anterior ao início.'
         
-        if self.data_devolucao_saldo and self.data_recibo:
-            if self.data_devolucao_saldo < self.data_recibo:
-                errors['data_devolucao_saldo'] = 'Data de devolução não pode ser anterior à data de carga na conta.'
+        if self.data_devolucao_saldo and self.data_recibo and self.data_devolucao_saldo < self.data_recibo:
+            errors['data_devolucao_saldo'] = 'Data de devolução não pode ser anterior à data de carga na conta.'
         
         if errors:
             raise DjangoValidationError(errors)

@@ -31,7 +31,7 @@ def registrar_devolucao_diaria_action(request, pk):
 
     try:
         devolucao = registrar_devolucao_diaria(diaria, form, request.user)
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — erro do serviço é exibido ao usuário no formulário
         messages.error(request, f"Dados invalidos: {exc}")
         return redirect("verbas_indenizatorias:devolucao_diaria_create", pk=pk)
 

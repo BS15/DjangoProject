@@ -17,17 +17,17 @@ class ProcessoVerbasHelperUrlTests(SimpleTestCase):
         reembolso = SimpleNamespace(
             id=2,
             beneficiario=SimpleNamespace(nome="Beneficiario"),
-            documentos=SimpleNamespace(all=lambda: []),
+            documentos=SimpleNamespace(all=list),
         )
         jeton = SimpleNamespace(
             id=3,
             beneficiario=SimpleNamespace(nome="Beneficiario"),
-            documentos=SimpleNamespace(all=lambda: []),
+            documentos=SimpleNamespace(all=list),
         )
         auxilio = SimpleNamespace(
             id=4,
             beneficiario=SimpleNamespace(nome="Beneficiario"),
-            documentos=SimpleNamespace(all=lambda: []),
+            documentos=SimpleNamespace(all=list),
         )
 
         cards, _ = _montar_cards_documentos_verba(

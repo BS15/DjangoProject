@@ -4,13 +4,12 @@ from datetime import datetime
 from urllib.parse import urlsplit
 
 from django.contrib import messages
-from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import F
 from django.shortcuts import redirect
 from django.utils.http import url_has_allowed_host_and_scheme
 
-from apps.pagamentos.domain_models import DocumentoProcesso, Processo, TiposDeDocumento
+from apps.pagamentos.domain_models import DocumentoProcesso, TiposDeDocumento
 from apps.pagamentos.validators import (
     STATUS_BLOQUEADOS_TOTAL,
     STATUS_SOMENTE_DOCUMENTOS,
@@ -50,7 +49,7 @@ def _registrar_empenho_e_anexar_siscac(processo, n_empenho, data_empenho_str, si
     via expressão `F()` (1 query no banco). Encerra sempre com `.save()` nos
     campos `n_nota_empenho` e `data_empenho`.
     """
-    data_empenho = datetime.strptime(data_empenho_str, "%Y-%m-%d").date()
+    data_empenho = datetime.strptime(data_empenho_str, "%Y-%m-%d").date()  # noqa: DTZ007 — data sem horário, fuso irrelevante
     processo.registrar_documento_orcamentario(
         numero_nota_empenho=n_empenho,
         data_empenho=data_empenho,
@@ -120,8 +119,7 @@ def _validar_regras_edicao_processo(request, processo, status_inicial):
 def _redirect_seguro_ou_fallback(request, next_url, fallback_name, pk):
     """Redireciona para `next` quando seguro; caso contrário usa rota fallback."""
     next_url = (next_url or "").strip()
-    if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
-        # Evita tratar nome de rota (ex.: "processo_edit_detail") como destino válido.
-        if urlsplit(next_url).path.startswith("/"):
-            return redirect(next_url)
+    # Evita tratar nome de rota (ex.: "processo_edit_detail") como destino válido.
+    if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}) and urlsplit(next_url).path.startswith("/"):
+        return redirect(next_url)
     return redirect(fallback_name, pk=pk)

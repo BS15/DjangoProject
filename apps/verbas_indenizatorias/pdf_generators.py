@@ -12,7 +12,6 @@ from django.core.exceptions import ImproperlyConfigured
 from commons.shared.pdf_tools import BasePDFDocument, _draw_wrapped_text
 from commons.shared.text_tools import format_brl_currency
 
-
 logger = logging.getLogger(__name__)
 
 
@@ -198,7 +197,7 @@ class PCDDocument(BasePDFDocument):
         if diaria.quantidade_diarias and diaria.valor_total:
             try:
                 valor_unitario = diaria.valor_total / diaria.quantidade_diarias
-            except Exception as exc:
+            except (ArithmeticError, TypeError) as exc:
                 logger.warning(
                     "evento=erro_calculo_valor_unitario_diaria diaria_id=%s erro=%s",
                     getattr(diaria, "id", None),
@@ -728,9 +727,9 @@ VERBAS_DOCUMENT_REGISTRY = {
 
 
 __all__ = [
-    "PCDDocument",
-    "SCDDocument",
-    "ReciboDocument",
-    "TermoPrestacaoContasDocument",
     "VERBAS_DOCUMENT_REGISTRY",
+    "PCDDocument",
+    "ReciboDocument",
+    "SCDDocument",
+    "TermoPrestacaoContasDocument",
 ]

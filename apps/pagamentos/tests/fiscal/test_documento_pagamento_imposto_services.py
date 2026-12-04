@@ -5,7 +5,12 @@ from decimal import Decimal
 import pytest
 from pypdf import PdfReader
 
-from apps.retencoes.models import CodigosImposto, DocumentoPagamentoImposto, RetencaoImposto
+from apps.pagamentos.domain_models import DocumentoProcesso
+from apps.retencoes.models import (
+    CodigosImposto,
+    DocumentoPagamentoImposto,
+    RetencaoImposto,
+)
 from apps.retencoes.services.impostos import (
     DOC_RELATORIO_AGRUPAMENTO,
     anexar_relatorio_agrupamento_retencoes_no_processo,
@@ -13,7 +18,6 @@ from apps.retencoes.services.impostos import (
     gerar_relatorio_retencoes_agrupamento_pdf,
     verificar_completude_documentos_impostos,
 )
-from apps.pagamentos.domain_models import DocumentoProcesso
 
 
 @pytest.mark.django_db
