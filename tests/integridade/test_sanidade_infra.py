@@ -16,6 +16,8 @@ def test_builder_coloca_processo_em_qualquer_status(builder, status):
 @pytest.mark.django_db
 def test_personas_herdam_permissoes_dos_grupos_canonicos(personas):
     assert personas["operador"].user.has_perm("pagamentos.operador_contas_a_pagar")
+    for perfil in ("operador", "supervisor"):  # BUG-011: backoffice cria e edita processos
+        assert personas[perfil].user.has_perm("pagamentos.pode_editar_processos_pagamento")
     assert personas["ordenador"].user.has_perm("pagamentos.pode_autorizar_pagamento")
     assert personas["contador"].user.has_perm("pagamentos.pode_contabilizar")
     assert personas["conselheiro"].user.has_perm("pagamentos.pode_auditar_conselho")

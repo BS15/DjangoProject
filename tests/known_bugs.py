@@ -107,15 +107,6 @@ BUGS: dict[str, dict] = {
         "doc": "docs/fluxos/pagamentos.md §§9, 13; docs/desenvolvedor/processamento_comprovantes_pagamento.md §1",
         "local": "apps/pagamentos/urls.py",
     },
-    "BUG-011": {
-        "titulo": "Perfis canônicos de backoffice não criam nem editam processos (403)",
-        "severidade": "S1-CRÍTICA", "area": "pagamentos / governança",
-        "esperado": "FUNCIONARIO(A) CONTAS A PAGAR e SUPERVISOR(A) criam processos e acessam o hub de edição.",
-        "observado": "processo_create, add_process_action, processo_edit_detail e spokes exigem permissão que "
-                  "setup_headstart não concede aos grupos canônicos → 403.",
-        "doc": "docs/fluxos/pagamentos.md §§6-7; docs/governanca/catalogo_permissoes_grupos.md",
-        "local": "commons/management/commands/setup_headstart.py; apps/pagamentos/views/pre_payment/cadastro/**",
-    },
     "BUG-012": {
         "titulo": "Contingência fica APROVADA mesmo quando a aplicação dos dados falha",
         "severidade": "S1-CRÍTICA", "area": "pagamentos",

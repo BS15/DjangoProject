@@ -106,7 +106,6 @@ class TestEtapasHTTP:
         editor.post(reverse("pagamentos:add_process_action"), _dados_capa(builder))
         assert status_de(Processo.objects.latest("id")) == ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO
 
-    @pytest.mark.known_bug("BUG-011")
     def test_operador_contas_a_pagar_consegue_criar_processo(self, builder, personas):
         """Guia do operador §3.1 e pagamentos.md §6: o perfil FUNCIONARIO(A) CONTAS A PAGAR cria processos."""
         operador = personas["operador"]
@@ -115,11 +114,29 @@ class TestEtapasHTTP:
         assert Processo.objects.exists()
 
     # §7 -------------------------------------------------------------------------
-    @pytest.mark.known_bug("BUG-011")
     def test_hub_de_edicao_abre_para_operador(self, builder, personas):
         processo = builder.em_status(ProcessoStatus.A_EMPENHAR)
         resposta = personas["operador"].get(reverse("pagamentos:processo_edit_detail", args=[processo.pk]))
         assert resposta.status_code == 200
+
+    @pytest.mark.parametrize("perfil", ["operador", "supervisor"])
+    @pytest.mark.parametrize("spoke", ["processo_edit_detail", "processo_capa_detail", "processo_documentos_detail",
+                                       "processo_pendencias_detail", "processo_fiscais_detail"])
+    def test_backoffice_abre_hub_e_spokes_de_edicao(self, builder, personas, perfil, spoke):
+        """BUG-011: os grupos canônicos de contas a pagar recebem pagamentos.pode_editar_processos_pagamento."""
+        processo = builder.em_status(ProcessoStatus.A_EMPENHAR)
+        resposta = personas[perfil].get(reverse(f"pagamentos:{spoke}", args=[processo.pk]))
+        assert resposta.status_code == 200
+
+    def test_operador_edita_a_capa_do_processo(self, builder, personas):
+        processo = builder.em_status(ProcessoStatus.A_EMPENHAR)
+        dados = _dados_capa(builder, **{"processo-detalhamento": "Capa alterada pelo operador"})
+        resposta = personas["operador"].post(
+            reverse("pagamentos:editar_processo_capa_action", args=[processo.pk]), dados
+        )
+        assert resposta.status_code == 302
+        processo.refresh_from_db()
+        assert processo.detalhamento == "Capa alterada pelo operador"
 
     # §8 / guia 3.3 ------------------------------------------------------------
     @pytest.mark.known_bug("BUG-008")
@@ -154,7 +171,6 @@ class TestEtapasHTTP:
         builder.em_status(ProcessoStatus.AGUARDANDO_LIQUIDACAO)
         assert personas["operador"].get(reverse("pagamentos:liquidacoes_list")).status_code == 200
 
-    @pytest.mark.known_bug("BUG-011")
     def test_spoke_documentos_fiscais_abre(self, builder, personas):
         processo = builder.em_status(ProcessoStatus.AGUARDANDO_LIQUIDACAO)
         resposta = personas["operador"].get(reverse("pagamentos:processo_fiscais_detail", args=[processo.pk]))

@@ -45,6 +45,11 @@ competência é recalculada quando a emissão muda; retenções já agrupadas fi
 tela (409). Cobertura: `tests/fluxos/test_notas_fiscais_retencoes.py` (33 testes, inclusive o
 ponta a ponta tela → painel → agrupamento) e 3 linhas novas na matriz de permissões.
 
+**BUG-011 corrigido:** `FUNCIONARIO(A) CONTAS A PAGAR` e `SUPERVISOR(A) CONTAS A PAGAR` recebem
+`pagamentos.pode_editar_processos_pagamento` no `setup_headstart`, como já previam a matriz e o
+catálogo de permissões. Sem isso nenhum perfil canônico criava/editava processos nem registrava
+notas fiscais e retenções. A matriz de permissões passou a cobrir as 16 rotas do hub de edição.
+
 **Deploy da Release A:** `migrate` (cria as 5 permissões) → `setup_headstart` (atenção ao
 `permissions.clear()` dos grupos canônicos, ver Etapa 4) → atribuir o grupo
 `OPERADOR(A) DE RETENÇÕES` aos usuários do setor fiscal.

@@ -4,13 +4,13 @@
     Gerado por `pytest --known-bugs-report=docs/qualidade/bugs_conhecidos.md`.
     A fonte da verdade é `tests/known_bugs.py`; não edite este arquivo à mão.
 
-Última geração: 2026-12-04 · Total de defeitos: 48
+Última geração: 2026-12-04 · Total de defeitos: 47
 
 ## Resumo por severidade
 
 | Severidade | Significado | Qtd. |
 |---|---|---|
-| S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 16 |
+| S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 15 |
 | S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 15 |
 | S3-MÉDIA | Divergência funcional com contorno disponível. | 15 |
 | S4-BAIXA | Divergência documentação × código sem impacto funcional direto. | 2 |
@@ -28,7 +28,6 @@
 | [BUG-008](#bug-008) | S1-CRÍTICA | pagamentos | Registro de empenho impossível: metadado criado antes do arquivo (ValidationError → 500) | 🔴 reproduz |
 | [BUG-009](#bug-009) | S1-CRÍTICA | pagamentos | Vínculo de comprovante falha com IntegrityError (tipo_id NULL) | 🔴 reproduz |
 | [BUG-010](#bug-010) | S1-CRÍTICA | pagamentos | Etapas sem rota: ateste de NF e painel de comprovantes | 🔴 reproduz |
-| [BUG-011](#bug-011) | S1-CRÍTICA | pagamentos / governança | Perfis canônicos de backoffice não criam nem editam processos (403) | 🔴 reproduz |
 | [BUG-012](#bug-012) | S1-CRÍTICA | pagamentos | Contingência fica APROVADA mesmo quando a aplicação dos dados falha | 🔴 reproduz |
 | [BUG-013](#bug-013) | S1-CRÍTICA | verbas_indenizatorias | Diária: solicitar autorização a partir de qualquer status | 🔴 reproduz |
 | [BUG-015](#bug-015) | S1-CRÍTICA | retencoes | Processo de IMPOSTOS nunca satisfaz o turnpike de comprovantes | 🔴 reproduz |
@@ -251,33 +250,6 @@
 - **Testes que reproduzem:**
     - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_ateste_de_nota_fiscal_pelo_painel`
     - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_painel_de_comprovantes_esta_roteado`
-
-### BUG-011
-
-**Perfis canônicos de backoffice não criam nem editam processos (403)**
-
-- **Severidade:** S1-CRÍTICA
-- **Área:** pagamentos / governança
-- **Comportamento documentado:** FUNCIONARIO(A) CONTAS A PAGAR e SUPERVISOR(A) criam processos e acessam o hub de edição.
-- **Comportamento observado:** processo_create, add_process_action, processo_edit_detail e spokes exigem permissão que setup_headstart não concede aos grupos canônicos → 403.
-- **Referência na documentação:** docs/fluxos/pagamentos.md §§6-7; docs/governanca/catalogo_permissoes_grupos.md
-- **Local provável no código:** commons/management/commands/setup_headstart.py; apps/pagamentos/views/pre_payment/cadastro/**
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_hub_de_edicao_abre_para_operador`
-    - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_operador_contas_a_pagar_consegue_criar_processo`
-    - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_spoke_documentos_fiscais_abre`
-    - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[add_process_action-operador-permite]`
-    - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[add_process_action-supervisor-permite]`
-    - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[processo_create-operador-permite]`
-    - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[processo_create-supervisor-permite]`
-    - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[processo_edit_detail-operador-permite]`
-    - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[processo_edit_detail-supervisor-permite]`
-    - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[processo_fiscais_detail-operador-permite]`
-    - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[processo_fiscais_detail-supervisor-permite]`
-    - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[salvar_nota_fiscal_action-operador-permite]`
-    - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[salvar_nota_fiscal_action-supervisor-permite]`
-    - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[toggle_documento_fiscal_action-operador-permite]`
-    - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[toggle_documento_fiscal_action-supervisor-permite]`
 
 ### BUG-012
 

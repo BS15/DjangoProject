@@ -59,7 +59,7 @@ Observação técnica: o workflow financeiro principal usa codenames `pagamentos
 
 | Ação Operacional | Permissão Requerida | Perfil Autorizado | Risco Mitigado |
 |---|---|---|---|
-| Cadastro e edição de capa, documentos e pendências no pré-pagamento | `pagamentos.pode_editar_processos_pagamento` | Operador Financeiro Backoffice | Alteração indevida de dados processuais e anexos na fase de preparação do processo. |
+| Cadastro e edição de capa, documentos, pendências e notas fiscais/retenções no pré-pagamento | `pagamentos.pode_editar_processos_pagamento` | Funcionário(a) e Supervisor(a) Contas a Pagar | Alteração indevida de dados processuais e anexos na fase de preparação do processo. |
 | Empenho, avanço para pagamento, contas a pagar, lançamento bancário, conferência, sync SISCAC e APIs operacionais de comprovantes | `pagamentos.operador_contas_a_pagar` | Funcionário(a) Contas a Pagar | Movimentação indevida do processo entre etapas críticas de pagamento, conciliação externa ou tratamento de comprovantes sem segregação de função. |
 | Ateste de notas fiscais na etapa de liquidação | Acesso contextual por vínculo do fiscal na liquidação; fallback de backoffice por `pagamentos.operador_contas_a_pagar` | Fiscal de Contrato da liquidação ou backoffice de contas a pagar | Liquidação documental sem validação do fiscal responsável da nota, com risco de pagamento indevido. |
 | Autorização e recusa de pagamentos | `pagamentos.pode_autorizar_pagamento` | Ordenador(a) de Despesa | Liberação ou bloqueio indevido de despesa sem autoridade formal de ordenação. |
