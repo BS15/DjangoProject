@@ -33,7 +33,9 @@ tem tela; a EFD-Reinf gera XML com lacunas.
 | ID | Título | Impacto na Release A |
 |---|---|---|
 | BUG-052 (S1) | Cadastro de nota fiscal e retenções sem rota: a aba "Liquidações e retenções" quebra nos status editáveis | **Corrigido** (ver abaixo). |
-| BUG-053 (S1) | Concessão de suprimento: campo `tipo_de_pagamento` inexistente e `forma_pagamento` ausente | Fora do módulo; era mascarado pelo BUG-004. |
+| BUG-053 (S1) | Concessão de suprimento: campo `tipo_de_pagamento` inexistente e `forma_pagamento` ausente | **Corrigido**: campo `tipo_pagamento` e forma `CARTÃO PRÉ-PAGO` (ver `suprimento_fundos.md` §2). |
+| BUG-055 (S1) | Agrupamento de verbas indenizatórias sem `forma_pagamento` (mesmo defeito do BUG-053) | **Corrigido**: forma padrão `REMESSA BANCÁRIA`; junto, alinhadas as rotas `processo_verbas_*` (nomes registrados na `main` em paralelo) e os cards do hub de verbas (parte do BUG-002) que impediam concluir o fluxo. |
+| BUG-001/002/003 (S1) | Nomes de URL inexistentes em pagamentos, diárias/verbas e prestação de suprimentos (HTTP 500 após transições) | **Corrigidos** fora do escopo de retenções; ver resumo abaixo. |
 | BUG-054 (S2) | Botão "Gerar Lote" da Reinf envia `MM/AAAA` e a action só aceita `AAAA-MM` (400) | Entra no item 9.6 (Release C). |
 
 **BUG-052 corrigido** (pré-requisito do deploy da Release A): as duas actions da tela fiscal
@@ -44,6 +46,27 @@ atômica; série, código de serviço INSS e isenção deixam de ser apagados a 
 competência é recalculada quando a emissão muda; retenções já agrupadas ficam imutáveis por essa
 tela (409). Cobertura: `tests/fluxos/test_notas_fiscais_retencoes.py` (33 testes, inclusive o
 ponta a ponta tela → painel → agrupamento) e 3 linhas novas na matriz de permissões.
+
+**BUG-011 corrigido:** `FUNCIONARIO(A) CONTAS A PAGAR` e `SUPERVISOR(A) CONTAS A PAGAR` recebem
+`pagamentos.pode_editar_processos_pagamento` no `setup_headstart`, como já previam a matriz e o
+catálogo de permissões. Sem isso nenhum perfil canônico criava/editava processos nem registrava
+notas fiscais e retenções. A matriz de permissões passou a cobrir as 16 rotas do hub de edição.
+
+**BUG-001, BUG-002 e BUG-003 corrigidos:** todas as referências a nomes de URL inexistentes
+foram alinhadas às rotas registradas (redirects pós-transição, filas de revisão, painéis e
+botões). Junto: rotas do painel/APIs de comprovantes, painel de lançamento bancário refeito conforme a view (instruções por forma de
+pagamento, marcar/desfazer lançamento), formulário de "Nova Reunião" com os campos exigidos pela
+action e `list_url` do registro de verbas com namespace. O teste de
+integridade de rotas passou a detectar nomes guardados para `reverse()` posterior
+(`*_url`/`*_view` em dicionários e kwargs).
+
+**BUG-009, BUG-010 e BUG-017 corrigidos** (com BUG-032, BUG-034 e BUG-037, na mesma action):
+a vinculação de comprovantes grava o `tipo`, define a data de pagamento antes da transição (o
+processo fica selado depois), valida o `temp_path` contra o padrão do fatiamento (antes era
+possível anexar qualquer arquivo do storage), recusa comprovante cujo arquivo sumiu e responde
+JSON para recusa do turnpike e processo inexistente. O ateste de NF ganhou rota e botão no painel
+de liquidações (fiscal designado ou backoffice; bloqueado após o pagamento; usuário sem vínculo
+não atesta nota sem fiscal). A tela de reuniões do conselho usa os campos reais do modelo.
 
 **Deploy da Release A:** `migrate` (cria as 5 permissões) → `setup_headstart` (atenção ao
 `permissions.clear()` dos grupos canônicos, ver Etapa 4) → atribuir o grupo

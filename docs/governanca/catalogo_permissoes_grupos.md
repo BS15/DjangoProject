@@ -28,7 +28,7 @@ Estas permissões estão declaradas em `apps/pagamentos/domain_models/processos.
 |---|---|---|
 | `pagamentos.operador_contas_a_pagar` | Credores, contingência, documentos, sync e apoio operacional | Permissão-base do backoffice financeiro; usada principalmente no módulo de credores e APIs auxiliares. |
 | `pagamentos.pode_visualizar_processos_pagamento` | Painel principal e detalhe de processo | Visualização de processos de pagamento sem acesso de mutação. |
-| `pagamentos.pode_editar_processos_pagamento` | Cadastro/edição de capa, documentos, pendências e fiscal | Gestão de edição de processos de pagamento. |
+| `pagamentos.pode_editar_processos_pagamento` | Cadastro/edição de capa, documentos, pendências e fiscal | Gestão de edição de processos de pagamento. Concedida a `FUNCIONARIO(A) CONTAS A PAGAR` e `SUPERVISOR(A) CONTAS A PAGAR`. |
 | `pagamentos.pode_aprovar_contingencia_supervisor` | Contingências em etapa de supervisão/gerência | Aprovação de contingências pelo perfil supervisor. |
 | `pagamentos.pode_aprovar_contingencia_ordenador` | Contingências em etapa do Ordenador de Despesa | Aprovação de contingências que exigem anuência do ordenador. |
 | `pagamentos.pode_aprovar_contingencia_conselho` | Contingências em etapa do Conselho Fiscal | Aprovação de contingências que exigem deliberação do conselho. |
@@ -96,8 +96,8 @@ Os grupos abaixo estão definidos no `setup_headstart` e representam os perfis o
 
 | Grupo | Permissões vinculadas |
 |---|---|
-| `FUNCIONARIO(A) CONTAS A PAGAR` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.operador_contas_a_pagar`, `pagamentos.pode_arquivar`, `suprimentos.pode_gerenciar_concessao_suprimento`, `suprimentos.pode_gerir_prestacao_contas_suprimento`, `verbas_indenizatorias.analisar_prestacao_contas`, `pagamentos.pode_visualizar_verbas`, `verbas_indenizatorias.visualizar_prestacao_contas` |
-| `SUPERVISOR(A) CONTAS A PAGAR` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.operador_contas_a_pagar`, `pagamentos.pode_aprovar_contingencia_supervisor`, `pagamentos.pode_arquivar`, `suprimentos.pode_gerenciar_concessao_suprimento`, `suprimentos.pode_gerir_prestacao_contas_suprimento`, `verbas_indenizatorias.analisar_prestacao_contas`, `pagamentos.pode_visualizar_verbas`, `verbas_indenizatorias.visualizar_prestacao_contas`, `retencoes.pode_visualizar_retencoes` |
+| `FUNCIONARIO(A) CONTAS A PAGAR` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.pode_editar_processos_pagamento`, `pagamentos.operador_contas_a_pagar`, `pagamentos.pode_arquivar`, `suprimentos.pode_gerenciar_concessao_suprimento`, `suprimentos.pode_gerir_prestacao_contas_suprimento`, `verbas_indenizatorias.analisar_prestacao_contas`, `pagamentos.pode_visualizar_verbas`, `verbas_indenizatorias.visualizar_prestacao_contas` |
+| `SUPERVISOR(A) CONTAS A PAGAR` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.pode_editar_processos_pagamento`, `pagamentos.operador_contas_a_pagar`, `pagamentos.pode_aprovar_contingencia_supervisor`, `pagamentos.pode_arquivar`, `suprimentos.pode_gerenciar_concessao_suprimento`, `suprimentos.pode_gerir_prestacao_contas_suprimento`, `verbas_indenizatorias.analisar_prestacao_contas`, `pagamentos.pode_visualizar_verbas`, `verbas_indenizatorias.visualizar_prestacao_contas`, `retencoes.pode_visualizar_retencoes` |
 | `ORDENADOR(A) DE DESPESA` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.pode_autorizar_pagamento`, `pagamentos.pode_aprovar_contingencia_ordenador` |
 | `CONTADOR(A)` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.pode_contabilizar`, `pagamentos.pode_revisar_contingencia_contadora`, `retencoes.pode_visualizar_retencoes`, `retencoes.pode_transmitir_reinf` |
 | `CONSELHEIRO(A) FISCAL` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.pode_auditar_conselho`, `pagamentos.pode_aprovar_contingencia_conselho`, `retencoes.pode_visualizar_retencoes` |

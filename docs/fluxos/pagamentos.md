@@ -168,11 +168,11 @@ Exibe peek tables paginadas de documentos recentes, liquidações e pendências.
 ## 9. Liquidação e ateste
 
 **View:** `painel_liquidacoes_view`  
-**Permissão:** `pagamentos.operador_contas_a_pagar`
+**Permissão:** acesso contextual — backoffice (`pagamentos.operador_contas_a_pagar`) vê e atesta todas as NFs; o Fiscal de Contrato designado na liquidação vê e atesta somente as suas.
 
-- O Fiscal de Contrato visualiza somente suas NFs; gestores/ordenadores veem todas.
+- O Fiscal de Contrato visualiza somente suas NFs; o backoffice vê todas.
 - Spoke `documentos_fiscais_view`: associa documento à nota fiscal, informa dados da NF e registra retenções.
-- `alternar_ateste_nota_action`: alterna `nota.atestada`; cria/remove pendência de ateste de liquidação.
+- `alternar_ateste_nota_action` (POST `/liquidacoes/atestar/<pk>/`, botão "Atestar"/"Revogar ateste" no painel): alterna `nota.atestada`; cria/remove pendência de ateste de liquidação. Bloqueado após o pagamento; nota sem fiscal designado só é atestada pelo backoffice.
 - Transição: `AGUARDANDO LIQUIDAÇÃO → A PAGAR - PENDENTE AUTORIZAÇÃO` (via `avancar_para_pagamento_action`).
 - Turnpike: todas as NFs do processo devem estar atestadas e valores devem ser consistentes.
 

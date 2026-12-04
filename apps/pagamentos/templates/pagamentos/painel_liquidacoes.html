@@ -29,6 +29,7 @@
 <th data-campo="credor">Credor</th>
 <th data-campo="valor_bruto">Valor</th>
 <th data-campo="data_emissao">Emissão</th>
+<th class="no-sort">Fiscal / Ateste</th>
 <th class="text-center no-sort">Ações</th>
 {% endblock %}
 
@@ -40,7 +41,21 @@
 	<td>{{ nota.processo.credor|default:"-" }}</td>
 	<td class="fw-bold">R$ {{ nota.valor_bruto|default:"0,00" }}</td>
 	<td>{{ nota.data_emissao|date:"d/m/Y"|default:"-" }}</td>
-	<td class="text-center">
+	<td>
+		<div class="small text-muted">{{ nota.liquidacao.fiscal_contrato.get_full_name|default:nota.liquidacao.fiscal_contrato|default:"Sem fiscal" }}</div>
+		{% if nota.atestada %}<span class="badge bg-success">Atestada</span>{% else %}<span class="badge bg-warning text-dark">Pendente de ateste</span>{% endif %}
+	</td>
+	<td class="text-center text-nowrap">
+		<form method="post" action="{% url 'pagamentos:alternar_ateste_nota_action' pk=nota.pk %}" class="d-inline">
+			{% csrf_token %}
+			{% if nota.atestada %}
+			<input type="hidden" name="estado_alvo" value="false">
+			<button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-x-circle"></i> Revogar ateste</button>
+			{% else %}
+			<input type="hidden" name="estado_alvo" value="true">
+			<button type="submit" class="btn btn-sm btn-success fw-bold"><i class="bi bi-check2-circle"></i> Atestar</button>
+			{% endif %}
+		</form>
 		{% if pode_interagir %}
 		<a href="{% url 'pagamentos:process_detail' pk=nota.processo.id %}" class="btn btn-sm btn-primary">
 			<i class="bi bi-arrow-right-circle"></i> Processar
@@ -49,6 +64,6 @@
 	</td>
 </tr>
 {% empty %}
-<tr><td colspan="6" class="text-center py-4 text-muted">Nenhuma nota aguardando liquidação.</td></tr>
+<tr><td colspan="7" class="text-center py-4 text-muted">Nenhuma nota aguardando liquidação.</td></tr>
 {% endfor %}
 {% endblock %}

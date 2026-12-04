@@ -19,43 +19,6 @@ SEVERIDADES = {
 
 BUGS: dict[str, dict] = {
     # ------------------------------------------------------------------ S1
-    "BUG-001": {
-        "titulo": "Redirects da esteira de pagamentos apontam para nomes de URL inexistentes (HTTP 500)",
-        "severidade": "S1-CRÍTICA", "area": "pagamentos",
-        "esperado": "Após cada transição (autorizar, recusar, lançar, conferir, contabilizar, conselho) a action "
-                 "redireciona ao painel da etapa com mensagem.",
-        "observado": "Actions e templates usam nomes legados sem namespace/renomeados ('painel_autorizacao', "
-                  "'painel_contabilizacao', 'painel_conselho', 'painel_conferencia', 'lancamento_bancario', "
-                  "'contas_a_pagar', 'painel_comprovantes', 'analise_reuniao', "
-                  "'documentos_fiscais', 'criar_reuniao_action', 'api_*' ...). O reverse() levanta NoReverseMatch e "
-                  "o usuário recebe HTTP 500 — muitas vezes DEPOIS de o status já ter sido gravado.",
-        "doc": "docs/fluxos/pagamentos.md §§9-16; docs/arquitetura/manager_worker.md",
-        "local": "apps/pagamentos/views/** (actions e helpers de redirect) e apps/pagamentos/templates/**",
-        "sugestao": "Trocar todos os nomes pelos registrados em apps/pagamentos/urls.py (namespace 'pagamentos:'). "
-                 "tests/integridade/test_integridade_rotas.py lista cada referência quebrada.",
-    },
-    "BUG-002": {
-        "titulo": "Hub/painéis de Diárias e Verbas referenciam nomes de URL inexistentes (HTTP 500)",
-        "severidade": "S1-CRÍTICA", "area": "verbas_indenizatorias",
-        "esperado": "Hub da diária, importação e recusa de autorização funcionam e redirecionam corretamente.",
-        "observado": "'gerar_pcd', 'painel_autorizacao_diarias', 'download_template_diarias_xlsx', "
-                  "'painel_contingencias_diarias', 'painel_revisar_solicitacoes', 'verbas_indenizatorias:importar_diarias', "
-                  "'...:sincronizar_diarias', '...:prestacao_detail', '...:processo_verbas_*' não existem. O hub "
-                  "diaria_detail e a tela de importação dão 500; negar autorização (terceiro ou fora de SOLICITADA) dá 500.",
-        "doc": "docs/fluxos/diarias.md; docs/arquitetura/controle_acesso_contextual.md §1.2",
-        "local": "apps/verbas_indenizatorias/views/** e templates/verbas/**",
-        "sugestao": "Alinhar com apps/verbas_indenizatorias/urls.py.",
-    },
-    "BUG-003": {
-        "titulo": "Prestação de contas de suprimento referencia nomes de URL inexistentes (HTTP 500)",
-        "severidade": "S1-CRÍTICA", "area": "suprimentos",
-        "esperado": "Painel de revisão de prestações e aprovação/recusa funcionam (suprimento_fundos.md §4).",
-        "observado": "'revisar_prestacao_suprimento', 'revisar_prestacoes_suprimento', 'painel_revisar_prestacoes', "
-                  "'adicionar_despesa_view', 'gerar_relatorio_prestacao_contas', 'gerar_termo_prestacao_contas' "
-                  "não existem: /suprimentos/prestacoes/revisar/ e a aprovação da prestação dão 500.",
-        "doc": "docs/fluxos/suprimento_fundos.md §4",
-        "local": "apps/suprimentos/views/prestacao_contas/** e templates/suprimentos/**",
-    },
     "BUG-005": {
         "titulo": "Recusa de autorização aceita processo em qualquer status (máquina de estados violada)",
         "severidade": "S1-CRÍTICA", "area": "pagamentos",
@@ -91,31 +54,6 @@ BUGS: dict[str, dict] = {
         "doc": "docs/fluxos/pagamentos.md §8",
         "local": "apps/pagamentos/views/pre_payment/empenho/actions.py:22",
     },
-    "BUG-009": {
-        "titulo": "Vínculo de comprovante falha com IntegrityError (tipo_id NULL)",
-        "severidade": "S1-CRÍTICA", "area": "pagamentos",
-        "esperado": "Vincular comprovante leva LANÇADO → PAGO - EM CONFERÊNCIA; valor divergente é bloqueado pelo turnpike.",
-        "observado": "ComprovantePagamento é criado sem 'tipo' (NOT NULL) → IntegrityError → HTTP 500.",
-        "doc": "docs/fluxos/pagamentos.md §13; docs/desenvolvedor/processamento_comprovantes_pagamento.md §8",
-        "local": "apps/pagamentos/views/payment/comprovantes/** (api_vincular_comprovantes)",
-    },
-    "BUG-010": {
-        "titulo": "Etapas sem rota: ateste de NF e painel de comprovantes",
-        "severidade": "S1-CRÍTICA", "area": "pagamentos",
-        "esperado": "alternar_ateste_nota_action e painel_comprovantes_view acessíveis pela UI.",
-        "observado": "As views existem mas não estão em urls.py; ateste e vínculo de comprovantes inviáveis pela interface.",
-        "doc": "docs/fluxos/pagamentos.md §§9, 13; docs/desenvolvedor/processamento_comprovantes_pagamento.md §1",
-        "local": "apps/pagamentos/urls.py",
-    },
-    "BUG-011": {
-        "titulo": "Perfis canônicos de backoffice não criam nem editam processos (403)",
-        "severidade": "S1-CRÍTICA", "area": "pagamentos / governança",
-        "esperado": "FUNCIONARIO(A) CONTAS A PAGAR e SUPERVISOR(A) criam processos e acessam o hub de edição.",
-        "observado": "processo_create, add_process_action, processo_edit_detail e spokes exigem permissão que "
-                  "setup_headstart não concede aos grupos canônicos → 403.",
-        "doc": "docs/fluxos/pagamentos.md §§6-7; docs/governanca/catalogo_permissoes_grupos.md",
-        "local": "commons/management/commands/setup_headstart.py; apps/pagamentos/views/pre_payment/cadastro/**",
-    },
     "BUG-012": {
         "titulo": "Contingência fica APROVADA mesmo quando a aplicação dos dados falha",
         "severidade": "S1-CRÍTICA", "area": "pagamentos",
@@ -142,26 +80,6 @@ BUGS: dict[str, dict] = {
         "local": "apps/retencoes/services/impostos.py:115,163; apps/retencoes/views/impostos/actions.py",
     },
     # ------------------------------------------------------------------ S2
-    "BUG-032": {
-        "titulo": "Vínculo de comprovantes aceita temp_path arbitrário (leitura de qualquer arquivo do storage)",
-        "severidade": "S1-CRÍTICA", "area": "pagamentos / segurança",
-        "esperado": "A vinculação só aceita os PDFs gerados pelo fatiamento (temp/temp_comprovante_*.pdf).",
-        "observado": "temp_path vem do JSON do navegador e é lido de default_storage sem validação: um operador pode "
-                  "anexar ao processo (e depois baixar) qualquer arquivo do storage, inclusive documentos de outros "
-                  "processos. Hoje mascarado por BUG-009/BUG-010.",
-        "doc": "docs/desenvolvedor/processamento_comprovantes_pagamento.md §§8.1-8.2",
-        "local": "apps/pagamentos/views/payment/comprovantes/actions.py:54-65",
-        "sugestao": "Aceitar apenas caminhos que casem com ^temp/temp_comprovante_[0-9a-f]{8}_pag\\d+\\.pdf$ (sem '..'); "
-                 "idealmente devolver ao front um identificador opaco em vez do caminho.",
-    },
-    "BUG-017": {
-        "titulo": "Gestão de reuniões do conselho quebrada (campo 'data' inexistente)",
-        "severidade": "S2-ALTA", "area": "pagamentos",
-        "esperado": "Conselheiro lista e cria reuniões (pagamentos.md §16.1).",
-        "observado": "Consulta/criação usa 'data' em vez de 'data_reuniao' → FieldError/500 em reunioes_list e na criação.",
-        "doc": "docs/fluxos/pagamentos.md §16.1",
-        "local": "apps/pagamentos/views/post_payment/reunioes/{panels,actions}.py",
-    },
     "BUG-018": {
         "titulo": "Contingência: ordenador, contador e conselheiro canônicos recebem 403 na análise",
         "severidade": "S2-ALTA", "area": "pagamentos / governança",
@@ -227,17 +145,6 @@ BUGS: dict[str, dict] = {
         "doc": "docs/desenvolvedor/processamento_comprovantes_pagamento.md §7",
         "local": "apps/retencoes/templates/fiscal/painel_comprovantes.html (renderizarTabela, calcularSomaSelecionados, solicitarVinculo)",
         "sugestao": "Gravar cada edição em comprovantesEmMemoria (listener input/change) e calcular soma e payload a partir do estado em memória.",
-    },
-    "BUG-034": {
-        "titulo": "Falha do turnpike na vinculação de comprovantes vira HTTP 500 ('Erro de conexão')",
-        "severidade": "S2-ALTA", "area": "pagamentos",
-        "esperado": "Soma divergente ou documentação de impostos incompleta é recusada com mensagem ao operador.",
-        "observado": "A action captura só OSError/TypeError/ValueError; o ValidationError de avancar_status sobe como 500. "
-                  "404 (processo inexistente) e 403 também não são JSON: no navegador, r.json() falha e aparece "
-                  "'Erro de conexão'.",
-        "doc": "docs/desenvolvedor/processamento_comprovantes_pagamento.md §8.3",
-        "local": "apps/pagamentos/views/payment/comprovantes/actions.py:101-105; painel_comprovantes.html (fetch de vínculo)",
-        "sugestao": "Capturar ValidationError e devolver {'sucesso': False, 'erro': '; '.join(exc.messages)}; no front, checar r.ok antes de r.json().",
     },
     "BUG-035": {
         "titulo": "Vinculação de comprovantes sem bloqueio: duas submissões simultâneas duplicam a baixa",
@@ -318,17 +225,6 @@ BUGS: dict[str, dict] = {
         "local": "commons/shared/pdf_tools.py:166; nginx/nginx.conf:17-18",
         "sugestao": "Servir os temporários por view autenticada (permissão operador_contas_a_pagar) com X-Accel-Redirect.",
     },
-    "BUG-037": {
-        "titulo": "Comprovante selecionado cujo arquivo temporário sumiu é ignorado em silêncio",
-        "severidade": "S3-MÉDIA", "area": "pagamentos",
-        "esperado": "A vinculação recusa (ou avisa) quando um comprovante enviado não pode ser gravado.",
-        "observado": "Itens sem temp_path ou com arquivo inexistente são pulados sem aviso. Fora de suprimento o turnpike "
-                  "barra pela soma; em suprimento (sem checagem de soma) o processo avança com menos comprovantes "
-                  "do que o operador confirmou.",
-        "doc": "docs/desenvolvedor/processamento_comprovantes_pagamento.md §8.2",
-        "local": "apps/pagamentos/views/payment/comprovantes/actions.py:55-63",
-        "sugestao": "Validar a existência de todos os arquivos antes do atomic e recusar listando os ausentes.",
-    },
     "BUG-038": {
         "titulo": "Sugestão de credor falha em formatos comuns de agência, conta e CPF/CNPJ",
         "severidade": "S3-MÉDIA", "area": "pagamentos",
@@ -380,17 +276,6 @@ BUGS: dict[str, dict] = {
         "local": "apps/retencoes/templates/fiscal/painel_comprovantes.html (atualizarBarraTotal, solicitarVinculo)",
     },
     # ------------------------------------------------- Retenções (diagnóstico 2026-12)
-    "BUG-053": {
-        "titulo": "Concessão de suprimento não cria o processo: campo e obrigatoriedade divergentes no Processo",
-        "severidade": "S1-CRÍTICA", "area": "suprimentos",
-        "esperado": "Conceder suprimento cria o processo A EMPENHAR (suprimento_fundos.md §1).",
-        "observado": "criar_processo_para_suprimento consulta TiposDePagamento por 'tipo_de_pagamento' (o campo é "
-                  "'tipo_pagamento') → FieldError/500; e não informa forma_pagamento, que é NOT NULL em Processo. "
-                  "Ficava mascarado pelo BUG-004 (corrigido).",
-        "doc": "docs/fluxos/suprimento_fundos.md §1",
-        "local": "apps/suprimentos/services/processo_integration.py:20-33",
-        "sugestao": "Corrigir o nome do campo e definir a forma de pagamento do suprimento (decisão de negócio).",
-    },
     "BUG-054": {
         "titulo": "EFD-Reinf: botão 'Gerar Lote' envia a competência em formato que a action recusa (HTTP 400)",
         "severidade": "S2-ALTA", "area": "retencoes / reinf",
