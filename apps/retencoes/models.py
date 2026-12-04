@@ -265,6 +265,16 @@ class RetencaoImposto(models.Model):
 
     history = HistoricalRecords()
 
+    class Meta:
+        # Permissões por ação do módulo de retenções (docs/governanca/catalogo_permissoes_grupos.md).
+        permissions = [
+            ("pode_visualizar_retencoes", "Pode consultar retenções, notas e recolhimentos"),
+            ("pode_agrupar_retencoes", "Pode revisar e agrupar retenções em processo de recolhimento"),
+            ("pode_registrar_recolhimento", "Pode anexar guia e comprovante do recolhimento de impostos"),
+            ("pode_gerar_reinf", "Pode acessar o painel e gerar os lotes da EFD-Reinf"),
+            ("pode_transmitir_reinf", "Pode transmitir os lotes da EFD-Reinf à Receita Federal"),
+        ]
+
     def __str__(self):
         return f"{self.codigo} - R$ {self.valor}"
 

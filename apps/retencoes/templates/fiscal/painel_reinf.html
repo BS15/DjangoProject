@@ -68,10 +68,12 @@
     </button>
 </form>
 
+{% if perms.retencoes.pode_transmitir_reinf %}
 <form method="post" action="{% url 'retencoes:transmitir_lote_reinf_action' %}" onsubmit="return confirm('Deseja transmitir os eventos gerados para o ambiente da Receita Federal?');">
     {% csrf_token %}
     <button type="submit" class="btn btn-outline-danger w-100 btn-sm mt-2">
         <i class="bi bi-cloud-upload"></i> Transmitir para o e-CAC
     </button>
 </form>
+{% endif %}
 {% endblock %}

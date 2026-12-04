@@ -49,8 +49,18 @@ MATRIZ = [
     # Contingência: cada aprovador canônico precisa alcançar a ação de análise da sua etapa.
     ("pagamentos:analisar_contingencia_action", "post", {"pk": 1},
      # operador passa pelo RBAC; a guarda de etapa (mensagem + redirect) é testada em test_pagamentos_excecoes.
-     TODOS, "pagamentos.md §5 (tabela de permissões por etapa)"),
+     TODOS - {"operador_retencoes"}, "pagamentos.md §5 (tabela de permissões por etapa)"),
     ("cadastros:credores_list", "get", {}, BACKOFFICE, "matriz: domínio credores"),
+    # Domínio de retenções: permissões por ação (catalogo_permissoes_grupos.md, seção Fiscal).
+    ("retencoes:impostos_list", "get", {}, {"operador_retencoes", "supervisor", "contador", "conselheiro"},
+     "retencoes.md §2"),
+    ("retencoes:preparar_revisao_agrupamento_action", "post", {}, {"operador_retencoes"}, "retencoes.md §3.1"),
+    ("retencoes:revisar_agrupamento_detail", "get", {}, {"operador_retencoes"}, "retencoes.md §3.2"),
+    ("retencoes:agrupar_retencoes_action", "post", {}, {"operador_retencoes"}, "retencoes.md §4"),
+    ("retencoes:anexar_documentos_retencoes_action", "post", {}, {"operador_retencoes"}, "retencoes.md §5"),
+    ("retencoes:reinf_list", "get", {}, {"operador_retencoes"}, "dicionarios_operacionais.md (Reinf)"),
+    ("retencoes:gerar_lote_reinf_action", "post", {}, {"operador_retencoes"}, "dicionarios_operacionais.md (Reinf)"),
+    ("retencoes:transmitir_lote_reinf_action", "post", {}, {"contador"}, "dicionarios_operacionais.md (Reinf)"),
 ]
 
 # (rota, perfil) -> BUG-ID (preenchido na triagem)

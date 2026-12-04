@@ -31,7 +31,7 @@ def _resolve_fonte_retentora_nome(retencao: RetencaoImposto) -> str:
     return "NOME NAO INFORMADO"
 
 
-@permission_required("retencoes.acesso_backoffice", raise_exception=True)
+@permission_required("retencoes.pode_visualizar_retencoes", raise_exception=True)
 def painel_impostos_view(request):
     """Hub de gestão fiscal com retenções individuais filtráveis."""
     visao = (request.GET.get("visao") or DEFAULT_VIEW).strip().lower()
@@ -132,7 +132,7 @@ def painel_impostos_view(request):
     return render(request, "fiscal/painel_impostos.html", context)
 
 
-@permission_required("retencoes.acesso_backoffice", raise_exception=True)
+@permission_required("retencoes.pode_agrupar_retencoes", raise_exception=True)
 def revisar_agrupamento_retencoes_view(request):
     """Exibe a página de revisão antes de confirmar o agrupamento de retenções."""
     ids_raw = (request.GET.get("ids") or "").strip()

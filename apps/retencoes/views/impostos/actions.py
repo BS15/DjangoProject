@@ -23,7 +23,7 @@ FORMA_PAGAMENTO_GUIA = "GERENCIADOR/BOLETO BANCÁRIO"
 
 
 @require_POST
-@permission_required("retencoes.acesso_backoffice", raise_exception=True)
+@permission_required("retencoes.pode_agrupar_retencoes", raise_exception=True)
 def preparar_revisao_agrupamento_action(request: HttpRequest) -> HttpResponse:
     """Recebe a seleção de retenções e redireciona para a página de revisão do agrupamento."""
     selecionados = request.POST.getlist("retencao_ids") or request.POST.getlist("itens_selecionados")
@@ -38,7 +38,7 @@ def preparar_revisao_agrupamento_action(request: HttpRequest) -> HttpResponse:
 
 
 @require_POST
-@permission_required("retencoes.acesso_backoffice", raise_exception=True)
+@permission_required("retencoes.pode_agrupar_retencoes", raise_exception=True)
 def agrupar_retencoes_action(request: HttpRequest) -> HttpResponse:
     """Agrupa retenções selecionadas em um novo processo de recolhimento."""
     selecionados = request.POST.getlist("retencao_ids") or request.POST.getlist("itens_selecionados")
@@ -114,7 +114,7 @@ def agrupar_retencoes_action(request: HttpRequest) -> HttpResponse:
 
 
 @require_POST
-@permission_required("retencoes.acesso_backoffice", raise_exception=True)
+@permission_required("retencoes.pode_registrar_recolhimento", raise_exception=True)
 def anexar_documentos_retencoes_action(request: HttpRequest) -> HttpResponse:
     """Anexa guia, comprovante e relatório mensal aos processos de recolhimento das retenções selecionadas."""
     selecionados = request.POST.getlist("retencao_ids")

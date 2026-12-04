@@ -132,14 +132,6 @@ BUGS: dict[str, dict] = {
         "doc": "docs/fluxos/diarias.md (diagrama de estados)",
         "local": "apps/verbas_indenizatorias/views/diarias/actions.py:167",
     },
-    "BUG-014": {
-        "titulo": "Permissão retencoes.acesso_backoffice não é provisionada — módulo fiscal só para superusuário",
-        "severidade": "S1-CRÍTICA", "area": "retencoes / governança",
-        "esperado": "Permissão existe no banco (Meta.permissions/migração/bootstrap) e é atribuída ao operador fiscal.",
-        "observado": "Nenhum modelo de 'retencoes' declara a permissão e setup_headstart não a cria.",
-        "doc": "docs/governanca/catalogo_permissoes_grupos.md (Observação); matriz_permissoes.md",
-        "local": "apps/retencoes/models.py; commons/management/commands/setup_headstart.py",
-    },
     "BUG-015": {
         "titulo": "Processo de IMPOSTOS nunca satisfaz o turnpike de comprovantes",
         "severidade": "S1-CRÍTICA", "area": "retencoes",
@@ -398,6 +390,16 @@ BUGS: dict[str, dict] = {
         "doc": "docs/fluxos/suprimento_fundos.md §1",
         "local": "apps/suprimentos/services/processo_integration.py:20-33",
         "sugestao": "Corrigir o nome do campo e definir a forma de pagamento do suprimento (decisão de negócio).",
+    },
+    "BUG-054": {
+        "titulo": "EFD-Reinf: botão 'Gerar Lote' envia a competência em formato que a action recusa (HTTP 400)",
+        "severidade": "S2-ALTA", "area": "retencoes / reinf",
+        "esperado": "O botão do painel Reinf gera o ZIP da competência exibida.",
+        "observado": "painel_reinf_view envia competencia='MM/AAAA'; gerar_lote_reinf_action só aceita 'AAAA-MM' e "
+                  "responde 400. A documentação (dicionarios_operacionais.md) promete os dois formatos.",
+        "doc": "docs/desenvolvedor/dicionarios_operacionais.md (gerar_lote_reinf_action)",
+        "local": "apps/retencoes/views/reinf/panels.py:20; apps/retencoes/views/reinf/actions.py:18-31",
+        "sugestao": "Aceitar MM/AAAA e AAAA-MM em _parse_competencia_post (plano, item 9.6).",
     },
     "BUG-052": {
         "titulo": "Cadastro de nota fiscal e retenções sem rota: a aba 'Liquidações e retenções' quebra",

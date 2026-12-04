@@ -10,8 +10,8 @@
 
 | Severidade | Significado | Qtd. |
 |---|---|---|
-| S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 18 |
-| S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 14 |
+| S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 17 |
+| S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 15 |
 | S3-MÉDIA | Divergência funcional com contorno disponível. | 15 |
 | S4-BAIXA | Divergência documentação × código sem impacto funcional direto. | 2 |
 
@@ -31,7 +31,6 @@
 | [BUG-011](#bug-011) | S1-CRÍTICA | pagamentos / governança | Perfis canônicos de backoffice não criam nem editam processos (403) | 🔴 reproduz |
 | [BUG-012](#bug-012) | S1-CRÍTICA | pagamentos | Contingência fica APROVADA mesmo quando a aplicação dos dados falha | 🔴 reproduz |
 | [BUG-013](#bug-013) | S1-CRÍTICA | verbas_indenizatorias | Diária: solicitar autorização a partir de qualquer status | 🔴 reproduz |
-| [BUG-014](#bug-014) | S1-CRÍTICA | retencoes / governança | Permissão retencoes.acesso_backoffice não é provisionada — módulo fiscal só para superusuário | 🔴 reproduz |
 | [BUG-015](#bug-015) | S1-CRÍTICA | retencoes | Processo de IMPOSTOS nunca satisfaz o turnpike de comprovantes | 🔴 reproduz |
 | [BUG-032](#bug-032) | S1-CRÍTICA | pagamentos / segurança | Vínculo de comprovantes aceita temp_path arbitrário (leitura de qualquer arquivo do storage) | 🔴 reproduz |
 | [BUG-017](#bug-017) | S2-ALTA | pagamentos | Gestão de reuniões do conselho quebrada (campo 'data' inexistente) | 🔴 reproduz |
@@ -59,6 +58,7 @@
 | [BUG-041](#bug-041) | S3-MÉDIA | pagamentos / segurança | Fatiamento de comprovantes não limita tamanho nem número de páginas do PDF | não executado |
 | [BUG-042](#bug-042) | S4-BAIXA | pagamentos | Painel de comprovantes usa tolerâncias diferentes para destacar e para bloquear | não executado |
 | [BUG-053](#bug-053) | S1-CRÍTICA | suprimentos | Concessão de suprimento não cria o processo: campo e obrigatoriedade divergentes no Processo | 🔴 reproduz |
+| [BUG-054](#bug-054) | S2-ALTA | retencoes / reinf | EFD-Reinf: botão 'Gerar Lote' envia a competência em formato que a action recusa (HTTP 400) | 🔴 reproduz |
 | [BUG-052](#bug-052) | S1-CRÍTICA | pagamentos / retencoes | Cadastro de nota fiscal e retenções sem rota: a aba 'Liquidações e retenções' quebra | 🔴 reproduz |
 | [BUG-043](#bug-043) | S1-CRÍTICA | retencoes | Anexação de guia e comprovante de retenções sem formulário na interface | 🔴 reproduz |
 | [BUG-044](#bug-044) | S3-MÉDIA | retencoes | Status da retenção nunca sai de 'A RETER' | 🔴 reproduz |
@@ -301,19 +301,6 @@
     - `tests/fluxos/test_diarias.py::TestExcecoesDiaria::test_solicitar_autorizacao_so_a_partir_de_rascunho[APROVADA]`
     - `tests/fluxos/test_diarias.py::TestExcecoesDiaria::test_solicitar_autorizacao_so_a_partir_de_rascunho[CANCELADO / ANULADO]`
     - `tests/fluxos/test_diarias.py::TestExcecoesDiaria::test_solicitar_autorizacao_so_a_partir_de_rascunho[PAGA]`
-
-### BUG-014
-
-**Permissão retencoes.acesso_backoffice não é provisionada — módulo fiscal só para superusuário**
-
-- **Severidade:** S1-CRÍTICA
-- **Área:** retencoes / governança
-- **Comportamento documentado:** Permissão existe no banco (Meta.permissions/migração/bootstrap) e é atribuída ao operador fiscal.
-- **Comportamento observado:** Nenhum modelo de 'retencoes' declara a permissão e setup_headstart não a cria.
-- **Referência na documentação:** docs/governanca/catalogo_permissoes_grupos.md (Observação); matriz_permissoes.md
-- **Local provável no código:** apps/retencoes/models.py; commons/management/commands/setup_headstart.py
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_retencoes.py::test_permissao_backoffice_fiscal_esta_provisionada`
 
 ### BUG-015
 
@@ -683,6 +670,20 @@
 - **Sugestão de correção:** Corrigir o nome do campo e definir a forma de pagamento do suprimento (decisão de negócio).
 - **Testes que reproduzem:**
     - `tests/fluxos/test_suprimentos.py::TestFluxoFelizSuprimento::test_concessao_cria_processo_a_empenhar`
+
+### BUG-054
+
+**EFD-Reinf: botão 'Gerar Lote' envia a competência em formato que a action recusa (HTTP 400)**
+
+- **Severidade:** S2-ALTA
+- **Área:** retencoes / reinf
+- **Comportamento documentado:** O botão do painel Reinf gera o ZIP da competência exibida.
+- **Comportamento observado:** painel_reinf_view envia competencia='MM/AAAA'; gerar_lote_reinf_action só aceita 'AAAA-MM' e responde 400. A documentação (dicionarios_operacionais.md) promete os dois formatos.
+- **Referência na documentação:** docs/desenvolvedor/dicionarios_operacionais.md (gerar_lote_reinf_action)
+- **Local provável no código:** apps/retencoes/views/reinf/panels.py:20; apps/retencoes/views/reinf/actions.py:18-31
+- **Sugestão de correção:** Aceitar MM/AAAA e AAAA-MM em _parse_competencia_post (plano, item 9.6).
+- **Testes que reproduzem:**
+    - `tests/fluxos/test_reinf.py::test_botao_gerar_lote_do_painel_funciona`
 
 ### BUG-052
 

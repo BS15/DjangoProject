@@ -32,21 +32,21 @@ Fluxos de formulário HTML surfaceiam erros de negócio via sistema de mensagens
 
 ## Domínio Fiscal
 
-**Permissão base:** `retencoes.acesso_backoffice`
+**Permissões:** por ação — ver [Catálogo de Permissões](governanca/catalogo_permissoes_grupos.md#fiscal).
 
 ### Endpoints de Formulário (HTML)
 
 | Método | Path | Permissão | Descrição | Redirect sucesso |
 |---|---|---|---|---|
-| `POST` | `/retencoes/impostos/agrupar/action/` | `retencoes.acesso_backoffice` | Agrupa `RetencaoImposto` selecionadas em um `Processo` de recolhimento | `editar_processo(pk)` |
-| `POST` | `/retencoes/impostos/anexar-documentos/action/` | `retencoes.acesso_backoffice` | Anexa guia, comprovante e relatório mensal a processos de recolhimento | `painel_impostos_view` |
+| `POST` | `/retencoes/impostos/agrupar/action/` | `retencoes.pode_agrupar_retencoes` | Agrupa `RetencaoImposto` selecionadas em um `Processo` de recolhimento | `pagamentos:process_detail(pk)` |
+| `POST` | `/retencoes/impostos/anexar-documentos/action/` | `retencoes.pode_registrar_recolhimento` | Anexa guia, comprovante e relatório mensal a processos de recolhimento | `painel_impostos_view` |
 
 ### Endpoints JSON / File Response
 
 | Método | Path | Permissão | Descrição | Resposta sucesso |
 |---|---|---|---|---|
-| `POST` | `/retencoes/reinf/gerar-lotes/action/` | `retencoes.acesso_backoffice` | Gera XMLs de lotes EFD-Reinf para a competência informada | `200` + arquivo ZIP |
-| `POST` | `/retencoes/reinf/transmitir-lotes/action/` | `retencoes.acesso_backoffice` | Placeholder de transmissão EFD-Reinf (retorna aviso e redirect para painel) | Redirect `painel_reinf_view` |
+| `POST` | `/retencoes/reinf/gerar-lotes/action/` | `retencoes.pode_gerar_reinf` | Gera XMLs de lotes EFD-Reinf para a competência informada | `200` + arquivo ZIP |
+| `POST` | `/retencoes/reinf/transmitir-lotes/action/` | `retencoes.pode_transmitir_reinf` | Placeholder de transmissão EFD-Reinf (retorna aviso e redirect para painel) | Redirect `painel_reinf_view` |
 
 **Parâmetros — `/retencoes/reinf/gerar-lotes/action/`:**
 

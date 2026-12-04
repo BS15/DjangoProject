@@ -97,3 +97,18 @@ def test_r2010_identifica_o_prestador(retencao_reinf):
     retencao_reinf(serie="S2000", documento="45997418000153")
     xml_evento = next(v for k, v in _xmls().items() if k.startswith("INSS_R2010/R2010_"))
     assert "45997418000153" in xml_evento.replace(CNPJ_ORGAO, "")
+
+
+@pytest.mark.known_bug("BUG-054")
+def test_botao_gerar_lote_do_painel_funciona(retencao_reinf, persona_factory):
+    """O formulário do painel envia a competência que ele mesmo exibe."""
+    from django.urls import reverse
+
+    retencao_reinf()
+    operador = persona_factory("reinf", grupos=["OPERADOR(A) DE RETENÇÕES"])
+    painel = operador.get(reverse("retencoes:reinf_list"), {"mes": "2", "ano": "2026"})
+    assert painel.status_code == 200
+    resposta = operador.post(reverse("retencoes:gerar_lote_reinf_action"),
+                             {"competencia": painel.context["competencia_atual"]})
+    assert resposta.status_code == 200, resposta.content[:200]
+    assert resposta["Content-Type"] == "application/zip"

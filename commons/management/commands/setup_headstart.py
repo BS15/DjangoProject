@@ -55,6 +55,7 @@ GRUPOS_PERMISSOES = {
         "verbas_indenizatorias.analisar_prestacao_contas",
         "pagamentos.pode_visualizar_verbas",
         "verbas_indenizatorias.visualizar_prestacao_contas",
+        "retencoes.pode_visualizar_retencoes",
     ],
     "ORDENADOR(A) DE DESPESA": [
         "pagamentos.pode_visualizar_processos_pagamento",
@@ -65,11 +66,22 @@ GRUPOS_PERMISSOES = {
         "pagamentos.pode_visualizar_processos_pagamento",
         "pagamentos.pode_contabilizar",
         "pagamentos.pode_revisar_contingencia_contadora",
+        "retencoes.pode_visualizar_retencoes",
+        "retencoes.pode_transmitir_reinf",
     ],
     "CONSELHEIRO(A) FISCAL": [
         "pagamentos.pode_visualizar_processos_pagamento",
         "pagamentos.pode_auditar_conselho",
         "pagamentos.pode_aprovar_contingencia_conselho",
+        "retencoes.pode_visualizar_retencoes",
+    ],
+    "OPERADOR(A) DE RETENÇÕES": [
+        "retencoes.pode_visualizar_retencoes",
+        "retencoes.pode_agrupar_retencoes",
+        "retencoes.pode_registrar_recolhimento",
+        "retencoes.pode_gerar_reinf",
+        # Abre o processo de recolhimento criado pelo agrupamento (somente leitura).
+        "pagamentos.pode_visualizar_processos_pagamento",
     ],
 }
 

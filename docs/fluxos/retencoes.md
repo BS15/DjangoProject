@@ -18,6 +18,24 @@ stateDiagram-v2
 
 ---
 
+## Perfis e permissões
+
+O módulo usa permissões por ação (`Meta.permissions` de `RetencaoImposto`), provisionadas pelo
+`setup_headstart`. O perfil operacional é o grupo **`OPERADOR(A) DE RETENÇÕES`**.
+
+| Ação | Permissão | Perfis |
+|---|---|---|
+| Consultar o painel de retenções | `retencoes.pode_visualizar_retencoes` | Operador de retenções; supervisor de contas a pagar, contador(a) e conselheiro(a) fiscal (leitura) |
+| Revisar e agrupar retenções | `retencoes.pode_agrupar_retencoes` | Operador de retenções |
+| Anexar guia e comprovante do recolhimento | `retencoes.pode_registrar_recolhimento` | Operador de retenções |
+| Painel EFD-Reinf e geração de lotes | `retencoes.pode_gerar_reinf` | Operador de retenções |
+| Transmissão da EFD-Reinf | `retencoes.pode_transmitir_reinf` | Contador(a) |
+
+O registro das linhas de retenção na nota fiscal (§1) faz parte da liquidação do processo do
+fornecedor e continua sob `pagamentos.pode_editar_processos_pagamento`.
+
+---
+
 ## 1. Origem da retenção (spoke fiscal do processo)
 
 **Entradas principais**
@@ -47,7 +65,7 @@ stateDiagram-v2
 ## 2. Painel de retenções (hub operacional fiscal)
 
 **View:** `painel_impostos_view` — GET `/retencoes/impostos/`  
-**Permissão:** `retencoes.acesso_backoffice`
+**Permissão:** `retencoes.pode_visualizar_retencoes`
 
 Três visões selecionáveis via `?visao=`:
 
@@ -74,7 +92,7 @@ O fluxo de agrupamento é composto por duas etapas consecutivas para garantir qu
 
 **Action:** `preparar_revisao_agrupamento_action`  
 **URL:** `POST /retencoes/impostos/preparar-revisao/action/`  
-**Permissão:** `retencoes.acesso_backoffice`
+**Permissão:** `retencoes.pode_agrupar_retencoes`
 
 Recebe os `retencao_ids` do formulário do painel. Valida que ao menos um ID foi enviado e redireciona para a página de revisão com os IDs como query param:
 
@@ -90,7 +108,7 @@ GET /retencoes/impostos/revisar-agrupamento/?ids=1,2,3
 **View:** `revisar_agrupamento_retencoes_view`  
 **URL:** `GET /retencoes/impostos/revisar-agrupamento/?ids=1,2,3`  
 **Template:** `fiscal/revisar_agrupamento_retencoes.html`  
-**Permissão:** `retencoes.acesso_backoffice`
+**Permissão:** `retencoes.pode_agrupar_retencoes`
 
 A view:
 
@@ -115,7 +133,7 @@ O template exibe:
 
 **Action:** `agrupar_retencoes_action`  
 **URL:** `POST /retencoes/impostos/agrupar/action/`  
-**Permissão:** `retencoes.acesso_backoffice`
+**Permissão:** `retencoes.pode_agrupar_retencoes`
 
 Executado somente após confirmação explícita na página de revisão.
 
@@ -150,7 +168,7 @@ Redireciona para o detalhe do processo criado (`pagamentos:process_detail`). O d
 
 **Action:** `anexar_documentos_retencoes_action`  
 **URL:** `POST /retencoes/impostos/anexar-documentos/action/`  
-**Permissão:** `retencoes.acesso_backoffice`
+**Permissão:** `retencoes.pode_registrar_recolhimento`
 
 **Entradas obrigatórias:**
 
