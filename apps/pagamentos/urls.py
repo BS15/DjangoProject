@@ -24,6 +24,8 @@ from apps.pagamentos.views.payment.contas_a_pagar import (
 )
 from apps.pagamentos.views.payment.contas_a_pagar import apis as payment_contas_apis
 from apps.pagamentos.views.payment.contas_a_pagar import panels as payment_contas_panels
+from apps.pagamentos.views.payment.comprovantes import apis as payment_comprovantes_apis
+from apps.pagamentos.views.payment.comprovantes import panels as payment_comprovantes_panels
 from apps.pagamentos.views.payment.lancamento import (
     actions as payment_lancamento_actions,
 )
@@ -144,6 +146,9 @@ urlpatterns = [
 
     # Despesas e Contas
     path('contas-a-pagar/', payment_contas_panels.contas_a_pagar, name='contas_a_pagar_list'),
+    path('processos/comprovantes/', payment_comprovantes_panels.painel_comprovantes_view, name='painel_comprovantes'),
+    path('api/comprovantes/fatiar/', payment_comprovantes_apis.api_fatiar_comprovantes, name='api_fatiar_comprovantes'),
+    path('api/comprovantes/vincular/', payment_comprovantes_apis.api_vincular_comprovantes, name='api_vincular_comprovantes'),
     path('a-empenhar/', pre_payment_panels.a_empenhar_view, name='a_empenhar_list'),
     path('a-empenhar/registrar-empenho/action/', pre_payment_actions.registrar_empenho_action, name='registrar_empenho_action'),
     path('api/extrair-dados-empenho/', pre_payment_empenho_apis.api_extrair_dados_empenho, name='api_extrair_dados_empenho'),
