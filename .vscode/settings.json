@@ -1,3 +1,4 @@
 {
-    "chat.agent.sandbox.enabled": "on"
+    "chat.agent.sandbox.enabled": "off",
+    "python.terminal.useEnvFile": true
 }

@@ -242,11 +242,11 @@ def test_agrupamento_de_diarias_cria_processo_por_remessa_bancaria(nova_diaria, 
     assert processo.tipo_pagamento.tipo_pagamento == "VERBAS INDENIZATÓRIAS"
     assert processo.valor_bruto == Decimal("750.00")
     assert status_de(processo) == ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO
-    hub = reverse("verbas_indenizatorias:editar_processo_verbas_detail", args=[processo.pk])
+    hub = reverse("verbas_indenizatorias:processo_verbas_detail", args=[processo.pk])
     assert resposta.url == hub  # antes apontava para uma rota inexistente
     assert operador.get(hub).status_code == 200
     documentos = operador.get(
-        reverse("verbas_indenizatorias:editar_processo_verbas_documentos_detail", args=[processo.pk])
+        reverse("verbas_indenizatorias:processo_verbas_edit_documentos", args=[processo.pk])
     )
     assert documentos.status_code == 200
     assert reverse("verbas_indenizatorias:diaria_detail", args=[diarias[0].pk]) in documentos.content.decode()

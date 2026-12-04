@@ -318,7 +318,7 @@ class TestEtapasHTTP:
         operador = personas["operador"]
         assert operador.get(reverse("pagamentos:contas_a_pagar_list")).status_code == 200  # botão "Baixa em lote"
 
-        resposta = operador.get(reverse("pagamentos:comprovantes_list"))
+        resposta = operador.get(reverse("pagamentos:painel_comprovantes"))
 
         assert resposta.status_code == 200
         pagina = resposta.content.decode()

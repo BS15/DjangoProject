@@ -31,11 +31,11 @@ Esta página detalha o funcionamento técnico da etapa **"Baixa em Lote de Compr
 
 | Nome | Método e URL | View |
 |---|---|---|
-| `pagamentos:comprovantes_list` | GET `/processos/comprovantes/` | `painel_comprovantes_view` |
+| `pagamentos:painel_comprovantes` | GET `/processos/comprovantes/` | `painel_comprovantes_view` |
 | `pagamentos:api_fatiar_comprovantes` | POST `/api/comprovantes/fatiar/` | `api_fatiar_comprovantes` |
 | `pagamentos:api_vincular_comprovantes` | POST `/api/comprovantes/vincular/` | `vincular_comprovantes_action` |
 
-O botão "Baixa em Lote de Comprovantes" de `pagamentos/contas_a_pagar.html` abre `comprovantes_list`.
+O botão "Baixa em Lote de Comprovantes" de `pagamentos/contas_a_pagar.html` abre `painel_comprovantes`.
 
 ## 2. Fluxo ponta a ponta
 

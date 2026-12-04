@@ -34,7 +34,7 @@ tem tela; a EFD-Reinf gera XML com lacunas.
 |---|---|---|
 | BUG-052 (S1) | Cadastro de nota fiscal e retenções sem rota: a aba "Liquidações e retenções" quebra nos status editáveis | **Corrigido** (ver abaixo). |
 | BUG-053 (S1) | Concessão de suprimento: campo `tipo_de_pagamento` inexistente e `forma_pagamento` ausente | **Corrigido**: campo `tipo_pagamento` e forma `CARTÃO PRÉ-PAGO` (ver `suprimento_fundos.md` §2). |
-| BUG-055 (S1) | Agrupamento de verbas indenizatórias sem `forma_pagamento` (mesmo defeito do BUG-053) | **Corrigido**: forma padrão `REMESSA BANCÁRIA`; junto, corrigidas as rotas `processo_verbas_*` e os cards do hub de verbas (parte do BUG-002) que impediam concluir o fluxo. |
+| BUG-055 (S1) | Agrupamento de verbas indenizatórias sem `forma_pagamento` (mesmo defeito do BUG-053) | **Corrigido**: forma padrão `REMESSA BANCÁRIA`; junto, alinhadas as rotas `processo_verbas_*` (nomes registrados na `main` em paralelo) e os cards do hub de verbas (parte do BUG-002) que impediam concluir o fluxo. |
 | BUG-001/002/003 (S1) | Nomes de URL inexistentes em pagamentos, diárias/verbas e prestação de suprimentos (HTTP 500 após transições) | **Corrigidos** fora do escopo de retenções; ver resumo abaixo. |
 | BUG-054 (S2) | Botão "Gerar Lote" da Reinf envia `MM/AAAA` e a action só aceita `AAAA-MM` (400) | Entra no item 9.6 (Release C). |
 
