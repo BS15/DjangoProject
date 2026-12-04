@@ -188,7 +188,6 @@ class TestMaquinaDeEstados:
 # Turnpikes
 # ---------------------------------------------------------------------------
 class TestTurnpikes:
-    @pytest.mark.known_bug("BUG-008")
     def test_empenho_sem_documento_orcamentario_e_bloqueado(self, builder, personas):
         processo = builder.em_status(S.A_EMPENHAR, com_lastro=False)
         resposta = personas["operador"].post(
@@ -197,6 +196,7 @@ class TestTurnpikes:
         )
         assert status_de(processo) == S.A_EMPENHAR
         _sem_erro_servidor(resposta)
+        assert not processo.documentos_orcamentarios.exists()
 
     def test_empenho_sem_campos_obrigatorios_e_recusado(self, builder, personas):
         processo = builder.em_status(S.A_EMPENHAR)

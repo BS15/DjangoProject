@@ -44,16 +44,6 @@ BUGS: dict[str, dict] = {
         "doc": "docs/fluxos/pagamentos.md §16",
         "local": "apps/pagamentos/views/post_payment/conselho/actions.py:13",
     },
-    "BUG-008": {
-        "titulo": "Registro de empenho impossível: metadado criado antes do arquivo (ValidationError → 500)",
-        "severidade": "S1-CRÍTICA", "area": "pagamentos",
-        "esperado": "Upload do PDF SISCAC com nº/data de empenho leva o processo a AGUARDANDO LIQUIDAÇÃO; sem "
-                 "documento orçamentário a transição é recusada com mensagem.",
-        "observado": "registrar_empenho_action salva DocumentoOrcamentario sem arquivo/tipo; o selo de domínio "
-                  "levanta ValidationError não tratada → HTTP 500 nos dois cenários. Toda a esteira para na etapa 2.",
-        "doc": "docs/fluxos/pagamentos.md §8",
-        "local": "apps/pagamentos/views/pre_payment/empenho/actions.py:22",
-    },
     "BUG-012": {
         "titulo": "Contingência fica APROVADA mesmo quando a aplicação dos dados falha",
         "severidade": "S1-CRÍTICA", "area": "pagamentos",

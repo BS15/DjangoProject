@@ -139,7 +139,6 @@ class TestEtapasHTTP:
         assert processo.detalhamento == "Capa alterada pelo operador"
 
     # §8 / guia 3.3 ------------------------------------------------------------
-    @pytest.mark.known_bug("BUG-008")
     def test_empenho_com_pdf_siscac_avanca_para_aguardando_liquidacao(self, builder, personas):
         """Processo recém-criado (sem lastro) recebe empenho + PDF SISCAC, como na operação real."""
         processo = builder.em_status(ProcessoStatus.A_EMPENHAR, com_lastro=False)
@@ -156,6 +155,22 @@ class TestEtapasHTTP:
         assert resposta.status_code == 302
         assert status_de(processo) == ProcessoStatus.AGUARDANDO_LIQUIDACAO
         assert processo.n_nota_empenho == "2026NE000999"
+        doc = processo.documento_orcamentario_principal
+        assert doc.arquivo.name and doc.tipo.tipo_documento == "DOCUMENTOS ORÇAMENTÁRIOS"
+        assert doc.ano_exercicio == 2026
+        assert processo.documentos.get(ordem=1).tipo.tipo_documento == "DOCUMENTOS ORÇAMENTÁRIOS"
+
+    def test_empenho_usa_pdf_orcamentario_ja_anexado_como_documento(self, builder, personas):
+        """PDF SISCAC anexado antes pelo spoke de documentos serve de lastro para o empenho."""
+        processo = builder.em_status(ProcessoStatus.A_EMPENHAR, com_lastro=False)
+        builder.anexar(processo, "DOCUMENTOS ORÇAMENTÁRIOS")
+        resposta = personas["operador"].post(
+            reverse("pagamentos:registrar_empenho_action"),
+            {"processo_id": processo.pk, "n_nota_empenho": "2026NE000888", "data_empenho": "2026-01-15"},
+        )
+        assert resposta.status_code == 302
+        assert status_de(processo) == ProcessoStatus.AGUARDANDO_LIQUIDACAO
+        assert processo.n_nota_empenho == "2026NE000888"
 
     def test_empenho_de_processo_com_documento_orcamentario_ja_anexado(self, builder, personas):
         processo = builder.em_status(ProcessoStatus.A_EMPENHAR)
@@ -445,7 +460,6 @@ class TestEtapasHTTP:
 # ---------------------------------------------------------------------------
 # 3. Jornada ponta a ponta
 # ---------------------------------------------------------------------------
-@pytest.mark.known_bug("BUG-008")
 def test_esteira_completa_via_http(builder, personas, persona_factory):
     """Criação → arquivamento usando apenas rotas e os perfis canônicos de cada etapa."""
     editor = persona_factory("editor", perms=["pagamentos.pode_editar_processos_pagamento"])
@@ -480,10 +494,12 @@ def test_esteira_completa_via_http(builder, personas, persona_factory):
 
     rota_comp = rota_por_view("vincular_comprovantes_action")
     assert rota_comp, "vínculo de comprovantes sem rota"
-    temp = default_storage.save("temp_comprovantes/e2e.pdf", ContentFile(pdf_bytes()))
-    ok(operador.post(rota_comp.url_exemplo(), data=json.dumps({"processo_id": processo.pk, "comprovantes": [
+    # Mesmo formato de caminho que o painel gera ao fatiar o PDF do banco (commons/shared/pdf_tools.py).
+    temp = default_storage.save("temp/temp_comprovante_e2e_pag1.pdf", ContentFile(pdf_bytes()))
+    resposta = ok(operador.post(rota_comp.url_exemplo(), data=json.dumps({"processo_id": processo.pk, "comprovantes": [
         {"temp_path": temp, "valor_pago": str(processo.valor_liquido), "data_pagamento": "2026-02-20"}]}),
         content_type="application/json"), "comprovante")
+    assert json.loads(resposta.content)["sucesso"] is True, resposta.content
     assert status_de(processo) == ProcessoStatus.PAGO_EM_CONFERENCIA
 
     operador.post(reverse("pagamentos:iniciar_conferencia_action"), {"processo_ids": [processo.pk]})
