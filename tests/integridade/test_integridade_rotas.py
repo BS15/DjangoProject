@@ -44,14 +44,9 @@ REFERENCIAS_QUEBRADAS_CONHECIDAS = {
     "contabilizacao_processo": "BUG-001",
     "contas_a_pagar": "BUG-001",
     "criar_reuniao_action": "BUG-001",
-    "desenvolvedor:gerar_dados_fake": "BUG-022",
-    "desenvolvedor:painel_permissoes_dev": "BUG-022",
-    "desenvolvedor:painel_teste_pdfs": "BUG-022",
-    "documentos_fiscais": "BUG-022",
     "download_template_diarias_xlsx": "BUG-002",
     "gerar_parecer_conselho": "BUG-001",
     "gerar_pcd": "BUG-002",
-    "gerar_pdf_fake": "BUG-022",
     "gerar_relatorio_prestacao_contas": "BUG-003",
     "gerar_termo_prestacao_contas": "BUG-003",
     "lancamento_bancario": "BUG-001",
@@ -94,6 +89,8 @@ def _param(nome, conhecidos):
 def test_nome_de_url_referenciado_existe(nome_url):
     if nome_url in {"login", "logout", "password_change"} or nome_url.startswith("admin:"):
         pytest.skip("rota de autenticação/admin do Django")
+    if nome_url.startswith("desenvolvedor:") and not any(n.startswith("desenvolvedor:") for n in NOMES):
+        pytest.skip("ferramentas de desenvolvedor só são montadas com DEBUG=True (DjangoProject/urls.py)")
     assert nome_url in NOMES, (
         f"URL '{nome_url}' é referenciada em {sorted(REFERENCIAS[nome_url])} mas não existe no roteamento "
         "(NoReverseMatch em tempo de execução)."

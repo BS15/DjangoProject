@@ -38,7 +38,7 @@
 | [BUG-019](#bug-019) | S2-ALTA | pagamentos | Abertura de contingência com novo valor líquido: Decimal não serializável (500) | 🔴 reproduz |
 | [BUG-020](#bug-020) | S2-ALTA | suprimentos / verbas | Extrator de devolução duplicado em commons lê campos errados | 🔴 reproduz |
 | [BUG-021](#bug-021) | S2-ALTA | pagamentos | IDs não numéricos em ações de lote causam 500 | 🔴 reproduz |
-| [BUG-022](#bug-022) | S2-ALTA | cadastros / desenvolvedor | Templates/telas quebradas fora da esteira (500) | 🔴 reproduz |
+| [BUG-022](#bug-022) | S2-ALTA | cadastros | Templates/telas quebradas fora da esteira (500) | 🔴 reproduz |
 | [BUG-023](#bug-023) | S2-ALTA | verbas_indenizatorias | Views sem @permission_required | 🔴 reproduz |
 | [BUG-033](#bug-033) | S2-ALTA | pagamentos | Painel de comprovantes descarta edições do operador e envia comprovantes filtrados zerados | não executado |
 | [BUG-034](#bug-034) | S2-ALTA | pagamentos | Falha do turnpike na vinculação de comprovantes vira HTTP 500 ('Erro de conexão') | 🔴 reproduz |
@@ -410,19 +410,13 @@
 **Templates/telas quebradas fora da esteira (500)**
 
 - **Severidade:** S2-ALTA
-- **Área:** cadastros / desenvolvedor
+- **Área:** cadastros
 - **Comportamento documentado:** Todas as páginas GET abrem para o superusuário.
-- **Comportamento observado:** cadastros:template_csv_credores: NameError 'csv' não importado; desenvolvedor:gerar_dados_fake_list e templates do painel dev referenciam 'gerar_dados_fake', 'painel_permissoes_dev', 'painel_teste_pdfs', 'gerar_pdf_fake' sem namespace.
+- **Comportamento observado:** cadastros:template_csv_credores: NameError 'csv' não importado. (A parte do painel de desenvolvedor — nomes de URL sem namespace/inexistentes — foi corrigida; regressão coberta por tests/desenvolvedor/.)
 - **Referência na documentação:** docs/arquitetura/manager_worker.md (contrato de páginas)
-- **Local provável no código:** apps/cadastros/views/**; apps/desenvolvedor/**
+- **Local provável no código:** apps/cadastros/views/**
 - **Testes que reproduzem:**
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[desenvolvedor:gerar_dados_fake]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[desenvolvedor:painel_permissoes_dev]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[desenvolvedor:painel_teste_pdfs]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[documentos_fiscais]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[gerar_pdf_fake]`
     - `tests/integridade/test_smoke_paginas.py::test_pagina_abre_sem_erro[cadastros:template_csv_credores]`
-    - `tests/integridade/test_smoke_paginas.py::test_pagina_abre_sem_erro[desenvolvedor:gerar_dados_fake_list]`
 
 ### BUG-023
 

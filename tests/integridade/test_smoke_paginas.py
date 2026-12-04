@@ -23,7 +23,6 @@ PAGINAS_QUEBRADAS_CONHECIDAS = {
     "pagamentos:reunioes_list": "BUG-017",
     "verbas_indenizatorias:importar_diarias_detail": "BUG-002",
     "cadastros:template_csv_credores": "BUG-022",
-    "desenvolvedor:gerar_dados_fake_list": "BUG-022",
 }
 DETALHES_QUEBRADOS_CONHECIDOS = {  # (rota, status|"*") -> BUG-ID
     # Status editáveis renderizam os botões que usam as rotas inexistentes; pós-pagamento é só leitura.
