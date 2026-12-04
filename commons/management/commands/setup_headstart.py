@@ -37,6 +37,7 @@ DOCUMENTOS_CONTAS_FIXAS_CANONICOS = [
 GRUPOS_PERMISSOES = {
     "FUNCIONARIO(A) CONTAS A PAGAR": [
         "pagamentos.pode_visualizar_processos_pagamento",
+        "pagamentos.pode_editar_processos_pagamento",
         "pagamentos.operador_contas_a_pagar",
         "pagamentos.pode_arquivar",
         "suprimentos.pode_gerenciar_concessao_suprimento",
@@ -47,6 +48,7 @@ GRUPOS_PERMISSOES = {
     ],
     "SUPERVISOR(A) CONTAS A PAGAR": [
         "pagamentos.pode_visualizar_processos_pagamento",
+        "pagamentos.pode_editar_processos_pagamento",
         "pagamentos.operador_contas_a_pagar",
         "pagamentos.pode_aprovar_contingencia_supervisor",
         "pagamentos.pode_arquivar",

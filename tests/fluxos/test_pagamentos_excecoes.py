@@ -47,7 +47,6 @@ def _sem_erro_servidor(resposta):
 # §2 Devoluções de etapa (recusas)
 # ---------------------------------------------------------------------------
 class TestRecusas:
-    @pytest.mark.known_bug("BUG-001")
     def test_recusa_de_autorizacao_volta_para_pendente_com_pendencia(self, builder, personas, dados_pendencia):
         processo = builder.em_status(S.A_PAGAR_ENVIADO_PARA_AUTORIZACAO)
         resposta = personas["ordenador"].post(
@@ -57,14 +56,12 @@ class TestRecusas:
         assert Pendencia.objects.filter(processo=processo, status__opcao_status="A RESOLVER").exists()
         _sem_erro_servidor(resposta)
 
-    @pytest.mark.known_bug("BUG-001")
     def test_desfazer_lancamento_volta_para_autorizado(self, builder, personas):
         processo = builder.em_status(S.LANCADO_AGUARDANDO_COMPROVANTE)
         resposta = personas["operador"].post(reverse("pagamentos:desmarcar_lancamento_action"), {"processo_id": processo.pk})
         assert status_de(processo) == S.A_PAGAR_AUTORIZADO
         _sem_erro_servidor(resposta)
 
-    @pytest.mark.known_bug("BUG-001")
     def test_recusa_de_contabilizacao_na_fila_volta_para_conferencia(self, builder, personas, dados_pendencia):
         processo = builder.em_status(S.PAGO_A_CONTABILIZAR)
         contador = personas["contador"]
@@ -76,7 +73,6 @@ class TestRecusas:
         assert processo.pendencias.exists()
         _sem_erro_servidor(resposta)
 
-    @pytest.mark.known_bug("BUG-001")
     def test_recusa_de_contabilizacao_rota_direta(self, builder, personas, dados_pendencia):
         processo = builder.em_status(S.PAGO_A_CONTABILIZAR)
         resposta = personas["contador"].post(
@@ -85,7 +81,6 @@ class TestRecusas:
         assert status_de(processo) == S.PAGO_EM_CONFERENCIA
         _sem_erro_servidor(resposta)
 
-    @pytest.mark.known_bug("BUG-001")
     def test_recusa_do_conselho_volta_para_contabilizar(self, builder, personas, dados_pendencia):
         processo = builder.em_status(S.CONTABILIZADO_CONSELHO)
         conselheiro = personas["conselheiro"]
@@ -99,7 +94,6 @@ class TestRecusas:
         assert status_de(processo) == S.PAGO_A_CONTABILIZAR
         _sem_erro_servidor(resposta)
 
-    @pytest.mark.known_bug("BUG-001")
     def test_recusa_sem_dados_de_pendencia_nao_altera_status(self, builder, personas):
         processo = builder.em_status(S.A_PAGAR_ENVIADO_PARA_AUTORIZACAO)
         resposta = personas["ordenador"].post(reverse("pagamentos:recusar_autorizacao_action", args=[processo.pk]), {})
@@ -185,7 +179,6 @@ class TestMaquinaDeEstados:
         )
         _sem_erro_servidor(resposta)
 
-    @pytest.mark.known_bug("BUG-001")
     def test_selecao_vazia_em_lote_emite_aviso(self, personas):
         resposta = personas["ordenador"].post(reverse("pagamentos:autorizar_pagamento_action"), {})
         _sem_erro_servidor(resposta)
@@ -239,14 +232,13 @@ class TestTurnpikes:
         assert status_de(processo) == S.AGUARDANDO_LIQUIDACAO
         _sem_erro_servidor(resposta)
 
-    @pytest.mark.known_bug("BUG-009")
     def test_comprovante_com_valor_divergente_e_bloqueado(self, builder, personas):
         from apps.pagamentos.views.payment.comprovantes.actions import (
             vincular_comprovantes_action,
         )
 
         processo = builder.em_status(S.LANCADO_AGUARDANDO_COMPROVANTE, com_lastro=False)
-        temp = default_storage.save("temp_comprovantes/div.pdf", ContentFile(pdf_bytes()))
+        temp = default_storage.save("temp/temp_comprovante_div_pag1.pdf", ContentFile(pdf_bytes()))
         corpo = {"processo_id": processo.pk, "comprovantes": [{"temp_path": temp, "valor_pago": "1.00"}]}
         request = RequestFactory().post("/x", data=json.dumps(corpo), content_type="application/json")
         request.user = personas["operador"].user
@@ -548,3 +540,21 @@ def test_acao_de_pendencias_em_lote(builder, personas, dados_pendencia, acao):
     pendencia.refresh_from_db()
     assert pendencia.status is not None
     assert pendencia.status.opcao_status == {"resolver": "RESOLVIDO", "excluir": "EXCLUÍDO"}[acao]
+
+
+def test_painel_de_pendencias_resolve_pela_propria_tela(builder, personas, dados_pendencia):
+    """O botão "Resolver Pendência" do painel posta na action de lote (antes: rota inexistente → 500)."""
+    processo = builder.em_status(S.A_EMPENHAR, com_lastro=False)
+    pendencia = Pendencia.objects.create(
+        processo=processo, tipo=TiposDePendencias.objects.get(pk=dados_pendencia["tipo"]), descricao="x"
+    )
+    operador = personas["operador"]
+    pagina = operador.get(reverse("pagamentos:pendencias_list"))
+    assert pagina.status_code == 200
+    assert reverse("pagamentos:atualizar_pendencias_lote_action") in pagina.content.decode()
+
+    operador.post(reverse("pagamentos:atualizar_pendencias_lote_action"),
+                  {"pendencia_id": pendencia.pk, "acao_lote": "resolver"})
+
+    pendencia.refresh_from_db()
+    assert pendencia.status.opcao_status == "RESOLVIDO"

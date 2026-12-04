@@ -3,7 +3,7 @@
 import logging
 
 from django.contrib import messages
-from django.contrib.auth.decorators import permission_required
+from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import DatabaseError, transaction
 from django.http import HttpRequest, HttpResponse
@@ -12,11 +12,23 @@ from django.views.decorators.http import require_POST
 
 from apps.retencoes.models import DocumentoFiscal, LiquidacaoDocumentoFiscal
 from apps.pagamentos.domain_models import Processo, ProcessoStatus
+from apps.pagamentos.views.pre_payment.cadastro.actions import (
+    _atualizar_pendencia_ateste,
+    _status_bloqueia_gestao_fiscal,
+)
 
 
 logger = logging.getLogger(__name__)
 
 
+def _pode_atestar(user, liquidacao) -> bool:
+    """Fiscal designado na liquidação ou backoffice de contas a pagar (controle_acesso_contextual.md)."""
+    if user.has_perm("pagamentos.operador_contas_a_pagar"):
+        return True
+    return liquidacao.fiscal_contrato_id is not None and liquidacao.fiscal_contrato_id == user.pk
+
+
+@login_required
 @require_POST
 def alternar_ateste_nota_action(request: HttpRequest, pk: int) -> HttpResponse:
     """Permite definir explicitamente o estado de ateste de uma nota pelo painel."""
@@ -31,11 +43,18 @@ def alternar_ateste_nota_action(request: HttpRequest, pk: int) -> HttpResponse:
         nota = get_object_or_404(DocumentoFiscal.objects.select_for_update(), id=pk)
         liquidacao, _ = LiquidacaoDocumentoFiscal.objects.select_for_update().get_or_create(documento_fiscal=nota)
 
-        if liquidacao.fiscal_contrato_id != request.user.pk and not request.user.has_perm("pagamentos.operador_contas_a_pagar"):
+        if not _pode_atestar(request.user, liquidacao):
             raise PermissionDenied
+        if _status_bloqueia_gestao_fiscal(nota.processo):
+            messages.error(
+                request,
+                f"Nota Fiscal #{nota.numero_nota_fiscal}: o processo já foi pago; o ateste não pode mais ser alterado.",
+            )
+            return redirect("pagamentos:liquidacoes_list")
         if nota.atestada != estado_alvo:
             nota.atestada = estado_alvo
             nota.save(update_fields=["atestada"])
+            _atualizar_pendencia_ateste(nota.processo, nota)
             logger.info("mutation=alternar_ateste_nota nota_id=%s user_id=%s atestada=%s", nota.pk, request.user.pk, nota.atestada)
 
     if nota.atestada == estado_alvo:

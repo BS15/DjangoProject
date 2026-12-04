@@ -20,45 +20,67 @@
 	{% endfor %}
 	{% endif %}
 
-	{# Totais Consolidados #}
+	{# Totais consolidados (pagamentos.md §12) #}
 	<div class="row g-3 mb-4">
-		{% for total in totais_consolidados %}
-		<div class="col-md-3">
-			<div class="card border-0 shadow-sm text-center h-100">
-				<div class="card-body py-3">
-					<div class="text-muted small">{{ total.label }}</div>
-					<div class="fw-bold fs-5">R$ {{ total.valor|default:"0,00" }}</div>
-				</div>
-			</div>
+		<div class="col-md-4">
+			<div class="card border-0 shadow-sm text-center h-100"><div class="card-body py-3">
+				<div class="text-muted small">A pagar</div>
+				<div class="fw-bold fs-5" data-total="a_pagar">R$ {{ total_a_pagar }}</div>
+			</div></div>
 		</div>
+		<div class="col-md-4">
+			<div class="card border-0 shadow-sm text-center h-100"><div class="card-body py-3">
+				<div class="text-muted small">Lançados</div>
+				<div class="fw-bold fs-5" data-total="lancados">R$ {{ total_lancados }}</div>
+			</div></div>
+		</div>
+		<div class="col-md-4">
+			<div class="card border-0 shadow-sm text-center h-100"><div class="card-body py-3">
+				<div class="text-muted small">Total da rodada</div>
+				<div class="fw-bold fs-5" data-total="geral">R$ {{ total_geral }}</div>
+			</div></div>
+		</div>
+	</div>
+	{% if totais %}
+	<div class="d-flex flex-wrap gap-2 mb-4">
+		{% for forma, valor in totais.items %}
+		<span class="badge bg-light text-dark border">{{ forma }}: R$ {{ valor }}</span>
 		{% endfor %}
 	</div>
+	{% endif %}
 
 	{# Processos a pagar #}
 	<div class="card shadow-sm border-0 mb-4">
 		<div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
 			<h6 class="mb-0 fw-bold text-secondary"><i class="bi bi-hourglass-split text-warning"></i> A Pagar ({{ processos_a_pagar|length }})</h6>
-			<span class="text-muted small">Total: R$ {{ totais_a_pagar.total|default:"0,00" }}</span>
+			<span class="text-muted small">Total: R$ {{ total_a_pagar }}</span>
 		</div>
 		<div class="card-body p-0">
 			<table class="table table-hover align-middle mb-0">
 				<thead class="table-dark">
-					<tr><th>#</th><th>Credor</th><th>Conta</th><th>Valor Líquido</th><th>Empenho</th><th class="text-center">Ação</th></tr>
+					<tr><th>#</th><th>Credor</th><th>Forma</th><th>Instruções de pagamento</th><th>Valor Líquido</th><th class="text-center">Ações</th></tr>
 				</thead>
 				<tbody>
-					{% for processo in processos_a_pagar %}
+					{% for item in processos_a_pagar %}
+					{% with processo=item.processo dados=item.dados_pagamento %}
 					<tr>
 						<td class="fw-bold text-muted">#{{ processo.id }}</td>
 						<td>{{ processo.credor|default:"-" }}</td>
-						<td>{{ processo.credor.conta|default:"-" }}</td>
+						<td>{{ processo.forma_pagamento|default:"-" }}</td>
+						<td class="small">{% include "pagamentos/partials/_instrucoes_pagamento.html" %}</td>
 						<td class="fw-bold">R$ {{ processo.valor_liquido|default:"0,00" }}</td>
-						<td>{{ processo.n_nota_empenho|default:"-" }}</td>
-						<td class="text-center">
-							<a href="{% url 'pagamentos:process_detail' pk=processo.id %}" class="btn btn-sm btn-outline-primary">
+						<td class="text-center text-nowrap">
+							<a href="{% url 'pagamentos:process_detail' pk=processo.id %}" class="btn btn-sm btn-outline-primary" aria-label="Ver processo #{{ processo.id }}">
 								<i class="bi bi-eye"></i>
 							</a>
+							<form method="post" action="{% url 'pagamentos:marcar_como_lancado_action' %}" class="d-inline">
+								{% csrf_token %}
+								<input type="hidden" name="processo_id" value="{{ processo.id }}">
+								<button type="submit" class="btn btn-sm btn-success fw-bold"><i class="bi bi-check2"></i> Marcar como lançado</button>
+							</form>
 						</td>
 					</tr>
+					{% endwith %}
 					{% empty %}
 					<tr><td colspan="6" class="text-center py-3 text-muted">Nenhum processo a pagar.</td></tr>
 					{% endfor %}
@@ -71,23 +93,32 @@
 	<div class="card shadow-sm border-0">
 		<div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
 			<h6 class="mb-0 fw-bold text-secondary"><i class="bi bi-check-circle text-success"></i> Lançados ({{ processos_lancados|length }})</h6>
-			<span class="text-muted small">Total: R$ {{ totais_lancados.total|default:"0,00" }}</span>
+			<span class="text-muted small">Total: R$ {{ total_lancados }}</span>
 		</div>
 		<div class="card-body p-0">
 			<table class="table table-hover align-middle mb-0">
 				<thead class="table-dark">
-					<tr><th>#</th><th>Credor</th><th>Valor Líquido</th><th>Empenho</th></tr>
+					<tr><th>#</th><th>Credor</th><th>Forma</th><th>Valor Líquido</th><th class="text-center">Ações</th></tr>
 				</thead>
 				<tbody>
-					{% for processo in processos_lancados %}
+					{% for item in processos_lancados %}
+					{% with processo=item.processo %}
 					<tr>
 						<td class="fw-bold text-muted">#{{ processo.id }}</td>
 						<td>{{ processo.credor|default:"-" }}</td>
+						<td>{{ processo.forma_pagamento|default:"-" }}</td>
 						<td class="fw-bold">R$ {{ processo.valor_liquido|default:"0,00" }}</td>
-						<td>{{ processo.n_nota_empenho|default:"-" }}</td>
+						<td class="text-center">
+							<form method="post" action="{% url 'pagamentos:desmarcar_lancamento_action' %}" class="d-inline">
+								{% csrf_token %}
+								<input type="hidden" name="processo_id" value="{{ processo.id }}">
+								<button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-counterclockwise"></i> Desfazer lançamento</button>
+							</form>
+						</td>
 					</tr>
+					{% endwith %}
 					{% empty %}
-					<tr><td colspan="4" class="text-center py-3 text-muted">Nenhum processo lançado.</td></tr>
+					<tr><td colspan="5" class="text-center py-3 text-muted">Nenhum processo lançado.</td></tr>
 					{% endfor %}
 				</tbody>
 			</table>

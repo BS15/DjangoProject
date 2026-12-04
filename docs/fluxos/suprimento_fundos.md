@@ -54,8 +54,15 @@ Na criação:
 1. O suprimento nasce como `ABERTO`.
 2. É criado um [Processo](/negocio/glossario_conselho.md#processo) com:
    - tipo: `SUPRIMENTO DE FUNDOS`,
+   - forma de pagamento: `CARTÃO PRÉ-PAGO` (o suprimento é creditado no cartão do suprido; a
+     taxa de saque cobre a retirada em espécie),
+   - credor: o suprido,
    - status inicial: `A EMPENHAR`,
-   - `valor_bruto = valor_liquido + taxa_saque`.
+   - `valor_bruto = valor_liquido + taxa_saque` e `valor_liquido = valor_liquido` do suprimento.
+
+   Tipo e forma de pagamento são reaproveitados do catálogo (`setup_headstart`) e criados só se
+   ausentes. Suprimento e processo são gravados na mesma transação: se o processo falhar, o
+   suprimento não é criado. A forma de pagamento pode ser ajustada na capa do processo.
 3. O [Processo](/negocio/glossario_conselho.md#processo) é vinculado ao suprimento.
 
 ---

@@ -1,6 +1,7 @@
 """Paineis GET de gerenciamento de reunioes do conselho."""
 
 from django.contrib.auth.decorators import permission_required
+from django.db.models import Count
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_GET
 
@@ -16,15 +17,15 @@ def gerenciar_reunioes_view(request):
     ordem, direcao, order_field = resolver_parametros_ordenacao(
         request,
         campos_permitidos={
-            "id": "id",
-            "data": "data",
-            "descricao": "descricao",
-            "status": "encerrada",
+            "numero": "numero",
+            "data_reuniao": "data_reuniao",
+            "trimestre_referencia": "trimestre_referencia",
+            "status": "status",
         },
-        default_ordem="data",
+        default_ordem="numero",
         default_direcao="desc",
     )
-    reunioes = ReuniaoConselho.objects.all().order_by(order_field, "-id")
+    reunioes = ReuniaoConselho.objects.annotate(total_processos=Count("processos_em_pauta")).order_by(order_field, "-id")
     context = {
         "reunioes": reunioes,
         "ordem": ordem,

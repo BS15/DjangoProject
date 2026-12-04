@@ -30,6 +30,7 @@ SEM_PERMISSAO_POR_DESENHO = {
     "pagamentos:home_detail",  # home: painel de entrada após login
     # Acesso contextual (controle_acesso_contextual.md): a view filtra/decide por objeto.
     "pagamentos:liquidacoes_list",  # fiscal de contrato vê apenas as próprias notas
+    "pagamentos:alternar_ateste_nota_action",  # fiscal designado na liquidação ou backoffice
     "pagamentos:arquivo_seguro_detail",  # _has_access() por documento
 }
 
@@ -69,6 +70,11 @@ REFERENCIAS_QUEBRADAS_CONHECIDAS = {
     "verbas_indenizatorias:processo_verbas_edit_documentos": "BUG-002",
     "verbas_indenizatorias:processo_verbas_edit_pendencias": "BUG-002",
     "verbas_indenizatorias:sincronizar_diarias": "BUG-002",
+    "desenvolvedor:gerar_dados_fake": "BUG-022",
+    "desenvolvedor:painel_permissoes_dev": "BUG-022",
+    "desenvolvedor:painel_teste_pdfs": "BUG-022",
+    "documentos_fiscais": "BUG-022",
+    "gerar_pdf_fake": "BUG-022",
 }
 ROTAS_SEM_RBAC_CONHECIDAS = {
     "verbas_indenizatorias:api_add_documento_verba": "BUG-023",

@@ -29,7 +29,8 @@ PENDENCIA_ATESTE = "ATESTE DE LIQUIDAÇÃO"
 
 @pytest.fixture
 def editor(persona_factory):
-    return persona_factory("editor_fiscal", perms=[PERM_EDITAR])
+    """Funcionário(a) de contas a pagar com o grupo canônico, como em produção (BUG-011)."""
+    return persona_factory("editor_fiscal", grupos=["FUNCIONARIO(A) CONTAS A PAGAR"])
 
 
 @pytest.fixture

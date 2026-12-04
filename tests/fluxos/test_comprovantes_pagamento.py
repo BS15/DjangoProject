@@ -1,6 +1,6 @@
 """Baixa em lote de comprovantes — docs/desenvolvedor/processamento_comprovantes_pagamento.md.
 
-Reproduz, isolados do roteamento (BUG-010), os defeitos da extração, da sugestão
+Reproduz, chamando as views diretamente, os defeitos da extração, da sugestão
 de credor, da vinculação e da entrega dos arquivos temporários. Os defeitos que
 vivem só no JavaScript do painel (BUG-033, BUG-039, BUG-042) e os de operação
 (BUG-035, BUG-040, BUG-041) não têm reprodução automatizada aqui.
@@ -44,7 +44,6 @@ def _vincular(user, corpo):
 # Vinculação (actions.py)
 # ---------------------------------------------------------------------------
 class TestVinculacao:
-    @pytest.mark.known_bug("BUG-032")
     def test_temp_path_fora_de_temp_e_recusado(self, builder, personas):
         """Um temp_path forjado não pode anexar arquivo arbitrário do storage ao processo."""
         processo = builder.em_status(ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE, com_lastro=False)
@@ -59,7 +58,6 @@ class TestVinculacao:
         assert json.loads(resposta.content)["sucesso"] is False
         assert not processo.documentos.exists(), "Arquivo fora de temp/ foi anexado ao processo."
 
-    @pytest.mark.known_bug("BUG-034")
     def test_falha_do_turnpike_vira_json_e_nao_erro_500(self, builder, personas):
         """ValidationError do turnpike deve voltar como {"sucesso": false, "erro": ...}."""
         processo = builder.em_status(ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE, com_lastro=False)
@@ -76,7 +74,6 @@ class TestVinculacao:
         assert dados["erro"]
         assert status_de(processo) == ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE
 
-    @pytest.mark.known_bug("BUG-037")
     def test_comprovante_ausente_e_informado_ao_operador(self, builder, personas):
         """Um comprovante selecionado cujo arquivo sumiu não pode ser descartado em silêncio."""
         processo = builder.em_status(ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE, com_lastro=False)
@@ -91,6 +88,37 @@ class TestVinculacao:
         dados = json.loads(resposta.content)
         assert dados["sucesso"] is False
         assert ausente in dados["erro"] or "pag3" in dados["erro"]
+
+
+    def test_vinculacao_pela_rota_http(self, builder, personas):
+        """Fluxo do painel: POST JSON na rota real leva o processo a PAGO - EM CONFERÊNCIA."""
+        from django.urls import reverse
+
+        processo = builder.em_status(ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE, com_lastro=False)
+        builder.documento_orcamentario(processo)
+        temp = default_storage.save("temp/temp_comprovante_abcd1234_pag1.pdf", ContentFile(pdf_bytes()))
+        corpo = {
+            "processo_id": processo.pk,
+            "comprovantes": [{"temp_path": temp, "valor_pago": str(processo.valor_liquido),
+                              "data_pagamento": "2026-02-20", "numero_comprovante": "999"}],
+        }
+
+        resposta = personas["operador"].post(
+            reverse("pagamentos:api_vincular_comprovantes"), data=json.dumps(corpo), content_type="application/json"
+        )
+
+        assert resposta.status_code == 200
+        assert resposta.json()["sucesso"] is True
+        assert status_de(processo) == ProcessoStatus.PAGO_EM_CONFERENCIA
+        comprovante = processo.comprovantes_pagamento.get()
+        assert comprovante.tipo is not None and comprovante.numero_comprovante == "999"
+        assert not default_storage.exists(temp)
+
+    def test_processo_inexistente_responde_json(self, personas):
+        resposta = _vincular(personas["operador"].user, {"processo_id": 999999, "comprovantes": [{"temp_path": "x"}]})
+
+        assert resposta.status_code == 200
+        assert json.loads(resposta.content) == {"sucesso": False, "erro": "Processo #999999 não encontrado."}
 
 
 # ---------------------------------------------------------------------------

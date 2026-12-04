@@ -590,7 +590,12 @@
             headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrfToken },
             body: JSON.stringify({ processo_id: processoId, comprovantes: comprovantesParaEnviar })
         })
-        .then(r => r.json())
+        .then(r => {
+            // A action responde JSON; 403/500 chegam como HTML e não devem virar "Erro de conexão".
+            if (r.status === 403) throw new Error('Você não tem permissão para vincular comprovantes.');
+            if (!r.ok) throw new Error('Erro no servidor (HTTP ' + r.status + '). Nada foi gravado.');
+            return r.json();
+        })
         .then(data => {
             if (data.sucesso) {
                 const indicesSelecionados = [...selecionados].sort((a, b) => b - a);
@@ -610,7 +615,7 @@
                 alert('Erro ao vincular: ' + data.erro);
             }
         })
-        .catch(err => alert('Erro de conexão: ' + err.message))
+        .catch(err => alert('Erro ao vincular: ' + err.message))
         .finally(() => {
             document.querySelectorAll('.processo-row button').forEach(b => b.disabled = false);
         });

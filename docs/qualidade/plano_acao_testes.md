@@ -155,4 +155,4 @@ gantt
 | Bugs "não executados" | 4 | 0 |
 | Cobertura linhas+branches | 64% (linhas) | ≥ 75% global · ≥ 85% domínio |
 | Actions de status cobertas pela matriz de estados | — | 100% |
-| S1 de segurança abertos | 1 (BUG-032) | 0 |
+| S1 de segurança abertos | 1 (BUG-032) — corrigido em 2026-12-04 | 0 |
