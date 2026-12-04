@@ -68,6 +68,13 @@ _GRUPOS_PERMISSOES_FAKE = {
     "ORDENADOR(A) DE DESPESA": ["pagamentos.pode_visualizar_processos_pagamento", "pagamentos.pode_autorizar_pagamento"],
     "CONTADOR(A)": ["pagamentos.pode_visualizar_processos_pagamento", "pagamentos.pode_contabilizar"],
     "CONSELHEIRO(A) FISCAL": ["pagamentos.pode_visualizar_processos_pagamento", "pagamentos.pode_auditar_conselho"],
+    "OPERADOR(A) DE RETENÇÕES": [
+        "retencoes.pode_visualizar_retencoes",
+        "retencoes.pode_agrupar_retencoes",
+        "retencoes.pode_registrar_recolhimento",
+        "retencoes.pode_gerar_reinf",
+        "pagamentos.pode_visualizar_processos_pagamento",
+    ],
 }
 
 _USUARIOS_TESTE_RBAC = [
@@ -105,6 +112,13 @@ _USUARIOS_TESTE_RBAC = [
         "password": "Teste@123",
         "email": "teste_ordenador_despesas@example.com",
         "groups": ["ORDENADOR(A) DE DESPESA"],
+    },
+    {
+        "perfil": "Operador de retenções",
+        "username": "teste_operador_retencoes",
+        "password": "Teste@123",
+        "email": "teste_operador_retencoes@example.com",
+        "groups": ["OPERADOR(A) DE RETENÇÕES"],
     },
 ]
 

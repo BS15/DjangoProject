@@ -81,9 +81,14 @@ Estas permissões estão declaradas em `apps/verbas_indenizatorias/models.py` e 
 
 | Codename | Escopo em runtime | Finalidade operacional |
 |---|---|---|
-| `retencoes.acesso_backoffice` | Impostos e EFD-Reinf | Acesso operacional ao backoffice fiscal. |
+| `retencoes.pode_visualizar_retencoes` | Painel de retenções (`painel_impostos_view`) | Consulta de retenções, notas e processos de recolhimento. |
+| `retencoes.pode_agrupar_retencoes` | Preparação, revisão e confirmação do agrupamento | Criação do processo de recolhimento a partir das retenções selecionadas. |
+| `retencoes.pode_registrar_recolhimento` | Anexação de guia e comprovante | Documentação do recolhimento que habilita o turnpike do processo de IMPOSTOS. |
+| `retencoes.pode_gerar_reinf` | Painel EFD-Reinf e geração de lotes | Geração dos XMLs da obrigação acessória. |
+| `retencoes.pode_transmitir_reinf` | Transmissão EFD-Reinf | Envio da obrigação acessória à Receita Federal (hoje um placeholder). |
 
-Observação: `retencoes.acesso_backoffice` está presente nas views do módulo fiscal. Por se tratar de permissão customizada, ela deve ser provisionada explicitamente no banco (via `Meta.permissions` em modelo/migração ou rotina de bootstrap), não apenas pelo uso em decorator.
+As permissões são declaradas em `RetencaoImposto.Meta.permissions` (migração `retencoes.0004`) e
+substituem a antiga `retencoes.acesso_backoffice`, que nunca chegou a ser provisionada no banco.
 
 ## Grupos canônicos de usuários
 
@@ -92,10 +97,11 @@ Os grupos abaixo estão definidos no `setup_headstart` e representam os perfis o
 | Grupo | Permissões vinculadas |
 |---|---|
 | `FUNCIONARIO(A) CONTAS A PAGAR` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.operador_contas_a_pagar`, `pagamentos.pode_arquivar`, `suprimentos.pode_gerenciar_concessao_suprimento`, `suprimentos.pode_gerir_prestacao_contas_suprimento`, `verbas_indenizatorias.analisar_prestacao_contas`, `pagamentos.pode_visualizar_verbas`, `verbas_indenizatorias.visualizar_prestacao_contas` |
-| `SUPERVISOR(A) CONTAS A PAGAR` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.operador_contas_a_pagar`, `pagamentos.pode_aprovar_contingencia_supervisor`, `pagamentos.pode_arquivar`, `suprimentos.pode_gerenciar_concessao_suprimento`, `suprimentos.pode_gerir_prestacao_contas_suprimento`, `verbas_indenizatorias.analisar_prestacao_contas`, `pagamentos.pode_visualizar_verbas`, `verbas_indenizatorias.visualizar_prestacao_contas` |
+| `SUPERVISOR(A) CONTAS A PAGAR` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.operador_contas_a_pagar`, `pagamentos.pode_aprovar_contingencia_supervisor`, `pagamentos.pode_arquivar`, `suprimentos.pode_gerenciar_concessao_suprimento`, `suprimentos.pode_gerir_prestacao_contas_suprimento`, `verbas_indenizatorias.analisar_prestacao_contas`, `pagamentos.pode_visualizar_verbas`, `verbas_indenizatorias.visualizar_prestacao_contas`, `retencoes.pode_visualizar_retencoes` |
 | `ORDENADOR(A) DE DESPESA` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.pode_autorizar_pagamento`, `pagamentos.pode_aprovar_contingencia_ordenador` |
-| `CONTADOR(A)` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.pode_contabilizar`, `pagamentos.pode_revisar_contingencia_contadora` |
-| `CONSELHEIRO(A) FISCAL` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.pode_auditar_conselho`, `pagamentos.pode_aprovar_contingencia_conselho` |
+| `CONTADOR(A)` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.pode_contabilizar`, `pagamentos.pode_revisar_contingencia_contadora`, `retencoes.pode_visualizar_retencoes`, `retencoes.pode_transmitir_reinf` |
+| `CONSELHEIRO(A) FISCAL` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.pode_auditar_conselho`, `pagamentos.pode_aprovar_contingencia_conselho`, `retencoes.pode_visualizar_retencoes` |
+| `OPERADOR(A) DE RETENÇÕES` | `retencoes.pode_visualizar_retencoes`, `retencoes.pode_agrupar_retencoes`, `retencoes.pode_registrar_recolhimento`, `retencoes.pode_gerar_reinf`, `pagamentos.pode_visualizar_processos_pagamento` |
 
 ## Grupos usados em usuários de teste RBAC
 
@@ -106,6 +112,7 @@ O gerador de usuários hipotéticos de teste cobre todos os grupos canônicos:
 - `ORDENADOR(A) DE DESPESA`
 - `CONTADOR(A)`
 - `CONSELHEIRO(A) FISCAL`
+- `OPERADOR(A) DE RETENÇÕES`
 
 Esses perfis são usados para acelerar homologação, depuração e validação manual das telas protegidas por permissão.
 

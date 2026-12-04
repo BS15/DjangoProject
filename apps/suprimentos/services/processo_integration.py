@@ -12,8 +12,8 @@ def criar_processo_para_suprimento(suprimento, detalhamento):
 
     # Definir status padrão
     status_padrao, _ = StatusChoicesProcesso.objects.get_or_create(
-        status_choice__iexact="A EMPENHAR",
-        defaults={"status_choice": "A EMPENHAR"},
+        opcao_status__iexact="A EMPENHAR",
+        defaults={"opcao_status": "A EMPENHAR"},
     )
 
     # Definir tipo de pagamento

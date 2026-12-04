@@ -32,7 +32,7 @@ def _parse_competencia_post(request: HttpRequest) -> tuple[int, int]:
 
 
 @require_POST
-@permission_required("retencoes.acesso_backoffice", raise_exception=True)
+@permission_required("retencoes.pode_gerar_reinf", raise_exception=True)
 def gerar_lote_reinf_action(request: HttpRequest) -> HttpResponse:
     """Gera e devolve zip com lotes XML da EFD-Reinf para a competência."""
     try:
@@ -51,7 +51,7 @@ def gerar_lote_reinf_action(request: HttpRequest) -> HttpResponse:
 
 
 @require_POST
-@permission_required("retencoes.acesso_backoffice", raise_exception=True)
+@permission_required("retencoes.pode_transmitir_reinf", raise_exception=True)
 def transmitir_lote_reinf_action(request: HttpRequest) -> HttpResponse:
     """Placeholder de transmissão para ambiente externo da Receita."""
     messages.warning(request, "Transmissão para e-CAC ainda não está habilitada neste ambiente.")

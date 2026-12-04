@@ -68,6 +68,7 @@ GRUPOS_CANONICOS = {
     "ordenador": "ORDENADOR(A) DE DESPESA",
     "contador": "CONTADOR(A)",
     "conselheiro": "CONSELHEIRO(A) FISCAL",
+    "operador_retencoes": "OPERADOR(A) DE RETENÇÕES",
 }
 
 

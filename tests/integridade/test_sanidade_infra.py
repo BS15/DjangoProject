@@ -19,5 +19,6 @@ def test_personas_herdam_permissoes_dos_grupos_canonicos(personas):
     assert personas["ordenador"].user.has_perm("pagamentos.pode_autorizar_pagamento")
     assert personas["contador"].user.has_perm("pagamentos.pode_contabilizar")
     assert personas["conselheiro"].user.has_perm("pagamentos.pode_auditar_conselho")
+    assert personas["operador_retencoes"].user.has_perm("retencoes.pode_agrupar_retencoes")
     assert not personas["sem_permissao"].user.has_perm("pagamentos.operador_contas_a_pagar")
     assert ProcessoStatus.ARQUIVADO == ESTEIRA_FELIZ[-1]

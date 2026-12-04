@@ -11,7 +11,7 @@ from apps.retencoes.models import RetencaoImposto
 from .shared import parse_competencia
 
 
-@permission_required("retencoes.acesso_backoffice", raise_exception=True)
+@permission_required("retencoes.pode_gerar_reinf", raise_exception=True)
 def painel_reinf_view(request):
     """Renderiza command center da EFD-Reinf por competência."""
     now = timezone.localtime()

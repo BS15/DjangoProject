@@ -232,7 +232,6 @@ class TestTurnpikes:
             processo.avancar_status(S.A_PAGAR_PENDENTE_AUTORIZACAO)
         assert status_de(processo) == S.AGUARDANDO_LIQUIDACAO
 
-    @pytest.mark.known_bug("BUG-001")
     def test_liquidacao_bloqueada_via_http_informa_sem_erro(self, builder, personas):
         processo = builder.em_status(S.AGUARDANDO_LIQUIDACAO, com_lastro=False)
         builder.nota_fiscal(processo, atestada=False)
@@ -533,3 +532,19 @@ class TestAtesteContextual:
             self._chamar(intruso.user, nota)
         nota.refresh_from_db()
         assert not nota.atestada
+
+
+@pytest.mark.parametrize("acao", ["resolver", "excluir"])
+def test_acao_de_pendencias_em_lote(builder, personas, dados_pendencia, acao):
+    processo = builder.em_status(S.A_EMPENHAR, com_lastro=False)
+    pendencia = Pendencia.objects.create(
+        processo=processo, tipo=TiposDePendencias.objects.get(pk=dados_pendencia["tipo"]), descricao="x"
+    )
+    resposta = personas["operador"].post(
+        reverse("pagamentos:atualizar_pendencias_lote_action"),
+        {"acao_lote": acao, "pendencias_selecionadas": [pendencia.pk]},
+    )
+    _sem_erro_servidor(resposta)
+    pendencia.refresh_from_db()
+    assert pendencia.status is not None
+    assert pendencia.status.opcao_status == {"resolver": "RESOLVIDO", "excluir": "EXCLUÍDO"}[acao]

@@ -6,6 +6,7 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import permission_required
 from django.contrib.contenttypes.models import ContentType
 from django.db import DatabaseError, transaction
@@ -15,6 +16,7 @@ from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 from pypdf.errors import PdfReadError
 
+from apps.cadastros.models import Credor
 from apps.pagamentos.domain_models import (
     Boleto_Bancario,
     DocumentoProcesso,
@@ -25,6 +27,7 @@ from apps.pagamentos.domain_models import (
     TiposDePendencias,
 )
 from apps.retencoes.models import (
+    CodigosImposto,
     DocumentoFiscal,
     LiquidacaoDocumentoFiscal,
     RetencaoImposto,
@@ -120,6 +123,21 @@ def _parse_bool(value, default=False):
     return str(value).strip().lower() in {"1", "true", "on", "yes"}
 
 
+def _erro_fiscal(mensagem, status=400):
+    """Resposta de erro da gestão fiscal; o frontend exibe a chave ``message``."""
+    return JsonResponse({"status": "error", "message": mensagem, "error": mensagem}, status=status)
+
+
+def _id_opcional(valor):
+    """Converte um id vindo do frontend; vazio vira None e texto inválido levanta ValueError."""
+    if valor is None or not str(valor).strip():
+        return None
+    return int(str(valor).strip())
+
+
+TIPOS_ISENCAO_VALIDOS = {"01", "02", "03", "99"}
+
+
 def _atualizar_campos_nota(nota, body):
     """Atualiza campos básicos da nota e o fiscal de contrato da liquidação."""
     numero_nota = (body.get("numero_nota_fiscal") or "").strip()
@@ -127,36 +145,50 @@ def _atualizar_campos_nota(nota, body):
     valor_bruto_raw = body.get("valor_bruto")
 
     if not numero_nota:
-        return JsonResponse({"status": "error", "error": "Número da nota fiscal é obrigatório."}, status=400)
+        return _erro_fiscal("Número da nota fiscal é obrigatório.")
     if not data_emissao:
-        return JsonResponse({"status": "error", "error": "Data de emissão é obrigatória."}, status=400)
+        return _erro_fiscal("Data de emissão é obrigatória.")
 
     try:
         nota.data_emissao = datetime.strptime(data_emissao, "%Y-%m-%d").date()
     except ValueError:
-        return JsonResponse({"status": "error", "error": "Data de emissão inválida."}, status=400)
+        return _erro_fiscal("Data de emissão inválida.")
 
     try:
         valor_bruto = Decimal(str(valor_bruto_raw).replace(",", "."))
     except (TypeError, InvalidOperation):
-        return JsonResponse({"status": "error", "error": "Valor bruto inválido."}, status=400)
+        return _erro_fiscal("Valor bruto inválido.")
 
-    if valor_bruto <= 0:
-        return JsonResponse({"status": "error", "error": "Valor bruto deve ser maior que zero."}, status=400)
+    if not valor_bruto.is_finite() or valor_bruto <= 0:
+        return _erro_fiscal("Valor bruto deve ser maior que zero.")
 
-    nota.nome_emitente_id = body.get("nome_emitente") or None
+    try:
+        emitente_id = _id_opcional(body.get("nome_emitente"))
+        fiscal_contrato_id = _id_opcional(body.get("fiscal_contrato"))
+    except ValueError:
+        return _erro_fiscal("Emitente ou fiscal do contrato inválido.")
+    if emitente_id is not None and not Credor.objects.filter(pk=emitente_id).exists():
+        return _erro_fiscal("Emitente não encontrado.")
+    if fiscal_contrato_id is not None and not get_user_model().objects.filter(pk=fiscal_contrato_id).exists():
+        return _erro_fiscal("Fiscal do contrato não encontrado.")
+
+    is_isento = _parse_bool(body.get("is_rendimento_isento"), default=nota.is_rendimento_isento)
+    tp_isencao = (body.get("tpIsencao") or "").strip() or None
+    if is_isento and tp_isencao not in TIPOS_ISENCAO_VALIDOS:
+        return _erro_fiscal("Informe o tipo de isenção do rendimento isento/imune.")
+
+    nota.nome_emitente_id = emitente_id
     nota.serie_nota_fiscal = (body.get("serie_nota_fiscal") or "").strip() or None
     nota.numero_nota_fiscal = numero_nota
     nota.valor_bruto = valor_bruto
     nota.atestada = _parse_bool(body.get("atestada"), default=nota.atestada)
     nota.codigo_servico_inss = (body.get("codigo_servico_inss") or "").strip() or None
+    nota.is_rendimento_isento = is_isento
+    nota.tpIsencao = tp_isencao if is_isento else None
+    nota.descIsencao = ((body.get("descIsencao") or "").strip() or None) if is_isento else None
 
     liquidacao, _ = LiquidacaoDocumentoFiscal.objects.get_or_create(documento_fiscal=nota)
-    fiscal_contrato_id = body.get("fiscal_contrato")
-    try:
-        liquidacao.fiscal_contrato_id = int(fiscal_contrato_id) if str(fiscal_contrato_id or "").strip() else None
-    except (TypeError, ValueError):
-        return JsonResponse({"status": "error", "error": "Fiscal do contrato inválido."}, status=400)
+    liquidacao.fiscal_contrato_id = fiscal_contrato_id
     liquidacao.save(update_fields=["fiscal_contrato", "updated_at"])
 
     return None
@@ -449,31 +481,55 @@ def editar_processo_pendencias_action(request: HttpRequest, pk: int) -> HttpResp
         return redirect("pagamentos:processo_pendencias_detail", pk=pk)
 
 
+def _content_types_documento():
+    """ContentTypes sob os quais um documento do processo pode estar vinculado a uma nota fiscal.
+
+    ``BoletoBancario`` herda de ``DocumentoProcesso`` (mesma pk); notas antigas podem ter sido
+    vinculadas ao boleto, as novas são vinculadas ao documento genérico.
+    """
+    return [ContentType.objects.get_for_model(DocumentoProcesso), ContentType.objects.get_for_model(Boleto_Bancario)]
+
+
+def notas_fiscais_por_documento(processo):
+    """Mapeia ``documento_id -> DocumentoFiscal`` das notas vinculadas a documentos do processo."""
+    notas = (
+        DocumentoFiscal.objects.filter(processo=processo, content_type__in=_content_types_documento())
+        .select_related("nome_emitente", "liquidacao__fiscal_contrato")
+        .prefetch_related("retencoes__codigo", "retencoes__beneficiario")
+        .order_by("id")
+    )
+    mapa = {}
+    for nota in notas:
+        mapa.setdefault(nota.object_id, nota)
+    return mapa
+
+
+MENSAGEM_FISCAL_BLOQUEADO = "Gestão fiscal bloqueada no pós-pagamento. Use contingência para ajustes auditáveis."
+MENSAGEM_RETENCAO_AGRUPADA = (
+    "Há retenções desta nota já agrupadas em processo de recolhimento de impostos; "
+    "elas não podem ser alteradas nem removidas por aqui."
+)
+
+
 @permission_required("pagamentos.pode_editar_processos_pagamento", raise_exception=True)
 @require_POST
 @transaction.atomic
 def toggle_documento_fiscal_action(request, processo_pk, documento_pk):
     """Alterna o vínculo fiscal de um documento do processo."""
-    processo = get_object_or_404(Processo, id=processo_pk)
+    processo = get_object_or_404(Processo.objects.select_for_update(), id=processo_pk)
 
     if _status_bloqueia_gestao_fiscal(processo):
-        return JsonResponse(
-            {
-                "status": "blocked",
-                "message": (
-                    "Gestão fiscal bloqueada no pós-pagamento. "
-                    "Use contingência para ajustes auditáveis."
-                ),
-            },
-            status=409,
-        )
+        return JsonResponse({"status": "blocked", "message": MENSAGEM_FISCAL_BLOQUEADO}, status=409)
 
-    doc = get_object_or_404(Boleto_Bancario, id=documento_pk, processo=processo)
+    doc = get_object_or_404(DocumentoProcesso, id=documento_pk, processo=processo)
 
-    ct = ContentType.objects.get_for_model(doc)
-    nota = DocumentoFiscal.objects.filter(content_type=ct, object_id=doc.id).first()
+    nota = DocumentoFiscal.objects.filter(
+        processo=processo, content_type__in=_content_types_documento(), object_id=doc.id
+    ).first()
 
     if nota is not None:
+        if nota.retencoes.filter(processo_pagamento__isnull=False).exists():
+            return JsonResponse({"status": "blocked", "message": MENSAGEM_RETENCAO_AGRUPADA}, status=409)
         nota.retencoes.all().delete()
         nota.delete()
         _sincronizar_totais_processo_fiscal(processo)
@@ -485,12 +541,12 @@ def toggle_documento_fiscal_action(request, processo_pk, documento_pk):
 
     nota = DocumentoFiscal.objects.create(
         processo=processo,
-        content_type=ct,
+        content_type=ContentType.objects.get_for_model(DocumentoProcesso),
         object_id=doc.id,
         numero_nota_fiscal=f"DOC-{doc.ordem}",
         data_emissao=date.today(),
-        valor_bruto=Decimal("0"),
-        valor_liquido=Decimal("0"),
+        valor_bruto=Decimal(0),
+        valor_liquido=Decimal(0),
     )
     _sincronizar_totais_processo_fiscal(processo)
     logger.info(
@@ -506,41 +562,47 @@ def toggle_documento_fiscal_action(request, processo_pk, documento_pk):
     )
 
 
+class _ErroGestaoFiscal(Exception):
+    """Interrompe a gravação fiscal e desfaz a transação, devolvendo a resposta de erro."""
+
+    def __init__(self, resposta):
+        super().__init__(resposta)
+        self.resposta = resposta
+
+
 @permission_required("pagamentos.pode_editar_processos_pagamento", raise_exception=True)
 @require_POST
-@transaction.atomic
 def salvar_nota_fiscal_action(request, processo_pk, nota_pk):
     """Salva os dados da nota fiscal, retenções e pendência de ateste."""
-    processo = get_object_or_404(Processo, id=processo_pk)
-
-    if _status_bloqueia_gestao_fiscal(processo):
-        return JsonResponse(
-            {
-                "status": "blocked",
-                "message": "Gestão fiscal bloqueada no pós-pagamento. Use contingência para ajustes auditáveis.",
-            },
-            status=409,
-        )
-
-    nota = get_object_or_404(DocumentoFiscal, id=nota_pk, processo=processo)
-
     try:
         body = json.loads(request.body)
     except (ValueError, AttributeError):
-        return JsonResponse({"status": "error", "error": "JSON inválido."}, status=400)
+        return _erro_fiscal("JSON inválido.")
+    if not isinstance(body, dict):
+        return _erro_fiscal("JSON inválido.")
 
-    erro = _atualizar_campos_nota(nota, body)
-    if erro:
-        return erro
+    try:
+        with transaction.atomic():
+            processo = get_object_or_404(Processo.objects.select_for_update(), id=processo_pk)
+            if _status_bloqueia_gestao_fiscal(processo):
+                return JsonResponse({"status": "blocked", "message": MENSAGEM_FISCAL_BLOQUEADO}, status=409)
 
-    nota.save()
+            nota = get_object_or_404(DocumentoFiscal.objects.select_for_update(), id=nota_pk, processo=processo)
 
-    erro = _salvar_retencoes(nota, body)
-    if erro:
-        return erro
+            erro = _atualizar_campos_nota(nota, body)
+            if erro:
+                raise _ErroGestaoFiscal(erro)
+            nota.save()
 
-    _sincronizar_totais_processo_fiscal(processo)
-    _atualizar_pendencia_ateste(processo, nota)
+            erro = _salvar_retencoes(nota, body)
+            if erro:
+                raise _ErroGestaoFiscal(erro)
+
+            _sincronizar_totais_processo_fiscal(processo)
+            _atualizar_pendencia_ateste(processo, nota)
+    except _ErroGestaoFiscal as exc:
+        # Nada do que foi alterado antes do erro (nota, liquidação) é persistido.
+        return exc.resposta
 
     logger.info(
         "mutation=salvar_nota_fiscal processo_id=%s nota_id=%s user_id=%s",
@@ -549,35 +611,78 @@ def salvar_nota_fiscal_action(request, processo_pk, nota_pk):
     return JsonResponse({"status": "ok", "message": "Nota fiscal salva com sucesso."})
 
 
-def _salvar_retencoes(nota, body):
-    """Altera retenções existentes em-place e cria/remove conforme o payload recebido."""
-    codigos = body.get("imposto_codes", [])
-    valores = body.get("imposto_values", [])
-    rendimentos = body.get("imposto_rendimentos", [])
-    beneficiarios = body.get("imposto_beneficiarios", [])
+def _decimal_opcional(valor):
+    if valor is None or not str(valor).strip():
+        return None
+    numero = Decimal(str(valor).replace(",", "."))
+    if not numero.is_finite():
+        raise InvalidOperation
+    return numero
 
-    # Parse all incoming rows first to catch validation errors early.
-    incoming = []
-    for codigo_id, rendimento, valor, beneficiario in zip(codigos, rendimentos, valores, beneficiarios):
-        if not (codigo_id and valor):
-            continue
+
+def _ler_retencoes_do_payload(body):
+    """Valida as linhas de retenção do payload; devolve (linhas, resposta_de_erro)."""
+    colunas = [body.get(chave) or [] for chave in
+               ("imposto_codes", "imposto_rendimentos", "imposto_values", "imposto_beneficiarios")]
+    if not all(isinstance(coluna, list) for coluna in colunas):
+        return None, _erro_fiscal("Formato das retenções inválido.")
+    tamanho = max(len(coluna) for coluna in colunas)
+    colunas = [coluna + [""] * (tamanho - len(coluna)) for coluna in colunas]
+
+    linhas = []
+    for codigo_raw, rendimento_raw, valor_raw, beneficiario_raw in zip(*colunas):
+        if not str(codigo_raw or "").strip() and not str(valor_raw or "").strip():
+            continue  # linha em branco no formulário
+        if not str(codigo_raw or "").strip() or not str(valor_raw or "").strip():
+            return None, _erro_fiscal("Cada retenção precisa de código de imposto e valor retido.")
         try:
-            beneficiario_id = int(beneficiario) if beneficiario and str(beneficiario).strip() else None
-            rendimento_valor = (
-                Decimal(str(rendimento).replace(",", ".")) if rendimento and str(rendimento).strip() else None
-            )
-            imposto_valor = Decimal(str(valor).replace(",", "."))
+            codigo_id = int(str(codigo_raw).strip())
+            beneficiario_id = _id_opcional(beneficiario_raw)
+            rendimento = _decimal_opcional(rendimento_raw)
+            valor = _decimal_opcional(valor_raw)
         except (ValueError, TypeError, InvalidOperation):
-            return JsonResponse(
-                {
-                    "status": "error",
-                    "error": f"Erro ao processar o imposto {codigo_id}: Verifique se os valores numéricos são válidos.",
-                },
-                status=400,
+            return None, _erro_fiscal(
+                f"Erro ao processar o imposto {codigo_raw}: verifique se os valores numéricos são válidos."
             )
-        incoming.append((codigo_id, rendimento_valor, imposto_valor, beneficiario_id))
+        if valor < 0 or (rendimento is not None and rendimento < 0):
+            return None, _erro_fiscal("Valores de retenção e base de cálculo não podem ser negativos.")
+        linhas.append((codigo_id, rendimento, valor, beneficiario_id))
 
-    existing = list(nota.retencoes.all().order_by("id"))
+    codigos = {linha[0] for linha in linhas}
+    if len(CodigosImposto.objects.filter(pk__in=codigos)) != len(codigos):
+        return None, _erro_fiscal("Código de imposto não encontrado.")
+    beneficiarios = {linha[3] for linha in linhas if linha[3] is not None}
+    if Credor.objects.filter(pk__in=beneficiarios).count() != len(beneficiarios):
+        return None, _erro_fiscal("Beneficiário da retenção não encontrado.")
+    return linhas, None
+
+
+def _salvar_retencoes(nota, body):
+    """Altera retenções existentes em-place e cria/remove conforme o payload recebido.
+
+    Retenções já agrupadas em processo de recolhimento são imutáveis por esta via.
+    """
+    incoming, erro = _ler_retencoes_do_payload(body)
+    if erro:
+        return erro
+
+    total_retido = sum((linha[2] for linha in incoming), Decimal(0))
+    if total_retido > (nota.valor_bruto or 0):
+        return _erro_fiscal("O total retido não pode ser maior que o valor bruto da nota.")
+
+    existing = list(nota.retencoes.select_for_update().order_by("id"))
+
+    def _inalterada(ret, linha):
+        codigo_id, rendimento, valor, beneficiario_id = linha
+        return (
+            ret.codigo_id == codigo_id and ret.rendimento_tributavel == rendimento
+            and ret.valor == valor and ret.beneficiario_id == beneficiario_id
+        )
+
+    alteradas = [ret for ret, linha in zip(existing, incoming) if not _inalterada(ret, linha)]
+    removidas = existing[len(incoming):]
+    if any(ret.processo_pagamento_id for ret in alteradas + removidas):
+        return _erro_fiscal(MENSAGEM_RETENCAO_AGRUPADA, status=409)
 
     # Resolve the "A RETER" status once, only if new records will be created.
     status_a_reter = None
@@ -589,11 +694,19 @@ def _salvar_retencoes(nota, body):
 
     # Update in-place — preserves IDs and HistoricalRecords.
     for ret, (codigo_id, rendimento_valor, imposto_valor, beneficiario_id) in zip(existing, incoming):
+        if ret not in alteradas:
+            continue
         ret.codigo_id = codigo_id
         ret.rendimento_tributavel = rendimento_valor
         ret.valor = imposto_valor
         ret.beneficiario_id = beneficiario_id
-        ret.save(update_fields=["codigo_id", "rendimento_tributavel", "valor", "beneficiario_id"])
+        # save() recalcula a competência pela regra do código e pelas datas da nota.
+        ret.save(update_fields=["codigo_id", "rendimento_tributavel", "valor", "beneficiario_id", "competencia"])
+
+    # Os demais campos da nota (ex.: data de emissão) podem ter mudado: recalcula a competência.
+    for ret in existing[: len(incoming)]:
+        if ret not in alteradas:
+            ret.save(update_fields=["competencia"])
 
     # Create new rows beyond the existing count.
     for codigo_id, rendimento_valor, imposto_valor, beneficiario_id in incoming[len(existing):]:
@@ -607,7 +720,7 @@ def _salvar_retencoes(nota, body):
         )
 
     # Delete rows that were removed on the frontend.
-    for ret in existing[len(incoming):]:
+    for ret in removidas:
         ret.delete()
 
     total_retencoes = nota.retencoes.aggregate(total=Sum("valor"))["total"] or 0
@@ -619,8 +732,8 @@ def _salvar_retencoes(nota, body):
 
 def _sincronizar_totais_processo_fiscal(processo):
     """Sincroniza valores do processo com base nas notas fiscais e retenções associadas."""
-    total_bruto = processo.notas_fiscais.aggregate(total=Sum("valor_bruto"))["total"] or Decimal("0")
-    total_retencoes = RetencaoImposto.objects.filter(nota_fiscal__processo=processo).aggregate(total=Sum("valor"))["total"] or Decimal("0")
+    total_bruto = processo.notas_fiscais.aggregate(total=Sum("valor_bruto"))["total"] or Decimal(0)
+    total_retencoes = RetencaoImposto.objects.filter(nota_fiscal__processo=processo).aggregate(total=Sum("valor"))["total"] or Decimal(0)
     processo.valor_bruto = total_bruto
     processo.valor_liquido = total_bruto - total_retencoes
     processo.save(update_fields=["valor_bruto", "valor_liquido"])
@@ -652,9 +765,12 @@ def _atualizar_pendencia_ateste(processo, nota):
 
 
 __all__ = [
+    "_status_bloqueia_gestao_fiscal",
     "add_process_action",
     "editar_processo_capa_action",
     "editar_processo_documentos_action",
     "editar_processo_pendencias_action",
-    "_status_bloqueia_gestao_fiscal",
+    "notas_fiscais_por_documento",
+    "salvar_nota_fiscal_action",
+    "toggle_documento_fiscal_action",
 ]

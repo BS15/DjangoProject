@@ -26,13 +26,13 @@ Campos usados em cada entrada:
 | Action | `agrupar_retencoes_action` |
 | Arquivo | `retencoes/views/impostos/actions.py` |
 | Rota | `agrupar_retencoes_action` (`/retencoes/impostos/agrupar/action/`) |
-| Permissão | `retencoes.acesso_backoffice` |
+| Permissão | `retencoes.pode_agrupar_retencoes` |
 | Método | `POST` |
 | Entrada | `retencao_ids` (fallback: `itens_selecionados`) |
 | Validações | exige seleção; soma de retenções deve ser maior que zero |
 | Worker | sem worker dedicado (orquestração na própria action) |
 | Efeitos | cria `Processo` de recolhimento e atualiza `RetencaoImposto.processo_pagamento` |
-| Redirect | sucesso: `editar_processo(pk)`; erro: `painel_impostos_view` |
+| Redirect | sucesso: `pagamentos:process_detail(pk)`; erro: `painel_impostos_view` |
 | Feedback | mensagens de warning/success via `messages` |
 
 ### anexar_documentos_retencoes_action
@@ -42,7 +42,7 @@ Campos usados em cada entrada:
 | Action | `anexar_documentos_retencoes_action` |
 | Arquivo | `retencoes/views/impostos/actions.py` |
 | Rota | `anexar_documentos_retencoes_action` (`/retencoes/impostos/anexar-documentos/action/`) |
-| Permissão | `retencoes.acesso_backoffice` |
+| Permissão | `retencoes.pode_registrar_recolhimento` |
 | Método | `POST` |
 | Entrada | `retencao_ids`, `guia_arquivo`, `comprovante_arquivo`, `mes_referencia`, `ano_referencia` |
 | Validações | exige seleção, guia e comprovante, competência válida e retenções elegíveis já agrupadas |
@@ -58,7 +58,7 @@ Campos usados em cada entrada:
 | Action | `gerar_lote_reinf_action` |
 | Arquivo | `retencoes/views/reinf/actions.py` |
 | Rota | `gerar_lote_reinf_action` (`/retencoes/reinf/gerar-lotes/action/`) |
-| Permissão | `retencoes.acesso_backoffice` |
+| Permissão | `retencoes.pode_gerar_reinf` |
 | Método | `POST` |
 | Entrada | `competencia` (formatos `MM/AAAA` ou `AAAA-MM`) |
 | Validações | exige competência no formato AAAA-MM; mês deve estar em 1-12; retorna HTTP 400 com mensagem descritiva quando ausente ou inválida |
@@ -74,7 +74,7 @@ Campos usados em cada entrada:
 | Action | `transmitir_lote_reinf_action` |
 | Arquivo | `retencoes/views/reinf/actions.py` |
 | Rota | `transmitir_lote_reinf_action` (`/retencoes/reinf/transmitir-lotes/action/`) |
-| Permissão | `retencoes.acesso_backoffice` |
+| Permissão | `retencoes.pode_transmitir_reinf` |
 | Método | `POST` |
 | Entrada | sem payload obrigatório |
 | Validações | não aplica |

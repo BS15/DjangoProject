@@ -24,6 +24,12 @@ MATRIZ = [
     ("pagamentos:processo_create", "get", {}, BACKOFFICE, "pagamentos.md §6 / guia 3.1"),
     ("pagamentos:add_process_action", "post", {}, BACKOFFICE, "pagamentos.md §6 / guia 3.1"),
     ("pagamentos:processo_edit_detail", "get", {"pk": 1}, BACKOFFICE, "pagamentos.md §7 / guia 3.2"),
+    # Tela fiscal (retencoes.md §1): ids inexistentes — autorizado recebe 404, não autorizado 403.
+    ("pagamentos:processo_fiscais_detail", "get", {"pk": 1}, BACKOFFICE, "retencoes.md §1"),
+    ("pagamentos:toggle_documento_fiscal_action", "post", {"processo_pk": 999999, "documento_pk": 999999},
+     BACKOFFICE, "retencoes.md §1"),
+    ("pagamentos:salvar_nota_fiscal_action", "post", {"processo_pk": 999999, "nota_pk": 999999},
+     BACKOFFICE, "retencoes.md §1"),
     ("pagamentos:a_empenhar_list", "get", {}, BACKOFFICE, "pagamentos.md §8"),
     ("pagamentos:registrar_empenho_action", "post", {}, BACKOFFICE, "pagamentos.md §8"),
     ("pagamentos:avancar_para_pagamento_action", "post", {"pk": 1}, BACKOFFICE, "pagamentos.md §9"),
@@ -49,14 +55,26 @@ MATRIZ = [
     # Contingência: cada aprovador canônico precisa alcançar a ação de análise da sua etapa.
     ("pagamentos:analisar_contingencia_action", "post", {"pk": 1},
      # operador passa pelo RBAC; a guarda de etapa (mensagem + redirect) é testada em test_pagamentos_excecoes.
-     TODOS, "pagamentos.md §5 (tabela de permissões por etapa)"),
+     TODOS - {"operador_retencoes"}, "pagamentos.md §5 (tabela de permissões por etapa)"),
     ("cadastros:credores_list", "get", {}, BACKOFFICE, "matriz: domínio credores"),
+    # Domínio de retenções: permissões por ação (catalogo_permissoes_grupos.md, seção Fiscal).
+    ("retencoes:impostos_list", "get", {}, {"operador_retencoes", "supervisor", "contador", "conselheiro"},
+     "retencoes.md §2"),
+    ("retencoes:preparar_revisao_agrupamento_action", "post", {}, {"operador_retencoes"}, "retencoes.md §3.1"),
+    ("retencoes:revisar_agrupamento_detail", "get", {}, {"operador_retencoes"}, "retencoes.md §3.2"),
+    ("retencoes:agrupar_retencoes_action", "post", {}, {"operador_retencoes"}, "retencoes.md §4"),
+    ("retencoes:anexar_documentos_retencoes_action", "post", {}, {"operador_retencoes"}, "retencoes.md §5"),
+    ("retencoes:reinf_list", "get", {}, {"operador_retencoes"}, "dicionarios_operacionais.md (Reinf)"),
+    ("retencoes:gerar_lote_reinf_action", "post", {}, {"operador_retencoes"}, "dicionarios_operacionais.md (Reinf)"),
+    ("retencoes:transmitir_lote_reinf_action", "post", {}, {"contador"}, "dicionarios_operacionais.md (Reinf)"),
 ]
 
 # (rota, perfil) -> BUG-ID (preenchido na triagem)
 DIVERGENCIAS_CONHECIDAS = {
     **{(r, p): "BUG-011" for r in ("pagamentos:processo_create", "pagamentos:add_process_action",
-                                   "pagamentos:processo_edit_detail") for p in ("operador", "supervisor")},
+                                   "pagamentos:processo_edit_detail", "pagamentos:processo_fiscais_detail",
+                                   "pagamentos:toggle_documento_fiscal_action",
+                                   "pagamentos:salvar_nota_fiscal_action") for p in ("operador", "supervisor")},
     **{("pagamentos:analisar_contingencia_action", p): "BUG-018" for p in ("ordenador", "contador", "conselheiro")},
 }
 

@@ -12,7 +12,7 @@ from apps.retencoes.models import CodigosImposto, DocumentoFiscal
 from apps.pagamentos.domain_models import Processo, ProcessoStatus
 from apps.pagamentos.services.revisao_fluxo import obter_tipos_documento_para_processo
 
-from .actions import _status_bloqueia_gestao_fiscal
+from .actions import _status_bloqueia_gestao_fiscal, notas_fiscais_por_documento
 from .forms import DocumentoFormSet, DocumentoOrcamentarioFormSet, PendenciaFormSet, ProcessoCapaEdicaoForm, ProcessoForm
 from .helpers import obter_contexto_edicao
 
@@ -177,7 +177,10 @@ def editar_processo_pendencias_view(request, pk):
 def documentos_fiscais_view(request, pk):
     """Renderiza a tela de gestão de documentos fiscais de um processo."""
     processo = get_object_or_404(Processo, id=pk)
-    documentos = processo.documentos.all().order_by("ordem")
+    documentos = list(processo.documentos.all().order_by("ordem"))
+    notas_por_documento = notas_fiscais_por_documento(processo)
+    for documento in documentos:
+        documento.nota_fiscal = notas_por_documento.get(documento.id)
     fiscais_contrato = User.objects.filter(groups__name="FISCAL DE CONTRATO").order_by("first_name", "last_name")
     credores = Credor.objects.all().order_by("nome")
     codigos_imposto = CodigosImposto.objects.all().order_by("codigo")

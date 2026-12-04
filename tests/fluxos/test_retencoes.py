@@ -20,40 +20,52 @@ from tests.conftest import pdf_bytes, status_de
 
 pytestmark = pytest.mark.django_db
 
-PERMS_FISCAL = ["retencoes.acesso_backoffice", "pagamentos.operador_contas_a_pagar"]
 HOJE = timezone.localdate()
+GRUPO_OPERADOR_RETENCOES = "OPERADOR(A) DE RETENÇÕES"
+PERMISSOES_OPERADOR_RETENCOES = {
+    "retencoes.pode_visualizar_retencoes",
+    "retencoes.pode_agrupar_retencoes",
+    "retencoes.pode_registrar_recolhimento",
+    "retencoes.pode_gerar_reinf",
+}
 
 
-@pytest.mark.known_bug("BUG-014")
-def test_permissao_backoffice_fiscal_esta_provisionada(headstart):
-    """catalogo_permissoes_grupos.md §'Observação': retencoes.acesso_backoffice deve existir no banco
-    (Meta.permissions/migração/bootstrap) — sem ela, só superusuários operam o módulo fiscal."""
-    from django.contrib.auth.models import Permission
+def test_grupo_operador_de_retencoes_esta_provisionado(persona_factory):
+    """catalogo_permissoes_grupos.md (Fiscal): o setup_headstart cria o grupo com as permissões por ação."""
+    operador = persona_factory("ret", grupos=[GRUPO_OPERADOR_RETENCOES]).user
+    assert PERMISSOES_OPERADOR_RETENCOES <= operador.get_all_permissions()
+    assert not operador.has_perm("retencoes.pode_transmitir_reinf")  # transmissão fica com a contadora (D9)
+    assert operador.has_perm("pagamentos.pode_visualizar_processos_pagamento")
+    assert not operador.has_perm("pagamentos.pode_editar_processos_pagamento")
 
-    assert Permission.objects.filter(content_type__app_label="retencoes", codename="acesso_backoffice").exists()
+
+def test_views_do_modulo_usam_permissoes_por_acao():
+    """Nenhuma view de retenções usa a trava única legada (retencoes.acesso_backoffice, nunca provisionada)."""
+    from tests.integridade.rotas import permissoes_declaradas, todas_rotas
+
+    rotas = [r for r in todas_rotas() if r.nome.startswith("retencoes:")]
+    assert rotas
+    for rota in rotas:
+        perms = permissoes_declaradas(rota.callback)
+        assert perms and all(p.startswith("retencoes.pode_") for p in perms), (rota.nome, perms)
 
 
 @pytest.fixture
 def fiscal(persona_factory):
-    # Provisiona a permissão se ausente (ver teste acima) para exercitar o restante do fluxo.
-    from django.contrib.auth.models import Permission
-    from django.contrib.contenttypes.models import ContentType
-
-    Permission.objects.get_or_create(
-        content_type=ContentType.objects.get_for_model(RetencaoImposto), codename="acesso_backoffice",
-        defaults={"name": "Acesso ao backoffice fiscal"},
-    )
-    return persona_factory("fiscal", perms=PERMS_FISCAL)
+    """Operador de retenções com o grupo canônico, exatamente como em produção."""
+    return persona_factory("fiscal", grupos=[GRUPO_OPERADOR_RETENCOES])
 
 
 @pytest.fixture
 def nova_retencao(builder):
     seq = {"n": 0}
 
-    def criar(valor=Decimal("100.00"), processo_pagamento=None):
+    def criar(valor=Decimal("100.00"), processo_pagamento=None, codigo="1708"):
+        """Por padrão todas as retenções usam o mesmo código e a mesma competência (mês corrente),
+        como exige a regra 1 código × 1 competência = 1 recolhimento."""
         seq["n"] += 1
         codigo, _ = CodigosImposto.objects.get_or_create(
-            codigo=f"17{seq['n']:02d}", defaults={"aliquota": Decimal("1.50"), "regra_competencia": "pagamento"}
+            codigo=codigo, defaults={"aliquota": Decimal("1.50"), "regra_competencia": "pagamento"}
         )
         processo = builder.criar(ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO)
         nota = builder.nota_fiscal(processo, valor=Decimal("1000.00"))
@@ -102,7 +114,12 @@ class TestFluxoFelizRetencoes:
     def test_painel_abre(self, fiscal):
         assert fiscal.get(reverse("retencoes:impostos_list")).status_code == 200
 
-    @pytest.mark.known_bug("BUG-016")
+    @pytest.mark.parametrize("visao", ["individual", "nf", "processo"])
+    def test_painel_abre_com_retencoes(self, fiscal, nova_retencao, visao):
+        """§2: as três visões listam retenções existentes (links para o processo incluídos)."""
+        nova_retencao()
+        assert fiscal.get(reverse("retencoes:impostos_list"), {"visao": visao}).status_code == 200
+
     def test_preparar_revisao_redireciona_com_ids(self, fiscal, nova_retencao):
         r1, r2 = nova_retencao(), nova_retencao()
         resposta = fiscal.post(reverse("retencoes:preparar_revisao_agrupamento_action"), {"retencao_ids": [r1.pk, r2.pk]})
@@ -118,7 +135,6 @@ class TestFluxoFelizRetencoes:
         assert resposta.context["total_valor"] == Decimal("150.00")
         assert resposta.context["total_base"] == Decimal("2000.00")
 
-    @pytest.mark.known_bug("BUG-004")
     def test_agrupar_cria_processo_impostos(self, fiscal, nova_retencao):
         r1, r2 = nova_retencao(Decimal("100.00")), nova_retencao(Decimal("50.00"))
         resposta = _agrupar(fiscal, r1, r2)
@@ -129,16 +145,16 @@ class TestFluxoFelizRetencoes:
         assert status_de(processo) == ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO
         assert processo.valor_bruto == processo.valor_liquido == Decimal("150.00")
         assert processo.credor.nome == "Órgão Arrecadador (A Definir)"
+        assert processo.forma_pagamento.forma_pagamento == "GERENCIADOR/BOLETO BANCÁRIO"
         relatorio = processo.documentos.get(ordem=1)
-        assert "RETENÇÕES AGRUPADAS" in relatorio.tipo.tipo_de_documento.upper()
+        assert "RETENÇÕES AGRUPADAS" in relatorio.tipo.tipo_documento.upper()
 
-    @pytest.mark.known_bug("BUG-031")
-    def test_agrupar_redireciona_para_edicao_do_processo(self, fiscal, nova_retencao):
-        """retencoes.md §4: 'Redireciona para editar_processo do processo criado'."""
+    def test_agrupar_redireciona_para_detalhe_do_processo(self, fiscal, nova_retencao):
+        """retencoes.md §4: após agrupar, vai ao detalhe (o operador de retenções não edita processos)."""
         r1 = nova_retencao()
         resposta = _agrupar(fiscal, r1)
         processo = _processo_agrupado(r1)
-        assert resposta.url == reverse("pagamentos:processo_edit_detail", kwargs={"pk": processo.pk})
+        assert resposta.url == reverse("pagamentos:process_detail", kwargs={"pk": processo.pk})
 
     def test_anexar_documentos_mensais(self, fiscal, retencao_agrupada):
         r1 = retencao_agrupada()
@@ -216,6 +232,55 @@ class TestExcecoesRetencoes:
         erros = verificar_turnpike(processo, ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE, ProcessoStatus.PAGO_EM_CONFERENCIA)
         assert any("DocumentoPagamentoImposto" in e for e in erros)
 
-    def test_usuario_sem_backoffice_fiscal_recebe_403(self, persona_factory, nova_retencao):
-        operador = persona_factory("sem_fiscal", perms=["pagamentos.operador_contas_a_pagar"])
-        assert _agrupar(operador, nova_retencao()).status_code == 403
+    def test_operador_de_contas_a_pagar_nao_agrupa_retencoes(self, personas, nova_retencao):
+        """Segregação: agrupar retenções é do operador de retenções, não do contas a pagar."""
+        r1 = nova_retencao()
+        assert _agrupar(personas["operador"], r1).status_code == 403
+        assert _processo_agrupado(r1) is None
+
+
+# ---------------------------------------------------------------------------
+# Defeitos do diagnóstico de 2026-12 (docs/qualidade/plano_correcao_retencoes.md)
+# ---------------------------------------------------------------------------
+@pytest.mark.known_bug("BUG-050")
+def test_agrupamento_separa_por_codigo_de_imposto(fiscal, nova_retencao):
+    """Regra: um processo de recolhimento por (código de imposto, competência)."""
+    inss, irrf = nova_retencao(codigo="1162"), nova_retencao(codigo="1708")
+    _agrupar(fiscal, inss, irrf)
+    p_inss, p_irrf = _processo_agrupado(inss), _processo_agrupado(irrf)
+    assert p_inss is not None and p_irrf is not None
+    assert p_inss != p_irrf
+
+
+@pytest.mark.known_bug("BUG-044")
+def test_retencao_agrupada_muda_de_status(fiscal, nova_retencao):
+    r1 = nova_retencao()
+    _agrupar(fiscal, r1)
+    r1.refresh_from_db()
+    assert r1.processo_pagamento is not None
+    assert r1.status is not None and r1.status.status_choice.upper() == "AGRUPADA"
+
+
+@pytest.mark.known_bug("BUG-045")
+def test_painel_marca_retencao_documentada(fiscal, retencao_agrupada):
+    r1 = retencao_agrupada()
+    _anexar(fiscal, [r1])
+    resposta = fiscal.get(reverse("retencoes:impostos_list"), {"visao": "individual"})
+    assert resposta.status_code == 200
+    linha = next(r for r in resposta.context["retencoes"] if r.pk == r1.pk)
+    assert linha.documentacao_completa
+
+
+def _templates_que_referenciam(nome_url):
+    from tests.integridade.rotas import referencias_de_url
+    return {arq for arq in referencias_de_url().get(nome_url, set()) if arq.endswith(".html")}
+
+
+@pytest.mark.known_bug("BUG-043")
+def test_anexacao_tem_formulario_na_interface():
+    assert _templates_que_referenciam("retencoes:anexar_documentos_retencoes_action")
+
+
+@pytest.mark.known_bug("BUG-049")
+def test_painel_reinf_esta_no_menu():
+    assert "commons/templates/partials/sidebar.html" in _templates_que_referenciam("retencoes:reinf_list")

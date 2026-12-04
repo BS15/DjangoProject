@@ -20,10 +20,10 @@ def lancamento_bancario(request):
         return redirect("pagamentos:contas_a_pagar_list")
 
     status_autorizado = StatusChoicesProcesso.objects.filter(
-        status_choice__iexact=ProcessoStatus.A_PAGAR_AUTORIZADO
+        opcao_status__iexact=ProcessoStatus.A_PAGAR_AUTORIZADO
     ).first()
     status_lancado = StatusChoicesProcesso.objects.filter(
-        status_choice__iexact=ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE
+        opcao_status__iexact=ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE
     ).first()
 
     processos_qs = (

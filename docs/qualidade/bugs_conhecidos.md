@@ -4,15 +4,15 @@
     Gerado por `pytest --known-bugs-report=docs/qualidade/bugs_conhecidos.md`.
     A fonte da verdade é `tests/known_bugs.py`; não edite este arquivo à mão.
 
-Última geração: 2026-12-03 · Total de defeitos: 42
+Última geração: 2026-12-04 · Total de defeitos: 48
 
 ## Resumo por severidade
 
 | Severidade | Significado | Qtd. |
 |---|---|---|
-| S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 17 |
-| S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 10 |
-| S3-MÉDIA | Divergência funcional com contorno disponível. | 13 |
+| S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 16 |
+| S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 15 |
+| S3-MÉDIA | Divergência funcional com contorno disponível. | 15 |
 | S4-BAIXA | Divergência documentação × código sem impacto funcional direto. | 2 |
 
 ## Índice
@@ -22,7 +22,6 @@
 | [BUG-001](#bug-001) | S1-CRÍTICA | pagamentos | Redirects da esteira de pagamentos apontam para nomes de URL inexistentes (HTTP 500) | 🔴 reproduz |
 | [BUG-002](#bug-002) | S1-CRÍTICA | verbas_indenizatorias | Hub/painéis de Diárias e Verbas referenciam nomes de URL inexistentes (HTTP 500) | 🔴 reproduz |
 | [BUG-003](#bug-003) | S1-CRÍTICA | suprimentos | Prestação de contas de suprimento referencia nomes de URL inexistentes (HTTP 500) | 🔴 reproduz |
-| [BUG-004](#bug-004) | S1-CRÍTICA | pagamentos / retencoes / suprimentos | Renomeação incompleta status_choice → opcao_status em StatusChoicesProcesso (FieldError/500) | 🔴 reproduz |
 | [BUG-005](#bug-005) | S1-CRÍTICA | pagamentos | Recusa de autorização aceita processo em qualquer status (máquina de estados violada) | 🔴 reproduz |
 | [BUG-006](#bug-006) | S1-CRÍTICA | pagamentos | Aprovação direta de contabilização aceita processo fora de 'PAGO - A CONTABILIZAR' | 🔴 reproduz |
 | [BUG-007](#bug-007) | S1-CRÍTICA | pagamentos | Aprovação direta do conselho ignora status e reunião ativa | 🔴 reproduz |
@@ -32,9 +31,7 @@
 | [BUG-011](#bug-011) | S1-CRÍTICA | pagamentos / governança | Perfis canônicos de backoffice não criam nem editam processos (403) | 🔴 reproduz |
 | [BUG-012](#bug-012) | S1-CRÍTICA | pagamentos | Contingência fica APROVADA mesmo quando a aplicação dos dados falha | 🔴 reproduz |
 | [BUG-013](#bug-013) | S1-CRÍTICA | verbas_indenizatorias | Diária: solicitar autorização a partir de qualquer status | 🔴 reproduz |
-| [BUG-014](#bug-014) | S1-CRÍTICA | retencoes / governança | Permissão retencoes.acesso_backoffice não é provisionada — módulo fiscal só para superusuário | 🔴 reproduz |
 | [BUG-015](#bug-015) | S1-CRÍTICA | retencoes | Processo de IMPOSTOS nunca satisfaz o turnpike de comprovantes | 🔴 reproduz |
-| [BUG-016](#bug-016) | S1-CRÍTICA | retencoes | Preparar revisão de agrupamento redireciona para nome inexistente (500) | 🔴 reproduz |
 | [BUG-032](#bug-032) | S1-CRÍTICA | pagamentos / segurança | Vínculo de comprovantes aceita temp_path arbitrário (leitura de qualquer arquivo do storage) | 🔴 reproduz |
 | [BUG-017](#bug-017) | S2-ALTA | pagamentos | Gestão de reuniões do conselho quebrada (campo 'data' inexistente) | 🔴 reproduz |
 | [BUG-018](#bug-018) | S2-ALTA | pagamentos / governança | Contingência: ordenador, contador e conselheiro canônicos recebem 403 na análise | 🔴 reproduz |
@@ -59,8 +56,17 @@
 | [BUG-039](#bug-039) | S3-MÉDIA | pagamentos | Número de autenticação do comprovante é extraído mas nunca gravado | não executado |
 | [BUG-040](#bug-040) | S3-MÉDIA | pagamentos / infraestrutura | Comprovantes fatiados e não vinculados acumulam em temp/ sem limpeza | não executado |
 | [BUG-041](#bug-041) | S3-MÉDIA | pagamentos / segurança | Fatiamento de comprovantes não limita tamanho nem número de páginas do PDF | não executado |
-| [BUG-031](#bug-031) | S4-BAIXA | retencoes | Agrupamento de retenções redireciona ao detalhe, não à edição do processo | 🔴 reproduz |
 | [BUG-042](#bug-042) | S4-BAIXA | pagamentos | Painel de comprovantes usa tolerâncias diferentes para destacar e para bloquear | não executado |
+| [BUG-053](#bug-053) | S1-CRÍTICA | suprimentos | Concessão de suprimento não cria o processo: campo e obrigatoriedade divergentes no Processo | 🔴 reproduz |
+| [BUG-054](#bug-054) | S2-ALTA | retencoes / reinf | EFD-Reinf: botão 'Gerar Lote' envia a competência em formato que a action recusa (HTTP 400) | 🔴 reproduz |
+| [BUG-043](#bug-043) | S1-CRÍTICA | retencoes | Anexação de guia e comprovante de retenções sem formulário na interface | 🔴 reproduz |
+| [BUG-044](#bug-044) | S3-MÉDIA | retencoes | Status da retenção nunca sai de 'A RETER' | 🔴 reproduz |
+| [BUG-045](#bug-045) | S3-MÉDIA | retencoes | Coluna 'documentação completa' do painel de retenções nunca fica verdadeira | 🔴 reproduz |
+| [BUG-046](#bug-046) | S2-ALTA | retencoes / reinf | EFD-Reinf: pagamento a pessoa física é declarado no evento de pessoa jurídica (R-4020) | 🔴 reproduz |
+| [BUG-047](#bug-047) | S2-ALTA | retencoes / reinf | EFD-Reinf: eventos sem atributo Id e com tpAmb fixo em 2 (produção restrita) | 🔴 reproduz |
+| [BUG-049](#bug-049) | S4-BAIXA | retencoes | Painel EFD-Reinf sem acesso pelo menu | 🔴 reproduz |
+| [BUG-050](#bug-050) | S2-ALTA | retencoes | Agrupamento mistura códigos de imposto e competências num mesmo processo de recolhimento | 🔴 reproduz |
+| [BUG-051](#bug-051) | S2-ALTA | retencoes / reinf | EFD-Reinf: XMLs não identificam o prestador do serviço | 🔴 reproduz |
 
 ## Detalhamento
 
@@ -71,7 +77,7 @@
 - **Severidade:** S1-CRÍTICA
 - **Área:** pagamentos
 - **Comportamento documentado:** Após cada transição (autorizar, recusar, lançar, conferir, contabilizar, conselho) a action redireciona ao painel da etapa com mensagem.
-- **Comportamento observado:** Actions e templates usam nomes legados sem namespace/renomeados ('painel_autorizacao', 'painel_contabilizacao', 'painel_conselho', 'painel_conferencia', 'lancamento_bancario', 'contas_a_pagar', 'painel_comprovantes', 'analise_reuniao', 'processo_detail', 'documentos_fiscais', 'criar_reuniao_action', 'api_*' ...). O reverse() levanta NoReverseMatch e o usuário recebe HTTP 500 — muitas vezes DEPOIS de o status já ter sido gravado.
+- **Comportamento observado:** Actions e templates usam nomes legados sem namespace/renomeados ('painel_autorizacao', 'painel_contabilizacao', 'painel_conselho', 'painel_conferencia', 'lancamento_bancario', 'contas_a_pagar', 'painel_comprovantes', 'analise_reuniao', 'documentos_fiscais', 'criar_reuniao_action', 'api_*' ...). O reverse() levanta NoReverseMatch e o usuário recebe HTTP 500 — muitas vezes DEPOIS de o status já ter sido gravado.
 - **Referência na documentação:** docs/fluxos/pagamentos.md §§9-16; docs/arquitetura/manager_worker.md
 - **Local provável no código:** apps/pagamentos/views/** (actions e helpers de redirect) e apps/pagamentos/templates/**
 - **Sugestão de correção:** Trocar todos os nomes pelos registrados em apps/pagamentos/urls.py (namespace 'pagamentos:'). tests/integridade/test_integridade_rotas.py lista cada referência quebrada.
@@ -83,8 +89,6 @@
     - `tests/fluxos/test_pagamentos_excecoes.py::TestRecusas::test_recusa_de_contabilizacao_rota_direta`
     - `tests/fluxos/test_pagamentos_excecoes.py::TestRecusas::test_recusa_do_conselho_volta_para_contabilizar`
     - `tests/fluxos/test_pagamentos_excecoes.py::TestRecusas::test_recusa_sem_dados_de_pendencia_nao_altera_status`
-    - `tests/fluxos/test_pagamentos_excecoes.py::TestTurnpikes::test_liquidacao_bloqueada_via_http_informa_sem_erro`
-    - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_avancar_para_pagamento_com_notas_atestadas`
     - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_conferencia_aprova_para_pago_a_contabilizar`
     - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_contabilizacao_aprova_via_fila`
     - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_contabilizacao_aprova_via_rota_direta`
@@ -93,10 +97,9 @@
     - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_marcar_como_lancado`
     - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_montar_pauta_e_aprovar_no_conselho`
     - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_ordenador_autoriza_em_lote`
+    - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_separar_para_lancamento_e_abrir_painel`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[analise_reuniao]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[api_fatiar_comprovantes]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[api_salvar_nota_fiscal]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[api_toggle_documento_fiscal]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[api_vincular_comprovantes]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[conferencia_processo]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[conselho_processo]`
@@ -105,7 +108,6 @@
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[criar_reuniao_action]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[gerar_parecer_conselho]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[lancamento_bancario]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[pagamentos:processo_detail]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[painel_autorizacao]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[painel_comprovantes]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[painel_conferencia]`
@@ -113,10 +115,6 @@
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[painel_contabilizacao]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[painel_pendencias_action]`
     - `tests/integridade/test_smoke_paginas.py::test_pagina_abre_sem_erro[pagamentos:contas_a_pagar_list]`
-    - `tests/integridade/test_smoke_paginas.py::test_tela_de_processo_abre_sem_erro[processo_fiscais_detail[A EMPENHAR]]`
-    - `tests/integridade/test_smoke_paginas.py::test_tela_de_processo_abre_sem_erro[processo_fiscais_detail[A PAGAR - PENDENTE AUTORIZA\xc7\xc3O]]`
-    - `tests/integridade/test_smoke_paginas.py::test_tela_de_processo_abre_sem_erro[processo_fiscais_detail[ARQUIVADO]]`
-    - `tests/integridade/test_smoke_paginas.py::test_tela_de_processo_abre_sem_erro[processo_fiscais_detail[PAGO - EM CONFER\xcaNCIA]]`
 
 ### BUG-002
 
@@ -166,22 +164,6 @@
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[painel_revisar_prestacoes]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[revisar_prestacao_suprimento]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[revisar_prestacoes_suprimento]`
-
-### BUG-004
-
-**Renomeação incompleta status_choice → opcao_status em StatusChoicesProcesso (FieldError/500)**
-
-- **Severidade:** S1-CRÍTICA
-- **Área:** pagamentos / retencoes / suprimentos
-- **Comportamento documentado:** Separar para lançamento, agrupar retenções e conceder suprimento criam/movem processos.
-- **Comportamento observado:** StatusChoicesProcesso é alias de StatusOpcoesProcesso (campo 'opcao_status'), mas chamadas get_or_create(status_choice__iexact=...) permanecem: FieldError → HTTP 500. Concessão de suprimento, agrupamento de retenções e separação para lançamento bancário estão inoperantes.
-- **Referência na documentação:** docs/fluxos/pagamentos.md §12; retencoes.md §4; suprimento_fundos.md §2
-- **Local provável no código:** apps/suprimentos/services/processo_integration.py:15; apps/retencoes/views/impostos/actions.py:68; apps/pagamentos/views/payment/lancamento/panels.py:23-26
-- **Sugestão de correção:** grep -rn 'status_choice' em consultas a StatusChoicesProcesso e trocar por opcao_status.
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_separar_para_lancamento_e_abrir_painel`
-    - `tests/fluxos/test_retencoes.py::TestFluxoFelizRetencoes::test_agrupar_cria_processo_impostos`
-    - `tests/fluxos/test_suprimentos.py::TestFluxoFelizSuprimento::test_concessao_cria_processo_a_empenhar`
 
 ### BUG-005
 
@@ -290,6 +272,12 @@
     - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[processo_create-supervisor-permite]`
     - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[processo_edit_detail-operador-permite]`
     - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[processo_edit_detail-supervisor-permite]`
+    - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[processo_fiscais_detail-operador-permite]`
+    - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[processo_fiscais_detail-supervisor-permite]`
+    - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[salvar_nota_fiscal_action-operador-permite]`
+    - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[salvar_nota_fiscal_action-supervisor-permite]`
+    - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[toggle_documento_fiscal_action-operador-permite]`
+    - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[toggle_documento_fiscal_action-supervisor-permite]`
 
 ### BUG-012
 
@@ -319,19 +307,6 @@
     - `tests/fluxos/test_diarias.py::TestExcecoesDiaria::test_solicitar_autorizacao_so_a_partir_de_rascunho[CANCELADO / ANULADO]`
     - `tests/fluxos/test_diarias.py::TestExcecoesDiaria::test_solicitar_autorizacao_so_a_partir_de_rascunho[PAGA]`
 
-### BUG-014
-
-**Permissão retencoes.acesso_backoffice não é provisionada — módulo fiscal só para superusuário**
-
-- **Severidade:** S1-CRÍTICA
-- **Área:** retencoes / governança
-- **Comportamento documentado:** Permissão existe no banco (Meta.permissions/migração/bootstrap) e é atribuída ao operador fiscal.
-- **Comportamento observado:** Nenhum modelo de 'retencoes' declara a permissão e setup_headstart não a cria.
-- **Referência na documentação:** docs/governanca/catalogo_permissoes_grupos.md (Observação); matriz_permissoes.md
-- **Local provável no código:** apps/retencoes/models.py; commons/management/commands/setup_headstart.py
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_retencoes.py::test_permissao_backoffice_fiscal_esta_provisionada`
-
 ### BUG-015
 
 **Processo de IMPOSTOS nunca satisfaz o turnpike de comprovantes**
@@ -344,20 +319,6 @@
 - **Local provável no código:** apps/retencoes/services/impostos.py:115,163; apps/retencoes/views/impostos/actions.py
 - **Testes que reproduzem:**
     - `tests/fluxos/test_retencoes.py::TestFluxoFelizRetencoes::test_processo_impostos_documentado_passa_no_turnpike_de_comprovantes`
-
-### BUG-016
-
-**Preparar revisão de agrupamento redireciona para nome inexistente (500)**
-
-- **Severidade:** S1-CRÍTICA
-- **Área:** retencoes
-- **Comportamento documentado:** Redirect para retencoes:revisar_agrupamento_detail?ids=...
-- **Comportamento observado:** reverse('revisar_agrupamento_retencoes_view') → NoReverseMatch.
-- **Referência na documentação:** docs/fluxos/retencoes.md §3.1
-- **Local provável no código:** apps/retencoes/views/impostos/actions.py:34
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_retencoes.py::TestFluxoFelizRetencoes::test_preparar_revisao_redireciona_com_ids`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[revisar_agrupamento_retencoes_view]`
 
 ### BUG-032
 
@@ -690,20 +651,6 @@
 - **Local provável no código:** apps/pagamentos/views/payment/comprovantes/apis.py:52-67
 - **Sugestão de correção:** Validar tamanho e assinatura (validar_arquivo_seguro) e recusar PDFs acima de um limite de páginas.
 
-### BUG-031
-
-**Agrupamento de retenções redireciona ao detalhe, não à edição do processo**
-
-- **Severidade:** S4-BAIXA
-- **Área:** retencoes
-- **Comportamento documentado:** Redirect para editar_processo (retencoes.md §4).
-- **Comportamento observado:** Redireciona para pagamentos:processo_detail. (Hoje mascarado por BUG-004.)
-- **Referência na documentação:** docs/fluxos/retencoes.md §4
-- **Local provável no código:** apps/retencoes/views/impostos/actions.py:104
-- **Sugestão de correção:** Decidir qual é o correto e alinhar código ou documentação.
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_retencoes.py::TestFluxoFelizRetencoes::test_agrupar_redireciona_para_edicao_do_processo`
-
 ### BUG-042
 
 **Painel de comprovantes usa tolerâncias diferentes para destacar e para bloquear**
@@ -714,4 +661,146 @@
 - **Comportamento observado:** O destaque exige |diferença| < 0,01; o bloqueio só ocorre com > 0,01. Diferença de exatamente R$ 0,01 não é destacada, mas é aceita (e o turnpike também aceita).
 - **Referência na documentação:** docs/desenvolvedor/processamento_comprovantes_pagamento.md §7
 - **Local provável no código:** apps/retencoes/templates/fiscal/painel_comprovantes.html (atualizarBarraTotal, solicitarVinculo)
+
+### BUG-053
+
+**Concessão de suprimento não cria o processo: campo e obrigatoriedade divergentes no Processo**
+
+- **Severidade:** S1-CRÍTICA
+- **Área:** suprimentos
+- **Comportamento documentado:** Conceder suprimento cria o processo A EMPENHAR (suprimento_fundos.md §1).
+- **Comportamento observado:** criar_processo_para_suprimento consulta TiposDePagamento por 'tipo_de_pagamento' (o campo é 'tipo_pagamento') → FieldError/500; e não informa forma_pagamento, que é NOT NULL em Processo. Ficava mascarado pelo BUG-004 (corrigido).
+- **Referência na documentação:** docs/fluxos/suprimento_fundos.md §1
+- **Local provável no código:** apps/suprimentos/services/processo_integration.py:20-33
+- **Sugestão de correção:** Corrigir o nome do campo e definir a forma de pagamento do suprimento (decisão de negócio).
+- **Testes que reproduzem:**
+    - `tests/fluxos/test_suprimentos.py::TestFluxoFelizSuprimento::test_concessao_cria_processo_a_empenhar`
+
+### BUG-054
+
+**EFD-Reinf: botão 'Gerar Lote' envia a competência em formato que a action recusa (HTTP 400)**
+
+- **Severidade:** S2-ALTA
+- **Área:** retencoes / reinf
+- **Comportamento documentado:** O botão do painel Reinf gera o ZIP da competência exibida.
+- **Comportamento observado:** painel_reinf_view envia competencia='MM/AAAA'; gerar_lote_reinf_action só aceita 'AAAA-MM' e responde 400. A documentação (dicionarios_operacionais.md) promete os dois formatos.
+- **Referência na documentação:** docs/desenvolvedor/dicionarios_operacionais.md (gerar_lote_reinf_action)
+- **Local provável no código:** apps/retencoes/views/reinf/panels.py:20; apps/retencoes/views/reinf/actions.py:18-31
+- **Sugestão de correção:** Aceitar MM/AAAA e AAAA-MM em _parse_competencia_post (plano, item 9.6).
+- **Testes que reproduzem:**
+    - `tests/fluxos/test_reinf.py::test_botao_gerar_lote_do_painel_funciona`
+
+### BUG-043
+
+**Anexação de guia e comprovante de retenções sem formulário na interface**
+
+- **Severidade:** S1-CRÍTICA
+- **Área:** retencoes
+- **Comportamento documentado:** O operador anexa guia e comprovante do recolhimento pela tela (retencoes.md §5).
+- **Comportamento observado:** A rota retencoes:anexar_documentos_retencoes_action existe, mas nenhum template a referencia: a etapa só é alcançável por POST manual e o processo de IMPOSTOS nunca é documentado pela UI.
+- **Referência na documentação:** docs/fluxos/retencoes.md §5
+- **Local provável no código:** apps/retencoes/templates/fiscal/painel_impostos.html
+- **Sugestão de correção:** Ver docs/qualidade/plano_correcao_retencoes.md, Etapa 7.
+- **Testes que reproduzem:**
+    - `tests/fluxos/test_retencoes.py::test_anexacao_tem_formulario_na_interface`
+
+### BUG-044
+
+**Status da retenção nunca sai de 'A RETER'**
+
+- **Severidade:** S3-MÉDIA
+- **Área:** retencoes
+- **Comportamento documentado:** A retenção reflete o ciclo registrada → agrupada → recolhida (diagrama de retencoes.md).
+- **Comportamento observado:** Só salvar_nota_fiscal_action atribui status ('A RETER', na criação). Agrupamento e anexação não alteram o status; filtros por status e o filtro 'com retenção' da conferência (status != 'PAGO') ficam sem significado.
+- **Referência na documentação:** docs/fluxos/retencoes.md (diagrama de workflow)
+- **Local provável no código:** apps/retencoes/views/impostos/actions.py; apps/pagamentos/views/post_payment/conferencia/panels.py:22
+- **Sugestão de correção:** Ver docs/qualidade/plano_correcao_retencoes.md, Etapa 8.
+- **Testes que reproduzem:**
+    - `tests/fluxos/test_retencoes.py::test_retencao_agrupada_muda_de_status`
+
+### BUG-045
+
+**Coluna 'documentação completa' do painel de retenções nunca fica verdadeira**
+
+- **Severidade:** S3-MÉDIA
+- **Área:** retencoes
+- **Comportamento documentado:** Após anexar guia, comprovante e relatório, a retenção aparece como documentada (retencoes.md §2).
+- **Comportamento observado:** O painel consulta DocumentoPagamentoImposto, que nenhum código de produção cria (mesma causa do BUG-015).
+- **Referência na documentação:** docs/fluxos/retencoes.md §2
+- **Local provável no código:** apps/retencoes/views/impostos/panels.py:115-130
+- **Sugestão de correção:** Ver docs/qualidade/plano_correcao_retencoes.md, Etapa 6.
+- **Testes que reproduzem:**
+    - `tests/fluxos/test_retencoes.py::test_painel_marca_retencao_documentada`
+
+### BUG-046
+
+**EFD-Reinf: pagamento a pessoa física é declarado no evento de pessoa jurídica (R-4020)**
+
+- **Severidade:** S2-ALTA
+- **Área:** retencoes / reinf
+- **Comportamento documentado:** Retenções série 4000 de beneficiário PF geram R-4010 (evtRetPF).
+- **Comportamento observado:** get_serie_4000_data classifica PF como R-4010, mas gerar_lotes_reinf só emite _build_r4020_xml (evtRetPJ) para todos os emitentes.
+- **Referência na documentação:** docs/modulos/modulo_fiscal.md (Integração EFD-Reinf)
+- **Local provável no código:** apps/retencoes/services/reinf.py:112, 333-339
+- **Sugestão de correção:** Bloquear PF com mensagem até existir o builder de R-4010 (plano, item 9.4).
+- **Testes que reproduzem:**
+    - `tests/fluxos/test_reinf.py::test_pessoa_fisica_nao_vai_para_evento_de_pessoa_juridica`
+
+### BUG-047
+
+**EFD-Reinf: eventos sem atributo Id e com tpAmb fixo em 2 (produção restrita)**
+
+- **Severidade:** S2-ALTA
+- **Área:** retencoes / reinf
+- **Comportamento documentado:** Cada evento tem Id no formato do leiaute e o ambiente é configurável.
+- **Comportamento observado:** Os builders R-2010/R-4020 não definem Id em evtServTom/evtRetPJ e gravam tpAmb='2' fixo.
+- **Referência na documentação:** docs/modulos/modulo_fiscal.md (Integração EFD-Reinf)
+- **Local provável no código:** apps/retencoes/services/reinf.py:131, 174
+- **Sugestão de correção:** settings.REINF_TP_AMB e geração de Id (plano, itens 9.2 e 9.3).
+- **Testes que reproduzem:**
+    - `tests/fluxos/test_reinf.py::test_ambiente_reinf_e_configuravel`
+    - `tests/fluxos/test_reinf.py::test_evento_tem_id[S2000-INSS_R2010/R2010_]`
+    - `tests/fluxos/test_reinf.py::test_evento_tem_id[S4000-Federais_R4020/R4020_]`
+
+### BUG-049
+
+**Painel EFD-Reinf sem acesso pelo menu**
+
+- **Severidade:** S4-BAIXA
+- **Área:** retencoes
+- **Comportamento documentado:** O painel Reinf é alcançável pela navegação do módulo de retenções.
+- **Comportamento observado:** A sidebar só tem 'Retenção de Impostos'; retencoes:reinf_list só é acessível digitando a URL.
+- **Referência na documentação:** docs/desenvolvedor/dicionarios_operacionais.md (gerar_lote_reinf_action)
+- **Local provável no código:** commons/templates/partials/sidebar.html
+- **Testes que reproduzem:**
+    - `tests/fluxos/test_retencoes.py::test_painel_reinf_esta_no_menu`
+
+### BUG-050
+
+**Agrupamento mistura códigos de imposto e competências num mesmo processo de recolhimento**
+
+- **Severidade:** S2-ALTA
+- **Área:** retencoes
+- **Comportamento documentado:** Regra de negócio: um recolhimento (guia + comprovante + relação) por código de imposto por competência; logo, um processo de recolhimento por par (código, competência).
+- **Comportamento observado:** agrupar_retencoes_action cria um único processo para qualquer seleção.
+- **Referência na documentação:** docs/qualidade/plano_correcao_retencoes.md (decisões D3/D4)
+- **Local provável no código:** apps/retencoes/views/impostos/actions.py (agrupar_retencoes_action)
+- **Sugestão de correção:** Ver docs/qualidade/plano_correcao_retencoes.md, Etapa 6.2.
+- **Testes que reproduzem:**
+    - `tests/fluxos/test_retencoes.py::test_agrupamento_separa_por_codigo_de_imposto`
+
+### BUG-051
+
+**EFD-Reinf: XMLs não identificam o prestador do serviço**
+
+- **Severidade:** S2-ALTA
+- **Área:** retencoes / reinf
+- **Comportamento documentado:** R-4020 informa o CNPJ do beneficiário em idePJ/cnpjPrestador; R-2010 informa o prestador em idePrestServ.
+- **Comportamento observado:** R-4020 grava em cnpjPrestador o CNPJ do próprio órgão (o mesmo de ideContrib); R-2010 não tem idePrestServ. Os arquivos são gerados um por prestador, mas o conteúdo não diz qual é.
+- **Referência na documentação:** docs/modulos/modulo_fiscal.md (Integração EFD-Reinf)
+- **Local provável no código:** apps/retencoes/services/reinf.py:123-157, 182-183, 326-339
+- **Sugestão de correção:** Passar o CNPJ do prestador aos builders; validar contra XSD (plano, item 9.1).
+- **Testes que reproduzem:**
+    - `tests/fluxos/test_reinf.py::test_r2010_identifica_o_prestador`
+    - `tests/fluxos/test_reinf.py::test_r4020_identifica_o_prestador`
 

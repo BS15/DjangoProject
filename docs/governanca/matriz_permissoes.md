@@ -26,7 +26,11 @@ Consulte também o [Catálogo de Permissões e Grupos](catalogo_permissoes_grupo
 
 | Ação Operacional | Permissão Requerida | Perfil Autorizado | Risco Mitigado |
 |---|---|---|---|
-| Agrupamento de retenções, anexação documental e geração/transmissão EFD-Reinf | `retencoes.acesso_backoffice` | Operador Fiscal | Acesso não autorizado a dados tributários e geração de obrigação acessória. |
+| Consulta do painel de retenções | `retencoes.pode_visualizar_retencoes` | Operador(a) de Retenções; Supervisor(a), Contador(a) e Conselheiro(a) Fiscal (leitura) | Exposição de dados tributários a perfis sem atribuição fiscal. |
+| Revisão e agrupamento de retenções em processo de recolhimento | `retencoes.pode_agrupar_retencoes` | Operador(a) de Retenções | Criação de processo de pagamento de impostos por quem também autoriza ou paga (segregação de funções). |
+| Anexação de guia e comprovante do recolhimento | `retencoes.pode_registrar_recolhimento` | Operador(a) de Retenções | Liberação indevida do turnpike de comprovantes do processo de IMPOSTOS. |
+| Painel EFD-Reinf e geração de lotes | `retencoes.pode_gerar_reinf` | Operador(a) de Retenções | Geração de obrigação acessória por perfil sem atribuição fiscal. |
+| Transmissão da EFD-Reinf | `retencoes.pode_transmitir_reinf` | Contador(a) | Envio de obrigação acessória à Receita sem a revisão de quem responde por ela. |
 
 ### Domínio Verbas Indenizatórias
 

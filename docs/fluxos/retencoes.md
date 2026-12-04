@@ -18,26 +18,60 @@ stateDiagram-v2
 
 ---
 
+## Perfis e permissões
+
+O módulo usa permissões por ação (`Meta.permissions` de `RetencaoImposto`), provisionadas pelo
+`setup_headstart`. O perfil operacional é o grupo **`OPERADOR(A) DE RETENÇÕES`**.
+
+| Ação | Permissão | Perfis |
+|---|---|---|
+| Consultar o painel de retenções | `retencoes.pode_visualizar_retencoes` | Operador de retenções; supervisor de contas a pagar, contador(a) e conselheiro(a) fiscal (leitura) |
+| Revisar e agrupar retenções | `retencoes.pode_agrupar_retencoes` | Operador de retenções |
+| Anexar guia e comprovante do recolhimento | `retencoes.pode_registrar_recolhimento` | Operador de retenções |
+| Painel EFD-Reinf e geração de lotes | `retencoes.pode_gerar_reinf` | Operador de retenções |
+| Transmissão da EFD-Reinf | `retencoes.pode_transmitir_reinf` | Contador(a) |
+
+O registro das linhas de retenção na nota fiscal (§1) faz parte da liquidação do processo do
+fornecedor e continua sob `pagamentos.pode_editar_processos_pagamento`.
+
+---
+
 ## 1. Origem da retenção (spoke fiscal do processo)
 
-**Entradas principais**
+**Entradas principais** (todas exigem `pagamentos.pode_editar_processos_pagamento`)
 
-- `api_toggle_documento_fiscal` — marca um documento do processo como fiscal, criando `DocumentoFiscal`.
-- `api_salvar_nota_fiscal` / `salvar_nota_fiscal_action` — persiste dados da nota e chama `_salvar_retencoes`.
+| Rota | URL | Função |
+|---|---|---|
+| `pagamentos:processo_fiscais_detail` | GET `/pagamentos/processo/<pk>/editar/fiscais/` | Tela "Liquidações e retenções" do processo |
+| `pagamentos:toggle_documento_fiscal_action` | POST `/pagamentos/processo/<processo_pk>/fiscais/documento/<documento_pk>/alternar/action/` | Marca/desmarca um documento do processo como nota fiscal |
+| `pagamentos:salvar_nota_fiscal_action` | POST (JSON) `/pagamentos/processo/<processo_pk>/fiscais/nota/<nota_pk>/salvar/action/` | Grava dados da nota, retenções e pendência de ateste |
 
 **Fluxo:**
 
-1. No hub do processo (`editar_processo`), o operador acessa a spoke **Liquidações e retenções** (`documentos_fiscais`).
-2. Um documento é marcado como fiscal, criando a entrada `DocumentoFiscal`.
-3. A nota fiscal é salva via JSON; `_salvar_retencoes` persiste as linhas de imposto vinculadas.
+1. No hub do processo (`editar_processo`), o operador acessa a spoke **Liquidações e retenções**.
+2. Qualquer documento do processo (não só boletos) pode ser marcado como fiscal, criando a
+   entrada `DocumentoFiscal` vinculada a ele. Desmarcar apaga a nota e suas retenções.
+3. A nota fiscal é salva via JSON: emitente, série, número, emissão, valor bruto, fiscal do
+   contrato, código de serviço INSS, rendimento isento/imune (tipo e descrição) e as linhas de imposto.
+
+**Validações do salvamento** (HTTP 400 com `message`, nada é gravado):
+
+- número, data de emissão (`AAAA-MM-DD`) e valor bruto > 0 obrigatórios;
+- emitente, fiscal do contrato, código de imposto e beneficiário precisam existir;
+- cada linha de retenção precisa de código e valor; valores e bases não podem ser negativos;
+- o total retido não pode ultrapassar o valor bruto da nota;
+- rendimento isento/imune exige o tipo de isenção (01, 02, 03 ou 99).
 
 **Regras de `_salvar_retencoes`:**
 
-- Atualiza retenções existentes **in-place** (ordenadas por `id`).
-- Cria novas linhas quando o payload contém mais itens que os já persistidos.
+- Atualiza retenções existentes **in-place** (ordenadas por `id`), preservando ids e histórico.
+- Cria novas linhas quando o payload contém mais itens que os já persistidos; linhas totalmente em branco são ignoradas.
 - Remove linhas excedentes quando o payload diminui.
 - Define `status = "A RETER"` **somente na criação**; atualizações preservam o status vigente.
+- Recalcula a **competência** de todas as retenções da nota (regra do código: emissão ou pagamento).
 - Recalcula `nota.valor_liquido` e sincroniza totais do processo fiscal.
+- Retenções **já agrupadas** em processo de recolhimento não podem ser alteradas nem removidas
+  (HTTP 409); a nota que as contém também não pode ser desmarcada.
 
 !!! warning "Domain seal de pós-pagamento"
     `_status_bloqueia_gestao_fiscal` bloqueia mutações fiscais quando o processo já está em estágios pós-pagamento (`PAGO - EM CONFERÊNCIA` em diante), exceto em [contingência](/negocio/glossario_conselho.md#contingencia) ativa.
@@ -46,8 +80,8 @@ stateDiagram-v2
 
 ## 2. Painel de retenções (hub operacional fiscal)
 
-**View:** `painel_impostos_view` — GET `retencao-impostos/`  
-**Permissão:** `retencoes.acesso_backoffice`
+**View:** `painel_impostos_view` — GET `/retencoes/impostos/`  
+**Permissão:** `retencoes.pode_visualizar_retencoes`
 
 Três visões selecionáveis via `?visao=`:
 
@@ -73,13 +107,13 @@ O fluxo de agrupamento é composto por duas etapas consecutivas para garantir qu
 ### 3.1 Etapa 1 — Preparar revisão (POST)
 
 **Action:** `preparar_revisao_agrupamento_action`  
-**URL:** `POST impostos/preparar-revisao/`  
-**Permissão:** `retencoes.acesso_backoffice`
+**URL:** `POST /retencoes/impostos/preparar-revisao/action/`  
+**Permissão:** `retencoes.pode_agrupar_retencoes`
 
 Recebe os `retencao_ids` do formulário do painel. Valida que ao menos um ID foi enviado e redireciona para a página de revisão com os IDs como query param:
 
 ```
-GET /impostos/revisar-agrupamento/?ids=1,2,3
+GET /retencoes/impostos/revisar-agrupamento/?ids=1,2,3
 ```
 
 !!! note "Transferência de estado stateless"
@@ -88,9 +122,9 @@ GET /impostos/revisar-agrupamento/?ids=1,2,3
 ### 3.2 Etapa 2 — Página de revisão (GET)
 
 **View:** `revisar_agrupamento_retencoes_view`  
-**URL:** `GET impostos/revisar-agrupamento/?ids=1,2,3`  
+**URL:** `GET /retencoes/impostos/revisar-agrupamento/?ids=1,2,3`  
 **Template:** `fiscal/revisar_agrupamento_retencoes.html`  
-**Permissão:** `retencoes.acesso_backoffice`
+**Permissão:** `retencoes.pode_agrupar_retencoes`
 
 A view:
 
@@ -114,8 +148,8 @@ O template exibe:
 ## 4. Confirmação e criação do processo de recolhimento
 
 **Action:** `agrupar_retencoes_action`  
-**URL:** `POST impostos/agrupar/`  
-**Permissão:** `retencoes.acesso_backoffice`
+**URL:** `POST /retencoes/impostos/agrupar/action/`  
+**Permissão:** `retencoes.pode_agrupar_retencoes`
 
 Executado somente após confirmação explícita na página de revisão.
 
@@ -131,11 +165,11 @@ Dentro de `transaction.atomic()` com `select_for_update`:
 4. Vincula cada retenção ao processo criado (`retencao.processo_pagamento = novo_processo`).
 5. Chama `anexar_relatorio_agrupamento_retencoes_no_processo`.
 
-Redireciona para `editar_processo` do processo criado.
+Redireciona para o detalhe do processo criado (`pagamentos:process_detail`). O detalhe, e não a edição, é o destino porque o operador de retenções tem acesso de leitura aos processos de pagamento, mas não os edita (segregação de funções).
 
 ### Relatório PDF de agrupamento
 
-`anexar_relatorio_agrupamento_retencoes_no_processo` (em `retencoes/services/impostos.py`):
+`anexar_relatorio_agrupamento_retencoes_no_processo` (em `apps/retencoes/services/impostos.py`):
 
 - Gera PDF via ReportLab com todos os campos canônicos de cada retenção.
 - Empurra todos os documentos existentes do processo uma posição (`ordem += 1`).
@@ -149,8 +183,8 @@ Redireciona para `editar_processo` do processo criado.
 ## 5. Anexação mensal de documentos no processo agrupado
 
 **Action:** `anexar_documentos_retencoes_action`  
-**URL:** `POST impostos/anexar-documentos/`  
-**Permissão:** `retencoes.acesso_backoffice`
+**URL:** `POST /retencoes/impostos/anexar-documentos/action/`  
+**Permissão:** `retencoes.pode_registrar_recolhimento`
 
 **Entradas obrigatórias:**
 
@@ -181,7 +215,7 @@ Redireciona para `editar_processo` do processo criado.
 Na transição `LANÇADO - AGUARDANDO COMPROVANTE` → `PAGO - EM CONFERÊNCIA`, o validador `verificar_turnpike` (em `apps/pagamentos/validators.py`) aplica regra adicional para processos do tipo IMPOSTOS:
 
 1. Chama `validar_completude_recolhimento_impostos`.
-2. Que chama `verificar_completude_documentos_impostos` (em `retencoes/services/impostos.py`).
+2. Que chama `verificar_completude_documentos_impostos` (em `apps/retencoes/services/impostos.py`).
 3. Bloqueia a transição se qualquer retenção vinculada ao processo não possuir `DocumentoPagamentoImposto` com os três arquivos preenchidos (`relatorio_retencoes`, `guia_recolhimento`, `comprovante_pagamento`).
 
 ---
@@ -192,8 +226,8 @@ Na transição `LANÇADO - AGUARDANDO COMPROVANTE` → `PAGO - EM CONFERÊNCIA`,
 |-----------|------------|
 | Registro de nota fiscal e retenções | `apps/pagamentos/views/pre_payment/cadastro/actions.py` |
 | Turnpikes de transição de status | `apps/pagamentos/validators.py` |
-| Painel e página de revisão (GET) | `retencoes/views/impostos/panels.py` |
-| Actions de seleção, agrupamento e anexação (POST) | `retencoes/views/impostos/actions.py` |
-| Serviços: PDF, CSV, anexação | `retencoes/services/impostos.py` |
-| Modelos fiscais | `retencoes/models.py` |
-| URLs fiscais | `DjangoProject/urlconf/retencoes.py` |
+| Painel e página de revisão (GET) | `apps/retencoes/views/impostos/panels.py` |
+| Actions de seleção, agrupamento e anexação (POST) | `apps/retencoes/views/impostos/actions.py` |
+| Serviços: PDF, CSV, anexação | `apps/retencoes/services/impostos.py` |
+| Modelos fiscais | `apps/retencoes/models.py` |
+| URLs fiscais | `apps/retencoes/urls.py` |
