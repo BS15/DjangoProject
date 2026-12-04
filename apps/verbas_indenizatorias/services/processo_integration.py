@@ -2,19 +2,27 @@
 
 import logging
 
-
 logger = logging.getLogger(__name__)
+
+# Verbas indenizatórias são pagas em lote aos beneficiários por remessa bancária.
+FORMA_PAGAMENTO_VERBAS = "REMESSA BANCÁRIA"
 
 
 def criar_processo_e_vincular_verbas(itens, tipo_verba, credor_obj, usuario=None):
     """Cria processo de agrupamento e vincula lote de verbas em transação atômica."""
     from django.db import transaction
 
-    from commons.shared.signature_services import criar_assinatura_rascunho
-    from apps.pagamentos.models import AssinaturaEletronica, Processo, StatusOpcoesProcesso, TiposPagamento
-    from commons.shared.pdf_response import gerar_documento_bytes
+    from apps.pagamentos.models import (
+        AssinaturaEletronica,
+        FormasPagamento,
+        Processo,
+        StatusOpcoesProcesso,
+        TiposPagamento,
+    )
     from apps.verbas_indenizatorias.models import Diaria
     from apps.verbas_indenizatorias.pdf_generators import VERBAS_DOCUMENT_REGISTRY
+    from commons.shared.pdf_response import gerar_documento_bytes
+    from commons.shared.signature_services import criar_assinatura_rascunho
 
     total = sum(item.valor_total for item in itens if item.valor_total)
     status_padrao, _ = StatusOpcoesProcesso.objects.get_or_create(
@@ -24,6 +32,10 @@ def criar_processo_e_vincular_verbas(itens, tipo_verba, credor_obj, usuario=None
     tipo_pagamento_verbas, _ = TiposPagamento.objects.get_or_create(
         tipo_pagamento__iexact="VERBAS INDENIZATÓRIAS",
         defaults={"tipo_pagamento": "VERBAS INDENIZATÓRIAS"},
+    )
+    forma_pagamento_verbas, _ = FormasPagamento.objects.get_or_create(
+        forma_pagamento__iexact=FORMA_PAGAMENTO_VERBAS,
+        defaults={"forma_pagamento": FORMA_PAGAMENTO_VERBAS},
     )
 
     falhas_pcd = []
@@ -35,6 +47,7 @@ def criar_processo_e_vincular_verbas(itens, tipo_verba, credor_obj, usuario=None
             detalhamento=f"Agrupamento de {tipo_verba.capitalize()}s",
             status=status_padrao,
             tipo_pagamento=tipo_pagamento_verbas,
+            forma_pagamento=forma_pagamento_verbas,
         )
 
         for item in itens:

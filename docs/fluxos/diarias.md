@@ -118,6 +118,21 @@ Exibe:
 
 ## 4. Vínculo com processo de pagamento
 
+### 4.1 Agrupamento em novo processo
+
+**Action:** `agrupar_verbas_view` — POST `/verbas/agrupar/<tipo_verba>/`
+(`verbas_indenizatorias.pode_agrupar_verbas`)
+
+Verbas `REVISADA` e ainda sem processo são agrupadas num novo processo de pagamento:
+
+- tipo de pagamento **VERBAS INDENIZATÓRIAS**, forma de pagamento padrão **REMESSA BANCÁRIA**
+  (pagamento em lote aos beneficiários; ajustável na capa do processo);
+- status inicial `A PAGAR - PENDENTE AUTORIZAÇÃO`; valor bruto = soma das verbas;
+- credor = beneficiário único, ou o credor de agrupamento múltiplo quando há beneficiários distintos;
+- após o agrupamento o usuário é levado ao hub do processo de verbas (`editar_processo_verbas_detail`).
+
+### 4.2 Vínculo a processo existente
+
 **Action:** `vincular_diaria_processo_action` / `desvincular_diaria_processo_action`
 
 Regras:

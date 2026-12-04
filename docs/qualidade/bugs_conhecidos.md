@@ -4,13 +4,13 @@
     Gerado por `pytest --known-bugs-report=docs/qualidade/bugs_conhecidos.md`.
     A fonte da verdade é `tests/known_bugs.py`; não edite este arquivo à mão.
 
-Última geração: 2026-12-04 · Total de defeitos: 47
+Última geração: 2026-12-04 · Total de defeitos: 46
 
 ## Resumo por severidade
 
 | Severidade | Significado | Qtd. |
 |---|---|---|
-| S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 15 |
+| S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 14 |
 | S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 15 |
 | S3-MÉDIA | Divergência funcional com contorno disponível. | 15 |
 | S4-BAIXA | Divergência documentação × código sem impacto funcional direto. | 2 |
@@ -57,7 +57,6 @@
 | [BUG-041](#bug-041) | S3-MÉDIA | pagamentos / segurança | Fatiamento de comprovantes não limita tamanho nem número de páginas do PDF | não executado |
 | [BUG-042](#bug-042) | S4-BAIXA | pagamentos | Painel de comprovantes usa tolerâncias diferentes para destacar e para bloquear | não executado |
 | [BUG-054](#bug-054) | S2-ALTA | retencoes / reinf | EFD-Reinf: botão 'Gerar Lote' envia a competência em formato que a action recusa (HTTP 400) | 🔴 reproduz |
-| [BUG-055](#bug-055) | S1-CRÍTICA | verbas indenizatórias | Agrupamento de verbas indenizatórias não cria o processo: forma de pagamento ausente | 🔴 reproduz |
 | [BUG-043](#bug-043) | S1-CRÍTICA | retencoes | Anexação de guia e comprovante de retenções sem formulário na interface | 🔴 reproduz |
 | [BUG-044](#bug-044) | S3-MÉDIA | retencoes | Status da retenção nunca sai de 'A RETER' | 🔴 reproduz |
 | [BUG-045](#bug-045) | S3-MÉDIA | retencoes | Coluna 'documentação completa' do painel de retenções nunca fica verdadeira | 🔴 reproduz |
@@ -122,7 +121,7 @@
 - **Severidade:** S1-CRÍTICA
 - **Área:** verbas_indenizatorias
 - **Comportamento documentado:** Hub da diária, importação e recusa de autorização funcionam e redirecionam corretamente.
-- **Comportamento observado:** 'gerar_pcd', 'painel_autorizacao_diarias', 'download_template_diarias_xlsx', 'painel_contingencias_diarias', 'painel_revisar_solicitacoes', 'verbas_indenizatorias:importar_diarias', '...:sincronizar_diarias', '...:prestacao_detail', '...:processo_verbas_*' não existem. O hub diaria_detail e a tela de importação dão 500; negar autorização (terceiro ou fora de SOLICITADA) dá 500.
+- **Comportamento observado:** 'gerar_pcd', 'painel_autorizacao_diarias', 'download_template_diarias_xlsx', 'painel_contingencias_diarias', 'painel_revisar_solicitacoes', 'verbas_indenizatorias:importar_diarias', '...:sincronizar_diarias', '...:prestacao_detail' não existem (as referências '...:processo_verbas_*' e os cards do hub do processo de verbas foram corrigidos junto com o BUG-055). O hub diaria_detail e a tela de importação dão 500; negar autorização (terceiro ou fora de SOLICITADA) dá 500.
 - **Referência na documentação:** docs/fluxos/diarias.md; docs/arquitetura/controle_acesso_contextual.md §1.2
 - **Local provável no código:** apps/verbas_indenizatorias/views/** e templates/verbas/**
 - **Sugestão de correção:** Alinhar com apps/verbas_indenizatorias/urls.py.
@@ -137,10 +136,6 @@
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[painel_revisar_solicitacoes]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[verbas_indenizatorias:importar_diarias]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[verbas_indenizatorias:prestacao_detail]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[verbas_indenizatorias:processo_verbas_detail]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[verbas_indenizatorias:processo_verbas_edit_capa]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[verbas_indenizatorias:processo_verbas_edit_documentos]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[verbas_indenizatorias:processo_verbas_edit_pendencias]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[verbas_indenizatorias:sincronizar_diarias]`
     - `tests/integridade/test_smoke_paginas.py::test_pagina_abre_sem_erro[verbas_indenizatorias:importar_diarias_detail]`
 
@@ -647,20 +642,6 @@
 - **Sugestão de correção:** Aceitar MM/AAAA e AAAA-MM em _parse_competencia_post (plano, item 9.6).
 - **Testes que reproduzem:**
     - `tests/fluxos/test_reinf.py::test_botao_gerar_lote_do_painel_funciona`
-
-### BUG-055
-
-**Agrupamento de verbas indenizatórias não cria o processo: forma de pagamento ausente**
-
-- **Severidade:** S1-CRÍTICA
-- **Área:** verbas indenizatórias
-- **Comportamento documentado:** Agrupar diárias/reembolsos/jetons/auxílios cria o processo de pagamento (A PAGAR - PENDENTE AUTORIZAÇÃO).
-- **Comportamento observado:** criar_processo_e_vincular_verbas cria Processo sem forma_pagamento, que é NOT NULL → IntegrityError; nenhum processo de verbas é gerado pela interface. Achado durante a correção do BUG-053.
-- **Referência na documentação:** docs/fluxos/diarias.md; docs/fluxos/pagamentos.md §6
-- **Local provável no código:** apps/verbas_indenizatorias/services/processo_integration.py:31
-- **Sugestão de correção:** Definir a forma de pagamento das verbas (decisão de negócio: PIX, TED ou remessa bancária) e informá-la na criação, como em suprimentos.
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_diarias.py::test_agrupamento_de_verbas_cria_processo_com_forma_de_pagamento`
 
 ### BUG-043
 

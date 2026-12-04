@@ -217,15 +217,52 @@ class TestCancelamentoDiaria:
         assert resposta.status_code == 302
 
 
-@pytest.mark.known_bug("BUG-055")
-def test_agrupamento_de_verbas_cria_processo_com_forma_de_pagamento(builder):
-    """diarias.md: o agrupamento de verbas cria o processo de pagamento. ``Processo.forma_pagamento`` é
-    obrigatória; o serviço não a informa (mesmo defeito do BUG-053 em suprimentos)."""
+def test_agrupamento_de_diarias_cria_processo_por_remessa_bancaria(nova_diaria, persona_factory, builder):
+    """BUG-055: agrupar verbas revisadas cria o processo de pagamento (forma padrão: remessa bancária)."""
+    from apps.verbas_indenizatorias.constants import STATUS_VERBA_REVISADA
+    from apps.verbas_indenizatorias.services.processo_integration import (
+        FORMA_PAGAMENTO_VERBAS,
+    )
+
+    forma = builder.forma_pagamento(FORMA_PAGAMENTO_VERBAS)  # catálogo do setup_headstart é reaproveitado
+    diarias = [nova_diaria(status=STATUS_VERBA_REVISADA, valor_total=Decimal(v)) for v in ("450.00", "300.00")]
+    operador = persona_factory("agrupador", perms=[
+        "verbas_indenizatorias.pode_agrupar_verbas", "verbas_indenizatorias.pode_gerenciar_processos_verbas",
+        "pagamentos.operador_contas_a_pagar",
+    ])
+
+    resposta = operador.post(
+        reverse("verbas_indenizatorias:agrupar_verbas_detail", args=["diaria"]),
+        {"verbas_selecionadas": [d.pk for d in diarias]},
+    )
+
+    assert resposta.status_code == 302
+    for diaria in diarias:
+        diaria.refresh_from_db()
+    processo = diarias[0].processo
+    assert processo is not None and diarias[1].processo == processo
+    assert processo.forma_pagamento == forma
+    assert processo.tipo_pagamento.tipo_pagamento == "VERBAS INDENIZATÓRIAS"
+    assert processo.valor_bruto == Decimal("750.00")
+    assert status_de(processo) == ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO
+    hub = reverse("verbas_indenizatorias:editar_processo_verbas_detail", args=[processo.pk])
+    assert resposta.url == hub  # antes apontava para uma rota inexistente (parte do BUG-002)
+    assert operador.get(hub).status_code == 200
+    documentos = operador.get(
+        reverse("verbas_indenizatorias:editar_processo_verbas_documentos_detail", args=[processo.pk])
+    )
+    assert documentos.status_code == 200
+    assert reverse("verbas_indenizatorias:diaria_detail", args=[diarias[0].pk]) in documentos.content.decode()
+
+
+def test_servico_de_agrupamento_informa_forma_de_pagamento(builder):
+    """``Processo.forma_pagamento`` é obrigatória; o serviço a informa mesmo sem catálogo prévio."""
     from apps.verbas_indenizatorias.services.processo_integration import (
         criar_processo_e_vincular_verbas,
     )
 
     processo, falhas = criar_processo_e_vincular_verbas([], "diaria", builder.credor())
 
-    assert processo.pk and processo.forma_pagamento_id
+    assert processo.pk
+    assert processo.forma_pagamento.forma_pagamento == "REMESSA BANCÁRIA"
     assert falhas == []

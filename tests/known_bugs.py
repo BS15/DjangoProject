@@ -40,7 +40,7 @@ BUGS: dict[str, dict] = {
         "esperado": "Hub da diária, importação e recusa de autorização funcionam e redirecionam corretamente.",
         "observado": "'gerar_pcd', 'painel_autorizacao_diarias', 'download_template_diarias_xlsx', "
                   "'painel_contingencias_diarias', 'painel_revisar_solicitacoes', 'verbas_indenizatorias:importar_diarias', "
-                  "'...:sincronizar_diarias', '...:prestacao_detail', '...:processo_verbas_*' não existem. O hub "
+                  "'...:sincronizar_diarias', '...:prestacao_detail' não existem (as referências '...:processo_verbas_*' e os cards do hub do processo de verbas foram corrigidos junto com o BUG-055). O hub "
                   "diaria_detail e a tela de importação dão 500; negar autorização (terceiro ou fora de SOLICITADA) dá 500.",
         "doc": "docs/fluxos/diarias.md; docs/arquitetura/controle_acesso_contextual.md §1.2",
         "local": "apps/verbas_indenizatorias/views/** e templates/verbas/**",
@@ -380,18 +380,6 @@ BUGS: dict[str, dict] = {
         "doc": "docs/desenvolvedor/dicionarios_operacionais.md (gerar_lote_reinf_action)",
         "local": "apps/retencoes/views/reinf/panels.py:20; apps/retencoes/views/reinf/actions.py:18-31",
         "sugestao": "Aceitar MM/AAAA e AAAA-MM em _parse_competencia_post (plano, item 9.6).",
-    },
-    "BUG-055": {
-        "titulo": "Agrupamento de verbas indenizatórias não cria o processo: forma de pagamento ausente",
-        "severidade": "S1-CRÍTICA",
-        "area": "verbas indenizatórias",
-        "esperado": "Agrupar diárias/reembolsos/jetons/auxílios cria o processo de pagamento (A PAGAR - PENDENTE AUTORIZAÇÃO).",
-        "observado": "criar_processo_e_vincular_verbas cria Processo sem forma_pagamento, que é NOT NULL → "
-                     "IntegrityError; nenhum processo de verbas é gerado pela interface. Achado durante a correção do BUG-053.",
-        "doc": "docs/fluxos/diarias.md; docs/fluxos/pagamentos.md §6",
-        "local": "apps/verbas_indenizatorias/services/processo_integration.py:31",
-        "sugestao": "Definir a forma de pagamento das verbas (decisão de negócio: PIX, TED ou remessa bancária) "
-                    "e informá-la na criação, como em suprimentos.",
     },
     "BUG-043": {
         "titulo": "Anexação de guia e comprovante de retenções sem formulário na interface",

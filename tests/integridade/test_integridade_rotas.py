@@ -69,10 +69,6 @@ REFERENCIAS_QUEBRADAS_CONHECIDAS = {
     "revisar_prestacoes_suprimento": "BUG-003",
     "verbas_indenizatorias:importar_diarias": "BUG-002",
     "verbas_indenizatorias:prestacao_detail": "BUG-002",
-    "verbas_indenizatorias:processo_verbas_detail": "BUG-002",
-    "verbas_indenizatorias:processo_verbas_edit_capa": "BUG-002",
-    "verbas_indenizatorias:processo_verbas_edit_documentos": "BUG-002",
-    "verbas_indenizatorias:processo_verbas_edit_pendencias": "BUG-002",
     "verbas_indenizatorias:sincronizar_diarias": "BUG-002",
 }
 ROTAS_SEM_RBAC_CONHECIDAS = {
