@@ -30,6 +30,7 @@ SEM_PERMISSAO_POR_DESENHO = {
     "pagamentos:home_detail",  # home: painel de entrada após login
     # Acesso contextual (controle_acesso_contextual.md): a view filtra/decide por objeto.
     "pagamentos:liquidacoes_list",  # fiscal de contrato vê apenas as próprias notas
+    "pagamentos:alternar_ateste_nota_action",  # fiscal designado na liquidação ou backoffice
     "pagamentos:arquivo_seguro_detail",  # _has_access() por documento
 }
 

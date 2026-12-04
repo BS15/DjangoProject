@@ -54,22 +54,6 @@ BUGS: dict[str, dict] = {
         "doc": "docs/fluxos/pagamentos.md §8",
         "local": "apps/pagamentos/views/pre_payment/empenho/actions.py:22",
     },
-    "BUG-009": {
-        "titulo": "Vínculo de comprovante falha com IntegrityError (tipo_id NULL)",
-        "severidade": "S1-CRÍTICA", "area": "pagamentos",
-        "esperado": "Vincular comprovante leva LANÇADO → PAGO - EM CONFERÊNCIA; valor divergente é bloqueado pelo turnpike.",
-        "observado": "ComprovantePagamento é criado sem 'tipo' (NOT NULL) → IntegrityError → HTTP 500.",
-        "doc": "docs/fluxos/pagamentos.md §13; docs/desenvolvedor/processamento_comprovantes_pagamento.md §8",
-        "local": "apps/pagamentos/views/payment/comprovantes/** (api_vincular_comprovantes)",
-    },
-    "BUG-010": {
-        "titulo": "Etapa sem rota: ateste de NF",
-        "severidade": "S1-CRÍTICA", "area": "pagamentos",
-        "esperado": "alternar_ateste_nota_action acessível pela UI (o painel de comprovantes foi roteado na correção dos redirects da esteira).",
-        "observado": "A view existe mas não está em urls.py; o ateste de NF é inviável pela interface.",
-        "doc": "docs/fluxos/pagamentos.md §§9, 13; docs/desenvolvedor/processamento_comprovantes_pagamento.md §1",
-        "local": "apps/pagamentos/urls.py",
-    },
     "BUG-012": {
         "titulo": "Contingência fica APROVADA mesmo quando a aplicação dos dados falha",
         "severidade": "S1-CRÍTICA", "area": "pagamentos",
@@ -96,26 +80,6 @@ BUGS: dict[str, dict] = {
         "local": "apps/retencoes/services/impostos.py:115,163; apps/retencoes/views/impostos/actions.py",
     },
     # ------------------------------------------------------------------ S2
-    "BUG-032": {
-        "titulo": "Vínculo de comprovantes aceita temp_path arbitrário (leitura de qualquer arquivo do storage)",
-        "severidade": "S1-CRÍTICA", "area": "pagamentos / segurança",
-        "esperado": "A vinculação só aceita os PDFs gerados pelo fatiamento (temp/temp_comprovante_*.pdf).",
-        "observado": "temp_path vem do JSON do navegador e é lido de default_storage sem validação: um operador pode "
-                  "anexar ao processo (e depois baixar) qualquer arquivo do storage, inclusive documentos de outros "
-                  "processos. Hoje mascarado por BUG-009/BUG-010.",
-        "doc": "docs/desenvolvedor/processamento_comprovantes_pagamento.md §§8.1-8.2",
-        "local": "apps/pagamentos/views/payment/comprovantes/actions.py:54-65",
-        "sugestao": "Aceitar apenas caminhos que casem com ^temp/temp_comprovante_[0-9a-f]{8}_pag\\d+\\.pdf$ (sem '..'); "
-                 "idealmente devolver ao front um identificador opaco em vez do caminho.",
-    },
-    "BUG-017": {
-        "titulo": "Gestão de reuniões do conselho quebrada (campo 'data' inexistente)",
-        "severidade": "S2-ALTA", "area": "pagamentos",
-        "esperado": "Conselheiro lista e cria reuniões (pagamentos.md §16.1).",
-        "observado": "Consulta/criação usa 'data' em vez de 'data_reuniao' → FieldError/500 em reunioes_list e na criação.",
-        "doc": "docs/fluxos/pagamentos.md §16.1",
-        "local": "apps/pagamentos/views/post_payment/reunioes/{panels,actions}.py",
-    },
     "BUG-018": {
         "titulo": "Contingência: ordenador, contador e conselheiro canônicos recebem 403 na análise",
         "severidade": "S2-ALTA", "area": "pagamentos / governança",
@@ -181,17 +145,6 @@ BUGS: dict[str, dict] = {
         "doc": "docs/desenvolvedor/processamento_comprovantes_pagamento.md §7",
         "local": "apps/retencoes/templates/fiscal/painel_comprovantes.html (renderizarTabela, calcularSomaSelecionados, solicitarVinculo)",
         "sugestao": "Gravar cada edição em comprovantesEmMemoria (listener input/change) e calcular soma e payload a partir do estado em memória.",
-    },
-    "BUG-034": {
-        "titulo": "Falha do turnpike na vinculação de comprovantes vira HTTP 500 ('Erro de conexão')",
-        "severidade": "S2-ALTA", "area": "pagamentos",
-        "esperado": "Soma divergente ou documentação de impostos incompleta é recusada com mensagem ao operador.",
-        "observado": "A action captura só OSError/TypeError/ValueError; o ValidationError de avancar_status sobe como 500. "
-                  "404 (processo inexistente) e 403 também não são JSON: no navegador, r.json() falha e aparece "
-                  "'Erro de conexão'.",
-        "doc": "docs/desenvolvedor/processamento_comprovantes_pagamento.md §8.3",
-        "local": "apps/pagamentos/views/payment/comprovantes/actions.py:101-105; painel_comprovantes.html (fetch de vínculo)",
-        "sugestao": "Capturar ValidationError e devolver {'sucesso': False, 'erro': '; '.join(exc.messages)}; no front, checar r.ok antes de r.json().",
     },
     "BUG-035": {
         "titulo": "Vinculação de comprovantes sem bloqueio: duas submissões simultâneas duplicam a baixa",
@@ -271,17 +224,6 @@ BUGS: dict[str, dict] = {
         "doc": "docs/desenvolvedor/processamento_comprovantes_pagamento.md §§3, 4.1, 9",
         "local": "commons/shared/pdf_tools.py:166; nginx/nginx.conf:17-18",
         "sugestao": "Servir os temporários por view autenticada (permissão operador_contas_a_pagar) com X-Accel-Redirect.",
-    },
-    "BUG-037": {
-        "titulo": "Comprovante selecionado cujo arquivo temporário sumiu é ignorado em silêncio",
-        "severidade": "S3-MÉDIA", "area": "pagamentos",
-        "esperado": "A vinculação recusa (ou avisa) quando um comprovante enviado não pode ser gravado.",
-        "observado": "Itens sem temp_path ou com arquivo inexistente são pulados sem aviso. Fora de suprimento o turnpike "
-                  "barra pela soma; em suprimento (sem checagem de soma) o processo avança com menos comprovantes "
-                  "do que o operador confirmou.",
-        "doc": "docs/desenvolvedor/processamento_comprovantes_pagamento.md §8.2",
-        "local": "apps/pagamentos/views/payment/comprovantes/actions.py:55-63",
-        "sugestao": "Validar a existência de todos os arquivos antes do atomic e recusar listando os ausentes.",
     },
     "BUG-038": {
         "titulo": "Sugestão de credor falha em formatos comuns de agência, conta e CPF/CNPJ",

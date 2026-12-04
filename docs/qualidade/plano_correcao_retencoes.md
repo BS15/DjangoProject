@@ -54,12 +54,19 @@ notas fiscais e retenções. A matriz de permissões passou a cobrir as 16 rotas
 
 **BUG-001, BUG-002 e BUG-003 corrigidos:** todas as referências a nomes de URL inexistentes
 foram alinhadas às rotas registradas (redirects pós-transição, filas de revisão, painéis e
-botões). Junto: rotas do painel/APIs de comprovantes (parte do BUG-010; o BUG-010 fica só com o
-ateste de NF), painel de lançamento bancário refeito conforme a view (instruções por forma de
+botões). Junto: rotas do painel/APIs de comprovantes, painel de lançamento bancário refeito conforme a view (instruções por forma de
 pagamento, marcar/desfazer lançamento), formulário de "Nova Reunião" com os campos exigidos pela
-action (a tela segue sob o BUG-017) e `list_url` do registro de verbas com namespace. O teste de
+action e `list_url` do registro de verbas com namespace. O teste de
 integridade de rotas passou a detectar nomes guardados para `reverse()` posterior
 (`*_url`/`*_view` em dicionários e kwargs).
+
+**BUG-009, BUG-010 e BUG-017 corrigidos** (com BUG-032, BUG-034 e BUG-037, na mesma action):
+a vinculação de comprovantes grava o `tipo`, define a data de pagamento antes da transição (o
+processo fica selado depois), valida o `temp_path` contra o padrão do fatiamento (antes era
+possível anexar qualquer arquivo do storage), recusa comprovante cujo arquivo sumiu e responde
+JSON para recusa do turnpike e processo inexistente. O ateste de NF ganhou rota e botão no painel
+de liquidações (fiscal designado ou backoffice; bloqueado após o pagamento; usuário sem vínculo
+não atesta nota sem fiscal). A tela de reuniões do conselho usa os campos reais do modelo.
 
 **Deploy da Release A:** `migrate` (cria as 5 permissões) → `setup_headstart` (atenção ao
 `permissions.clear()` dos grupos canônicos, ver Etapa 4) → atribuir o grupo

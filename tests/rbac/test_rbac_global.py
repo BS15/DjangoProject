@@ -18,6 +18,7 @@ LIVRES_PARA_LOGADO = {
     "pagamentos:home_detail",
     # Acesso contextual por desenho (controle_acesso_contextual.md): resposta filtrada/negada por objeto.
     "pagamentos:liquidacoes_list",
+    "pagamentos:alternar_ateste_nota_action",  # fiscal da liquidação ou backoffice (testado em test_pagamentos_fluxo_feliz)
     "pagamentos:arquivo_seguro_detail",
 }
 

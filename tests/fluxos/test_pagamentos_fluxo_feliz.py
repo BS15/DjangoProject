@@ -176,16 +176,62 @@ class TestEtapasHTTP:
         resposta = personas["operador"].get(reverse("pagamentos:processo_fiscais_detail", args=[processo.pk]))
         assert resposta.status_code == 200
 
-    @pytest.mark.known_bug("BUG-010")
     def test_ateste_de_nota_fiscal_pelo_painel(self, builder, personas):
-        """alternar_ateste_nota_action precisa estar roteada para o ateste ser possível pela interface."""
-        rota = rota_por_view("alternar_ateste_nota_action")
-        assert rota is not None, "alternar_ateste_nota_action não possui rota (ateste impossível pela UI)."
+        """pagamentos.md §9: o painel de liquidações oferece o botão e o backoffice atesta e revoga."""
         processo = builder.em_status(ProcessoStatus.AGUARDANDO_LIQUIDACAO)
         nota = processo.notas_fiscais.first()
         nota.atestada = False
         nota.save(update_fields=["atestada"])
-        personas["operador"].post(rota.url_exemplo({"pk": nota.pk}), {"estado_alvo": "true"})
+        operador = personas["operador"]
+        url = reverse("pagamentos:alternar_ateste_nota_action", args=[nota.pk])
+
+        assert url in operador.get(reverse("pagamentos:liquidacoes_list")).content.decode()
+        resposta = operador.post(url, {"estado_alvo": "true"})
+        assert resposta["Location"] == reverse("pagamentos:liquidacoes_list")
+        nota.refresh_from_db()
+        assert nota.atestada
+
+        assert not processo.pendencias.filter(tipo__tipo_pendencia="ATESTE DE LIQUIDAÇÃO").exists()
+
+        operador.post(url, {"estado_alvo": "false"})
+        nota.refresh_from_db()
+        assert not nota.atestada
+        assert processo.pendencias.filter(tipo__tipo_pendencia="ATESTE DE LIQUIDAÇÃO").exists()
+
+    def test_fiscal_do_contrato_atesta_somente_as_proprias_notas(self, builder, persona_factory):
+        """controle_acesso_contextual.md: o fiscal designado atesta; outro fiscal recebe 403."""
+        designado = persona_factory("fiscal_designado")
+        outro = persona_factory("fiscal_outro")
+        processo = builder.em_status(ProcessoStatus.AGUARDANDO_LIQUIDACAO, com_lastro=False)
+        nota = builder.nota_fiscal(processo, atestada=False, fiscal=designado.user)
+        url = reverse("pagamentos:alternar_ateste_nota_action", args=[nota.pk])
+
+        assert url in designado.get(reverse("pagamentos:liquidacoes_list")).content.decode()
+        assert outro.post(url, {"estado_alvo": "true"}).status_code == 403
+        nota.refresh_from_db()
+        assert not nota.atestada
+
+        designado.post(url, {"estado_alvo": "true"})
+        nota.refresh_from_db()
+        assert nota.atestada
+
+    def test_nota_sem_fiscal_so_e_atestada_pelo_backoffice(self, builder, persona_factory):
+        processo = builder.em_status(ProcessoStatus.AGUARDANDO_LIQUIDACAO, com_lastro=False)
+        nota = builder.nota_fiscal(processo, atestada=False)
+        qualquer = persona_factory("sem_vinculo")
+
+        resposta = qualquer.post(reverse("pagamentos:alternar_ateste_nota_action", args=[nota.pk]), {"estado_alvo": "true"})
+
+        assert resposta.status_code == 403
+        nota.refresh_from_db()
+        assert not nota.atestada
+
+    def test_ateste_bloqueado_apos_pagamento(self, builder, personas):
+        processo = builder.em_status(ProcessoStatus.PAGO_EM_CONFERENCIA)
+        nota = processo.notas_fiscais.first()
+
+        personas["operador"].post(reverse("pagamentos:alternar_ateste_nota_action", args=[nota.pk]), {"estado_alvo": "false"})
+
         nota.refresh_from_db()
         assert nota.atestada
 
@@ -280,7 +326,6 @@ class TestEtapasHTTP:
         assert reverse("pagamentos:api_vincular_comprovantes") in pagina
         assert str(processo.pk) in pagina
 
-    @pytest.mark.known_bug("BUG-009")
     def test_vincular_comprovante_avanca_para_pago_em_conferencia(self, builder, personas):
         """Lógica da action isolada do roteamento (RequestFactory)."""
         from apps.pagamentos.views.payment.comprovantes.actions import (
@@ -289,7 +334,7 @@ class TestEtapasHTTP:
 
         processo = builder.em_status(ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE, com_lastro=False)
         builder.documento_orcamentario(processo)
-        temp = default_storage.save("temp_comprovantes/c1.pdf", ContentFile(pdf_bytes()))
+        temp = default_storage.save("temp/temp_comprovante_c1_pag1.pdf", ContentFile(pdf_bytes()))
         corpo = {
             "processo_id": processo.pk,
             "comprovantes": [
@@ -336,17 +381,30 @@ class TestEtapasHTTP:
         assert resposta.status_code == 302
 
     # §16 / guia 3.11 ----------------------------------------------------------
-    @pytest.mark.known_bug("BUG-017")
-    def test_conselheiro_cria_reuniao(self, personas):
+    def test_conselheiro_cria_reuniao_pela_tela(self, personas, builder):
+        """pagamentos.md §16.1: a tela lista as reuniões e o formulário "Nova Reunião" cria a reunião."""
         from apps.pagamentos.domain_models import ReuniaoConselho
 
+        builder.reuniao(numero=16)
         conselheiro = personas["conselheiro"]
-        assert conselheiro.get(reverse("pagamentos:reunioes_list")).status_code == 200
-        conselheiro.post(
+        pagina = conselheiro.get(reverse("pagamentos:reunioes_list"))
+        assert pagina.status_code == 200
+        html = pagina.content.decode()
+        assert "16ª" in html
+        for campo in ('name="numero"', 'name="trimestre_referencia"', 'name="data_reuniao"'):
+            assert campo in html
+
+        resposta = conselheiro.post(
             reverse("pagamentos:gerenciar_reunioes_action"),
             {"numero": "17", "trimestre_referencia": "2º Trimestre / 2026", "data_reuniao": "2026-07-01"},
         )
-        assert ReuniaoConselho.objects.filter(numero=17).exists()
+
+        assert resposta["Location"] == reverse("pagamentos:reunioes_list")
+        reuniao = ReuniaoConselho.objects.get(numero=17)
+        assert reuniao.data_reuniao == date(2026, 7, 1)
+        assert reverse("pagamentos:montar_pauta_reuniao_detail", args=[reuniao.pk]) in conselheiro.get(
+            reverse("pagamentos:reunioes_list")
+        ).content.decode()
 
     def test_montar_pauta_e_aprovar_no_conselho(self, builder, personas):
         from apps.pagamentos.domain_models import ReuniaoConselhoStatus
