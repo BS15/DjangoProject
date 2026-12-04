@@ -24,6 +24,12 @@ MATRIZ = [
     ("pagamentos:processo_create", "get", {}, BACKOFFICE, "pagamentos.md §6 / guia 3.1"),
     ("pagamentos:add_process_action", "post", {}, BACKOFFICE, "pagamentos.md §6 / guia 3.1"),
     ("pagamentos:processo_edit_detail", "get", {"pk": 1}, BACKOFFICE, "pagamentos.md §7 / guia 3.2"),
+    # Tela fiscal (retencoes.md §1): ids inexistentes — autorizado recebe 404, não autorizado 403.
+    ("pagamentos:processo_fiscais_detail", "get", {"pk": 1}, BACKOFFICE, "retencoes.md §1"),
+    ("pagamentos:toggle_documento_fiscal_action", "post", {"processo_pk": 999999, "documento_pk": 999999},
+     BACKOFFICE, "retencoes.md §1"),
+    ("pagamentos:salvar_nota_fiscal_action", "post", {"processo_pk": 999999, "nota_pk": 999999},
+     BACKOFFICE, "retencoes.md §1"),
     ("pagamentos:a_empenhar_list", "get", {}, BACKOFFICE, "pagamentos.md §8"),
     ("pagamentos:registrar_empenho_action", "post", {}, BACKOFFICE, "pagamentos.md §8"),
     ("pagamentos:avancar_para_pagamento_action", "post", {"pk": 1}, BACKOFFICE, "pagamentos.md §9"),
@@ -66,7 +72,9 @@ MATRIZ = [
 # (rota, perfil) -> BUG-ID (preenchido na triagem)
 DIVERGENCIAS_CONHECIDAS = {
     **{(r, p): "BUG-011" for r in ("pagamentos:processo_create", "pagamentos:add_process_action",
-                                   "pagamentos:processo_edit_detail") for p in ("operador", "supervisor")},
+                                   "pagamentos:processo_edit_detail", "pagamentos:processo_fiscais_detail",
+                                   "pagamentos:toggle_documento_fiscal_action",
+                                   "pagamentos:salvar_nota_fiscal_action") for p in ("operador", "supervisor")},
     **{("pagamentos:analisar_contingencia_action", p): "BUG-018" for p in ("ordenador", "contador", "conselheiro")},
 }
 

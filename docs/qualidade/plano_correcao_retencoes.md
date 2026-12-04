@@ -32,9 +32,18 @@ tem tela; a EFD-Reinf gera XML com lacunas.
 
 | ID | Título | Impacto na Release A |
 |---|---|---|
-| BUG-052 (S1) | Cadastro de nota fiscal e retenções sem rota: a aba "Liquidações e retenções" quebra nos status editáveis | **Bloqueante para uso real:** sem ele nenhuma retenção nova é registrada pela interface, então o agrupamento só alcança retenções já existentes no banco. Recomenda-se corrigi-lo antes do deploy da Release A (rotear as duas actions e cobrir `salvar_nota_fiscal_action` com testes — esse código nunca executou). |
+| BUG-052 (S1) | Cadastro de nota fiscal e retenções sem rota: a aba "Liquidações e retenções" quebra nos status editáveis | **Corrigido** (ver abaixo). |
 | BUG-053 (S1) | Concessão de suprimento: campo `tipo_de_pagamento` inexistente e `forma_pagamento` ausente | Fora do módulo; era mascarado pelo BUG-004. |
 | BUG-054 (S2) | Botão "Gerar Lote" da Reinf envia `MM/AAAA` e a action só aceita `AAAA-MM` (400) | Entra no item 9.6 (Release C). |
+
+**BUG-052 corrigido** (pré-requisito do deploy da Release A): as duas actions da tela fiscal
+foram roteadas em `pagamentos` e revisadas, pois nunca haviam executado. Além das rotas:
+documentos comuns (não boleto) passam a poder ser marcados como nota; o salvamento valida
+emitente, fiscal, códigos, beneficiários, valores negativos e total retido > bruto, de forma
+atômica; série, código de serviço INSS e isenção deixam de ser apagados a cada salvamento; a
+competência é recalculada quando a emissão muda; retenções já agrupadas ficam imutáveis por essa
+tela (409). Cobertura: `tests/fluxos/test_notas_fiscais_retencoes.py` (33 testes, inclusive o
+ponta a ponta tela → painel → agrupamento) e 3 linhas novas na matriz de permissões.
 
 **Deploy da Release A:** `migrate` (cria as 5 permissões) → `setup_headstart` (atenção ao
 `permissions.clear()` dos grupos canônicos, ver Etapa 4) → atribuir o grupo

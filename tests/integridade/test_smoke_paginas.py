@@ -27,8 +27,6 @@ PAGINAS_QUEBRADAS_CONHECIDAS = {
 }
 DETALHES_QUEBRADOS_CONHECIDOS = {  # (rota, status|"*") -> BUG-ID
     # Status editáveis renderizam os botões que usam as rotas inexistentes; pós-pagamento é só leitura.
-    ("pagamentos:processo_fiscais_detail", "A EMPENHAR"): "BUG-052",
-    ("pagamentos:processo_fiscais_detail", "A PAGAR - PENDENTE AUTORIZAÇÃO"): "BUG-052",
 }
 
 

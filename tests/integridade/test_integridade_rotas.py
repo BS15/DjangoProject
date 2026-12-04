@@ -38,8 +38,6 @@ REFERENCIAS_QUEBRADAS_CONHECIDAS = {
     "adicionar_despesa_view": "BUG-003",
     "analise_reuniao": "BUG-001",
     "api_fatiar_comprovantes": "BUG-001",
-    "api_salvar_nota_fiscal": "BUG-052",
-    "api_toggle_documento_fiscal": "BUG-052",
     "api_vincular_comprovantes": "BUG-001",
     "conferencia_processo": "BUG-001",
     "conselho_processo": "BUG-001",

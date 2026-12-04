@@ -401,20 +401,6 @@ BUGS: dict[str, dict] = {
         "local": "apps/retencoes/views/reinf/panels.py:20; apps/retencoes/views/reinf/actions.py:18-31",
         "sugestao": "Aceitar MM/AAAA e AAAA-MM em _parse_competencia_post (plano, item 9.6).",
     },
-    "BUG-052": {
-        "titulo": "Cadastro de nota fiscal e retenções sem rota: a aba 'Liquidações e retenções' quebra",
-        "severidade": "S1-CRÍTICA", "area": "pagamentos / retencoes",
-        "esperado": "Na spoke documentos_fiscais o operador marca o documento como fiscal e salva a nota com as "
-                 "retenções (retencoes.md §1) — é a origem de toda retenção.",
-        "observado": "As views toggle_documento_fiscal_action e salvar_nota_fiscal_action existem (expostas como "
-                  "api_toggle_documento_fiscal / api_salvar_nota_fiscal), mas não há rota em apps/pagamentos/urls.py. "
-                  "O template usa {% url 'api_toggle_documento_fiscal' %} → NoReverseMatch: a tela dá HTTP 500 nos "
-                  "status editáveis e nenhuma retenção pode ser registrada pela interface.",
-        "doc": "docs/fluxos/retencoes.md §1; docs/fluxos/pagamentos.md §9",
-        "local": "apps/pagamentos/urls.py; apps/retencoes/templates/fiscal/documentos_fiscais.html:205, 219, 416",
-        "sugestao": "Rotear as duas actions (POST, nomes *_action no namespace pagamentos) e cobrir "
-                 "salvar_nota_fiscal_action com testes antes de liberar: hoje esse código nunca executou.",
-    },
     "BUG-043": {
         "titulo": "Anexação de guia e comprovante de retenções sem formulário na interface",
         "severidade": "S1-CRÍTICA", "area": "retencoes",

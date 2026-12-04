@@ -4,13 +4,13 @@
     Gerado por `pytest --known-bugs-report=docs/qualidade/bugs_conhecidos.md`.
     A fonte da verdade é `tests/known_bugs.py`; não edite este arquivo à mão.
 
-Última geração: 2026-12-04 · Total de defeitos: 49
+Última geração: 2026-12-04 · Total de defeitos: 48
 
 ## Resumo por severidade
 
 | Severidade | Significado | Qtd. |
 |---|---|---|
-| S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 17 |
+| S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 16 |
 | S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 15 |
 | S3-MÉDIA | Divergência funcional com contorno disponível. | 15 |
 | S4-BAIXA | Divergência documentação × código sem impacto funcional direto. | 2 |
@@ -59,7 +59,6 @@
 | [BUG-042](#bug-042) | S4-BAIXA | pagamentos | Painel de comprovantes usa tolerâncias diferentes para destacar e para bloquear | não executado |
 | [BUG-053](#bug-053) | S1-CRÍTICA | suprimentos | Concessão de suprimento não cria o processo: campo e obrigatoriedade divergentes no Processo | 🔴 reproduz |
 | [BUG-054](#bug-054) | S2-ALTA | retencoes / reinf | EFD-Reinf: botão 'Gerar Lote' envia a competência em formato que a action recusa (HTTP 400) | 🔴 reproduz |
-| [BUG-052](#bug-052) | S1-CRÍTICA | pagamentos / retencoes | Cadastro de nota fiscal e retenções sem rota: a aba 'Liquidações e retenções' quebra | 🔴 reproduz |
 | [BUG-043](#bug-043) | S1-CRÍTICA | retencoes | Anexação de guia e comprovante de retenções sem formulário na interface | 🔴 reproduz |
 | [BUG-044](#bug-044) | S3-MÉDIA | retencoes | Status da retenção nunca sai de 'A RETER' | 🔴 reproduz |
 | [BUG-045](#bug-045) | S3-MÉDIA | retencoes | Coluna 'documentação completa' do painel de retenções nunca fica verdadeira | 🔴 reproduz |
@@ -273,6 +272,12 @@
     - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[processo_create-supervisor-permite]`
     - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[processo_edit_detail-operador-permite]`
     - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[processo_edit_detail-supervisor-permite]`
+    - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[processo_fiscais_detail-operador-permite]`
+    - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[processo_fiscais_detail-supervisor-permite]`
+    - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[salvar_nota_fiscal_action-operador-permite]`
+    - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[salvar_nota_fiscal_action-supervisor-permite]`
+    - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[toggle_documento_fiscal_action-operador-permite]`
+    - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[toggle_documento_fiscal_action-supervisor-permite]`
 
 ### BUG-012
 
@@ -684,23 +689,6 @@
 - **Sugestão de correção:** Aceitar MM/AAAA e AAAA-MM em _parse_competencia_post (plano, item 9.6).
 - **Testes que reproduzem:**
     - `tests/fluxos/test_reinf.py::test_botao_gerar_lote_do_painel_funciona`
-
-### BUG-052
-
-**Cadastro de nota fiscal e retenções sem rota: a aba 'Liquidações e retenções' quebra**
-
-- **Severidade:** S1-CRÍTICA
-- **Área:** pagamentos / retencoes
-- **Comportamento documentado:** Na spoke documentos_fiscais o operador marca o documento como fiscal e salva a nota com as retenções (retencoes.md §1) — é a origem de toda retenção.
-- **Comportamento observado:** As views toggle_documento_fiscal_action e salvar_nota_fiscal_action existem (expostas como api_toggle_documento_fiscal / api_salvar_nota_fiscal), mas não há rota em apps/pagamentos/urls.py. O template usa {% url 'api_toggle_documento_fiscal' %} → NoReverseMatch: a tela dá HTTP 500 nos status editáveis e nenhuma retenção pode ser registrada pela interface.
-- **Referência na documentação:** docs/fluxos/retencoes.md §1; docs/fluxos/pagamentos.md §9
-- **Local provável no código:** apps/pagamentos/urls.py; apps/retencoes/templates/fiscal/documentos_fiscais.html:205, 219, 416
-- **Sugestão de correção:** Rotear as duas actions (POST, nomes *_action no namespace pagamentos) e cobrir salvar_nota_fiscal_action com testes antes de liberar: hoje esse código nunca executou.
-- **Testes que reproduzem:**
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[api_salvar_nota_fiscal]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[api_toggle_documento_fiscal]`
-    - `tests/integridade/test_smoke_paginas.py::test_tela_de_processo_abre_sem_erro[processo_fiscais_detail[A EMPENHAR]]`
-    - `tests/integridade/test_smoke_paginas.py::test_tela_de_processo_abre_sem_erro[processo_fiscais_detail[A PAGAR - PENDENTE AUTORIZA\xc7\xc3O]]`
 
 ### BUG-043
 

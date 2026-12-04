@@ -38,24 +38,40 @@ fornecedor e continua sob `pagamentos.pode_editar_processos_pagamento`.
 
 ## 1. Origem da retenção (spoke fiscal do processo)
 
-**Entradas principais**
+**Entradas principais** (todas exigem `pagamentos.pode_editar_processos_pagamento`)
 
-- `api_toggle_documento_fiscal` — marca um documento do processo como fiscal, criando `DocumentoFiscal`.
-- `api_salvar_nota_fiscal` / `salvar_nota_fiscal_action` — persiste dados da nota e chama `_salvar_retencoes`.
+| Rota | URL | Função |
+|---|---|---|
+| `pagamentos:processo_fiscais_detail` | GET `/pagamentos/processo/<pk>/editar/fiscais/` | Tela "Liquidações e retenções" do processo |
+| `pagamentos:toggle_documento_fiscal_action` | POST `/pagamentos/processo/<processo_pk>/fiscais/documento/<documento_pk>/alternar/action/` | Marca/desmarca um documento do processo como nota fiscal |
+| `pagamentos:salvar_nota_fiscal_action` | POST (JSON) `/pagamentos/processo/<processo_pk>/fiscais/nota/<nota_pk>/salvar/action/` | Grava dados da nota, retenções e pendência de ateste |
 
 **Fluxo:**
 
-1. No hub do processo (`editar_processo`), o operador acessa a spoke **Liquidações e retenções** (`documentos_fiscais`).
-2. Um documento é marcado como fiscal, criando a entrada `DocumentoFiscal`.
-3. A nota fiscal é salva via JSON; `_salvar_retencoes` persiste as linhas de imposto vinculadas.
+1. No hub do processo (`editar_processo`), o operador acessa a spoke **Liquidações e retenções**.
+2. Qualquer documento do processo (não só boletos) pode ser marcado como fiscal, criando a
+   entrada `DocumentoFiscal` vinculada a ele. Desmarcar apaga a nota e suas retenções.
+3. A nota fiscal é salva via JSON: emitente, série, número, emissão, valor bruto, fiscal do
+   contrato, código de serviço INSS, rendimento isento/imune (tipo e descrição) e as linhas de imposto.
+
+**Validações do salvamento** (HTTP 400 com `message`, nada é gravado):
+
+- número, data de emissão (`AAAA-MM-DD`) e valor bruto > 0 obrigatórios;
+- emitente, fiscal do contrato, código de imposto e beneficiário precisam existir;
+- cada linha de retenção precisa de código e valor; valores e bases não podem ser negativos;
+- o total retido não pode ultrapassar o valor bruto da nota;
+- rendimento isento/imune exige o tipo de isenção (01, 02, 03 ou 99).
 
 **Regras de `_salvar_retencoes`:**
 
-- Atualiza retenções existentes **in-place** (ordenadas por `id`).
-- Cria novas linhas quando o payload contém mais itens que os já persistidos.
+- Atualiza retenções existentes **in-place** (ordenadas por `id`), preservando ids e histórico.
+- Cria novas linhas quando o payload contém mais itens que os já persistidos; linhas totalmente em branco são ignoradas.
 - Remove linhas excedentes quando o payload diminui.
 - Define `status = "A RETER"` **somente na criação**; atualizações preservam o status vigente.
+- Recalcula a **competência** de todas as retenções da nota (regra do código: emissão ou pagamento).
 - Recalcula `nota.valor_liquido` e sincroniza totais do processo fiscal.
+- Retenções **já agrupadas** em processo de recolhimento não podem ser alteradas nem removidas
+  (HTTP 409); a nota que as contém também não pode ser desmarcada.
 
 !!! warning "Domain seal de pós-pagamento"
     `_status_bloqueia_gestao_fiscal` bloqueia mutações fiscais quando o processo já está em estágios pós-pagamento (`PAGO - EM CONFERÊNCIA` em diante), exceto em [contingência](/negocio/glossario_conselho.md#contingencia) ativa.
