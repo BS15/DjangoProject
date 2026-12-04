@@ -117,13 +117,13 @@ BUGS: dict[str, dict] = {
     },
     "BUG-022": {
         "titulo": "Templates/telas quebradas fora da esteira (500)",
-        "severidade": "S2-ALTA", "area": "cadastros / desenvolvedor",
+        "severidade": "S2-ALTA", "area": "cadastros",
         "esperado": "Todas as páginas GET abrem para o superusuário.",
-        "observado": "cadastros:template_csv_credores: NameError 'csv' não importado; desenvolvedor:gerar_dados_fake_list "
-                  "e templates do painel dev referenciam 'gerar_dados_fake', 'painel_permissoes_dev', 'painel_teste_pdfs', "
-                  "'gerar_pdf_fake' sem namespace.",
+        "observado": "cadastros:template_csv_credores: NameError 'csv' não importado. "
+                  "(A parte do painel de desenvolvedor — nomes de URL sem namespace/inexistentes — foi corrigida; "
+                  "regressão coberta por tests/desenvolvedor/.)",
         "doc": "docs/arquitetura/manager_worker.md (contrato de páginas)",
-        "local": "apps/cadastros/views/**; apps/desenvolvedor/**",
+        "local": "apps/cadastros/views/**",
     },
     "BUG-023": {
         "titulo": "Views sem @permission_required",

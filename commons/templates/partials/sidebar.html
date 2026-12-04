@@ -74,15 +74,15 @@
         <hr class="my-4 text-muted">
 
         <h6 class="sidebar-section-title module-dev"><i class="bi bi-code-slash"></i> Ferramentas de Desenvolvedor</h6>
-        {% url 'desenvolvedor:gerar_dados_fake' as gerar_dados_fake_url %}
+        {% url 'desenvolvedor:gerar_dados_fake_list' as gerar_dados_fake_url %}
         {% if gerar_dados_fake_url %}
         <a href="{{ gerar_dados_fake_url }}" class="btn sidebar-link module-dev w-100 fw-bold shadow-sm"><i class="bi bi-database-fill-gear"></i> Gerador de Dados de Teste</a>
         {% endif %}
-        {% url 'desenvolvedor:painel_teste_pdfs' as painel_teste_pdfs_url %}
+        {% url 'desenvolvedor:teste_pdfs_list' as painel_teste_pdfs_url %}
         {% if painel_teste_pdfs_url %}
         <a href="{{ painel_teste_pdfs_url }}" class="btn sidebar-link module-dev w-100 fw-bold shadow-sm mt-2"><i class="bi bi-file-earmark-zip-fill"></i> Laboratório de PDFs</a>
         {% endif %}
-        {% url 'desenvolvedor:painel_permissoes_dev' as painel_permissoes_dev_url %}
+        {% url 'desenvolvedor:permissoes_dev_list' as painel_permissoes_dev_url %}
         {% if painel_permissoes_dev_url %}
         <a href="{{ painel_permissoes_dev_url }}" class="btn sidebar-link module-dev w-100 fw-bold shadow-sm mt-2"><i class="bi bi-shield-lock-fill"></i> Mapa de Permissões</a>
         {% endif %}

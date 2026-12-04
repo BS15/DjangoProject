@@ -20,7 +20,6 @@ PAGINAS_SEM_PARAMETRO = [r for r in todas_rotas() if not r.parametros and not r.
 # nome da rota -> BUG-ID (preenchido na triagem)
 PAGINAS_QUEBRADAS_CONHECIDAS = {
     "cadastros:template_csv_credores": "BUG-022",
-    "desenvolvedor:gerar_dados_fake_list": "BUG-022",
 }
 DETALHES_QUEBRADOS_CONHECIDOS = {  # (rota, status|"*") -> BUG-ID
     # Status editáveis renderizam os botões que usam as rotas inexistentes; pós-pagamento é só leitura.

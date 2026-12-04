@@ -14,12 +14,13 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.contrib.auth.decorators import permission_required
+from django.core.exceptions import ImproperlyConfigured
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.files.base import ContentFile
 from django.http import HttpResponse
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST
 from django.db import IntegrityError
 
 from apps.cadastros.imports import (
@@ -30,11 +31,13 @@ from apps.cadastros.models import CargosFuncoes, ContasBancarias, Credor
 from apps.retencoes.models import CodigosImposto, DocumentoFiscal, RetencaoImposto, StatusChoicesRetencoes
 from apps.retencoes.models import LiquidacaoDocumentoFiscal
 from apps.pagamentos.domain_models import (
+    STATUS_PROCESSO_PRE_AUTORIZACAO,
     Boleto_Bancario,
     DocumentoOrcamentario,
     FormasDePagamento,
     Processo,
     StatusChoicesProcesso,
+    StatusProcesso,
     TagChoices,
     TiposDeDocumento,
     TiposDePagamento,
@@ -44,13 +47,37 @@ from commons.shared.text_tools import format_brl_currency
 from commons.shared.pdf_tools import gerar_documento_pdf
 from apps.pagamentos.pdf_generators import FLUXO_DOCUMENT_REGISTRY
 from apps.suprimentos.pdf_generators import SUPRIMENTOS_DOCUMENT_REGISTRY
+from apps.verbas_indenizatorias.constants import (
+    STATUS_VERBA_APROVADA,
+    STATUS_VERBA_CANCELADA,
+    STATUS_VERBA_PAGA,
+    STATUS_VERBA_RASCUNHO,
+    STATUS_VERBA_REJEITADA,
+    STATUS_VERBA_REVISADA,
+    STATUS_VERBA_SOLICITADA,
+)
 from apps.verbas_indenizatorias.models import Diaria, MeiosDeTransporte, StatusChoicesVerbasIndenizatorias
+from apps.verbas_indenizatorias.services.vinculos_diaria import vincular_diaria_em_processo_existente
 from apps.verbas_indenizatorias.pdf_generators import VERBAS_DOCUMENT_REGISTRY
 
 logger = logging.getLogger(__name__)
 
 _fake_generator = Faker("pt_BR")
 _MIN_FAKE_ANO_EXERCICIO = 2020
+_TIPO_PAGAMENTO_VERBAS = "VERBAS INDENIZATÓRIAS"
+
+# Catálogo canônico de status de verbas (apps/verbas_indenizatorias/constants.py).
+_STATUS_VERBAS_CANONICOS = [
+    STATUS_VERBA_RASCUNHO,
+    STATUS_VERBA_SOLICITADA,
+    STATUS_VERBA_APROVADA,
+    STATUS_VERBA_REVISADA,
+    STATUS_VERBA_PAGA,
+    STATUS_VERBA_REJEITADA,
+    STATUS_VERBA_CANCELADA,
+]
+# Estágios que uma diária fictícia pode ocupar sem passar pelo pagamento (docs/fluxos/diarias.md §2).
+_STATUS_DIARIA_FAKE = [STATUS_VERBA_RASCUNHO, STATUS_VERBA_SOLICITADA, STATUS_VERBA_APROVADA]
 _FAKE_PDF_BYTES = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 144] >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n"
 
 _GRUPOS_PERMISSOES_FAKE = {
@@ -239,11 +266,11 @@ def _create_fake_pdf_documento_fiscal(processo, numero_nota_fiscal, serie_nota_f
 def _ensure_fake_lookup_tables():
     """Garante dados mínimos de catálogos para geração de registros fictícios."""
     for s in [
-        "AGUARDANDO LIQUIDAÇÃO / ATESTE",
-        "A PAGAR - PENDENTE AUTORIZAÇÃO",
-        "PAGO - EM CONFERÊNCIA",
-        "ARQUIVADO",
-        "CANCELADO / ANULADO",
+        StatusProcesso.AGUARDANDO_LIQUIDACAO,
+        StatusProcesso.A_PAGAR_PENDENTE_AUTORIZACAO,
+        StatusProcesso.PAGO_EM_CONFERENCIA,
+        StatusProcesso.ARQUIVADO,
+        StatusProcesso.CANCELADO_ANULADO,
     ]:
         StatusChoicesProcesso.objects.get_or_create(
             opcao_status__iexact=s,
@@ -262,8 +289,11 @@ def _ensure_fake_lookup_tables():
     for s in ["A RECOLHER", "RECOLHIDA"]:
         StatusChoicesRetencoes.objects.get_or_create(status_choice=s)
 
-    for s in ["PENDENTE", "APROVADO", "CONCLUÍDO"]:
-        StatusChoicesVerbasIndenizatorias.objects.get_or_create(status_choice=s)
+    for s in _STATUS_VERBAS_CANONICOS:
+        StatusChoicesVerbasIndenizatorias.objects.get_or_create(
+            status_choice__iexact=s,
+            defaults={"status_choice": s},
+        )
 
     for m in ["Veículo Próprio", "Transporte Público", "Aéreo"]:
         MeiosDeTransporte.objects.get_or_create(meio_de_transporte=m)
@@ -510,16 +540,38 @@ def _create_fake_retencoes(n, notas):
     return created
 
 
-def _create_fake_diarias(n, credores_pf, processos):
-    """Cria ``n`` diárias fictícias e vincula a processos existentes quando possível."""
-    status_list = list(StatusChoicesVerbasIndenizatorias.objects.all())
+def _processos_verbas_vinculaveis():
+    """Processos de verbas ainda em pré-autorização: os únicos que aceitam vínculo de diária."""
+    return list(
+        Processo.objects.filter(
+            tipo_pagamento__tipo_pagamento__iexact=_TIPO_PAGAMENTO_VERBAS,
+            status__opcao_status__in=[s.value for s in STATUS_PROCESSO_PRE_AUTORIZACAO],
+        )
+    )
+
+
+def _create_fake_diarias(n, credores_pf):
+    """Cria ``n`` diárias fictícias coerentes com o fluxo documentado (docs/fluxos/diarias.md).
+
+    Cada diária nasce em RASCUNHO, SOLICITADA ou APROVADA, com ``autorizada`` coerente com o
+    status. Só diárias APROVADAS são vinculadas, e apenas a processos de verbas em
+    pré-autorização, pelo serviço canônico ``vincular_diaria_em_processo_existente`` (que
+    recalcula os totais do processo). Retorna ``{"criadas", "vinculadas", "falhas"}``.
+    """
+    status_por_nome = {
+        s.status_choice.upper(): s
+        for s in StatusChoicesVerbasIndenizatorias.objects.filter(
+            status_choice__in=_STATUS_DIARIA_FAKE
+        )
+    }
     transportes = list(MeiosDeTransporte.objects.all())
+    processos_vinculaveis = _processos_verbas_vinculaveis()
 
     cidades_origem = ["Brasília/DF", "São Paulo/SP", "Rio de Janeiro/RJ", "Belo Horizonte/MG"]
     cidades_destino = ["Manaus/AM", "Fortaleza/CE", "Salvador/BA", "Recife/PE", "Porto Alegre/RS", "Curitiba/PR"]
 
-    created = 0
-    for i in range(n):
+    resultado = {"criadas": 0, "vinculadas": 0, "falhas": 0}
+    for _ in range(n):
         beneficiario = random.choice(credores_pf)
         ultima_diaria = (
             Diaria.objects.filter(beneficiario=beneficiario)
@@ -545,11 +597,10 @@ def _create_fake_diarias(n, credores_pf, processos):
             sequencial += 1
             numero_seq = f"{prefixo}{str(sequencial).zfill(5)}"
 
-        processo = random.choice(processos) if processos else None
+        status_nome = random.choice(_STATUS_DIARIA_FAKE)
 
         try:
-            Diaria.objects.create(
-                processo=processo,
+            diaria = Diaria.objects.create(
                 numero_siscac=numero_seq,
                 beneficiario=beneficiario,
                 tipo_solicitacao="INICIAL",
@@ -560,11 +611,11 @@ def _create_fake_diarias(n, credores_pf, processos):
                 objetivo=_fake_generator.sentence(nb_words=8)[:200],
                 quantidade_diarias=quantidade,
                 meio_de_transporte=random.choice(transportes) if transportes else None,
-                status=random.choice(status_list) if status_list else None,
-                autorizada=random.choice([True, False]),
+                status=status_por_nome.get(status_nome),
+                autorizada=status_nome == STATUS_VERBA_APROVADA,
             )
-            created += 1
-        except DjangoValidationError as exc:
+        except (DjangoValidationError, IntegrityError) as exc:
+            resultado["falhas"] += 1
             logger.warning(
                 "evento=erro_geracao_diaria_fake beneficiario_id=%s numero_siscac=%s erro=%s",
                 getattr(beneficiario, "id", None),
@@ -572,10 +623,23 @@ def _create_fake_diarias(n, credores_pf, processos):
                 exc,
             )
             continue
-    return created
+        resultado["criadas"] += 1
+
+        if status_nome == STATUS_VERBA_APROVADA and processos_vinculaveis and random.random() < 0.5:
+            processo = random.choice(processos_vinculaveis)
+            try:
+                vincular_diaria_em_processo_existente(diaria, processo)
+                resultado["vinculadas"] += 1
+            except DjangoValidationError as exc:
+                logger.warning(
+                    "evento=erro_vinculo_diaria_fake diaria_id=%s processo_id=%s erro=%s",
+                    diaria.id,
+                    processo.id,
+                    exc,
+                )
+    return resultado
 
 
-@csrf_exempt
 @permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
 def gerar_dados_fake_view(request):
     """Gera dados fictícios de processos, fiscais, retenções e diárias via formulário."""
@@ -589,7 +653,7 @@ def gerar_dados_fake_view(request):
             n_diarias = max(0, int(request.POST.get("n_diarias") or 0))
         except (ValueError, TypeError):
             messages.error(request, "Valores inválidos. Use apenas números inteiros.")
-            return redirect("desenvolvedor:gerar_dados_fake")
+            return redirect("desenvolvedor:gerar_dados_fake_list")
 
         _ensure_fake_lookup_tables()
         usuarios_info = _create_or_update_fake_users_with_permissions()
@@ -651,10 +715,17 @@ def gerar_dados_fake_view(request):
             if not credores_pf:
                 messages.warning(request, f"Não há credores PF cadastrados. As {n_diarias} diária(s) não puderam ser geradas.")
             else:
-                processos_existentes = list(Processo.objects.all()) if Processo.objects.exists() else None
-                criados = _create_fake_diarias(n_diarias, credores_pf, processos_existentes)
-                resultados["diarias"] = criados
-                messages.success(request, f"✔ {criados} diária(s) criada(s).")
+                res = _create_fake_diarias(n_diarias, credores_pf)
+                resultados["diarias"] = res["criadas"]
+                messages.success(
+                    request,
+                    f"✔ {res['criadas']} diária(s) criada(s), {res['vinculadas']} vinculada(s) a processo de verbas.",
+                )
+                if res["falhas"]:
+                    messages.warning(
+                        request,
+                        f"{res['falhas']} de {n_diarias} diária(s) não puderam ser criadas (ver log).",
+                    )
 
         context["resultados"] = resultados
         return render(request, "gerar_dados_fake.html", context)
@@ -662,6 +733,7 @@ def gerar_dados_fake_view(request):
     return render(request, "gerar_dados_fake.html", context)
 
 
+@require_POST
 @permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
 def gerar_dummy_pdf_view(request, pk):
     """Gera PDF fictício e anexa ao processo como documento de nota fiscal para testes."""
@@ -708,9 +780,10 @@ def gerar_dummy_pdf_view(request, pk):
     doc.arquivo.save(filename, ContentFile(buffer.getvalue()), save=True)
 
     messages.success(request, f"PDF de teste gerado e vinculado ao Processo #{processo.id}.")
-    return redirect("documentos_fiscais", pk=pk)
+    return redirect("pagamentos:processo_fiscais_detail", pk=pk)
 
 
+@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
 def painel_teste_pdfs(request):
     """Renderiza o painel de testes de geração de PDFs."""
     return render(request, "pagamentos/teste_pdfs.html")
@@ -951,6 +1024,7 @@ def api_permissoes_dev_view(request):
     )
 
 
+@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
 def gerar_pdf_fake_view(request, doc_type):
     """Gera e retorna PDF fictício do tipo informado para validação visual de templates."""
 
@@ -1046,7 +1120,10 @@ def gerar_pdf_fake_view(request, doc_type):
     else:
         registry = FLUXO_DOCUMENT_REGISTRY
 
-    pdf_bytes = gerar_documento_pdf(doc_type, obj, registry, **kwargs)
+    try:
+        pdf_bytes = gerar_documento_pdf(doc_type, obj, registry, **kwargs)
+    except ImproperlyConfigured as exc:
+        return HttpResponse(f"Configuração ausente para gerar '{doc_type}': {exc}", status=503, content_type="text/plain; charset=utf-8")
     response = HttpResponse(pdf_bytes, content_type="application/pdf")
     response["Content-Disposition"] = f'inline; filename="teste_{doc_type}.pdf"'
     return response

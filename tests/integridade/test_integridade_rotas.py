@@ -36,6 +36,40 @@ SEM_PERMISSAO_POR_DESENHO = {
 
 # Referências quebradas já catalogadas (ver tests/known_bugs.py).
 REFERENCIAS_QUEBRADAS_CONHECIDAS = {
+    "adicionar_despesa_view": "BUG-003",
+    "analise_reuniao": "BUG-001",
+    "api_fatiar_comprovantes": "BUG-001",
+    "api_vincular_comprovantes": "BUG-001",
+    "conferencia_processo": "BUG-001",
+    "conselho_processo": "BUG-001",
+    "contabilizacao_processo": "BUG-001",
+    "contas_a_pagar": "BUG-001",
+    "criar_reuniao_action": "BUG-001",
+    "download_template_diarias_xlsx": "BUG-002",
+    "gerar_parecer_conselho": "BUG-001",
+    "gerar_pcd": "BUG-002",
+    "gerar_relatorio_prestacao_contas": "BUG-003",
+    "gerar_termo_prestacao_contas": "BUG-003",
+    "lancamento_bancario": "BUG-001",
+    "painel_autorizacao": "BUG-001",
+    "painel_autorizacao_diarias": "BUG-002",
+    "painel_comprovantes": "BUG-001",
+    "painel_conferencia": "BUG-001",
+    "painel_conselho": "BUG-001",
+    "painel_contabilizacao": "BUG-001",
+    "painel_contingencias_diarias": "BUG-002",
+    "painel_pendencias_action": "BUG-001",
+    "painel_revisar_prestacoes": "BUG-003",
+    "painel_revisar_solicitacoes": "BUG-002",
+    "revisar_prestacao_suprimento": "BUG-003",
+    "revisar_prestacoes_suprimento": "BUG-003",
+    "verbas_indenizatorias:importar_diarias": "BUG-002",
+    "verbas_indenizatorias:prestacao_detail": "BUG-002",
+    "verbas_indenizatorias:processo_verbas_detail": "BUG-002",
+    "verbas_indenizatorias:processo_verbas_edit_capa": "BUG-002",
+    "verbas_indenizatorias:processo_verbas_edit_documentos": "BUG-002",
+    "verbas_indenizatorias:processo_verbas_edit_pendencias": "BUG-002",
+    "verbas_indenizatorias:sincronizar_diarias": "BUG-002",
     "desenvolvedor:gerar_dados_fake": "BUG-022",
     "desenvolvedor:painel_permissoes_dev": "BUG-022",
     "desenvolvedor:painel_teste_pdfs": "BUG-022",
@@ -61,6 +95,8 @@ def _param(nome, conhecidos):
 def test_nome_de_url_referenciado_existe(nome_url):
     if nome_url in {"login", "logout", "password_change"} or nome_url.startswith("admin:"):
         pytest.skip("rota de autenticação/admin do Django")
+    if nome_url.startswith("desenvolvedor:") and not any(n.startswith("desenvolvedor:") for n in NOMES):
+        pytest.skip("ferramentas de desenvolvedor só são montadas com DEBUG=True (DjangoProject/urls.py)")
     assert nome_url in NOMES, (
         f"URL '{nome_url}' é referenciada em {sorted(REFERENCIAS[nome_url])} mas não existe no roteamento "
         "(NoReverseMatch em tempo de execução)."

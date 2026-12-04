@@ -11,9 +11,6 @@ from commons.shared.integracoes.autentique import (
     AUTENTIQUE_API_TOKEN,
     _get_headers,
     _get_robust_session,
-    AutentiqueConnectionError,
-    AutentiqueAuthenticationError,
-    AutentiqueAPIError,
 )
 
 logger = logging.getLogger(__name__)
@@ -39,7 +36,7 @@ def health_check_autentique(request):
     # Test connectivity
     try:
         session = _get_robust_session()
-        headers = _get_headers("json")
+        headers = _get_headers()
         
         # Simple connectivity test
         test_query = {"query": "query { viewer { id } }"}
@@ -105,7 +102,7 @@ def connection_status_dashboard(request):
     else:
         try:
             session = _get_robust_session()
-            headers = _get_headers("json")
+            headers = _get_headers()
             response = session.post(
                 AUTENTIQUE_API_URL,
                 headers=headers,
