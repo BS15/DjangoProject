@@ -69,6 +69,30 @@ def _registrar_empenho_e_anexar_siscac(processo, n_empenho, data_empenho_str, si
     processo.save()
 
 
+def _eh_processo_de_verbas(processo):
+    """Indica se o processo é editado pelo módulo de Verbas Indenizatórias."""
+    return bool(
+        getattr(processo, "tipo_pagamento_id", None)
+        and processo.tipo_pagamento
+        and (processo.tipo_pagamento.tipo_pagamento or "").upper() == "VERBAS INDENIZATÓRIAS"
+    )
+
+
+def regras_edicao_processo(processo):
+    """Regras de edição do processo, sem efeitos colaterais.
+
+    Retorna `{"bloqueado", "verbas", "somente_documentos"}`. Usado pelas guardas dos
+    spokes de edição e pelo Hub para decidir quais cartões exibir.
+    """
+    status = (processo.status.opcao_status or "").upper() if processo.status else ""
+    bloqueado = status in STATUS_BLOQUEADOS_TOTAL
+    return {
+        "bloqueado": bloqueado,
+        "verbas": not bloqueado and _eh_processo_de_verbas(processo),
+        "somente_documentos": status in STATUS_SOMENTE_DOCUMENTOS,
+    }
+
+
 def _validar_regras_edicao_processo(request, processo, status_inicial):
     """Aplica as regras de guarda da edição e retorna `(redirect | None, somente_documentos)`.
 
@@ -86,14 +110,12 @@ def _validar_regras_edicao_processo(request, processo, status_inicial):
         )
         return redirect("pagamentos:home_detail"), False
 
-    if (
-        getattr(processo, "tipo_pagamento_id", None)
-        and processo.tipo_pagamento
-        and (processo.tipo_pagamento.tipo_pagamento or "").upper() == "VERBAS INDENIZATÓRIAS"
-    ):
+    if _eh_processo_de_verbas(processo):
         return redirect("verbas_indenizatorias:processo_verbas_detail", pk=processo.id), False
 
     return None, status_inicial in STATUS_SOMENTE_DOCUMENTOS
+
+
 def _redirect_seguro_ou_fallback(request, next_url, fallback_name, pk):
     """Redireciona para `next` quando seguro; caso contrário usa rota fallback."""
     next_url = (next_url or "").strip()

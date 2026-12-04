@@ -56,17 +56,18 @@ Observação: no dia a dia, o operador normalmente executa a trilha até confer�
 ### Boas práticas
 
 - Validar dados da capa antes de salvar para evitar retrabalho nas etapas de autorização.
-- Usar o hub de edição logo após a criação para completar documentos e pendências.
+- Usar o Hub do processo logo após a criação para completar documentos e pendências.
 
 ---
 
-## 3.2 Hub de edição (Command Center)
+## 3.2 Hub do processo (Command Center)
 
-**Tela:** `editar_processo`  
-**Template:** `pagamentos/editar_processo_hub.html`
+**Tela:** `process_detail_view`  
+**Template:** `pagamentos/process_detail.html`
 
 ### Como usar
 
+- Abra o processo pela listagem; o Hub mostra apenas os cartões que seu perfil e o status do processo permitem.
 - Navegue pelos cartões/spokes para completar dados sem misturar etapas:
   - Capa
   - Documentos
