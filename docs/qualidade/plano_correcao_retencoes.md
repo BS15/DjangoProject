@@ -1,5 +1,8 @@
 # Plano de Correção Sequencial — Módulo de Retenções
 
+Revisão 2 (2026-12-04): incorpora as decisões de negócio sobre permissões por ação (D1) e sobre o
+recolhimento por código de imposto × competência (D3/D4). Ver [Decisões](#decisoes).
+
 Base: diagnóstico do módulo de retenções feito em 2026-12-03 (fluxo `docs/fluxos/retencoes.md`
 confrontado com o código e com o [Registro de Defeitos Conhecidos](bugs_conhecidos.md)).
 
@@ -20,12 +23,12 @@ tem tela; a EFD-Reinf gera XML com lacunas.
 | 0 | Registrar achados novos como `known_bug` | — | 2 h | não | não | A |
 | 1 | BUG-016 — redirect da revisão + correções triviais de doc | S1 | 15 min | não | não | A |
 | 2 | BUG-004 — `status_choice` → `opcao_status` (5 ocorrências, 3 módulos) | S1 | 1 h | não | não | A |
-| 3 | BUG-031 — destino do redirect após agrupar | S4 | 15 min | não | **D2** | A |
-| 4 | BUG-014 — provisionar `retencoes.acesso_backoffice` | S1 | 2–4 h | sim (só opções do model) | **D1** | A |
+| 3 | BUG-031 — destino do redirect após agrupar (corrige-se a **doc**) | S4 | 15 min | não | ~~D2~~ decidido | A |
+| 4 | BUG-014 — **overhaul de permissões** (por ação) + grupo `OPERADOR(A) DE RETENÇÕES` | S1 | 1 dia | sim (opções do model) | ~~D1~~ decidido · D9 | A |
 | 5 | Testes unitários de `retencoes` desatualizados + constraints de valor | — | 0,5–1 dia | sim (CheckConstraint) | não | B |
-| 6 | BUG-015 — anexação × turnpike (modelo documental único) | S1 | 1–2 dias | não | **D3, D4** | B |
-| 7 | Tela de anexação mensal + link do painel Reinf | S1* | 1–2 dias | não | não | B |
-| 8 | Ciclo de status da retenção | S3* | 1–2 dias | sim (dados) | **D5** | B |
+| 6 | BUG-015 — **recolhimento por código × competência** (1 guia + comprovante + relatório) | S1 | 2–3 dias | sim (estrutura) | ~~D3, D4~~ decididos · D8 | B |
+| 7 | Tela de anexação por recolhimento + link do painel Reinf | S1* | 1 dia | não | não | B |
+| 8 | Ciclo de status da retenção | S3* | 0,5–1 dia | sim (dados) | **D5** | B |
 | 9 | EFD-Reinf (XSD, R-4010, `tpAmb`, `Id`, competência) | S2* | 1–2 semanas | não | **D6, D7** | C |
 | 10 | Consolidação da documentação | S4 | 0,5 dia | não | não | contínuo |
 
@@ -54,6 +57,7 @@ Registrar em `tests/known_bugs.py`, cada um com um teste reprodutor em `tests/fl
 | BUG-047 | Reinf: `tpAmb` fixo em 2 e evento sem atributo `Id` | S2 | XML gerado não tem `Id` e sempre tem `tpAmb=2` |
 | BUG-048 | Ações de pendência em lote usam `status_choice` em `StatusChoicesPendencias` (mesma causa do BUG-004) | S2 | POST em ação de lote de pendência → 500 |
 | BUG-049 | Painel Reinf sem acesso pelo menu | S4 | Sidebar não referencia `retencoes:reinf_list` |
+| BUG-050 | Agrupamento aceita retenções de códigos e/ou competências diferentes num mesmo processo (viola a regra 1 código × 1 competência = 1 recolhimento) | S2 | Selecionar INSS-02/2026 e IRRF-02/2026 → um único processo é criado |
 
 **Aceite:** `pytest tests` continua verde, com os novos bugs como `xfailed`; registro regenerado.
 
@@ -107,20 +111,72 @@ Só aparece depois da Etapa 2.
 
 | | |
 |---|---|
-| **Decisão D2** | Doc diz `editar_processo`; código vai para `pagamentos:processo_detail`. **Recomendação:** `editar_processo`, pois o próximo passo do operador é editar/completar o processo de impostos. |
-| **Onde** | `apps/retencoes/views/impostos/actions.py:104` (ou a doc, se D2 decidir o contrário). |
+| **Decisão D2 (resolvida pela segregação da Etapa 4)** | Doc diz `editar_processo`; código vai para `pagamentos:processo_detail`. `editar_processo` exige `pagamentos.pode_editar_processos_pagamento`, que o `OPERADOR(A) DE RETENÇÕES` **não** terá — redirecionar para lá geraria 403. **O código está certo; corrige-se a documentação.** |
+| **Onde** | `docs/fluxos/retencoes.md` §4 ("Redireciona para `editar_processo`" → `processo_detail`). Código inalterado. |
 | **Impacto / risco** | Isolado / nenhum. |
-| **Aceite** | `test_agrupar_redireciona_para_edicao_do_processo` XPASS → remover marcador; fechar BUG-031. |
+| **Aceite** | Reescrever `test_agrupar_redireciona_para_edicao_do_processo` como `test_agrupar_redireciona_para_detalhe_do_processo` (sem marcador); fechar BUG-031 como "documentação corrigida". |
 
-### Etapa 4 — BUG-014: permissão do backoffice fiscal
+### Etapa 4 — BUG-014: overhaul das permissões do módulo
+
+**Decisão (D1, resolvida):** substituir a trava única `retencoes.acesso_backoffice` por
+**permissões por ação**, no mesmo padrão de `pagamentos` e `verbas_indenizatorias`
+(`pode_<verbo>_<objeto>` declarados em `Meta.permissions`), e criar o grupo canônico
+**`OPERADOR(A) DE RETENÇÕES`**.
+
+A permissão `acesso_backoffice` nunca existiu no banco (é o próprio BUG-014), portanto **não há
+usuário a migrar**: basta deixar de usá-la.
+
+#### 4.1 Catálogo de permissões (em `RetencaoImposto.Meta.permissions`)
+
+| Codename | Descrição | Protege |
+|---|---|---|
+| `pode_visualizar_retencoes` | Consultar retenções, notas e recolhimentos | `painel_impostos_view` (GET) |
+| `pode_agrupar_retencoes` | Revisar e agrupar retenções em processo de recolhimento | `preparar_revisao_agrupamento_action`, `revisar_agrupamento_retencoes_view`, `agrupar_retencoes_action` |
+| `pode_registrar_recolhimento` | Anexar guia e comprovante do recolhimento | `anexar_documentos_retencoes_action` |
+| `pode_gerar_reinf` | Acessar o painel e gerar os lotes EFD-Reinf | `painel_reinf_view`, `gerar_lote_reinf_action` |
+| `pode_transmitir_reinf` | Transmitir lotes à Receita | `transmitir_lote_reinf_action` |
+
+A revisão do agrupamento (GET) fica com `pode_agrupar_retencoes`, e não com a de visualização,
+porque só faz sentido para quem vai confirmar — mesmo padrão das telas de revisão de `pagamentos`.
+
+**Fora do módulo (inalterado, por desenho):** o registro das linhas de retenção na nota fiscal
+(spoke `documentos_fiscais`, `salvar_nota_fiscal_action`) continua em
+`pagamentos.pode_editar_processos_pagamento`, porque faz parte da liquidação do processo do
+fornecedor. Ver D10.
+
+#### 4.2 Grupos canônicos (`setup_headstart`)
+
+| Grupo | Permissões de `retencoes` | Outras necessárias |
+|---|---|---|
+| **`OPERADOR(A) DE RETENÇÕES`** (novo) | `pode_visualizar_retencoes`, `pode_agrupar_retencoes`, `pode_registrar_recolhimento`, `pode_gerar_reinf` | `pagamentos.pode_visualizar_processos_pagamento` (para abrir o processo de recolhimento após o agrupamento — ver Etapa 3) |
+| `CONTADOR(A)` | `pode_visualizar_retencoes`, `pode_transmitir_reinf` (proposta, D9) | — |
+| `SUPERVISOR(A) CONTAS A PAGAR` | `pode_visualizar_retencoes` | — |
+| `CONSELHEIRO(A) FISCAL` | `pode_visualizar_retencoes` (auditoria, somente leitura) | — |
+
+**Segregação de funções resultante:** quem agrupa e documenta o recolhimento (operador de
+retenções) não autoriza o pagamento da guia (ordenador) nem o contabiliza (contador); a transmissão
+da obrigação acessória fica com quem responde por ela (contador), separada de quem a gera.
+
+#### 4.3 Mudanças
+
+1. `Meta.permissions` em `RetencaoImposto` + `makemigrations retencoes`.
+2. Trocar os 8 `@permission_required("retencoes.acesso_backoffice")` de `apps/retencoes/views/`
+   pelos da tabela 4.1.
+3. Grupo novo e ajustes nos grupos existentes em `GRUPOS_PERMISSOES`
+   (`commons/management/commands/setup_headstart.py`).
+4. Exibição condicional na interface: botões "Agrupar", "Anexar documentos", "Gerar lote",
+   "Transmitir" e o item de menu Reinf só aparecem com a permissão correspondente
+   (`{% if perms.retencoes.pode_... %}`).
+5. Docs: `catalogo_permissoes_grupos.md` (seção Fiscal e tabela de grupos), `matriz_permissoes.md`
+   (uma linha por ação, no lugar da linha única atual), `dicionarios_operacionais.md` (campo
+   "Permissão" de cada action), `docs/fluxos/retencoes.md`.
 
 | | |
 |---|---|
-| **Decisão D1** | Quem opera o fiscal? (a) novo grupo `OPERADOR(A) FISCAL`, mais aderente à segregação de funções e à matriz de permissões, que já cita "Operador Fiscal"; (b) incluir a permissão em `FUNCIONARIO(A) CONTAS A PAGAR`/`SUPERVISOR(A)`. **Recomendação: (a)**, opcionalmente também em (b) se a equipe for a mesma. |
-| **Mudança** | 1) `class Meta: permissions = [("acesso_backoffice", "Acesso ao backoffice fiscal (impostos e EFD-Reinf)")]` em `RetencaoImposto` (padrão já usado em `suprimentos` e `pagamentos`). 2) `makemigrations retencoes`. 3) Grupo/permissão em `GRUPOS_PERMISSOES` de `commons/management/commands/setup_headstart.py`. 4) Atualizar `docs/governanca/catalogo_permissoes_grupos.md` (seção Fiscal e tabela de grupos). |
-| **Impacto** | Migração só de opções do model (`AlterModelOptions`), sem tocar tabelas. A permissão é criada pelo `post_migrate`. **Pós-deploy:** rodar `python manage.py setup_headstart` em produção. |
+| **Impacto** | Migração só de opções do model (`AlterModelOptions`), sem tocar tabelas; as permissões são criadas pelo `post_migrate`. **Pós-deploy:** `python manage.py setup_headstart` e atribuir o grupo novo aos usuários do setor fiscal. |
 | **Risco** | `setup_headstart` executa `grupo.permissions.clear()` nos grupos canônicos: permissões dadas à mão a esses grupos em produção serão perdidas. Conferir antes com `Group.objects.get(name=...).permissions.all()`. |
-| **Aceite** | `test_permissao_backoffice_fiscal_esta_provisionada` XPASS; `tests/rbac/test_matriz_permissoes.py` ganha linhas para as 5 actions fiscais (perfil autorizado × não autorizados); fechar BUG-014. |
+| **Testes** | (a) Linhas na `MATRIZ` de `tests/rbac/test_matriz_permissoes.py` para as 8 rotas, com persona `operador_retencoes` (perfil autorizado) e os demais perfis canônicos como negados — incluindo `operador` de contas a pagar, que hoje não deve agrupar. (b) Atualizar a fixture `fiscal` de `tests/fluxos/test_retencoes.py` para usar o grupo canônico em vez de permissão montada à mão. (c) Teste de integridade: nenhuma view de `apps/retencoes` usa `acesso_backoffice`. |
+| **Aceite** | Reescrever `test_permissao_backoffice_fiscal_esta_provisionada` para verificar o grupo `OPERADOR(A) DE RETENÇÕES` com as 4 permissões; matriz verde; fechar BUG-014. |
 
 **Fim da Release A:** um operador fiscal comum acessa o painel, revisa e gera o processo de recolhimento.
 
@@ -148,46 +204,98 @@ Correção da lacuna: `CheckConstraint` no banco para `DocumentoFiscal.valor_bru
 | **Antes do deploy** | Rodar em produção: `DocumentoFiscal.objects.filter(Q(valor_bruto__lte=0) \| Q(valor_liquido__lt=0)).count()` e o equivalente para `RetencaoImposto`. Se houver registros, sanear antes (com registro no histórico). |
 | **Aceite** | `apps/retencoes/tests` 100% verde; CI deixa de ter essas 6 falhas. |
 
-### Etapa 6 — BUG-015: anexação e turnpike falam de modelos diferentes
+### Etapa 6 — BUG-015: recolhimento por código de imposto × competência
 
-**Causa:** a anexação grava 3 `DocumentoProcesso` (ordens 97–99); o turnpike e o painel conferem
-`DocumentoPagamentoImposto` por retenção, que só `criar_documentos_pagamento_impostos` cria — e
-nenhum código de produção a chama.
+**Regra de negócio (D3 e D4, resolvidas):** cada **código de imposto em cada competência** tem
+**exatamente um** conjunto de recolhimento: **guia + comprovante + relação/relatório**.
+Exemplo: *INSS — fevereiro/2026* tem uma guia, um comprovante e uma relação das retenções que
+compõem aquele valor.
 
-**Decisão D3 — qual é o registro oficial:**
+Consequência direta: **um processo de recolhimento corresponde a um par (código, competência)**.
+Um processo não mistura códigos nem competências.
 
-| Opção | Mudança | Prós | Contras |
-|---|---|---|---|
-| **A (recomendada)** | Na `anexar_documentos_retencoes_action`, dentro da mesma transação, chamar também `criar_documentos_pagamento_impostos(...)` com o CSV mensal como relatório. | Aderente à doc (§6: "cada retenção"); turnpike e coluna do painel (BUG-045) passam a funcionar sem outras mudanças; rastreio por retenção para auditoria. | Cada retenção recebe cópia de guia, comprovante e relatório (armazenamento ×N). Mitigável depois, apontando para o mesmo arquivo. |
-| B | Turnpike e painel passam a conferir os `DocumentoProcesso` de tipo guia/comprovante/relatório no processo. | Sem duplicar arquivos. | Perde o rastreio por retenção; exige mudar a doc §6, o turnpike e o painel; `DocumentoPagamentoImposto` vira modelo morto (remover depois). |
+**Situação atual frente à regra:**
 
-Pontos a resolver junto, qualquer que seja a opção:
+| Ponto | Hoje | Diverge porque |
+|---|---|---|
+| Agrupamento | Aceita qualquer seleção (vários códigos, várias competências) num processo | Um processo pode precisar de várias guias |
+| `DocumentoPagamentoImposto` | Um registro **por retenção** (`unique(retencao, codigo, competencia)`), cada um com cópia dos 3 arquivos | O conjunto é por código × competência, não por retenção |
+| Anexação | Grava 3 `DocumentoProcesso` (ordens 97–99) por processo; não grava `DocumentoPagamentoImposto` | Turnpike e painel olham o outro modelo (BUG-015, BUG-045) |
+| Relatório | Dois: PDF no agrupamento (ordem 1) + CSV mensal na anexação | Com 1 processo = 1 par, a relação do agrupamento já é a relação do recolhimento |
 
-1. **Re-anexação:** hoje anexar duas vezes duplica os `DocumentoProcesso` 97–99, enquanto o
-   `get_or_create` de `DocumentoPagamentoImposto` ignora os arquivos novos — os dois registros
-   divergiriam. **Recomendação:** recusar re-anexação para a mesma competência (mensagem ao
-   usuário), ou substituir explicitamente nos dois modelos.
-2. **Decisão D4 — processo com várias competências:** o agrupamento não exige competência única,
-   mas a anexação filtra por competência e o turnpike exige todas as retenções documentadas. Um
-   processo com retenções de dois meses precisa de duas anexações (duas guias). Como uma DARF é por
-   competência e código de receita, **recomenda-se** validar no agrupamento que todas as retenções
-   selecionadas têm a mesma competência (mensagem clara na tela de revisão).
+#### 6.1 Modelo de dados
+
+Reestruturar `DocumentoPagamentoImposto` como o **registro do recolhimento** (nome de exibição
+"Recolhimento de Imposto"):
+
+| Campo | Tipo | Observação |
+|---|---|---|
+| `codigo_imposto` | FK `CodigosImposto` | — |
+| `competencia` | Date (dia 01) | — |
+| `processo_recolhimento` | OneToOne `pagamentos.Processo` | O processo que paga a guia |
+| `relatorio` | FK `pagamentos.DocumentoProcesso` | Relação gerada no agrupamento |
+| `guia` | FK `pagamentos.DocumentoProcesso`, nulo até a anexação | — |
+| `comprovante` | FK `pagamentos.DocumentoProcesso`, nulo até a anexação | — |
+| **Constraint** | `UniqueConstraint(codigo_imposto, competencia)` | A regra de negócio no banco |
+| Removido | `retencao` (FK) e os 3 `FileField` | — |
+
+Os arquivos passam a existir **uma única vez**, como `DocumentoProcesso` do processo de
+recolhimento (aparecem no hub do processo como qualquer documento) e o recolhimento só aponta para
+eles. Elimina a duplicação de arquivos e a divergência entre os dois modelos.
+
+As retenções continuam ligadas ao processo por `RetencaoImposto.processo_pagamento`; o recolhimento
+de uma retenção é obtido por `(retencao.codigo, retencao.competencia)`.
+
+**Migração:** o modelo nunca foi preenchido por código de produção, então a reestruturação não
+perde dados — **mas confirmar antes** com `DocumentoPagamentoImposto.objects.count()` em produção
+(pode haver registros criados pelo admin). Se houver, a migração deve falhar com mensagem explícita
+em vez de apagá-los.
+
+#### 6.2 Agrupamento
+
+- A tela de revisão **separa a seleção em blocos por (código, competência)** e mostra, por bloco,
+  quantidade, base e total. A confirmação cria **um processo e um recolhimento por bloco**, na
+  mesma transação.
+- Para cada bloco, o processo recebe a relação (PDF já existente, agora de um único par) como
+  `DocumentoProcesso` ordem 1, e o recolhimento é criado apontando para ela.
+- Retenções sem competência (código ou data ausente) são recusadas com mensagem — hoje passariam.
+- Se já existir recolhimento para o par → ver **D8** (retenções tardias).
+
+#### 6.3 Anexação
+
+- A entrada deixa de ser "lista de retenções + mês + ano" e passa a ser **o recolhimento**
+  (ou o processo de recolhimento) + guia + comprovante. Código e competência vêm do registro.
+- Grava guia e comprovante como `DocumentoProcesso` do processo e preenche `guia` e `comprovante`
+  no recolhimento, na mesma transação, com `select_for_update` no recolhimento.
+- **Re-anexação:** recusada se o recolhimento já tiver guia e comprovante; substituição só por
+  ação explícita, que mantém o anterior no histórico (`simple_history`).
+- O CSV mensal e as ordens fixas 97–99 deixam de existir; `anexar_guia_comprovante_relatorio_em_processos`
+  e `criar_documentos_pagamento_impostos` são substituídos por um serviço único
+  (ex.: `registrar_recolhimento(recolhimento, guia, comprovante, usuario)`).
+
+#### 6.4 Turnpike e painel
+
+- `verificar_completude_documentos_impostos(processo)`: o processo de IMPOSTOS passa se o seu
+  recolhimento tiver `relatorio`, `guia` e `comprovante` preenchidos.
+- Painel, coluna "documentação completa": verdadeira quando o recolhimento do par da retenção está
+  completo (corrige o BUG-045).
 
 | | |
 |---|---|
-| **Impacto** | Turnpike de comprovantes de todos os processos de IMPOSTOS (`apps/pagamentos/validators.py:159`) — hoje nenhum passa; depois, os documentados passam. Processos de IMPOSTOS já existentes em `LANÇADO - AGUARDANDO COMPROVANTE` precisarão de nova anexação (Opção A) ou passam direto se já tiverem os documentos 97–99 (Opção B). Levantar quantos são antes do deploy. |
-| **Aceite** | `test_processo_impostos_documentado_passa_no_turnpike_de_comprovantes` XPASS; `test_turnpike_bloqueia_processo_impostos_sem_documentacao` continua verde; novos testes para re-anexação e competência única; fechar BUG-015 e BUG-045. |
+| **Impacto** | `apps/retencoes/models.py`, `services/impostos.py`, `views/impostos/*`, template de revisão, `apps/pagamentos/validators.py` (mensagem do turnpike), admin. Turnpike de comprovantes de todos os processos de IMPOSTOS — hoje nenhum passa. |
+| **Processos de IMPOSTOS já existentes** | Levantar antes do deploy (`Processo.objects.filter(tipo_pagamento__tipo_pagamento="IMPOSTOS")`). Como o agrupamento sempre deu 500 (BUG-004), a expectativa é **zero**; se houver algum (criado à mão), tratar individualmente: se tiver um único par, criar o recolhimento por script; se misturar pares, decidir caso a caso. |
+| **Aceite** | `test_processo_impostos_documentado_passa_no_turnpike_de_comprovantes` XPASS; novos testes: seleção com 2 códigos gera 2 processos; segundo recolhimento para o mesmo par é recusado no banco (`IntegrityError`) e na tela (mensagem); re-anexação recusada; turnpike bloqueia sem guia, sem comprovante e sem relatório (3 casos). Reescrever `test_anexacao_em_outra_competencia_e_recusada` e `test_anexacao_com_entrada_invalida_e_recusada` para a nova entrada. Fechar BUG-015 e BUG-045. |
 
-### Etapa 7 — Tela de anexação mensal (BUG-043) e acesso à Reinf (BUG-049)
+### Etapa 7 — Tela de anexação (BUG-043) e acesso à Reinf (BUG-049)
 
-Depende da Etapa 6: não adianta dar tela a uma anexação que não destrava o turnpike.
+Depende da Etapa 6: a tela usa a nova entrada (recolhimento + 2 arquivos).
 
 | | |
 |---|---|
-| **Mudança** | Formulário (modal) no painel de retenções, visão `processo` ou `individual` filtrada por retenções agrupadas: seleção de retenções, mês/ano, guia e comprovante (`enctype="multipart/form-data"`, `{% csrf_token %}`). Alternativa: botão no hub do processo de IMPOSTOS, já pré-selecionando as retenções vinculadas. Adicionar `retencoes:reinf_list` à sidebar, na seção "Módulo de Retenções". |
-| **Impacto** | Apenas templates; nenhuma regra muda. |
+| **Mudança** | Nova visão `?visao=recolhimento` no painel de retenções: uma linha por (código, competência) com processo, status do processo, total e situação dos 3 documentos; botão "Anexar guia e comprovante" (modal com 2 arquivos, `multipart/form-data`, `{% csrf_token %}`), visível só com `pode_registrar_recolhimento`. Adicionar `retencoes:reinf_list` à sidebar, condicionado a `pode_gerar_reinf`. |
+| **Impacto** | Template + uma consulta nova no painel; nenhuma regra muda. |
 | **Prevenção** | Teste de integridade genérico em `tests/integridade/`: **toda action POST deve ser referenciada por pelo menos um template** (com lista de exceções justificadas, ex.: APIs JSON). Evita novas "actions órfãs". |
-| **Aceite** | Teste de BUG-043 e BUG-049 XPASS; teste HTTP percorre painel → modal → POST → documentos criados. |
+| **Aceite** | Testes do BUG-043 e BUG-049 XPASS; teste HTTP percorre painel → modal → POST → recolhimento completo → turnpike passa. |
 
 ### Etapa 8 — Ciclo de status da retenção (BUG-044)
 
@@ -201,8 +309,8 @@ A RETER ──agrupar──► AGRUPADA ──anexar guia+comprovante──► R
 
 | | |
 |---|---|
-| **Mudança** | Método de domínio em `RetencaoImposto` (ex.: `marcar_agrupada()`, `marcar_recolhida()`) chamado pelas actions das Etapas 2 e 6; catálogo provisionado no `setup_headstart`. |
-| **Migração de dados** | Backfill: `processo_pagamento` preenchido → AGRUPADA; com documentação completa → RECOLHIDA. Escrever como `RunPython` reversível. |
+| **Mudança** | Método de domínio em `RetencaoImposto` (ex.: `marcar_agrupada()`, `marcar_recolhida()`) chamado pelos serviços de agrupamento e de registro do recolhimento (Etapa 6): ao completar o recolhimento de um par (código, competência), **todas** as retenções do processo passam a RECOLHIDA. Catálogo provisionado no `setup_headstart`. Alternativa se D5 preferir não guardar estado: remover o campo e **derivar** a situação (`processo_pagamento` nulo → A RETER; recolhimento do par incompleto → AGRUPADA; completo → RECOLHIDA) — evita dessincronia, mas obriga a trocar os filtros por anotações. |
+| **Migração de dados** | Backfill: `processo_pagamento` preenchido → AGRUPADA; recolhimento do par completo → RECOLHIDA. Escrever como `RunPython` reversível, depois da migração da Etapa 6. |
 | **Impacto colateral** | `apps/pagamentos/views/post_payment/conferencia/panels.py:22` filtra "tem retenção" por `status != "PAGO"` — status que não existe. Hoje o filtro marca **todo** processo com retenção. Alinhar ao novo ciclo (`!= "RECOLHIDA"`). Revisar também os filtros por status do painel de retenções (`apps/retencoes/filters.py`) e os dados fake de `apps/desenvolvedor/views_desenvolvedor.py:249`. |
 | **Aceite** | Teste do BUG-044 XPASS; testes de transição inválida (ex.: anexar retenção A RETER é recusado — já coberto por `test_anexacao_exige_retencao_agrupada`). |
 
@@ -242,27 +350,40 @@ Cada etapa atualiza a doc que contradiz. Ao final, revisar:
 - `docs/arquitetura/backend_architecture.md` — remover "sincronização de NF-e" ou marcá-la como
   não implementada.
 - `docs/desenvolvedor/dicionarios_operacionais.md` — formato da competência (9.6).
-- `docs/governanca/` — grupo fiscal (Etapa 4).
+- `docs/governanca/` — grupo `OPERADOR(A) DE RETENÇÕES` e uma linha por ação na matriz (Etapa 4).
+- `docs/fluxos/retencoes.md` §5 — nova anexação por recolhimento (código × competência), sem
+  CSV mensal nem ordens 97–99; `docs/desenvolvedor/dicionarios_operacionais.md` — entradas novas
+  de `anexar_documentos_retencoes_action`.
 
 ---
 
-## Decisões pendentes (resumo para o responsável de negócio)
+## Decisões
+
+### Tomadas
+
+| ID | Decisão | Efeito no plano |
+|---|---|---|
+| D1 | Permissões por ação, no padrão dos demais módulos, com grupo `OPERADOR(A) DE RETENÇÕES` | Etapa 4 |
+| D2 | Após agrupar, ir ao **detalhe** do processo (consequência de D1: o operador de retenções não edita processos) | Etapa 3 corrige a doc, não o código |
+| D3 | Um conjunto guia + comprovante + relação/relatório **por código de imposto por competência** | Etapa 6.1 (modelo) e 6.3 (anexação) |
+| D4 | Um processo de recolhimento = um par (código, competência) | Etapa 6.2 (agrupamento em blocos) |
+
+### Pendentes
 
 | ID | Pergunta | Recomendação | Bloqueia |
 |---|---|---|---|
-| D1 | Qual grupo opera o módulo fiscal? | Novo grupo `OPERADOR(A) FISCAL` | Etapa 4 |
-| D2 | Após agrupar, ir para edição ou detalhe do processo? | Edição | Etapa 3 |
-| D3 | Registro oficial da documentação de recolhimento | Opção A (por retenção) | Etapa 6 |
-| D4 | Um processo de recolhimento pode misturar competências? | Não | Etapa 6 |
-| D5 | Status da retenção: ciclo próprio ou remover? | Ciclo A RETER → AGRUPADA → RECOLHIDA | Etapa 8 |
+| D5 | Status da retenção: guardar o ciclo ou derivar do recolhimento? | Guardar (A RETER → AGRUPADA → RECOLHIDA), por ser o que os filtros já esperam | Etapa 8 |
 | D6 | Pessoa física na Reinf: implementar R-4010 agora? | Bloquear agora, implementar em seguida | 9.4 |
 | D7 | Regra de competência por série Reinf | Série 4000 = pagamento; R-2010 = emissão | 9.5 |
+| D8 | **Retenção tardia**: chega uma NF com INSS de fevereiro/2026 depois que o recolhimento de INSS-02/2026 já existe. O que fazer? | Se o processo do par ainda não foi enviado para autorização, **incluir** a retenção nele (recalcula valor e regenera a relação). Depois disso, **recusar** com mensagem e tratar por contingência/guia complementar — exige rever a regra "exatamente um conjunto" para guias complementares | Etapa 6.2 |
+| D9 | Quem transmite a EFD-Reinf? | `CONTADOR(A)` (`pode_transmitir_reinf`) | Etapa 4 (só a atribuição; a transmissão em si é placeholder) |
+| D10 | O registro das linhas de retenção na NF deve exigir permissão do módulo de retenções? | Não: continua na liquidação (`pagamentos.pode_editar_processos_pagamento`) | — |
 
 ## Indicadores de conclusão
 
 | Indicador | Hoje | Após A | Após B | Após C |
 |---|---|---|---|---|
-| Bugs abertos do módulo (registrados + propostos) | 5 + 7 | 1 + 6 | 0 + 2 | 0 |
+| Bugs abertos do módulo (registrados + propostos) | 5 + 8 | 1 + 7 | 0 + 2 | 0 |
 | Usuário não-superusuário acessa o módulo | não | sim | sim | sim |
 | Ciclo completo pela interface | não | até o agrupamento | sim | sim |
 | `apps/retencoes/tests` | 6 falhas | 6 falhas | 0 | 0 |
