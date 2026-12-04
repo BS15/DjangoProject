@@ -16,6 +16,30 @@ tem tela; a EFD-Reinf gera XML com lacunas.
 
 ---
 
+## Andamento
+
+**Release A (etapas 0–4): implementada em 2026-12-04**, na branch de trabalho, pendente de deploy.
+
+| Etapa | Resultado | Commit |
+|---|---|---|
+| 0 | BUG-043 a BUG-051 registrados com testes reprodutores; nova suíte `tests/fluxos/test_reinf.py` | `c4dafb7` |
+| 1 | BUG-016 corrigido. Também: `pagamentos:processo_detail` (inexistente) → `process_detail` — **o painel de retenções dava 500 sempre que havia dados** (estava sob o BUG-001) | `4cb3f65` |
+| 2 | BUG-004 e BUG-048 corrigidos; teste de integridade (AST) contra `status_choice` nos catálogos renomeados. O agrupamento passa a informar a forma de pagamento (`GERENCIADOR/BOLETO BANCÁRIO`), obrigatória em `Processo` e antes mascarada pelo BUG-004 | `e06d7e0` |
+| 3 | BUG-031 fechado alinhando a documentação (destino = detalhe do processo) | `38702cb` |
+| 4 | BUG-014 fechado: 5 permissões por ação, grupo `OPERADOR(A) DE RETENÇÕES`, matriz de permissões e docs de governança | `e427858` |
+
+**Defeitos revelados durante a execução** (registrados, não corrigidos nesta release):
+
+| ID | Título | Impacto na Release A |
+|---|---|---|
+| BUG-052 (S1) | Cadastro de nota fiscal e retenções sem rota: a aba "Liquidações e retenções" quebra nos status editáveis | **Bloqueante para uso real:** sem ele nenhuma retenção nova é registrada pela interface, então o agrupamento só alcança retenções já existentes no banco. Recomenda-se corrigi-lo antes do deploy da Release A (rotear as duas actions e cobrir `salvar_nota_fiscal_action` com testes — esse código nunca executou). |
+| BUG-053 (S1) | Concessão de suprimento: campo `tipo_de_pagamento` inexistente e `forma_pagamento` ausente | Fora do módulo; era mascarado pelo BUG-004. |
+| BUG-054 (S2) | Botão "Gerar Lote" da Reinf envia `MM/AAAA` e a action só aceita `AAAA-MM` (400) | Entra no item 9.6 (Release C). |
+
+**Deploy da Release A:** `migrate` (cria as 5 permissões) → `setup_headstart` (atenção ao
+`permissions.clear()` dos grupos canônicos, ver Etapa 4) → atribuir o grupo
+`OPERADOR(A) DE RETENÇÕES` aos usuários do setor fiscal.
+
 ## Visão geral
 
 | Etapa | Item | Sev. | Esforço | Migração | Decisão de negócio | Release |
