@@ -4,8 +4,11 @@ from django.contrib import messages
 from django.db.models import Count
 from django.shortcuts import redirect
 
-from apps.pagamentos.domain_models import Boleto_Bancario, Processo
-from apps.pagamentos.services.acoes_lote import atualizar_status_em_lote, obter_processos_elegiveis_por_status
+from apps.pagamentos.domain_models import Boleto_Bancario
+from apps.pagamentos.services.acoes_lote import (
+    atualizar_status_em_lote,
+    obter_processos_elegiveis_por_status,
+)
 
 
 def _obter_estatisticas_boletos(processo):
@@ -208,11 +211,11 @@ def _processar_acao_lote(
 
 
 __all__ = [
-    "_obter_estatisticas_boletos",
-    "_gerar_agrupamentos_contas_a_pagar",
     "_aplicar_filtros_contas_a_pagar",
+    "_atualizar_status_em_lote",
     "_build_detalhes_pagamento",
     "_consolidar_totais_pagamento",
-    "_atualizar_status_em_lote",
+    "_gerar_agrupamentos_contas_a_pagar",
+    "_obter_estatisticas_boletos",
     "_processar_acao_lote",
 ]

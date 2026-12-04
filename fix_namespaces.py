@@ -1,4 +1,6 @@
-import os, re
+import os
+import re
+
 pattern = re.compile(r"""(redirect|reverse)\(['"]([^:^\/]+?)['"]\)""")
 pattern_template = re.compile(r"""\{%\s*url\s+['"]([^:^\/]+?)['"]""")
 

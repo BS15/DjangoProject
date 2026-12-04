@@ -1,12 +1,6 @@
 """Testes para validadores do módulo de suprimentos."""
 
-from decimal import Decimal
 from datetime import date, timedelta
-
-import pytest
-from django.core.exceptions import ValidationError
-
-from apps.suprimentos.validators import validar_regras_suprimento
 
 
 class TestValidadores:

@@ -6,7 +6,6 @@ import os
 from django.contrib import messages
 from django.db import DatabaseError, transaction
 
-
 logger = logging.getLogger(__name__)
 
 _EXTENSOES_DOCUMENTO_PERMITIDAS = {".pdf", ".jpg", ".jpeg", ".png"}

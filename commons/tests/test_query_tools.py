@@ -2,8 +2,6 @@
 
 from unittest.mock import MagicMock
 
-import pytest
-
 from commons.shared.query_tools import (
     aplicar_filtro_por_opcao,
     obter_campo_ordenacao,

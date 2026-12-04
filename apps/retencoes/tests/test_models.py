@@ -1,17 +1,14 @@
 """Testes para os modelos de domínio do módulo de retenções."""
 
+from datetime import date
 from decimal import Decimal
-from datetime import date, timedelta
 
 import pytest
 from django.core.exceptions import ValidationError
 
 from apps.retencoes.models import (
     DocumentoFiscal,
-    RetencaoImposto,
     LiquidacaoDocumentoFiscal,
-    DadosContribuinte,
-    CodigosImposto,
 )
 
 
@@ -169,7 +166,7 @@ class TestRetencaoImpostoModel:
         codigo = codigo_imposto_factory(codigo="IRRF")
         retencao = retencao_imposto_factory(codigo=codigo, valor=Decimal("250.50"))
 
-        expected = f"IRRF - R$ 250.50"
+        expected = "IRRF - R$ 250.50"
         assert str(retencao) == expected
 
 

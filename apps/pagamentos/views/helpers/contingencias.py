@@ -7,12 +7,11 @@ from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from commons.shared.text_tools import parse_brl_decimal
 from apps.pagamentos.domain_models import (
     STATUS_PROCESSO_PRE_AUTORIZACAO,
     StatusProcesso,
 )
-
+from commons.shared.text_tools import parse_brl_decimal
 
 _CAMPOS_PERMITIDOS_CONTINGENCIA = {
     "valor_bruto",
@@ -307,11 +306,11 @@ __all__ = [
     "_CAMPOS_PERMITIDOS_CONTINGENCIA",
     "_STATUS_CONTINGENCIA_FINAL",
     "_STATUS_PRE_AUTORIZACAO",
-    "determinar_requisitos_contingencia",
-    "proximo_status_contingencia",
-    "sincronizar_flag_contingencia_processo",
-    "normalizar_dados_propostos_contingencia",
     "aplicar_aprovacao_contingencia",
+    "determinar_requisitos_contingencia",
+    "normalizar_dados_propostos_contingencia",
     "processar_aprovacao_contingencia",
     "processar_revisao_contadora_contingencia",
+    "proximo_status_contingencia",
+    "sincronizar_flag_contingencia_processo",
 ]

@@ -17,7 +17,6 @@ from commons.shared.file_validators import validar_arquivo_seguro
 from commons.shared.storage_utils import _delete_file
 
 
-
 class StatusProcesso(models.TextChoices):
     """Estados canônicos do fluxo de pagamento usados nas regras de domínio."""
     CANCELADO_ANULADO = "CANCELADO / ANULADO", "Cancelado / Anulado"
@@ -456,8 +455,12 @@ class Processo(models.Model):
     def avancar_status(self, novo_status_str, usuario=None):
         """Avança status validando turnpike e delega integrações aos serviços."""
         from apps.pagamentos.domain_models.catalogos import StatusOpcoesProcesso
-        from apps.pagamentos.services.integracoes.processo_relacionados import sincronizar_relacoes_apos_transicao
-        from apps.pagamentos.services.processo_documentos import gerar_documentos_automaticos_processo
+        from apps.pagamentos.services.integracoes.processo_relacionados import (
+            sincronizar_relacoes_apos_transicao,
+        )
+        from apps.pagamentos.services.processo_documentos import (
+            gerar_documentos_automaticos_processo,
+        )
         from apps.pagamentos.validators import verificar_turnpike
 
         status_anterior = self.status.opcao_status if self.status else ""

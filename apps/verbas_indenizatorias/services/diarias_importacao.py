@@ -4,12 +4,14 @@ from datetime import date, datetime
 from decimal import Decimal
 from io import BytesIO
 
-from commons.shared.csv_import_utils import build_csv_dict_reader
-
 from apps.cadastros.models import Credor
-from apps.verbas_indenizatorias.constants import STATUS_VERBA_APROVADA, STATUS_VERBA_SOLICITADA
+from apps.verbas_indenizatorias.constants import (
+    STATUS_VERBA_APROVADA,
+    STATUS_VERBA_SOLICITADA,
+)
 from apps.verbas_indenizatorias.models import Diaria
 from apps.verbas_indenizatorias.services.documentos import gerar_e_anexar_pcd_diaria
+from commons.shared.csv_import_utils import build_csv_dict_reader
 
 try:
     from openpyxl import load_workbook
@@ -227,7 +229,7 @@ def confirmar_diarias_lote_com_modo(preview_items, usuario, solicitacao_assinada
 
 __all__ = [
     "DiariaCsvValidationError",
-    "preview_diarias_lote",
     "confirmar_diarias_lote",
     "confirmar_diarias_lote_com_modo",
+    "preview_diarias_lote",
 ]

@@ -1,16 +1,15 @@
 """Testes para os modelos de domínio do módulo de suprimentos."""
 
-from decimal import Decimal
 from datetime import date, timedelta
+from decimal import Decimal
 
 import pytest
 from django.core.exceptions import ValidationError
 
 from apps.suprimentos.models import (
-    SuprimentoDeFundos,
     DespesaSuprimento,
-    SealedMutationQuerySet,
     PrestacaoContasSuprimento,
+    SuprimentoDeFundos,
 )
 
 

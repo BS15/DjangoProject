@@ -3,23 +3,24 @@
 Este módulo define modelos para controle de diárias, reembolsos, jetons, auxílios e documentos comprobatórios de verbas indenizatórias.
 """
 
+from decimal import Decimal
+
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.fields import GenericRelation
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models.signals import post_delete, pre_save
 from django.dispatch import receiver
 from django.utils import timezone
 from simple_history.models import HistoricalRecords
-from django.core.validators import MinValueValidator
-from django.core.exceptions import ValidationError as DjangoValidationError
-from decimal import Decimal
 
-from commons.shared.models import DocumentoBase
-from commons.shared.processo_guards import is_processo_selado as _is_processo_selado
-from commons.shared.storage_utils import caminho_documento, _delete_file
 from apps.verbas_indenizatorias.validators import (
     validar_vinculo_inicial_em_processo_selado as _validar_vinculo_inicial_em_processo_selado,
 )
+from commons.shared.models import DocumentoBase
+from commons.shared.processo_guards import is_processo_selado as _is_processo_selado
+from commons.shared.storage_utils import _delete_file
 
 
 def _expandir_update_fields(update_fields, campos_sensiveis):
@@ -415,6 +416,7 @@ class Diaria(StatusVerbaDomainMixin, models.Model):
     def avancar_status(self, novo_status_str):
         """Avança status da diária com validação de turnpike específico."""
         from django.core.exceptions import ValidationError
+
         from apps.verbas_indenizatorias.validators import verificar_turnpike_diaria
 
         status_anterior = self.status.status_choice if self.status else ''

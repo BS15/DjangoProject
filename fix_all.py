@@ -1,4 +1,5 @@
-import os, re
+import os
+import re
 from collections import defaultdict
 
 # 1. Mapear URLs ativas (name -> app_name:name)

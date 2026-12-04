@@ -1,0 +1,12 @@
+# Configuração do ruff usada pelo CI (`ruff check .`).
+# Migrations são geradas pelo Django e não são editadas à mão.
+extend-exclude = ["**/migrations/**"]
+
+[lint]
+# RUF012: atributos declarativos do Django (Meta.fields, widgets, ordering,
+# Form.base_fields...) são listas/dicts de classe por design.
+ignore = ["RUF012"]
+
+[lint.per-file-ignores]
+# Nome do pacote do projeto Django; renomear quebraria settings/wsgi/asgi.
+"DjangoProject/__init__.py" = ["N999"]

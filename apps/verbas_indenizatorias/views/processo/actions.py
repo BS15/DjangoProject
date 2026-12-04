@@ -5,6 +5,7 @@ seguindo o paradigma manager-worker do dominio.
 """
 
 import logging
+
 logger = logging.getLogger(__name__)
 
 from django.contrib import messages
@@ -15,14 +16,20 @@ from django.views.decorators.http import require_POST
 from apps.pagamentos.domain_models import Processo
 from apps.pagamentos.forms import DocumentoFormSet, PendenciaFormSet, ProcessoForm
 from apps.pagamentos.models import TiposDePagamento
-from commons.shared.logging_gradients import log_audit
 from apps.verbas_indenizatorias.constants import STATUS_VERBA_REVISADA
-from apps.verbas_indenizatorias.services.processo_integration import criar_processo_e_vincular_verbas
-from .helpers import _forcar_campos_canonicos_processo_verbas, _pode_gerenciar_processo_verbas_da_entidade
+from apps.verbas_indenizatorias.services.processo_integration import (
+    criar_processo_e_vincular_verbas,
+)
+from commons.shared.logging_gradients import log_audit
+
 from ..shared.registry import (
     _CREDOR_AGRUPAMENTO_MULTIPLO,
     _VERBA_CONFIG,
     _obter_credor_agrupamento,
+)
+from .helpers import (
+    _forcar_campos_canonicos_processo_verbas,
+    _pode_gerenciar_processo_verbas_da_entidade,
 )
 
 

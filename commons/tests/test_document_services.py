@@ -2,8 +2,10 @@
 
 import pytest
 
-from commons.shared.document_services import obter_ou_criar_tipo_documento, obter_proxima_ordem_documento
-
+from commons.shared.document_services import (
+    obter_ou_criar_tipo_documento,
+    obter_proxima_ordem_documento,
+)
 
 # --- obter_proxima_ordem_documento ---
 
@@ -27,7 +29,6 @@ def test_proxima_ordem_com_documentos(processo_factory, add_documento_processo):
 
 @pytest.mark.django_db
 def test_cria_tipo_quando_nao_existe(processo_factory):
-    from apps.pagamentos.domain_models import TiposDocumento
     processo = processo_factory()
     nome = "TIPO UNICO XPTO"
     tipo = obter_ou_criar_tipo_documento(nome, tipo_pagamento=processo.tipo_pagamento)

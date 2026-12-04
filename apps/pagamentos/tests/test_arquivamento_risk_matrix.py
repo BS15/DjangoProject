@@ -4,7 +4,10 @@ import pytest
 
 from apps.pagamentos.domain_models import ProcessoStatus
 from apps.pagamentos.services.arquivamento import executar_arquivamento_definitivo
-from apps.pagamentos.views.helpers.errors import ArquivamentoDefinitivoError, ArquivamentoSemDocumentosError
+from apps.pagamentos.views.helpers.errors import (
+    ArquivamentoDefinitivoError,
+    ArquivamentoSemDocumentosError,
+)
 
 _STATUS_FIELD = "opcao_status"
 

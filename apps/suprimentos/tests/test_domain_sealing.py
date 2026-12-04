@@ -1,13 +1,13 @@
 """Testes para o domínio de sealing (bloqueio de mutações pós-pagamento)."""
 
-from decimal import Decimal
 from datetime import date, timedelta
-from unittest.mock import patch, MagicMock
+from decimal import Decimal
+from unittest.mock import patch
 
 import pytest
 from django.core.exceptions import ValidationError
 
-from apps.suprimentos.models import SuprimentoDeFundos, DespesaSuprimento
+from apps.suprimentos.models import DespesaSuprimento, SuprimentoDeFundos
 
 
 class TestSuprimentoDomainSealing:
@@ -114,7 +114,6 @@ class TestDespesaDomainSealing:
         despesa.delete()
 
         # Verificar que foi deletado
-        from apps.suprimentos.models import DespesaSuprimento
         assert not DespesaSuprimento.objects.filter(pk=despesa_id).exists()
 
 
