@@ -32,11 +32,135 @@
 
 {% block detail_body %}
 
+{# Indicadores #}
+<div class="row g-3 mb-4">
+	<div class="col-md-4">
+		<div class="card text-center border-0 shadow-sm h-100">
+			<div class="card-body py-3">
+				<div class="fs-4 fw-bold text-primary">{{ documentos_page.paginator.count }}</div>
+				<div class="small text-muted">Documentos</div>
+			</div>
+		</div>
+	</div>
+	<div class="col-md-4">
+		<div class="card text-center border-0 shadow-sm h-100">
+			<div class="card-body py-3">
+				<div class="fs-4 fw-bold text-info">{{ liquidacoes_page.paginator.count }}</div>
+				<div class="small text-muted">Notas Fiscais</div>
+				{% if notas_nao_atestadas %}<div class="badge bg-warning text-dark small">{{ notas_nao_atestadas }} não atestada(s)</div>{% endif %}
+			</div>
+		</div>
+	</div>
+	<div class="col-md-4">
+		<div class="card text-center border-0 shadow-sm h-100">
+			<div class="card-body py-3">
+				<div class="fs-4 fw-bold {% if pendencias_abertas %}text-danger{% else %}text-success{% endif %}">{{ pendencias_abertas }}</div>
+				<div class="small text-muted">Pendências Abertas</div>
+				<div class="small text-muted">de {{ pendencias_page.paginator.count }} total</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+{# Avisos de edição #}
+{% if spokes.pode_editar %}
+	{% if spokes.regras.bloqueado %}
+	<div class="alert alert-secondary small" data-hub-aviso="bloqueado">
+		<i class="bi bi-lock"></i> Neste status o processo não pode ser editado. Alterações devem ser tratadas por contingência.
+	</div>
+	{% elif spokes.regras.somente_documentos %}
+	<div class="alert alert-info small" data-hub-aviso="somente-documentos">
+		<i class="bi bi-info-circle"></i> Neste status apenas documentos podem ser alterados.
+	</div>
+	{% endif %}
+{% endif %}
+
+{# Spokes #}
+<div class="row g-3 mb-4">
+	{% if spokes.capa %}
+	<div class="col-md-4">
+		<a href="{% url 'pagamentos:processo_capa_detail' pk=processo.id %}" class="card border-0 shadow-sm text-decoration-none h-100" data-spoke="capa">
+			<div class="card-body text-center py-4">
+				<i class="bi bi-card-text fs-2 text-primary mb-2 d-block"></i>
+				<h6 class="fw-bold mb-1">Capa do Processo</h6>
+				<p class="text-muted small mb-0">Credor, empenho, datas, valores</p>
+			</div>
+		</a>
+	</div>
+	{% endif %}
+	{% if spokes.documentos %}
+	<div class="col-md-4">
+		<a href="{% url 'pagamentos:processo_documentos_detail' pk=processo.id %}" class="card border-0 shadow-sm text-decoration-none h-100" data-spoke="documentos">
+			<div class="card-body text-center py-4">
+				<i class="bi bi-paperclip fs-2 text-success mb-2 d-block"></i>
+				<h6 class="fw-bold mb-1">Documentos</h6>
+				<p class="text-muted small mb-0">Anexos e documentação orçamentária</p>
+			</div>
+		</a>
+	</div>
+	{% endif %}
+	{% if spokes.pendencias %}
+	<div class="col-md-4">
+		<a href="{% url 'pagamentos:processo_pendencias_detail' pk=processo.id %}" class="card border-0 shadow-sm text-decoration-none h-100" data-spoke="pendencias">
+			<div class="card-body text-center py-4">
+				<i class="bi bi-exclamation-triangle fs-2 text-warning mb-2 d-block"></i>
+				<h6 class="fw-bold mb-1">Pendências</h6>
+				<p class="text-muted small mb-0">Pendências e itens a resolver</p>
+			</div>
+		</a>
+	</div>
+	{% endif %}
+	{% if spokes.fiscais %}
+	<div class="col-md-4">
+		<a href="{% url 'pagamentos:processo_fiscais_detail' pk=processo.id %}" class="card border-0 shadow-sm text-decoration-none h-100" data-spoke="fiscais">
+			<div class="card-body text-center py-4">
+				<i class="bi bi-receipt fs-2 text-info mb-2 d-block"></i>
+				<h6 class="fw-bold mb-1">Liquidações e retenções</h6>
+				<p class="text-muted small mb-0">Notas fiscais, ateste e dados fiscais</p>
+			</div>
+		</a>
+	</div>
+	{% endif %}
+	{% if spokes.verbas %}
+	<div class="col-md-4">
+		<a href="{% url 'verbas_indenizatorias:processo_verbas_detail' pk=processo.id %}" class="card border-0 shadow-sm text-decoration-none h-100" data-spoke="verbas">
+			<div class="card-body text-center py-4">
+				<i class="bi bi-briefcase fs-2 text-primary mb-2 d-block"></i>
+				<h6 class="fw-bold mb-1">Editar no módulo de Verbas</h6>
+				<p class="text-muted small mb-0">Processos de verbas indenizatórias têm editor próprio</p>
+			</div>
+		</a>
+	</div>
+	{% endif %}
+	{% if spokes.contingencia %}
+	<div class="col-md-4">
+		<a href="{% url 'pagamentos:contingencia_create' %}?processo_id={{ processo.id }}" class="card border-0 shadow-sm text-decoration-none h-100 bg-warning bg-opacity-10" data-spoke="contingencia">
+			<div class="card-body text-center py-4">
+				<i class="bi bi-exclamation-octagon fs-2 text-warning mb-2 d-block"></i>
+				<h6 class="fw-bold mb-1 text-dark">Informar Contingência</h6>
+				<p class="text-muted small mb-0">Solicite ajustes pós-pagamento</p>
+			</div>
+		</a>
+	</div>
+	{% endif %}
+	{% if spokes.cancelar %}
+	<div class="col-md-4">
+		<a href="{% url 'pagamentos:cancelar_processo_spoke_detail' pk=processo.id %}" class="card border-0 shadow-sm text-decoration-none h-100 bg-danger bg-opacity-10" data-spoke="cancelar">
+			<div class="card-body text-center py-4">
+				<i class="bi bi-x-circle fs-2 text-danger mb-2 d-block"></i>
+				<h6 class="fw-bold mb-1 text-dark">Cancelar Processo</h6>
+				<p class="text-muted small mb-0">Cancelamento ou anulação, com devolução se pago</p>
+			</div>
+		</a>
+	</div>
+	{% endif %}
+</div>
+
 {# Documentos #}
 <div class="card shadow-sm border-0 mb-3">
 	<div class="card-header bg-white border-bottom py-2 d-flex justify-content-between align-items-center">
 		<h6 class="mb-0 fw-bold text-secondary small"><i class="bi bi-paperclip"></i> Documentos</h6>
-		<a href="{% url 'pagamentos:processo_documentos_detail' pk=processo.id %}" class="btn btn-sm btn-outline-secondary py-0">Gerenciar</a>
+		{% if spokes.documentos %}<a href="{% url 'pagamentos:processo_documentos_detail' pk=processo.id %}" class="btn btn-sm btn-outline-secondary py-0">Gerenciar</a>{% endif %}
 	</div>
 	<div class="card-body p-0">
 		<table class="table table-sm table-hover mb-0">
@@ -59,7 +183,7 @@
 <div class="card shadow-sm border-0 mb-3">
 	<div class="card-header bg-white border-bottom py-2 d-flex justify-content-between align-items-center">
 		<h6 class="mb-0 fw-bold text-secondary small"><i class="bi bi-exclamation-triangle"></i> Pendências</h6>
-		<a href="{% url 'pagamentos:processo_pendencias_detail' pk=processo.id %}" class="btn btn-sm btn-outline-secondary py-0">Gerenciar</a>
+		{% if spokes.pendencias %}<a href="{% url 'pagamentos:processo_pendencias_detail' pk=processo.id %}" class="btn btn-sm btn-outline-secondary py-0">Gerenciar</a>{% endif %}
 	</div>
 	<div class="card-body p-0">
 		<table class="table table-sm table-hover mb-0">
@@ -80,8 +204,9 @@
 
 {# Notas Fiscais / Liquidações #}
 <div class="card shadow-sm border-0 mb-3">
-	<div class="card-header bg-white border-bottom py-2">
+	<div class="card-header bg-white border-bottom py-2 d-flex justify-content-between align-items-center">
 		<h6 class="mb-0 fw-bold text-secondary small"><i class="bi bi-receipt"></i> Notas Fiscais / Liquidações</h6>
+		{% if spokes.fiscais %}<a href="{% url 'pagamentos:processo_fiscais_detail' pk=processo.id %}" class="btn btn-sm btn-outline-secondary py-0">Gerenciar</a>{% endif %}
 	</div>
 	<div class="card-body p-0">
 		<table class="table table-sm table-hover mb-0">
@@ -132,9 +257,4 @@
 
 {% block detail_actions %}
 <a href="{% url 'pagamentos:home_detail' %}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Voltar</a>
-<a href="{% url 'pagamentos:contingencia_create' %}?processo_id={{ processo.id }}" class="btn btn-outline-warning text-dark"><i class="bi bi-exclamation-triangle"></i> Informar Contingência</a>
-<a href="{% url 'pagamentos:processo_edit_detail' pk=processo.id %}" class="btn btn-primary fw-bold"><i class="bi bi-pencil-square"></i> Editar</a>
-{% if processo.status.opcao_status != 'CANCELADO / ANULADO' %}
-<a href="{% url 'pagamentos:cancelar_processo_spoke_detail' pk=processo.id %}" class="btn btn-outline-danger btn-sm mt-2 w-100"><i class="bi bi-x-circle"></i> Cancelar Processo</a>
-{% endif %}
 {% endblock %}
