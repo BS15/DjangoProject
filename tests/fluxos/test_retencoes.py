@@ -125,7 +125,6 @@ class TestFluxoFelizRetencoes:
         assert resposta.context["total_valor"] == Decimal("150.00")
         assert resposta.context["total_base"] == Decimal("2000.00")
 
-    @pytest.mark.known_bug("BUG-004")
     def test_agrupar_cria_processo_impostos(self, fiscal, nova_retencao):
         r1, r2 = nova_retencao(Decimal("100.00")), nova_retencao(Decimal("50.00"))
         resposta = _agrupar(fiscal, r1, r2)
@@ -136,8 +135,9 @@ class TestFluxoFelizRetencoes:
         assert status_de(processo) == ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO
         assert processo.valor_bruto == processo.valor_liquido == Decimal("150.00")
         assert processo.credor.nome == "Órgão Arrecadador (A Definir)"
+        assert processo.forma_pagamento.forma_pagamento == "GERENCIADOR/BOLETO BANCÁRIO"
         relatorio = processo.documentos.get(ordem=1)
-        assert "RETENÇÕES AGRUPADAS" in relatorio.tipo.tipo_de_documento.upper()
+        assert "RETENÇÕES AGRUPADAS" in relatorio.tipo.tipo_documento.upper()
 
     @pytest.mark.known_bug("BUG-031")
     def test_agrupar_redireciona_para_edicao_do_processo(self, fiscal, nova_retencao):

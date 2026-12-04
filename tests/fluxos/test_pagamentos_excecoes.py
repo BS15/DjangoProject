@@ -534,7 +534,6 @@ class TestAtesteContextual:
         assert not nota.atestada
 
 
-@pytest.mark.known_bug("BUG-048")
 @pytest.mark.parametrize("acao", ["resolver", "excluir"])
 def test_acao_de_pendencias_em_lote(builder, personas, dados_pendencia, acao):
     processo = builder.em_status(S.A_EMPENHAR, com_lastro=False)

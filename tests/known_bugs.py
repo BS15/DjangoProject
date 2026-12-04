@@ -56,18 +56,6 @@ BUGS: dict[str, dict] = {
         "doc": "docs/fluxos/suprimento_fundos.md §4",
         "local": "apps/suprimentos/views/prestacao_contas/** e templates/suprimentos/**",
     },
-    "BUG-004": {
-        "titulo": "Renomeação incompleta status_choice → opcao_status em StatusChoicesProcesso (FieldError/500)",
-        "severidade": "S1-CRÍTICA", "area": "pagamentos / retencoes / suprimentos",
-        "esperado": "Separar para lançamento, agrupar retenções e conceder suprimento criam/movem processos.",
-        "observado": "StatusChoicesProcesso é alias de StatusOpcoesProcesso (campo 'opcao_status'), mas chamadas "
-                  "get_or_create(status_choice__iexact=...) permanecem: FieldError → HTTP 500. Concessão de "
-                  "suprimento, agrupamento de retenções e separação para lançamento bancário estão inoperantes.",
-        "doc": "docs/fluxos/pagamentos.md §12; retencoes.md §4; suprimento_fundos.md §2",
-        "local": "apps/suprimentos/services/processo_integration.py:15; apps/retencoes/views/impostos/actions.py:68; "
-              "apps/pagamentos/views/payment/lancamento/panels.py:23-26",
-        "sugestao": "grep -rn 'status_choice' em consultas a StatusChoicesProcesso e trocar por opcao_status.",
-    },
     "BUG-005": {
         "titulo": "Recusa de autorização aceita processo em qualquer status (máquina de estados violada)",
         "severidade": "S1-CRÍTICA", "area": "pagamentos",
@@ -409,6 +397,17 @@ BUGS: dict[str, dict] = {
         "local": "apps/retencoes/templates/fiscal/painel_comprovantes.html (atualizarBarraTotal, solicitarVinculo)",
     },
     # ------------------------------------------------- Retenções (diagnóstico 2026-12)
+    "BUG-053": {
+        "titulo": "Concessão de suprimento não cria o processo: campo e obrigatoriedade divergentes no Processo",
+        "severidade": "S1-CRÍTICA", "area": "suprimentos",
+        "esperado": "Conceder suprimento cria o processo A EMPENHAR (suprimento_fundos.md §1).",
+        "observado": "criar_processo_para_suprimento consulta TiposDePagamento por 'tipo_de_pagamento' (o campo é "
+                  "'tipo_pagamento') → FieldError/500; e não informa forma_pagamento, que é NOT NULL em Processo. "
+                  "Ficava mascarado pelo BUG-004 (corrigido).",
+        "doc": "docs/fluxos/suprimento_fundos.md §1",
+        "local": "apps/suprimentos/services/processo_integration.py:20-33",
+        "sugestao": "Corrigir o nome do campo e definir a forma de pagamento do suprimento (decisão de negócio).",
+    },
     "BUG-052": {
         "titulo": "Cadastro de nota fiscal e retenções sem rota: a aba 'Liquidações e retenções' quebra",
         "severidade": "S1-CRÍTICA", "area": "pagamentos / retencoes",
@@ -471,16 +470,6 @@ BUGS: dict[str, dict] = {
         "doc": "docs/modulos/modulo_fiscal.md (Integração EFD-Reinf)",
         "local": "apps/retencoes/services/reinf.py:131, 174",
         "sugestao": "settings.REINF_TP_AMB e geração de Id (plano, itens 9.2 e 9.3).",
-    },
-    "BUG-048": {
-        "titulo": "Ações de pendência em lote quebram: status_choice em StatusChoicesPendencias (FieldError/500)",
-        "severidade": "S2-ALTA", "area": "pagamentos",
-        "esperado": "Resolver/excluir pendências em lote atualiza o status e volta ao painel com mensagem.",
-        "observado": "StatusChoicesPendencias é alias de StatusOpcoesPendencia (campo 'opcao_status'); o "
-                  "get_or_create(status_choice__iexact=...) levanta FieldError → HTTP 500. Mesma causa raiz do BUG-004.",
-        "doc": "docs/fluxos/pagamentos.md (pendências)",
-        "local": "apps/pagamentos/views/support/pendencia/actions.py:39-42",
-        "sugestao": "Trocar por opcao_status.",
     },
     "BUG-049": {
         "titulo": "Painel EFD-Reinf sem acesso pelo menu",

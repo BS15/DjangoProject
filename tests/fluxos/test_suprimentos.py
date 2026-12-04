@@ -97,7 +97,7 @@ def _status_suprimento(suprimento):
 
 @pytest.mark.fluxo_feliz
 class TestFluxoFelizSuprimento:
-    @pytest.mark.known_bug("BUG-004")
+    @pytest.mark.known_bug("BUG-053")
     def test_concessao_cria_processo_a_empenhar(self, gestor, suprido):
         assert gestor.get(reverse("suprimentos:suprimento_create")).status_code == 200
         resposta = gestor.post(reverse("suprimentos:add_suprimento_action"), {

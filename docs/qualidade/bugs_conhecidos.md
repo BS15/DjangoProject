@@ -4,14 +4,14 @@
     Gerado por `pytest --known-bugs-report=docs/qualidade/bugs_conhecidos.md`.
     A fonte da verdade é `tests/known_bugs.py`; não edite este arquivo à mão.
 
-Última geração: 2026-12-04 · Total de defeitos: 51
+Última geração: 2026-12-04 · Total de defeitos: 50
 
 ## Resumo por severidade
 
 | Severidade | Significado | Qtd. |
 |---|---|---|
 | S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 18 |
-| S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 15 |
+| S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 14 |
 | S3-MÉDIA | Divergência funcional com contorno disponível. | 15 |
 | S4-BAIXA | Divergência documentação × código sem impacto funcional direto. | 3 |
 
@@ -22,7 +22,6 @@
 | [BUG-001](#bug-001) | S1-CRÍTICA | pagamentos | Redirects da esteira de pagamentos apontam para nomes de URL inexistentes (HTTP 500) | 🔴 reproduz |
 | [BUG-002](#bug-002) | S1-CRÍTICA | verbas_indenizatorias | Hub/painéis de Diárias e Verbas referenciam nomes de URL inexistentes (HTTP 500) | 🔴 reproduz |
 | [BUG-003](#bug-003) | S1-CRÍTICA | suprimentos | Prestação de contas de suprimento referencia nomes de URL inexistentes (HTTP 500) | 🔴 reproduz |
-| [BUG-004](#bug-004) | S1-CRÍTICA | pagamentos / retencoes / suprimentos | Renomeação incompleta status_choice → opcao_status em StatusChoicesProcesso (FieldError/500) | 🔴 reproduz |
 | [BUG-005](#bug-005) | S1-CRÍTICA | pagamentos | Recusa de autorização aceita processo em qualquer status (máquina de estados violada) | 🔴 reproduz |
 | [BUG-006](#bug-006) | S1-CRÍTICA | pagamentos | Aprovação direta de contabilização aceita processo fora de 'PAGO - A CONTABILIZAR' | 🔴 reproduz |
 | [BUG-007](#bug-007) | S1-CRÍTICA | pagamentos | Aprovação direta do conselho ignora status e reunião ativa | 🔴 reproduz |
@@ -60,13 +59,13 @@
 | [BUG-041](#bug-041) | S3-MÉDIA | pagamentos / segurança | Fatiamento de comprovantes não limita tamanho nem número de páginas do PDF | não executado |
 | [BUG-031](#bug-031) | S4-BAIXA | retencoes | Agrupamento de retenções redireciona ao detalhe, não à edição do processo | 🔴 reproduz |
 | [BUG-042](#bug-042) | S4-BAIXA | pagamentos | Painel de comprovantes usa tolerâncias diferentes para destacar e para bloquear | não executado |
+| [BUG-053](#bug-053) | S1-CRÍTICA | suprimentos | Concessão de suprimento não cria o processo: campo e obrigatoriedade divergentes no Processo | 🔴 reproduz |
 | [BUG-052](#bug-052) | S1-CRÍTICA | pagamentos / retencoes | Cadastro de nota fiscal e retenções sem rota: a aba 'Liquidações e retenções' quebra | 🔴 reproduz |
 | [BUG-043](#bug-043) | S1-CRÍTICA | retencoes | Anexação de guia e comprovante de retenções sem formulário na interface | 🔴 reproduz |
 | [BUG-044](#bug-044) | S3-MÉDIA | retencoes | Status da retenção nunca sai de 'A RETER' | 🔴 reproduz |
 | [BUG-045](#bug-045) | S3-MÉDIA | retencoes | Coluna 'documentação completa' do painel de retenções nunca fica verdadeira | 🔴 reproduz |
 | [BUG-046](#bug-046) | S2-ALTA | retencoes / reinf | EFD-Reinf: pagamento a pessoa física é declarado no evento de pessoa jurídica (R-4020) | 🔴 reproduz |
 | [BUG-047](#bug-047) | S2-ALTA | retencoes / reinf | EFD-Reinf: eventos sem atributo Id e com tpAmb fixo em 2 (produção restrita) | 🔴 reproduz |
-| [BUG-048](#bug-048) | S2-ALTA | pagamentos | Ações de pendência em lote quebram: status_choice em StatusChoicesPendencias (FieldError/500) | 🔴 reproduz |
 | [BUG-049](#bug-049) | S4-BAIXA | retencoes | Painel EFD-Reinf sem acesso pelo menu | 🔴 reproduz |
 | [BUG-050](#bug-050) | S2-ALTA | retencoes | Agrupamento mistura códigos de imposto e competências num mesmo processo de recolhimento | 🔴 reproduz |
 | [BUG-051](#bug-051) | S2-ALTA | retencoes / reinf | EFD-Reinf: XMLs não identificam o prestador do serviço | 🔴 reproduz |
@@ -100,6 +99,7 @@
     - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_marcar_como_lancado`
     - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_montar_pauta_e_aprovar_no_conselho`
     - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_ordenador_autoriza_em_lote`
+    - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_separar_para_lancamento_e_abrir_painel`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[analise_reuniao]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[api_fatiar_comprovantes]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[api_vincular_comprovantes]`
@@ -166,22 +166,6 @@
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[painel_revisar_prestacoes]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[revisar_prestacao_suprimento]`
     - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[revisar_prestacoes_suprimento]`
-
-### BUG-004
-
-**Renomeação incompleta status_choice → opcao_status em StatusChoicesProcesso (FieldError/500)**
-
-- **Severidade:** S1-CRÍTICA
-- **Área:** pagamentos / retencoes / suprimentos
-- **Comportamento documentado:** Separar para lançamento, agrupar retenções e conceder suprimento criam/movem processos.
-- **Comportamento observado:** StatusChoicesProcesso é alias de StatusOpcoesProcesso (campo 'opcao_status'), mas chamadas get_or_create(status_choice__iexact=...) permanecem: FieldError → HTTP 500. Concessão de suprimento, agrupamento de retenções e separação para lançamento bancário estão inoperantes.
-- **Referência na documentação:** docs/fluxos/pagamentos.md §12; retencoes.md §4; suprimento_fundos.md §2
-- **Local provável no código:** apps/suprimentos/services/processo_integration.py:15; apps/retencoes/views/impostos/actions.py:68; apps/pagamentos/views/payment/lancamento/panels.py:23-26
-- **Sugestão de correção:** grep -rn 'status_choice' em consultas a StatusChoicesProcesso e trocar por opcao_status.
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_separar_para_lancamento_e_abrir_painel`
-    - `tests/fluxos/test_retencoes.py::TestFluxoFelizRetencoes::test_agrupar_cria_processo_impostos`
-    - `tests/fluxos/test_suprimentos.py::TestFluxoFelizSuprimento::test_concessao_cria_processo_a_empenhar`
 
 ### BUG-005
 
@@ -701,6 +685,20 @@
 - **Referência na documentação:** docs/desenvolvedor/processamento_comprovantes_pagamento.md §7
 - **Local provável no código:** apps/retencoes/templates/fiscal/painel_comprovantes.html (atualizarBarraTotal, solicitarVinculo)
 
+### BUG-053
+
+**Concessão de suprimento não cria o processo: campo e obrigatoriedade divergentes no Processo**
+
+- **Severidade:** S1-CRÍTICA
+- **Área:** suprimentos
+- **Comportamento documentado:** Conceder suprimento cria o processo A EMPENHAR (suprimento_fundos.md §1).
+- **Comportamento observado:** criar_processo_para_suprimento consulta TiposDePagamento por 'tipo_de_pagamento' (o campo é 'tipo_pagamento') → FieldError/500; e não informa forma_pagamento, que é NOT NULL em Processo. Ficava mascarado pelo BUG-004 (corrigido).
+- **Referência na documentação:** docs/fluxos/suprimento_fundos.md §1
+- **Local provável no código:** apps/suprimentos/services/processo_integration.py:20-33
+- **Sugestão de correção:** Corrigir o nome do campo e definir a forma de pagamento do suprimento (decisão de negócio).
+- **Testes que reproduzem:**
+    - `tests/fluxos/test_suprimentos.py::TestFluxoFelizSuprimento::test_concessao_cria_processo_a_empenhar`
+
 ### BUG-052
 
 **Cadastro de nota fiscal e retenções sem rota: a aba 'Liquidações e retenções' quebra**
@@ -789,21 +787,6 @@
     - `tests/fluxos/test_reinf.py::test_ambiente_reinf_e_configuravel`
     - `tests/fluxos/test_reinf.py::test_evento_tem_id[S2000-INSS_R2010/R2010_]`
     - `tests/fluxos/test_reinf.py::test_evento_tem_id[S4000-Federais_R4020/R4020_]`
-
-### BUG-048
-
-**Ações de pendência em lote quebram: status_choice em StatusChoicesPendencias (FieldError/500)**
-
-- **Severidade:** S2-ALTA
-- **Área:** pagamentos
-- **Comportamento documentado:** Resolver/excluir pendências em lote atualiza o status e volta ao painel com mensagem.
-- **Comportamento observado:** StatusChoicesPendencias é alias de StatusOpcoesPendencia (campo 'opcao_status'); o get_or_create(status_choice__iexact=...) levanta FieldError → HTTP 500. Mesma causa raiz do BUG-004.
-- **Referência na documentação:** docs/fluxos/pagamentos.md (pendências)
-- **Local provável no código:** apps/pagamentos/views/support/pendencia/actions.py:39-42
-- **Sugestão de correção:** Trocar por opcao_status.
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_pagamentos_excecoes.py::test_acao_de_pendencias_em_lote[excluir]`
-    - `tests/fluxos/test_pagamentos_excecoes.py::test_acao_de_pendencias_em_lote[resolver]`
 
 ### BUG-049
 

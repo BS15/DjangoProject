@@ -210,7 +210,7 @@ class TestEtapasHTTP:
         assert resposta.status_code == 302
 
     # §12 / guia 3.7 -----------------------------------------------------------
-    @pytest.mark.known_bug("BUG-004")
+    @pytest.mark.known_bug("BUG-001")
     def test_separar_para_lancamento_e_abrir_painel(self, builder, personas):
         processo = builder.em_status(ProcessoStatus.A_PAGAR_AUTORIZADO)
         operador = personas["operador"]
