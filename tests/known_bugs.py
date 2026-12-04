@@ -416,4 +416,92 @@ BUGS: dict[str, dict] = {
         "doc": "docs/desenvolvedor/processamento_comprovantes_pagamento.md §7",
         "local": "apps/retencoes/templates/fiscal/painel_comprovantes.html (atualizarBarraTotal, solicitarVinculo)",
     },
+    # ------------------------------------------------- Retenções (diagnóstico 2026-12)
+    "BUG-043": {
+        "titulo": "Anexação de guia e comprovante de retenções sem formulário na interface",
+        "severidade": "S1-CRÍTICA", "area": "retencoes",
+        "esperado": "O operador anexa guia e comprovante do recolhimento pela tela (retencoes.md §5).",
+        "observado": "A rota retencoes:anexar_documentos_retencoes_action existe, mas nenhum template a referencia: "
+                  "a etapa só é alcançável por POST manual e o processo de IMPOSTOS nunca é documentado pela UI.",
+        "doc": "docs/fluxos/retencoes.md §5",
+        "local": "apps/retencoes/templates/fiscal/painel_impostos.html",
+        "sugestao": "Ver docs/qualidade/plano_correcao_retencoes.md, Etapa 7.",
+    },
+    "BUG-044": {
+        "titulo": "Status da retenção nunca sai de 'A RETER'",
+        "severidade": "S3-MÉDIA", "area": "retencoes",
+        "esperado": "A retenção reflete o ciclo registrada → agrupada → recolhida (diagrama de retencoes.md).",
+        "observado": "Só salvar_nota_fiscal_action atribui status ('A RETER', na criação). Agrupamento e anexação "
+                  "não alteram o status; filtros por status e o filtro 'com retenção' da conferência "
+                  "(status != 'PAGO') ficam sem significado.",
+        "doc": "docs/fluxos/retencoes.md (diagrama de workflow)",
+        "local": "apps/retencoes/views/impostos/actions.py; apps/pagamentos/views/post_payment/conferencia/panels.py:22",
+        "sugestao": "Ver docs/qualidade/plano_correcao_retencoes.md, Etapa 8.",
+    },
+    "BUG-045": {
+        "titulo": "Coluna 'documentação completa' do painel de retenções nunca fica verdadeira",
+        "severidade": "S3-MÉDIA", "area": "retencoes",
+        "esperado": "Após anexar guia, comprovante e relatório, a retenção aparece como documentada (retencoes.md §2).",
+        "observado": "O painel consulta DocumentoPagamentoImposto, que nenhum código de produção cria (mesma causa do BUG-015).",
+        "doc": "docs/fluxos/retencoes.md §2",
+        "local": "apps/retencoes/views/impostos/panels.py:115-130",
+        "sugestao": "Ver docs/qualidade/plano_correcao_retencoes.md, Etapa 6.",
+    },
+    "BUG-046": {
+        "titulo": "EFD-Reinf: pagamento a pessoa física é declarado no evento de pessoa jurídica (R-4020)",
+        "severidade": "S2-ALTA", "area": "retencoes / reinf",
+        "esperado": "Retenções série 4000 de beneficiário PF geram R-4010 (evtRetPF).",
+        "observado": "get_serie_4000_data classifica PF como R-4010, mas gerar_lotes_reinf só emite _build_r4020_xml "
+                  "(evtRetPJ) para todos os emitentes.",
+        "doc": "docs/modulos/modulo_fiscal.md (Integração EFD-Reinf)",
+        "local": "apps/retencoes/services/reinf.py:112, 333-339",
+        "sugestao": "Bloquear PF com mensagem até existir o builder de R-4010 (plano, item 9.4).",
+    },
+    "BUG-047": {
+        "titulo": "EFD-Reinf: eventos sem atributo Id e com tpAmb fixo em 2 (produção restrita)",
+        "severidade": "S2-ALTA", "area": "retencoes / reinf",
+        "esperado": "Cada evento tem Id no formato do leiaute e o ambiente é configurável.",
+        "observado": "Os builders R-2010/R-4020 não definem Id em evtServTom/evtRetPJ e gravam tpAmb='2' fixo.",
+        "doc": "docs/modulos/modulo_fiscal.md (Integração EFD-Reinf)",
+        "local": "apps/retencoes/services/reinf.py:131, 174",
+        "sugestao": "settings.REINF_TP_AMB e geração de Id (plano, itens 9.2 e 9.3).",
+    },
+    "BUG-048": {
+        "titulo": "Ações de pendência em lote quebram: status_choice em StatusChoicesPendencias (FieldError/500)",
+        "severidade": "S2-ALTA", "area": "pagamentos",
+        "esperado": "Resolver/excluir pendências em lote atualiza o status e volta ao painel com mensagem.",
+        "observado": "StatusChoicesPendencias é alias de StatusOpcoesPendencia (campo 'opcao_status'); o "
+                  "get_or_create(status_choice__iexact=...) levanta FieldError → HTTP 500. Mesma causa raiz do BUG-004.",
+        "doc": "docs/fluxos/pagamentos.md (pendências)",
+        "local": "apps/pagamentos/views/support/pendencia/actions.py:39-42",
+        "sugestao": "Trocar por opcao_status.",
+    },
+    "BUG-049": {
+        "titulo": "Painel EFD-Reinf sem acesso pelo menu",
+        "severidade": "S4-BAIXA", "area": "retencoes",
+        "esperado": "O painel Reinf é alcançável pela navegação do módulo de retenções.",
+        "observado": "A sidebar só tem 'Retenção de Impostos'; retencoes:reinf_list só é acessível digitando a URL.",
+        "doc": "docs/desenvolvedor/dicionarios_operacionais.md (gerar_lote_reinf_action)",
+        "local": "commons/templates/partials/sidebar.html",
+    },
+    "BUG-050": {
+        "titulo": "Agrupamento mistura códigos de imposto e competências num mesmo processo de recolhimento",
+        "severidade": "S2-ALTA", "area": "retencoes",
+        "esperado": "Regra de negócio: um recolhimento (guia + comprovante + relação) por código de imposto por "
+                 "competência; logo, um processo de recolhimento por par (código, competência).",
+        "observado": "agrupar_retencoes_action cria um único processo para qualquer seleção.",
+        "doc": "docs/qualidade/plano_correcao_retencoes.md (decisões D3/D4)",
+        "local": "apps/retencoes/views/impostos/actions.py (agrupar_retencoes_action)",
+        "sugestao": "Ver docs/qualidade/plano_correcao_retencoes.md, Etapa 6.2.",
+    },
+    "BUG-051": {
+        "titulo": "EFD-Reinf: XMLs não identificam o prestador do serviço",
+        "severidade": "S2-ALTA", "area": "retencoes / reinf",
+        "esperado": "R-4020 informa o CNPJ do beneficiário em idePJ/cnpjPrestador; R-2010 informa o prestador em idePrestServ.",
+        "observado": "R-4020 grava em cnpjPrestador o CNPJ do próprio órgão (o mesmo de ideContrib); R-2010 não tem "
+                  "idePrestServ. Os arquivos são gerados um por prestador, mas o conteúdo não diz qual é.",
+        "doc": "docs/modulos/modulo_fiscal.md (Integração EFD-Reinf)",
+        "local": "apps/retencoes/services/reinf.py:123-157, 182-183, 326-339",
+        "sugestao": "Passar o CNPJ do prestador aos builders; validar contra XSD (plano, item 9.1).",
+    },
 }

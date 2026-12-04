@@ -50,10 +50,12 @@ def fiscal(persona_factory):
 def nova_retencao(builder):
     seq = {"n": 0}
 
-    def criar(valor=Decimal("100.00"), processo_pagamento=None):
+    def criar(valor=Decimal("100.00"), processo_pagamento=None, codigo="1708"):
+        """Por padrão todas as retenções usam o mesmo código e a mesma competência (mês corrente),
+        como exige a regra 1 código × 1 competência = 1 recolhimento."""
         seq["n"] += 1
         codigo, _ = CodigosImposto.objects.get_or_create(
-            codigo=f"17{seq['n']:02d}", defaults={"aliquota": Decimal("1.50"), "regra_competencia": "pagamento"}
+            codigo=codigo, defaults={"aliquota": Decimal("1.50"), "regra_competencia": "pagamento"}
         )
         processo = builder.criar(ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO)
         nota = builder.nota_fiscal(processo, valor=Decimal("1000.00"))
@@ -101,6 +103,13 @@ def _processo_agrupado(retencao):
 class TestFluxoFelizRetencoes:
     def test_painel_abre(self, fiscal):
         assert fiscal.get(reverse("retencoes:impostos_list")).status_code == 200
+
+    @pytest.mark.known_bug("BUG-001")
+    @pytest.mark.parametrize("visao", ["individual", "nf", "processo"])
+    def test_painel_abre_com_retencoes(self, fiscal, nova_retencao, visao):
+        """§2: as três visões listam retenções existentes (links para o processo incluídos)."""
+        nova_retencao()
+        assert fiscal.get(reverse("retencoes:impostos_list"), {"visao": visao}).status_code == 200
 
     @pytest.mark.known_bug("BUG-016")
     def test_preparar_revisao_redireciona_com_ids(self, fiscal, nova_retencao):
@@ -219,3 +228,50 @@ class TestExcecoesRetencoes:
     def test_usuario_sem_backoffice_fiscal_recebe_403(self, persona_factory, nova_retencao):
         operador = persona_factory("sem_fiscal", perms=["pagamentos.operador_contas_a_pagar"])
         assert _agrupar(operador, nova_retencao()).status_code == 403
+
+
+# ---------------------------------------------------------------------------
+# Defeitos do diagnóstico de 2026-12 (docs/qualidade/plano_correcao_retencoes.md)
+# ---------------------------------------------------------------------------
+@pytest.mark.known_bug("BUG-050")
+def test_agrupamento_separa_por_codigo_de_imposto(fiscal, nova_retencao):
+    """Regra: um processo de recolhimento por (código de imposto, competência)."""
+    inss, irrf = nova_retencao(codigo="1162"), nova_retencao(codigo="1708")
+    _agrupar(fiscal, inss, irrf)
+    p_inss, p_irrf = _processo_agrupado(inss), _processo_agrupado(irrf)
+    assert p_inss is not None and p_irrf is not None
+    assert p_inss != p_irrf
+
+
+@pytest.mark.known_bug("BUG-044")
+def test_retencao_agrupada_muda_de_status(fiscal, nova_retencao):
+    r1 = nova_retencao()
+    _agrupar(fiscal, r1)
+    r1.refresh_from_db()
+    assert r1.processo_pagamento is not None
+    assert r1.status is not None and r1.status.status_choice.upper() == "AGRUPADA"
+
+
+@pytest.mark.known_bug("BUG-045")
+def test_painel_marca_retencao_documentada(fiscal, retencao_agrupada):
+    r1 = retencao_agrupada()
+    _anexar(fiscal, [r1])
+    resposta = fiscal.get(reverse("retencoes:impostos_list"), {"visao": "individual"})
+    assert resposta.status_code == 200
+    linha = next(r for r in resposta.context["retencoes"] if r.pk == r1.pk)
+    assert linha.documentacao_completa
+
+
+def _templates_que_referenciam(nome_url):
+    from tests.integridade.rotas import referencias_de_url
+    return {arq for arq in referencias_de_url().get(nome_url, set()) if arq.endswith(".html")}
+
+
+@pytest.mark.known_bug("BUG-043")
+def test_anexacao_tem_formulario_na_interface():
+    assert _templates_que_referenciam("retencoes:anexar_documentos_retencoes_action")
+
+
+@pytest.mark.known_bug("BUG-049")
+def test_painel_reinf_esta_no_menu():
+    assert "commons/templates/partials/sidebar.html" in _templates_que_referenciam("retencoes:reinf_list")
