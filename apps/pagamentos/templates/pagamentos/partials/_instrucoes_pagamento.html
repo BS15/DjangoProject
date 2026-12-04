@@ -1,0 +1,10 @@
+{# Instruções por forma de pagamento — dados montados por _build_detalhes_pagamento. Espera ``dados``. #}
+{% if dados.tipo == "codigo_barras" %}
+	{% for codigo in dados.codigos_barras %}<div class="font-monospace text-break">{{ codigo }}</div>{% empty %}<span class="text-danger">Sem código de barras extraído.</span>{% endfor %}
+{% elif dados.tipo == "pix" %}
+	PIX: {% if dados.chave_pix %}<span class="font-monospace">{{ dados.chave_pix }}</span>{% else %}<span class="text-danger">credor sem chave PIX</span>{% endif %}
+{% elif dados.tipo == "transferencia" %}
+	TED: banco {{ dados.banco|default:"-" }} · ag. {{ dados.agencia|default:"-" }} · conta {{ dados.conta|default:"-" }}
+{% else %}
+	Remessa bancária
+{% endif %}

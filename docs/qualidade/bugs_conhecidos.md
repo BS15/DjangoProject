@@ -4,13 +4,13 @@
     Gerado por `pytest --known-bugs-report=docs/qualidade/bugs_conhecidos.md`.
     A fonte da verdade é `tests/known_bugs.py`; não edite este arquivo à mão.
 
-Última geração: 2026-12-04 · Total de defeitos: 46
+Última geração: 2026-12-04 · Total de defeitos: 43
 
 ## Resumo por severidade
 
 | Severidade | Significado | Qtd. |
 |---|---|---|
-| S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 14 |
+| S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 11 |
 | S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 15 |
 | S3-MÉDIA | Divergência funcional com contorno disponível. | 15 |
 | S4-BAIXA | Divergência documentação × código sem impacto funcional direto. | 2 |
@@ -19,15 +19,12 @@
 
 | ID | Sev. | Área | Título | Status na última execução |
 |---|---|---|---|---|
-| [BUG-001](#bug-001) | S1-CRÍTICA | pagamentos | Redirects da esteira de pagamentos apontam para nomes de URL inexistentes (HTTP 500) | 🔴 reproduz |
-| [BUG-002](#bug-002) | S1-CRÍTICA | verbas_indenizatorias | Hub/painéis de Diárias e Verbas referenciam nomes de URL inexistentes (HTTP 500) | 🔴 reproduz |
-| [BUG-003](#bug-003) | S1-CRÍTICA | suprimentos | Prestação de contas de suprimento referencia nomes de URL inexistentes (HTTP 500) | 🔴 reproduz |
 | [BUG-005](#bug-005) | S1-CRÍTICA | pagamentos | Recusa de autorização aceita processo em qualquer status (máquina de estados violada) | 🔴 reproduz |
 | [BUG-006](#bug-006) | S1-CRÍTICA | pagamentos | Aprovação direta de contabilização aceita processo fora de 'PAGO - A CONTABILIZAR' | 🔴 reproduz |
 | [BUG-007](#bug-007) | S1-CRÍTICA | pagamentos | Aprovação direta do conselho ignora status e reunião ativa | 🔴 reproduz |
 | [BUG-008](#bug-008) | S1-CRÍTICA | pagamentos | Registro de empenho impossível: metadado criado antes do arquivo (ValidationError → 500) | 🔴 reproduz |
 | [BUG-009](#bug-009) | S1-CRÍTICA | pagamentos | Vínculo de comprovante falha com IntegrityError (tipo_id NULL) | 🔴 reproduz |
-| [BUG-010](#bug-010) | S1-CRÍTICA | pagamentos | Etapas sem rota: ateste de NF e painel de comprovantes | 🔴 reproduz |
+| [BUG-010](#bug-010) | S1-CRÍTICA | pagamentos | Etapa sem rota: ateste de NF | 🔴 reproduz |
 | [BUG-012](#bug-012) | S1-CRÍTICA | pagamentos | Contingência fica APROVADA mesmo quando a aplicação dos dados falha | 🔴 reproduz |
 | [BUG-013](#bug-013) | S1-CRÍTICA | verbas_indenizatorias | Diária: solicitar autorização a partir de qualquer status | 🔴 reproduz |
 | [BUG-015](#bug-015) | S1-CRÍTICA | retencoes | Processo de IMPOSTOS nunca satisfaz o turnpike de comprovantes | 🔴 reproduz |
@@ -67,97 +64,6 @@
 | [BUG-051](#bug-051) | S2-ALTA | retencoes / reinf | EFD-Reinf: XMLs não identificam o prestador do serviço | 🔴 reproduz |
 
 ## Detalhamento
-
-### BUG-001
-
-**Redirects da esteira de pagamentos apontam para nomes de URL inexistentes (HTTP 500)**
-
-- **Severidade:** S1-CRÍTICA
-- **Área:** pagamentos
-- **Comportamento documentado:** Após cada transição (autorizar, recusar, lançar, conferir, contabilizar, conselho) a action redireciona ao painel da etapa com mensagem.
-- **Comportamento observado:** Actions e templates usam nomes legados sem namespace/renomeados ('painel_autorizacao', 'painel_contabilizacao', 'painel_conselho', 'painel_conferencia', 'lancamento_bancario', 'contas_a_pagar', 'painel_comprovantes', 'analise_reuniao', 'documentos_fiscais', 'criar_reuniao_action', 'api_*' ...). O reverse() levanta NoReverseMatch e o usuário recebe HTTP 500 — muitas vezes DEPOIS de o status já ter sido gravado.
-- **Referência na documentação:** docs/fluxos/pagamentos.md §§9-16; docs/arquitetura/manager_worker.md
-- **Local provável no código:** apps/pagamentos/views/** (actions e helpers de redirect) e apps/pagamentos/templates/**
-- **Sugestão de correção:** Trocar todos os nomes pelos registrados em apps/pagamentos/urls.py (namespace 'pagamentos:'). tests/integridade/test_integridade_rotas.py lista cada referência quebrada.
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_pagamentos_excecoes.py::TestMaquinaDeEstados::test_selecao_vazia_em_lote_emite_aviso`
-    - `tests/fluxos/test_pagamentos_excecoes.py::TestRecusas::test_desfazer_lancamento_volta_para_autorizado`
-    - `tests/fluxos/test_pagamentos_excecoes.py::TestRecusas::test_recusa_de_autorizacao_volta_para_pendente_com_pendencia`
-    - `tests/fluxos/test_pagamentos_excecoes.py::TestRecusas::test_recusa_de_contabilizacao_na_fila_volta_para_conferencia`
-    - `tests/fluxos/test_pagamentos_excecoes.py::TestRecusas::test_recusa_de_contabilizacao_rota_direta`
-    - `tests/fluxos/test_pagamentos_excecoes.py::TestRecusas::test_recusa_do_conselho_volta_para_contabilizar`
-    - `tests/fluxos/test_pagamentos_excecoes.py::TestRecusas::test_recusa_sem_dados_de_pendencia_nao_altera_status`
-    - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_conferencia_aprova_para_pago_a_contabilizar`
-    - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_contabilizacao_aprova_via_fila`
-    - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_contabilizacao_aprova_via_rota_direta`
-    - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_envio_em_lote_para_autorizacao`
-    - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_fila_contas_a_pagar_abre`
-    - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_marcar_como_lancado`
-    - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_montar_pauta_e_aprovar_no_conselho`
-    - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_ordenador_autoriza_em_lote`
-    - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_separar_para_lancamento_e_abrir_painel`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[analise_reuniao]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[api_fatiar_comprovantes]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[api_vincular_comprovantes]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[conferencia_processo]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[conselho_processo]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[contabilizacao_processo]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[contas_a_pagar]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[criar_reuniao_action]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[gerar_parecer_conselho]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[lancamento_bancario]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[painel_autorizacao]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[painel_comprovantes]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[painel_conferencia]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[painel_conselho]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[painel_contabilizacao]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[painel_pendencias_action]`
-    - `tests/integridade/test_smoke_paginas.py::test_pagina_abre_sem_erro[pagamentos:contas_a_pagar_list]`
-
-### BUG-002
-
-**Hub/painéis de Diárias e Verbas referenciam nomes de URL inexistentes (HTTP 500)**
-
-- **Severidade:** S1-CRÍTICA
-- **Área:** verbas_indenizatorias
-- **Comportamento documentado:** Hub da diária, importação e recusa de autorização funcionam e redirecionam corretamente.
-- **Comportamento observado:** 'gerar_pcd', 'painel_autorizacao_diarias', 'download_template_diarias_xlsx', 'painel_contingencias_diarias', 'painel_revisar_solicitacoes', 'verbas_indenizatorias:importar_diarias', '...:sincronizar_diarias', '...:prestacao_detail' não existem (as referências '...:processo_verbas_*' e os cards do hub do processo de verbas foram corrigidos junto com o BUG-055). O hub diaria_detail e a tela de importação dão 500; negar autorização (terceiro ou fora de SOLICITADA) dá 500.
-- **Referência na documentação:** docs/fluxos/diarias.md; docs/arquitetura/controle_acesso_contextual.md §1.2
-- **Local provável no código:** apps/verbas_indenizatorias/views/** e templates/verbas/**
-- **Sugestão de correção:** Alinhar com apps/verbas_indenizatorias/urls.py.
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_diarias.py::TestExcecoesDiaria::test_autorizacao_exige_status_solicitada`
-    - `tests/fluxos/test_diarias.py::TestExcecoesDiaria::test_somente_o_proponente_autoriza`
-    - `tests/fluxos/test_diarias.py::TestFluxoFelizDiaria::test_hub_e_spokes_da_diaria_abrem`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[download_template_diarias_xlsx]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[gerar_pcd]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[painel_autorizacao_diarias]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[painel_contingencias_diarias]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[painel_revisar_solicitacoes]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[verbas_indenizatorias:importar_diarias]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[verbas_indenizatorias:prestacao_detail]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[verbas_indenizatorias:sincronizar_diarias]`
-    - `tests/integridade/test_smoke_paginas.py::test_pagina_abre_sem_erro[verbas_indenizatorias:importar_diarias_detail]`
-
-### BUG-003
-
-**Prestação de contas de suprimento referencia nomes de URL inexistentes (HTTP 500)**
-
-- **Severidade:** S1-CRÍTICA
-- **Área:** suprimentos
-- **Comportamento documentado:** Painel de revisão de prestações e aprovação/recusa funcionam (suprimento_fundos.md §4).
-- **Comportamento observado:** 'revisar_prestacao_suprimento', 'revisar_prestacoes_suprimento', 'painel_revisar_prestacoes', 'adicionar_despesa_view', 'gerar_relatorio_prestacao_contas', 'gerar_termo_prestacao_contas' não existem: /suprimentos/prestacoes/revisar/ e a aprovação da prestação dão 500.
-- **Referência na documentação:** docs/fluxos/suprimento_fundos.md §4
-- **Local provável no código:** apps/suprimentos/views/prestacao_contas/** e templates/suprimentos/**
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_suprimentos.py::TestExcecoesSuprimento::test_aprovacao_de_prestacao_nao_enviada_e_recusada`
-    - `tests/fluxos/test_suprimentos.py::TestFluxoFelizSuprimento::test_aprovacao_encerra_suprimento_e_leva_processo_para_conferencia`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[adicionar_despesa_view]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[gerar_relatorio_prestacao_contas]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[gerar_termo_prestacao_contas]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[painel_revisar_prestacoes]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[revisar_prestacao_suprimento]`
-    - `tests/integridade/test_integridade_rotas.py::test_nome_de_url_referenciado_existe[revisar_prestacoes_suprimento]`
 
 ### BUG-005
 
@@ -234,17 +140,16 @@
 
 ### BUG-010
 
-**Etapas sem rota: ateste de NF e painel de comprovantes**
+**Etapa sem rota: ateste de NF**
 
 - **Severidade:** S1-CRÍTICA
 - **Área:** pagamentos
-- **Comportamento documentado:** alternar_ateste_nota_action e painel_comprovantes_view acessíveis pela UI.
-- **Comportamento observado:** As views existem mas não estão em urls.py; ateste e vínculo de comprovantes inviáveis pela interface.
+- **Comportamento documentado:** alternar_ateste_nota_action acessível pela UI (o painel de comprovantes foi roteado na correção dos redirects da esteira).
+- **Comportamento observado:** A view existe mas não está em urls.py; o ateste de NF é inviável pela interface.
 - **Referência na documentação:** docs/fluxos/pagamentos.md §§9, 13; docs/desenvolvedor/processamento_comprovantes_pagamento.md §1
 - **Local provável no código:** apps/pagamentos/urls.py
 - **Testes que reproduzem:**
     - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_ateste_de_nota_fiscal_pelo_painel`
-    - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_painel_de_comprovantes_esta_roteado`
 
 ### BUG-012
 

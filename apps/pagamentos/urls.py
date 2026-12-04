@@ -13,6 +13,12 @@ from apps.pagamentos.views.payment.autorizacao import (
 from apps.pagamentos.views.payment.autorizacao import (
     panels as payment_autorizacao_panels,
 )
+from apps.pagamentos.views.payment.comprovantes import (
+    apis as payment_comprovantes_apis,
+)
+from apps.pagamentos.views.payment.comprovantes import (
+    panels as payment_comprovantes_panels,
+)
 from apps.pagamentos.views.payment.contas_a_pagar import (
     actions as payment_contas_actions,
 )
@@ -203,6 +209,10 @@ urlpatterns = [
     path('processos/lancamento-bancario/', payment_lancamento_panels.lancamento_bancario, name='lancamento_bancario_list'),
     path('processos/marcar-lancado/action/', payment_lancamento_actions.marcar_como_lancado_action, name='marcar_como_lancado_action'),
     path('processos/desmarcar-lancamento/action/', payment_lancamento_actions.desmarcar_lancamento_action, name='desmarcar_lancamento_action'),
+    # Baixa em lote de comprovantes (docs/desenvolvedor/processamento_comprovantes_pagamento.md).
+    path('processos/comprovantes/', payment_comprovantes_panels.painel_comprovantes_view, name='comprovantes_list'),
+    path('api/comprovantes/fatiar/', payment_comprovantes_apis.api_fatiar_comprovantes, name='api_fatiar_comprovantes'),
+    path('api/comprovantes/vincular/', payment_comprovantes_apis.api_vincular_comprovantes, name='api_vincular_comprovantes'),
     path('api/processo/<int:processo_id>/documentos/', pagamentos_auditing_views.api_documentos_processo, name='api_documentos_processo'),
     path('auditoria/', pagamentos_auditing_views.auditoria_view, name='auditoria_list'),
 

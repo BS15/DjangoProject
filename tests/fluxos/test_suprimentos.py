@@ -166,7 +166,6 @@ class TestFluxoFelizSuprimento:
         _enviar(suprido, suprimento)
         assert _prestacao(suprimento).status == PrestacaoContasSuprimento.STATUS_ENVIADA
 
-    @pytest.mark.known_bug("BUG-003")
     def test_aprovacao_encerra_suprimento_e_leva_processo_para_conferencia(self, novo_suprimento, suprido, gestor):
         suprimento = novo_suprimento(valor="500.00", taxa="0")
         _despesa(suprido, suprimento, valor="200.00")
@@ -219,7 +218,6 @@ class TestExcecoesSuprimento:
         _despesa(suprido, suprimento, valor="50.00")
         assert DespesaSuprimento.objects.filter(suprimento=suprimento).count() == 1
 
-    @pytest.mark.known_bug("BUG-003")
     def test_aprovacao_de_prestacao_nao_enviada_e_recusada(self, novo_suprimento, gestor):
         suprimento = novo_suprimento()
         from apps.suprimentos.services.prestacao import (

@@ -5,8 +5,8 @@ Esta página detalha o funcionamento técnico da etapa **"Baixa em Lote de Compr
 !!! info "Escopo"
     O resumo operacional da etapa está em [Fluxo de Pagamentos — seção 13](../fluxos/pagamentos.md#13-upload-de-comprovantes) e no [Guia do operador — seção 3.8](../fluxos/pagamentos_operador_contas_pagar.md#38-upload-e-vinculo-de-comprovantes). Esta página é a referência de implementação.
 
-!!! danger "Estado atual: etapa inoperante"
-    No código atual a etapa **não funciona de ponta a ponta**: as rotas não estão registradas ([BUG-010](../qualidade/bugs_conhecidos.md#bug-010)) e, mesmo chamada diretamente, a vinculação falha com `IntegrityError` ([BUG-009](../qualidade/bugs_conhecidos.md#bug-009)). Os demais defeitos da etapa estão listados na [seção 10](#10-defeitos-conhecidos-e-pontos-de-evolucao). Esta página descreve o comportamento **implementado**, apontando onde ele diverge do esperado.
+!!! danger "Estado atual: vinculação inoperante"
+    As rotas da etapa estão registradas (ver abaixo), mas a vinculação ainda falha com `IntegrityError` ([BUG-009](../qualidade/bugs_conhecidos.md#bug-009)). Os demais defeitos da etapa estão listados na [seção 10](#10-defeitos-conhecidos-e-pontos-de-evolucao). Esta página descreve o comportamento **implementado**, apontando onde ele diverge do esperado.
 
 ## 1. Visão geral
 
@@ -27,8 +27,15 @@ Esta página detalha o funcionamento técnico da etapa **"Baixa em Lote de Compr
 | `helpers.py` | `processar_pdf_comprovantes` — extração de texto, campos e sugestão de credor |
 | `actions.py` | `vincular_comprovantes_action` (exposta também como `api_vincular_comprovantes`) — POST JSON; grava e avança o status |
 
-!!! warning "Roteamento — BUG-010"
-    O template referencia as URLs nomeadas `painel_comprovantes`, `api_fatiar_comprovantes` e `api_vincular_comprovantes` (também usadas no botão "Baixa em Lote de Comprovantes" de `pagamentos/contas_a_pagar.html`). Essas rotas existiam apenas em `DjangoProject/urlconf/core.py` (`processos/comprovantes/`, `api/comprovantes/fatiar/`, `api/comprovantes/vincular/`), removido no commit `ddd5159` por ser código sem consumidores. No estado atual do repositório **nenhum `urls.py` ativo registra essas três views**, de modo que o `{% url %}` do template não resolve. O defeito está catalogado como [BUG-010](../qualidade/bugs_conhecidos.md#bug-010) (rotas ausentes) e [BUG-001](../qualidade/bugs_conhecidos.md#bug-001) (nomes de URL inexistentes). Ao restabelecer as rotas, registrá-las em `apps/pagamentos/urls.py` com os mesmos nomes.
+**Rotas** (`apps/pagamentos/urls.py`, todas com `pagamentos.operador_contas_a_pagar`):
+
+| Nome | Método e URL | View |
+|---|---|---|
+| `pagamentos:comprovantes_list` | GET `/processos/comprovantes/` | `painel_comprovantes_view` |
+| `pagamentos:api_fatiar_comprovantes` | POST `/api/comprovantes/fatiar/` | `api_fatiar_comprovantes` |
+| `pagamentos:api_vincular_comprovantes` | POST `/api/comprovantes/vincular/` | `vincular_comprovantes_action` |
+
+O botão "Baixa em Lote de Comprovantes" de `pagamentos/contas_a_pagar.html` abre `comprovantes_list`.
 
 ## 2. Fluxo ponta a ponta
 

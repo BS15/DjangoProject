@@ -196,12 +196,10 @@ class TestEtapasHTTP:
         assert status_de(processo) == ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO
 
     # §10 / guia 3.5 -----------------------------------------------------------
-    @pytest.mark.known_bug("BUG-001")
     def test_fila_contas_a_pagar_abre(self, builder, personas):
         builder.em_status(ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO)
         assert personas["operador"].get(reverse("pagamentos:contas_a_pagar_list")).status_code == 200
 
-    @pytest.mark.known_bug("BUG-001")
     def test_envio_em_lote_para_autorizacao(self, builder, personas):
         p1 = builder.em_status(ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO)
         p2 = builder.em_status(ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO)
@@ -216,7 +214,6 @@ class TestEtapasHTTP:
         builder.em_status(ProcessoStatus.A_PAGAR_ENVIADO_PARA_AUTORIZACAO)
         assert personas["ordenador"].get(reverse("pagamentos:painel_autorizacao")).status_code == 200
 
-    @pytest.mark.known_bug("BUG-001")
     def test_ordenador_autoriza_em_lote(self, builder, personas):
         processo = builder.em_status(ProcessoStatus.A_PAGAR_ENVIADO_PARA_AUTORIZACAO)
         resposta = personas["ordenador"].post(
@@ -226,7 +223,6 @@ class TestEtapasHTTP:
         assert resposta.status_code == 302
 
     # §12 / guia 3.7 -----------------------------------------------------------
-    @pytest.mark.known_bug("BUG-001")
     def test_separar_para_lancamento_e_abrir_painel(self, builder, personas):
         processo = builder.em_status(ProcessoStatus.A_PAGAR_AUTORIZADO)
         operador = personas["operador"]
@@ -237,7 +233,29 @@ class TestEtapasHTTP:
         assert operador.client.session["processos_lancamento"] == [processo.pk]
         assert operador.get(reverse("pagamentos:lancamento_bancario_list")).status_code == 200
 
-    @pytest.mark.known_bug("BUG-001")
+    def test_painel_de_lancamento_mostra_instrucoes_e_permite_lancar_e_desfazer(self, builder, personas):
+        """pagamentos.md §12: instruções por forma de pagamento, marcar como lançado e desfazer pelo painel."""
+        processo = builder.em_status(ProcessoStatus.A_PAGAR_AUTORIZADO)  # forma PIX
+        processo.credor.chave_pix = "pix@credor.test"
+        processo.credor.save(update_fields=["chave_pix"])
+        operador = personas["operador"]
+        operador.post(reverse("pagamentos:separar_para_lancamento_bancario_action"),
+                      {"processos_selecionados": [processo.pk]})
+        painel = reverse("pagamentos:lancamento_bancario_list")
+
+        pagina = operador.get(painel).content.decode()
+        assert "pix@credor.test" in pagina
+        assert reverse("pagamentos:marcar_como_lancado_action") in pagina
+
+        resposta = operador.post(reverse("pagamentos:marcar_como_lancado_action"), {"processo_id": processo.pk})
+        assert resposta["Location"] == painel
+        assert status_de(processo) == ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE
+        pagina = operador.get(painel).content.decode()
+        assert reverse("pagamentos:desmarcar_lancamento_action") in pagina
+
+        operador.post(reverse("pagamentos:desmarcar_lancamento_action"), {"processo_id": processo.pk})
+        assert status_de(processo) == ProcessoStatus.A_PAGAR_AUTORIZADO
+
     def test_marcar_como_lancado(self, builder, personas):
         processo = builder.em_status(ProcessoStatus.A_PAGAR_AUTORIZADO)
         resposta = personas["operador"].post(reverse("pagamentos:marcar_como_lancado_action"), {"processo_id": processo.pk})
@@ -245,10 +263,22 @@ class TestEtapasHTTP:
         assert resposta.status_code == 302
 
     # §13 / guia 3.8 -----------------------------------------------------------
-    @pytest.mark.known_bug("BUG-010")
     def test_painel_de_comprovantes_esta_roteado(self):
         assert rota_por_view("painel_comprovantes_view") is not None, "painel_comprovantes_view sem rota."
         assert rota_por_view("vincular_comprovantes_action") is not None, "vincular_comprovantes_action sem rota."
+
+    def test_painel_de_comprovantes_abre_com_processo_aguardando(self, builder, personas):
+        processo = builder.em_status(ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE)
+        operador = personas["operador"]
+        assert operador.get(reverse("pagamentos:contas_a_pagar_list")).status_code == 200  # botão "Baixa em lote"
+
+        resposta = operador.get(reverse("pagamentos:comprovantes_list"))
+
+        assert resposta.status_code == 200
+        pagina = resposta.content.decode()
+        assert reverse("pagamentos:api_fatiar_comprovantes") in pagina
+        assert reverse("pagamentos:api_vincular_comprovantes") in pagina
+        assert str(processo.pk) in pagina
 
     @pytest.mark.known_bug("BUG-009")
     def test_vincular_comprovante_avanca_para_pago_em_conferencia(self, builder, personas):
@@ -279,7 +309,6 @@ class TestEtapasHTTP:
         assert not default_storage.exists(temp), "Arquivo temporário deve ser removido."
 
     # §14 / guia 3.9 -----------------------------------------------------------
-    @pytest.mark.known_bug("BUG-001")
     def test_conferencia_aprova_para_pago_a_contabilizar(self, builder, personas):
         processo = builder.em_status(ProcessoStatus.PAGO_EM_CONFERENCIA)
         operador = personas["operador"]
@@ -291,7 +320,6 @@ class TestEtapasHTTP:
         assert resposta.status_code == 302
 
     # §15 / guia 3.10 ----------------------------------------------------------
-    @pytest.mark.known_bug("BUG-001")
     def test_contabilizacao_aprova_via_fila(self, builder, personas):
         processo = builder.em_status(ProcessoStatus.PAGO_A_CONTABILIZAR)
         contador = personas["contador"]
@@ -301,7 +329,6 @@ class TestEtapasHTTP:
         assert status_de(processo) == ProcessoStatus.CONTABILIZADO_CONSELHO
         assert resposta.status_code == 302
 
-    @pytest.mark.known_bug("BUG-001")
     def test_contabilizacao_aprova_via_rota_direta(self, builder, personas):
         processo = builder.em_status(ProcessoStatus.PAGO_A_CONTABILIZAR)
         resposta = personas["contador"].post(reverse("pagamentos:aprovar_contabilizacao_action", args=[processo.pk]))
@@ -321,7 +348,6 @@ class TestEtapasHTTP:
         )
         assert ReuniaoConselho.objects.filter(numero=17).exists()
 
-    @pytest.mark.known_bug("BUG-001")
     def test_montar_pauta_e_aprovar_no_conselho(self, builder, personas):
         from apps.pagamentos.domain_models import ReuniaoConselhoStatus
 

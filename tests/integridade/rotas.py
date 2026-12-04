@@ -73,7 +73,8 @@ def _arquivos_fonte(sufixo: str):
 
 _RE_TEMPLATE_URL = re.compile(r"""\{%\s*url\s+['"]([^'"]+)['"]""")
 _RE_PY_URL = re.compile(
-    r"""(?:\bredirect|\breverse|\breverse_lazy|redirect_to\s*=|fallback_view\s*=|current_view\s*=)"""
+    # Também nomes guardados para reverse() posterior: ``"gerenciar_url": "app:nome"``, ``detail_view="..."``.
+    r"""(?:\bredirect|\breverse|\breverse_lazy|redirect_to\s*=|\b\w+_url['"]?\s*[:=]|\b\w+_view['"]?\s*[:=])"""
     r"""\(?\s*['"]([A-Za-z_][\w:]*)['"]"""
 )
 

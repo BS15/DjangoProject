@@ -107,7 +107,6 @@ class TestFluxoFelizDiaria:
         assert processo.extraorcamentario is False
         assert processo.valor_bruto == diaria.valor_total
 
-    @pytest.mark.known_bug("BUG-002")
     def test_hub_e_spokes_da_diaria_abrem(self, nova_diaria, gestor):
         diaria = nova_diaria(STATUS_VERBA_APROVADA)
         for nome in ("diaria_detail", "vinculo_diaria_spoke", "devolucao_diaria_spoke", "cancelar_diaria_spoke"):
@@ -126,7 +125,6 @@ class TestFluxoFelizDiaria:
 
 @pytest.mark.excecao
 class TestExcecoesDiaria:
-    @pytest.mark.known_bug("BUG-002")
     def test_somente_o_proponente_autoriza(self, nova_diaria, persona_factory):
         """controle_acesso_contextual.md §1.2: mensagem de erro + redirect, sem 403/500."""
         outro = persona_factory("outro", perms=["verbas_indenizatorias.pode_gerenciar_diarias"])
@@ -135,7 +133,6 @@ class TestExcecoesDiaria:
         assert _status(diaria) == STATUS_VERBA_SOLICITADA
         assert resposta.status_code == 302
 
-    @pytest.mark.known_bug("BUG-002")
     def test_autorizacao_exige_status_solicitada(self, nova_diaria, proponente):
         diaria = nova_diaria(STATUS_VERBA_RASCUNHO)
         resposta = proponente.post(reverse("verbas_indenizatorias:autorizar_diaria_action", args=[diaria.pk]))
@@ -246,7 +243,7 @@ def test_agrupamento_de_diarias_cria_processo_por_remessa_bancaria(nova_diaria, 
     assert processo.valor_bruto == Decimal("750.00")
     assert status_de(processo) == ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO
     hub = reverse("verbas_indenizatorias:editar_processo_verbas_detail", args=[processo.pk])
-    assert resposta.url == hub  # antes apontava para uma rota inexistente (parte do BUG-002)
+    assert resposta.url == hub  # antes apontava para uma rota inexistente
     assert operador.get(hub).status_code == 200
     documentos = operador.get(
         reverse("verbas_indenizatorias:editar_processo_verbas_documentos_detail", args=[processo.pk])
@@ -266,3 +263,30 @@ def test_servico_de_agrupamento_informa_forma_de_pagamento(builder):
     assert processo.pk
     assert processo.forma_pagamento.forma_pagamento == "REMESSA BANCÁRIA"
     assert falhas == []
+
+
+def test_agrupamento_sem_selecao_volta_para_a_lista(persona_factory):
+    """Caminho de erro do agrupamento: redireciona à lista do tipo de verba (antes: nome sem namespace → 500)."""
+    operador = persona_factory("agrupador", perms=["verbas_indenizatorias.pode_agrupar_verbas"])
+
+    resposta = operador.post(reverse("verbas_indenizatorias:agrupar_verbas_detail", args=["diaria"]), {})
+
+    assert resposta.status_code == 302
+    assert resposta["Location"] == reverse("verbas_indenizatorias:diarias_list")
+
+
+def test_revisao_de_prestacao_aponta_para_a_prestacao_da_diaria(nova_diaria, persona_factory):
+    """O botão "Adicionar/Editar" leva à prestação pela diária (a rota recebe o id da diária, não da prestação)."""
+    from apps.verbas_indenizatorias.models import PrestacaoContasDiaria
+
+    nova_diaria()  # desalinha os ids de diária e prestação
+    diaria = nova_diaria()
+    prestacao = PrestacaoContasDiaria.objects.create(diaria=diaria, status=PrestacaoContasDiaria.STATUS_ABERTA)
+    revisor = persona_factory("revisor", perms=["verbas_indenizatorias.visualizar_prestacao_contas"])
+
+    resposta = revisor.get(reverse("verbas_indenizatorias:revisar_prestacao_detail", args=[prestacao.pk]))
+
+    assert resposta.status_code == 200
+    pagina = resposta.content.decode()
+    assert reverse("verbas_indenizatorias:prestacao_diaria_detail", args=[diaria.pk]) in pagina
+    assert reverse("verbas_indenizatorias:revisar_prestacoes_list") in pagina

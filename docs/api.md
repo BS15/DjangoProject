@@ -114,6 +114,8 @@ Fluxos de formulário HTML surfaceiam erros de negócio via sistema de mensagens
 | Método | Path | Permissão | Descrição | Resposta sucesso |
 |---|---|---|---|---|
 | `POST` | `/api/detalhes-pagamento/` | `pagamentos.operador_contas_a_pagar` | Retorna resumo de detalhes de pagamento para processos selecionados | `200` JSON |
+| `POST` | `/api/comprovantes/fatiar/` | `pagamentos.operador_contas_a_pagar` | Fatia o PDF de comprovantes do banco e devolve os dados extraídos | `200` JSON (`sucesso`, `comprovantes`) |
+| `POST` | `/api/comprovantes/vincular/` | `pagamentos.operador_contas_a_pagar` | Vincula comprovantes ao processo e avança para `PAGO - EM CONFERÊNCIA` | `200` JSON (`sucesso`) |
 
 ---
 

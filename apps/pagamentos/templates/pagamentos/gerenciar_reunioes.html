@@ -6,9 +6,12 @@
 
 {% block page_actions %}
 {% if pode_interagir %}
-<form method="post" action="{% url 'criar_reuniao_action' %}" class="d-inline">
+<form method="post" action="{% url 'pagamentos:gerenciar_reunioes_action' %}" class="d-inline-flex gap-1 align-items-center">
 	{% csrf_token %}
-	<button type="submit" class="btn btn-success btn-sm fw-bold"><i class="bi bi-plus-lg"></i> Nova Reunião</button>
+	<input type="number" name="numero" min="1" required class="form-control form-control-sm" style="width: 6rem" placeholder="Nº" aria-label="Número da reunião">
+	<input type="text" name="trimestre_referencia" maxlength="50" required class="form-control form-control-sm" style="width: 12rem" placeholder="1º Trimestre / 2026" aria-label="Trimestre de referência">
+	<input type="date" name="data_reuniao" class="form-control form-control-sm" style="width: 10rem" aria-label="Data da reunião">
+	<button type="submit" class="btn btn-success btn-sm fw-bold text-nowrap"><i class="bi bi-plus-lg"></i> Nova Reunião</button>
 </form>
 {% endif %}
 <a href="{% url 'pagamentos:home_detail' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Voltar</a>

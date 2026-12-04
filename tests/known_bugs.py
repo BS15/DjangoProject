@@ -19,43 +19,6 @@ SEVERIDADES = {
 
 BUGS: dict[str, dict] = {
     # ------------------------------------------------------------------ S1
-    "BUG-001": {
-        "titulo": "Redirects da esteira de pagamentos apontam para nomes de URL inexistentes (HTTP 500)",
-        "severidade": "S1-CRÍTICA", "area": "pagamentos",
-        "esperado": "Após cada transição (autorizar, recusar, lançar, conferir, contabilizar, conselho) a action "
-                 "redireciona ao painel da etapa com mensagem.",
-        "observado": "Actions e templates usam nomes legados sem namespace/renomeados ('painel_autorizacao', "
-                  "'painel_contabilizacao', 'painel_conselho', 'painel_conferencia', 'lancamento_bancario', "
-                  "'contas_a_pagar', 'painel_comprovantes', 'analise_reuniao', "
-                  "'documentos_fiscais', 'criar_reuniao_action', 'api_*' ...). O reverse() levanta NoReverseMatch e "
-                  "o usuário recebe HTTP 500 — muitas vezes DEPOIS de o status já ter sido gravado.",
-        "doc": "docs/fluxos/pagamentos.md §§9-16; docs/arquitetura/manager_worker.md",
-        "local": "apps/pagamentos/views/** (actions e helpers de redirect) e apps/pagamentos/templates/**",
-        "sugestao": "Trocar todos os nomes pelos registrados em apps/pagamentos/urls.py (namespace 'pagamentos:'). "
-                 "tests/integridade/test_integridade_rotas.py lista cada referência quebrada.",
-    },
-    "BUG-002": {
-        "titulo": "Hub/painéis de Diárias e Verbas referenciam nomes de URL inexistentes (HTTP 500)",
-        "severidade": "S1-CRÍTICA", "area": "verbas_indenizatorias",
-        "esperado": "Hub da diária, importação e recusa de autorização funcionam e redirecionam corretamente.",
-        "observado": "'gerar_pcd', 'painel_autorizacao_diarias', 'download_template_diarias_xlsx', "
-                  "'painel_contingencias_diarias', 'painel_revisar_solicitacoes', 'verbas_indenizatorias:importar_diarias', "
-                  "'...:sincronizar_diarias', '...:prestacao_detail' não existem (as referências '...:processo_verbas_*' e os cards do hub do processo de verbas foram corrigidos junto com o BUG-055). O hub "
-                  "diaria_detail e a tela de importação dão 500; negar autorização (terceiro ou fora de SOLICITADA) dá 500.",
-        "doc": "docs/fluxos/diarias.md; docs/arquitetura/controle_acesso_contextual.md §1.2",
-        "local": "apps/verbas_indenizatorias/views/** e templates/verbas/**",
-        "sugestao": "Alinhar com apps/verbas_indenizatorias/urls.py.",
-    },
-    "BUG-003": {
-        "titulo": "Prestação de contas de suprimento referencia nomes de URL inexistentes (HTTP 500)",
-        "severidade": "S1-CRÍTICA", "area": "suprimentos",
-        "esperado": "Painel de revisão de prestações e aprovação/recusa funcionam (suprimento_fundos.md §4).",
-        "observado": "'revisar_prestacao_suprimento', 'revisar_prestacoes_suprimento', 'painel_revisar_prestacoes', "
-                  "'adicionar_despesa_view', 'gerar_relatorio_prestacao_contas', 'gerar_termo_prestacao_contas' "
-                  "não existem: /suprimentos/prestacoes/revisar/ e a aprovação da prestação dão 500.",
-        "doc": "docs/fluxos/suprimento_fundos.md §4",
-        "local": "apps/suprimentos/views/prestacao_contas/** e templates/suprimentos/**",
-    },
     "BUG-005": {
         "titulo": "Recusa de autorização aceita processo em qualquer status (máquina de estados violada)",
         "severidade": "S1-CRÍTICA", "area": "pagamentos",
@@ -100,10 +63,10 @@ BUGS: dict[str, dict] = {
         "local": "apps/pagamentos/views/payment/comprovantes/** (api_vincular_comprovantes)",
     },
     "BUG-010": {
-        "titulo": "Etapas sem rota: ateste de NF e painel de comprovantes",
+        "titulo": "Etapa sem rota: ateste de NF",
         "severidade": "S1-CRÍTICA", "area": "pagamentos",
-        "esperado": "alternar_ateste_nota_action e painel_comprovantes_view acessíveis pela UI.",
-        "observado": "As views existem mas não estão em urls.py; ateste e vínculo de comprovantes inviáveis pela interface.",
+        "esperado": "alternar_ateste_nota_action acessível pela UI (o painel de comprovantes foi roteado na correção dos redirects da esteira).",
+        "observado": "A view existe mas não está em urls.py; o ateste de NF é inviável pela interface.",
         "doc": "docs/fluxos/pagamentos.md §§9, 13; docs/desenvolvedor/processamento_comprovantes_pagamento.md §1",
         "local": "apps/pagamentos/urls.py",
     },

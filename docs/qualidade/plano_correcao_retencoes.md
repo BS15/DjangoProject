@@ -35,6 +35,7 @@ tem tela; a EFD-Reinf gera XML com lacunas.
 | BUG-052 (S1) | Cadastro de nota fiscal e retenções sem rota: a aba "Liquidações e retenções" quebra nos status editáveis | **Corrigido** (ver abaixo). |
 | BUG-053 (S1) | Concessão de suprimento: campo `tipo_de_pagamento` inexistente e `forma_pagamento` ausente | **Corrigido**: campo `tipo_pagamento` e forma `CARTÃO PRÉ-PAGO` (ver `suprimento_fundos.md` §2). |
 | BUG-055 (S1) | Agrupamento de verbas indenizatórias sem `forma_pagamento` (mesmo defeito do BUG-053) | **Corrigido**: forma padrão `REMESSA BANCÁRIA`; junto, corrigidas as rotas `processo_verbas_*` e os cards do hub de verbas (parte do BUG-002) que impediam concluir o fluxo. |
+| BUG-001/002/003 (S1) | Nomes de URL inexistentes em pagamentos, diárias/verbas e prestação de suprimentos (HTTP 500 após transições) | **Corrigidos** fora do escopo de retenções; ver resumo abaixo. |
 | BUG-054 (S2) | Botão "Gerar Lote" da Reinf envia `MM/AAAA` e a action só aceita `AAAA-MM` (400) | Entra no item 9.6 (Release C). |
 
 **BUG-052 corrigido** (pré-requisito do deploy da Release A): as duas actions da tela fiscal
@@ -50,6 +51,15 @@ ponta a ponta tela → painel → agrupamento) e 3 linhas novas na matriz de per
 `pagamentos.pode_editar_processos_pagamento` no `setup_headstart`, como já previam a matriz e o
 catálogo de permissões. Sem isso nenhum perfil canônico criava/editava processos nem registrava
 notas fiscais e retenções. A matriz de permissões passou a cobrir as 16 rotas do hub de edição.
+
+**BUG-001, BUG-002 e BUG-003 corrigidos:** todas as referências a nomes de URL inexistentes
+foram alinhadas às rotas registradas (redirects pós-transição, filas de revisão, painéis e
+botões). Junto: rotas do painel/APIs de comprovantes (parte do BUG-010; o BUG-010 fica só com o
+ateste de NF), painel de lançamento bancário refeito conforme a view (instruções por forma de
+pagamento, marcar/desfazer lançamento), formulário de "Nova Reunião" com os campos exigidos pela
+action (a tela segue sob o BUG-017) e `list_url` do registro de verbas com namespace. O teste de
+integridade de rotas passou a detectar nomes guardados para `reverse()` posterior
+(`*_url`/`*_view` em dicionários e kwargs).
 
 **Deploy da Release A:** `migrate` (cria as 5 permissões) → `setup_headstart` (atenção ao
 `permissions.clear()` dos grupos canônicos, ver Etapa 4) → atribuir o grupo
