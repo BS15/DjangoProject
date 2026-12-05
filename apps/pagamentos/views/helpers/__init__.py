@@ -31,6 +31,7 @@ from .payment_builders import (
     _processar_acao_lote,
 )
 from .workflows import (
+    FilaRevisao,
     _aprovar_processo_view,
     _handle_queue_navigation,
     _iniciar_fila_sessao,
@@ -41,6 +42,7 @@ from .workflows import (
 __all__ = [
     "ArquivamentoDefinitivoError",
     "ArquivamentoSemDocumentosError",
+    "FilaRevisao",
     "_aplicar_filtros_contas_a_pagar",
     "_aplicar_filtros_historico",
     "_aprovar_processo_view",

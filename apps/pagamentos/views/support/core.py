@@ -78,6 +78,11 @@ def process_detail_view(request, pk):
         "pendencias_page": pendencias_page,
         "liquidacoes_page": liquidacoes_page,
         "retencoes_page": retencoes_page,
+        # pagamentos.md §9: AGUARDANDO LIQUIDAÇÃO → A PAGAR - PENDENTE AUTORIZAÇÃO (BUG-056).
+        "pode_avancar_para_pagamento": (
+            (processo.status.opcao_status if processo.status else "").upper() == ProcessoStatus.AGUARDANDO_LIQUIDACAO
+            and request.user.has_perm("pagamentos.operador_contas_a_pagar")
+        ),
     })
 
 

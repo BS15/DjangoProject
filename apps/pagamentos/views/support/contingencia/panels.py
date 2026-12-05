@@ -9,6 +9,7 @@ from apps.pagamentos.domain_models import Contingencia
 from apps.pagamentos.filters import ContingenciaFilter
 from apps.pagamentos.views.shared import render_filtered_list
 from apps.pagamentos.views.support.contingencia.actions import (
+    _PERMISSAO_POR_STATUS_CONTINGENCIA,
     PERMISSOES_ANALISE_CONTINGENCIA,
 )
 from commons.shared.access_utils import any_permission_required
@@ -44,6 +45,12 @@ def painel_contingencias_view(request: HttpRequest) -> HttpResponse:
         default_ordem="data_solicitacao",
         default_direcao="desc",
         tie_breaker="-id",
+        extra_context={
+            # Etapas em que o usuário pode decidir: a tela só mostra os botões dessas (BUG-056).
+            "etapas_permitidas": [
+                status for status, perm in _PERMISSAO_POR_STATUS_CONTINGENCIA.items() if request.user.has_perm(perm)
+            ],
+        },
     )
 
 

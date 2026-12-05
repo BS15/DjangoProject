@@ -74,7 +74,7 @@ Estas permissões estão declaradas em `apps/verbas_indenizatorias/models.py` e 
 | `suprimentos.acesso_backoffice` | Listagem e cadastro inicial de suprimentos | Acesso operacional ao backoffice de suprimentos. |
 | `suprimentos.pode_gerenciar_concessao_suprimento` | Concessão e cancelamento de suprimento | Abertura de novo suprimento de fundos e spoke de cancelamento. |
 | `suprimentos.pode_adicionar_despesas_suprimento` | Despesas de suprimento | Registro manual de despesas e anexos de comprovantes no suprimento. |
-| `suprimentos.pode_encerrar_suprimento` | Encerramento do suprimento | Encerramento da prestação do suprimento e avanço para conferência. |
+| `suprimentos.pode_encerrar_suprimento` | Encerramento do suprimento | **Sem uso** desde a remoção do fechamento direto (2026-12); o encerramento exige `pode_gerir_prestacao_contas_suprimento`. |
 | `suprimentos.pode_gerir_prestacao_contas_suprimento` | Prestação de contas de suprimento | Envio, revisão, aprovação e emissão de relatório PDF da prestação de contas de suprimento. |
 
 ## Fiscal

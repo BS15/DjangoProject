@@ -50,7 +50,7 @@ Consulte também o [Catálogo de Permissões e Grupos](catalogo_permissoes_grupo
 |---|---|---|---|
 | Criação e cancelamento de suprimento | `suprimentos.acesso_backoffice` | Operador de Suprimentos | Concessão/cancelamento de adiantamento sem competência operacional. |
 | Registro de despesas no suprimento | `suprimentos.pode_adicionar_despesas_suprimento` | Operador de Suprimentos - Despesas | Inclusão indevida de gastos e comprovantes em prestação. |
-| Encerramento do suprimento | `suprimentos.pode_encerrar_suprimento` | Operador de Suprimentos - Encerramento | Fechamento indevido de ciclo com impacto no status do processo. |
+| Encerramento do suprimento | `suprimentos.pode_gerir_prestacao_contas_suprimento` (aprovação da prestação) | Operador de Suprimentos | Fechamento indevido de ciclo com impacto no status do processo. |
 | Envio, revisão e aprovação de prestação de contas | `suprimentos.pode_gerir_prestacao_contas_suprimento` | Gestor de Prestação de Contas de Suprimento | Aprovação indevida de prestação e devolução automática sem segregação. |
 
 ### Domínio Pagamentos

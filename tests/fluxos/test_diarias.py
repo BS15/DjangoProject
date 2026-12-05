@@ -26,7 +26,7 @@ from apps.verbas_indenizatorias.models import (
     MeiosDeTransporte,
     StatusChoicesVerbasIndenizatorias,
 )
-from tests.conftest import status_de
+from tests.conftest import status_de, submeter_formulario
 
 pytestmark = pytest.mark.django_db
 
@@ -91,6 +91,16 @@ class TestFluxoFelizDiaria:
         diaria.refresh_from_db()
         assert diaria.autorizada is True
         assert resposta.status_code == 302
+
+    def test_proponente_autoriza_pelo_painel(self, nova_diaria, proponente):
+        """BUG-056: o painel de autorização tem o botão (a assinatura na Autentique não muda o status)."""
+        diaria = nova_diaria(STATUS_VERBA_SOLICITADA)
+        submeter_formulario(
+            proponente,
+            reverse("verbas_indenizatorias:painel_autorizacao_diarias"),
+            reverse("verbas_indenizatorias:autorizar_diaria_action", args=[diaria.pk]),
+        )
+        assert _status(diaria) == STATUS_VERBA_APROVADA
 
     def test_vinculo_a_processo_pre_autorizacao_sincroniza_processo(self, nova_diaria, gestor, builder):
         """diarias.md §4: recalcula totais, força tipo VERBAS INDENIZATÓRIAS e zera extraorçamentário."""

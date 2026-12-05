@@ -4,13 +4,13 @@
     Gerado por `pytest --known-bugs-report=docs/qualidade/bugs_conhecidos.md`.
     A fonte da verdade é `tests/known_bugs.py`; não edite este arquivo à mão.
 
-Última geração: 2026-12-05 · Total de defeitos: 9
+Última geração: 2026-12-05 · Total de defeitos: 8
 
 ## Resumo por severidade
 
 | Severidade | Significado | Qtd. |
 |---|---|---|
-| S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 1 |
+| S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 0 |
 | S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 1 |
 | S3-MÉDIA | Divergência funcional com contorno disponível. | 6 |
 | S4-BAIXA | Divergência documentação × código sem impacto funcional direto. | 1 |
@@ -27,7 +27,6 @@
 | [BUG-039](#bug-039) | S3-MÉDIA | pagamentos | Número de autenticação do comprovante é extraído mas nunca gravado | não executado |
 | [BUG-040](#bug-040) | S3-MÉDIA | pagamentos / infraestrutura | Comprovantes fatiados e não vinculados acumulam em temp/ sem limpeza | não executado |
 | [BUG-042](#bug-042) | S4-BAIXA | pagamentos | Painel de comprovantes usa tolerâncias diferentes para destacar e para bloquear | não executado |
-| [BUG-056](#bug-056) | S1-CRÍTICA | pagamentos / verbas / suprimentos | Actions de aprovação/recusa e etapas da esteira sem formulário na interface | 🔴 reproduz |
 
 ## Detalhamento
 
@@ -136,30 +135,4 @@
 - **Comportamento observado:** O destaque exige |diferença| < 0,01; o bloqueio só ocorre com > 0,01. Diferença de exatamente R$ 0,01 não é destacada, mas é aceita (e o turnpike também aceita).
 - **Referência na documentação:** docs/desenvolvedor/processamento_comprovantes_pagamento.md §7
 - **Local provável no código:** apps/retencoes/templates/fiscal/painel_comprovantes.html (atualizarBarraTotal, solicitarVinculo)
-
-### BUG-056
-
-**Actions de aprovação/recusa e etapas da esteira sem formulário na interface**
-
-- **Severidade:** S1-CRÍTICA
-- **Área:** pagamentos / verbas / suprimentos
-- **Comportamento documentado:** Toda action POST do fluxo é alcançável por um formulário ou botão em algum template.
-- **Comportamento observado:** Nenhum template referencia: autorizar/recusar autorização, aprovar conferência, aprovar/recusar contabilização e conselho, montar pauta, arquivar, avançar para pagamento, analisar contingência (pagamentos); autorizar diária (verbas); fechar suprimento (suprimentos). Os painéis listam os processos mas não oferecem a ação; ex.: autorizacao.html só tem o link para o detalhe.
-- **Referência na documentação:** docs/fluxos/pagamentos.md §§5, 9-11, 14-17; docs/fluxos/diarias.md; docs/fluxos/suprimento_fundos.md
-- **Local provável no código:** apps/pagamentos/templates/pagamentos/*.html; tests/integridade/test_integridade_rotas.py (test_action_post_tem_formulario_na_interface)
-- **Sugestão de correção:** Adicionar os formulários nos painéis/hubs de cada etapa (mesmo padrão do BUG-043).
-- **Testes que reproduzem:**
-    - `tests/integridade/test_integridade_rotas.py::test_action_post_tem_formulario_na_interface[pagamentos:analisar_contingencia_action]`
-    - `tests/integridade/test_integridade_rotas.py::test_action_post_tem_formulario_na_interface[pagamentos:aprovar_conferencia_action]`
-    - `tests/integridade/test_integridade_rotas.py::test_action_post_tem_formulario_na_interface[pagamentos:aprovar_conselho_action]`
-    - `tests/integridade/test_integridade_rotas.py::test_action_post_tem_formulario_na_interface[pagamentos:aprovar_contabilizacao_action]`
-    - `tests/integridade/test_integridade_rotas.py::test_action_post_tem_formulario_na_interface[pagamentos:arquivar_processo_action]`
-    - `tests/integridade/test_integridade_rotas.py::test_action_post_tem_formulario_na_interface[pagamentos:autorizar_pagamento_action]`
-    - `tests/integridade/test_integridade_rotas.py::test_action_post_tem_formulario_na_interface[pagamentos:avancar_para_pagamento_action]`
-    - `tests/integridade/test_integridade_rotas.py::test_action_post_tem_formulario_na_interface[pagamentos:montar_pauta_reuniao_action]`
-    - `tests/integridade/test_integridade_rotas.py::test_action_post_tem_formulario_na_interface[pagamentos:recusar_autorizacao_action]`
-    - `tests/integridade/test_integridade_rotas.py::test_action_post_tem_formulario_na_interface[pagamentos:recusar_conselho_action]`
-    - `tests/integridade/test_integridade_rotas.py::test_action_post_tem_formulario_na_interface[pagamentos:recusar_contabilizacao_action]`
-    - `tests/integridade/test_integridade_rotas.py::test_action_post_tem_formulario_na_interface[suprimentos:fechar_suprimento_action]`
-    - `tests/integridade/test_integridade_rotas.py::test_action_post_tem_formulario_na_interface[verbas_indenizatorias:autorizar_diaria_action]`
 

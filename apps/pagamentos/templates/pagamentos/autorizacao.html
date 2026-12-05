@@ -6,11 +6,34 @@
 
 {% block page_actions %}
 <a href="{% url 'pagamentos:home_detail' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Voltar</a>
+{% if pode_interagir and processos %}
+<button type="submit" form="form-autorizar-lote" class="btn btn-success btn-sm fw-bold"
+	onclick="return confirm('Autorizar o pagamento dos processos selecionados?')">
+	<i class="bi bi-check2-all"></i> Autorizar selecionados
+</button>
+{% endif %}
 {% endblock %}
 
 {% block filter_card %}{% endblock %}
 
+{% block batch_form_open %}
+{% if pode_interagir %}
+<form method="post" action="{% url 'pagamentos:autorizar_pagamento_action' %}" id="form-autorizar-lote">
+	{% csrf_token %}
+{% endif %}
+{% endblock %}
+
+{% block batch_form_close %}
+{% if pode_interagir %}</form>{% endif %}
+{% endblock %}
+
 {% block table_headers %}
+{% if pode_interagir %}
+<th class="no-sort" style="width: 2rem;">
+	<input type="checkbox" class="form-check-input" id="selecionar-todos" title="Selecionar todos"
+		onclick="document.querySelectorAll('input[name=processos_selecionados]').forEach(function (c) { c.checked = this.checked; }, this)">
+</th>
+{% endif %}
 <th data-campo="id">#</th>
 <th data-campo="credor">Credor</th>
 <th data-campo="empenho">Empenho</th>
@@ -22,6 +45,9 @@
 {% block table_rows %}
 {% for processo in processos %}
 <tr>
+	{% if pode_interagir %}
+	<td><input type="checkbox" name="processos_selecionados" value="{{ processo.id }}" class="form-check-input" aria-label="Selecionar processo #{{ processo.id }}"></td>
+	{% endif %}
 	<td class="fw-bold text-muted">#{{ processo.id }}</td>
 	<td>{{ processo.credor|default:"-" }}</td>
 	<td>{{ processo.n_nota_empenho|default:"-" }}</td>
@@ -32,14 +58,54 @@
 		{% endif %}
 	</td>
 	<td class="text-center">
-		{% if pode_interagir %}
-		<a href="{% url 'pagamentos:process_detail' pk=processo.id %}" class="btn btn-sm btn-primary fw-bold">
-			<i class="bi bi-eye"></i> Detalhar
-		</a>
-		{% endif %}
+		<div class="d-flex gap-1 justify-content-center">
+			<a href="{% url 'pagamentos:process_detail' pk=processo.id %}" class="btn btn-sm btn-outline-primary fw-bold">
+				<i class="bi bi-eye"></i> Detalhar
+			</a>
+			{% if pode_interagir %}
+			<button type="button" class="btn btn-sm btn-outline-danger fw-bold" data-bs-toggle="modal" data-bs-target="#modalRecusa{{ processo.id }}">
+				<i class="bi bi-x-circle"></i> Recusar
+			</button>
+			{% endif %}
+		</div>
 	</td>
 </tr>
 {% empty %}
-<tr><td colspan="6" class="text-center py-4 text-muted">Nenhum processo aguardando autorização.</td></tr>
+<tr><td colspan="7" class="text-center py-4 text-muted">Nenhum processo aguardando autorização.</td></tr>
 {% endfor %}
+{% endblock %}
+
+{% block list_footer %}
+{% if pode_interagir %}
+{% for processo in processos %}
+<div class="modal fade" id="modalRecusa{{ processo.id }}" tabindex="-1" aria-labelledby="modalRecusaLabel{{ processo.id }}" aria-hidden="true">
+	<div class="modal-dialog">
+		<form method="post" action="{% url 'pagamentos:recusar_autorizacao_action' pk=processo.id %}" class="modal-content">
+			{% csrf_token %}
+			<div class="modal-header">
+				<h5 class="modal-title" id="modalRecusaLabel{{ processo.id }}">Recusar autorização — Processo #{{ processo.id }}</h5>
+				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+			</div>
+			<div class="modal-body">
+				<p class="text-muted small">O processo volta para "A PAGAR - PENDENTE AUTORIZAÇÃO" com a pendência registrada.</p>
+				<div class="mb-3">
+					<label class="form-label fw-semibold" for="tipo-recusa-{{ processo.id }}">Tipo de pendência</label>
+					<select name="tipo" id="tipo-recusa-{{ processo.id }}" class="form-select form-select-sm" required>
+						{% for valor, rotulo in pendencia_form.fields.tipo.choices %}<option value="{{ valor }}">{{ rotulo }}</option>{% endfor %}
+					</select>
+				</div>
+				<div>
+					<label class="form-label fw-semibold" for="descricao-recusa-{{ processo.id }}">Descrição</label>
+					<input type="text" name="descricao" id="descricao-recusa-{{ processo.id }}" class="form-control form-control-sm" required>
+				</div>
+			</div>
+			<div class="modal-footer">
+				<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+				<button type="submit" class="btn btn-danger fw-bold">Registrar pendência e devolver</button>
+			</div>
+		</form>
+	</div>
+</div>
+{% endfor %}
+{% endif %}
 {% endblock %}

@@ -48,24 +48,7 @@ ACTIONS_ACEITAM_GET_CONHECIDAS = {}  # nome -> BUG-ID
 PERMISSOES_INEXISTENTES_CONHECIDAS: dict[str, str] = {}  # permissão -> BUG-ID
 
 # Actions POST que nenhum template alcança (plano_correcao_retencoes.md, Etapa 7 — prevenção).
-ACTIONS_SEM_FORMULARIO_CONHECIDAS = {
-    nome: "BUG-056"
-    for nome in (
-        "pagamentos:analisar_contingencia_action",
-        "pagamentos:aprovar_conferencia_action",
-        "pagamentos:aprovar_conselho_action",
-        "pagamentos:aprovar_contabilizacao_action",
-        "pagamentos:arquivar_processo_action",
-        "pagamentos:autorizar_pagamento_action",
-        "pagamentos:avancar_para_pagamento_action",
-        "pagamentos:montar_pauta_reuniao_action",
-        "pagamentos:recusar_autorizacao_action",
-        "pagamentos:recusar_conselho_action",
-        "pagamentos:recusar_contabilizacao_action",
-        "suprimentos:fechar_suprimento_action",
-        "verbas_indenizatorias:autorizar_diaria_action",
-    )
-}
+ACTIONS_SEM_FORMULARIO_CONHECIDAS: dict[str, str] = {}  # nome -> BUG-ID
 # Exceções justificadas: não são acionadas por formulário de template.
 ACTIONS_SEM_FORMULARIO_POR_DESENHO = {
     "desenvolvedor:gerar_dummy_pdf_action",  # ferramenta de desenvolvedor (DEBUG)

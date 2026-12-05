@@ -26,7 +26,7 @@ from apps.pagamentos.domain_models import (
     ReuniaoConselhoStatus,
     TiposDePendencias,
 )
-from tests.conftest import pdf_bytes, pdf_upload, status_de
+from tests.conftest import pdf_bytes, pdf_upload, status_de, submeter_formulario
 
 pytestmark = [pytest.mark.excecao, pytest.mark.django_db]
 
@@ -66,11 +66,15 @@ class TestRecusas:
         processo = builder.em_status(S.PAGO_A_CONTABILIZAR)
         contador = personas["contador"]
         contador.post(reverse("pagamentos:iniciar_contabilizacao_action"), {"processo_ids": [processo.pk]})
-        resposta = contador.post(
-            reverse("pagamentos:contabilizacao_processo_detail", args=[processo.pk]), {"action": "rejeitar", **dados_pendencia}
+        resposta = submeter_formulario(
+            contador,
+            reverse("pagamentos:contabilizacao_processo_detail", args=[processo.pk]),
+            reverse("pagamentos:recusar_contabilizacao_action", args=[processo.pk]),
+            dados_pendencia,
         )
         assert status_de(processo) == S.PAGO_EM_CONFERENCIA
         assert processo.pendencias.exists()
+        assert resposta["Location"] == reverse("pagamentos:contabilizacao_list")
         _sem_erro_servidor(resposta)
 
     def test_recusa_de_contabilizacao_rota_direta(self, builder, personas, dados_pendencia):
@@ -88,11 +92,32 @@ class TestRecusas:
             reverse("pagamentos:iniciar_conselho_reuniao_action", args=[processo.reuniao_conselho_id]),
             {"processo_ids": [processo.pk]},
         )
-        resposta = conselheiro.post(
-            reverse("pagamentos:conselho_processo_detail", args=[processo.pk]), {"action": "rejeitar", **dados_pendencia}
+        resposta = submeter_formulario(
+            conselheiro,
+            reverse("pagamentos:conselho_processo_detail", args=[processo.pk]),
+            reverse("pagamentos:recusar_conselho_action", args=[processo.pk]),
+            dados_pendencia,
         )
         assert status_de(processo) == S.PAGO_A_CONTABILIZAR
         _sem_erro_servidor(resposta)
+
+    def test_aprovacao_pela_tela_de_revisao_respeita_a_etapa(self, builder, personas):
+        """A tela de revisão não tem mais caminho próprio de aprovação: o antigo POST é ignorado."""
+        processo = builder.em_status(S.PAGO_EM_CONFERENCIA)
+        contador = personas["contador"]
+        contador.post(reverse("pagamentos:contabilizacao_processo_detail", args=[processo.pk]), {"action": "aprovar"})
+        assert status_de(processo) == S.PAGO_EM_CONFERENCIA
+
+    def test_recusa_de_autorizacao_pelo_painel(self, builder, personas, dados_pendencia):
+        processo = builder.em_status(S.A_PAGAR_ENVIADO_PARA_AUTORIZACAO)
+        submeter_formulario(
+            personas["ordenador"],
+            reverse("pagamentos:painel_autorizacao"),
+            reverse("pagamentos:recusar_autorizacao_action", args=[processo.pk]),
+            dados_pendencia,
+        )
+        assert status_de(processo) == S.A_PAGAR_PENDENTE_AUTORIZACAO
+        assert processo.pendencias.exists()
 
     def test_recusa_sem_dados_de_pendencia_nao_altera_status(self, builder, personas):
         processo = builder.em_status(S.A_PAGAR_ENVIADO_PARA_AUTORIZACAO)
@@ -577,6 +602,30 @@ class TestContingencia:
         contingencia.refresh_from_db()
         assert contingencia.status == "PENDENTE_ORDENADOR"
         assert contingencia.aprovado_por_ordenador is None
+
+    def test_painel_lista_e_analisa_pela_tela(self, builder, personas):
+        """O painel com contingências abre (antes: NoReverseMatch → 500) e a decisão sai do modal (BUG-056)."""
+        processo = builder.em_status(S.A_PAGAR_PENDENTE_AUTORIZACAO)
+        _abrir_contingencia(personas["operador"], processo)
+        contingencia = Contingencia.objects.get(processo=processo)
+        submeter_formulario(
+            personas["supervisor"],
+            reverse("pagamentos:contingencias_list"),
+            reverse("pagamentos:analisar_contingencia_action", args=[contingencia.pk]),
+            {"parecer": "De acordo"},
+            botao="aprovar",
+        )
+        contingencia.refresh_from_db()
+        assert contingencia.status == "PENDENTE_CONTADOR"
+        assert contingencia.parecer_supervisor == "De acordo"
+
+    def test_painel_so_oferece_decisao_da_etapa_do_usuario(self, builder, personas):
+        processo = builder.em_status(S.A_PAGAR_PENDENTE_AUTORIZACAO)
+        _abrir_contingencia(personas["operador"], processo)
+        contingencia = Contingencia.objects.get(processo=processo)
+        url_acao = reverse("pagamentos:analisar_contingencia_action", args=[contingencia.pk])
+        assert url_acao in personas["supervisor"].get(reverse("pagamentos:contingencias_list")).content.decode()
+        assert url_acao not in personas["contador"].get(reverse("pagamentos:contingencias_list")).content.decode()
 
     def test_aprovador_canonico_abre_painel_de_contingencias(self, personas):
         for perfil in ("supervisor", "ordenador", "contador", "conselheiro"):

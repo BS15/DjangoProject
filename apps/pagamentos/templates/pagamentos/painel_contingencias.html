@@ -55,12 +55,77 @@
 		{% endif %}
 	</td>
 	<td class="text-center">
-		<a href="{% url 'pagamentos:contingencia_create' pk=contingencia.id %}" class="btn btn-sm btn-outline-primary">
-			<i class="bi bi-eye"></i> Analisar
-		</a>
+		<button type="button" class="btn btn-sm {% if contingencia.status in etapas_permitidas %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+			data-bs-toggle="modal" data-bs-target="#modalContingencia{{ contingencia.id }}">
+			<i class="bi bi-eye"></i> {% if contingencia.status in etapas_permitidas %}Analisar{% else %}Ver{% endif %}
+		</button>
 	</td>
 </tr>
 {% empty %}
 <tr><td colspan="7" class="text-center py-4 text-muted">Nenhuma contingência registrada.</td></tr>
+{% endfor %}
+{% endblock %}
+
+{% block list_footer %}
+{% for contingencia in contingencias %}
+<div class="modal fade" id="modalContingencia{{ contingencia.id }}" tabindex="-1" aria-labelledby="modalContingenciaLabel{{ contingencia.id }}" aria-hidden="true">
+	<div class="modal-dialog modal-lg">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h5 class="modal-title" id="modalContingenciaLabel{{ contingencia.id }}">
+					Contingência #{{ contingencia.id }} — Processo #{{ contingencia.processo.id }}
+					<span class="badge bg-secondary ms-2">{{ contingencia.get_status_display }}</span>
+				</h5>
+				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+			</div>
+			<div class="modal-body">
+				<h6 class="fw-bold">Justificativa</h6>
+				<p class="mb-3">{{ contingencia.justificativa }}</p>
+				<h6 class="fw-bold">Alterações propostas</h6>
+				<table class="table table-sm mb-3">
+					<tbody>
+					{% for campo, valor in contingencia.dados_propostos.items %}
+						<tr><th class="w-50">{{ campo }}</th><td>{{ valor|default:"—" }}</td></tr>
+					{% empty %}
+						<tr><td class="text-muted">Nenhum campo informado.</td></tr>
+					{% endfor %}
+					</tbody>
+				</table>
+				<h6 class="fw-bold">Pareceres</h6>
+				<dl class="row small mb-0">
+					{% if contingencia.parecer_supervisor %}<dt class="col-sm-4">Supervisor</dt><dd class="col-sm-8">{{ contingencia.parecer_supervisor }}</dd>{% endif %}
+					{% if contingencia.parecer_ordenador %}<dt class="col-sm-4">Ordenador</dt><dd class="col-sm-8">{{ contingencia.parecer_ordenador }}</dd>{% endif %}
+					{% if contingencia.parecer_conselho %}<dt class="col-sm-4">Conselho</dt><dd class="col-sm-8">{{ contingencia.parecer_conselho }}</dd>{% endif %}
+					{% if contingencia.parecer_contadora %}<dt class="col-sm-4">Contadora</dt><dd class="col-sm-8">{{ contingencia.parecer_contadora }}</dd>{% endif %}
+				</dl>
+			</div>
+			{% if contingencia.status in etapas_permitidas %}
+			<form method="post" action="{% url 'pagamentos:analisar_contingencia_action' pk=contingencia.id %}">
+				{% csrf_token %}
+				<div class="modal-body border-top">
+					<label class="form-label fw-semibold" for="parecer-{{ contingencia.id }}">Parecer</label>
+					<textarea name="parecer" id="parecer-{{ contingencia.id }}" class="form-control" rows="3"></textarea>
+				</div>
+				<div class="modal-footer">
+					<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Fechar</button>
+					{% if contingencia.status == 'PENDENTE_CONTADOR' %}
+					<button type="submit" name="action" value="revisar_contadora" class="btn btn-success fw-bold">
+						<i class="bi bi-check-lg"></i> Revisar e aplicar
+					</button>
+					{% else %}
+					<button type="submit" name="action" value="rejeitar" class="btn btn-outline-danger fw-bold"
+						onclick="return confirm('Rejeitar a contingência #{{ contingencia.id }}?')">
+						<i class="bi bi-x-circle"></i> Rejeitar
+					</button>
+					<button type="submit" name="action" value="aprovar" class="btn btn-success fw-bold">
+						<i class="bi bi-check-lg"></i> Aprovar
+					</button>
+					{% endif %}
+				</div>
+			</form>
+			{% endif %}
+		</div>
+	</div>
+</div>
 {% endfor %}
 {% endblock %}

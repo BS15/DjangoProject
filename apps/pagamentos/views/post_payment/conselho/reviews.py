@@ -6,10 +6,23 @@ from django.shortcuts import get_object_or_404, redirect
 
 from apps.pagamentos.domain_models import (
     Processo,
-    ProcessoStatus,
     ReuniaoConselhoStatus,
 )
-from apps.pagamentos.views.helpers import _processo_fila_detalhe_view
+from apps.pagamentos.views.helpers import FilaRevisao, _processo_fila_detalhe_view
+
+
+def _destino_fim_conselho(processo):
+    if processo.reuniao_conselho_id:
+        return "pagamentos:analise_reuniao_detail", {"reuniao_id": processo.reuniao_conselho_id}
+    return "pagamentos:conselho_list", {}
+
+
+FILA_CONSELHO = FilaRevisao(
+    queue_key="conselho_queue",
+    detail_view="pagamentos:conselho_processo_detail",
+    destino_fim=_destino_fim_conselho,
+    session_keys_to_clear=("conselho_reuniao_id",),
+)
 
 
 @permission_required("pagamentos.pode_auditar_conselho", raise_exception=True)
@@ -28,20 +41,9 @@ def conselho_processo_view(request, pk):
         request,
         pk,
         permission="pagamentos.pode_auditar_conselho",
-        queue_key="conselho_queue",
-        fallback_view="pagamentos:analise_reuniao_detail",
-        fallback_kwargs={"reuniao_id": reuniao.id},
-        session_keys_to_clear=["conselho_reuniao_id"],
-        current_view="pagamentos:conselho_processo_detail",
+        fila=FILA_CONSELHO,
         template_name="pagamentos/conselho_processo.html",
-        approve_action="aprovar",
-        approve_status=ProcessoStatus.APROVADO_PENDENTE_ARQUIVAMENTO,
-        approve_message="Processo #{processo_id} aprovado pelo Conselho e liberado para arquivamento!",
-        reject_action="rejeitar",
-        reject_status=ProcessoStatus.PAGO_A_CONTABILIZAR,
-        reject_message="Processo #{processo_id} recusado pelo Conselho Fiscal e devolvido para a Contabilidade!",
-        editable=False,
     )
 
 
-__all__ = ["conselho_processo_view"]
+__all__ = ["FILA_CONSELHO", "conselho_processo_view"]

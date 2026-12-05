@@ -25,7 +25,13 @@ from django.urls import reverse
 
 from apps.pagamentos.domain_models import Processo, ProcessoStatus
 from apps.pagamentos.services.arquivamento import executar_arquivamento_definitivo
-from tests.conftest import ESTEIRA_FELIZ, pdf_bytes, pdf_upload, status_de
+from tests.conftest import (
+    ESTEIRA_FELIZ,
+    pdf_bytes,
+    pdf_upload,
+    status_de,
+    submeter_formulario,
+)
 from tests.integridade.rotas import rota_por_view
 
 pytestmark = [pytest.mark.fluxo_feliz, pytest.mark.django_db]
@@ -378,20 +384,52 @@ class TestEtapasHTTP:
         operador = personas["operador"]
         resposta = operador.post(reverse("pagamentos:iniciar_conferencia_action"), {"processo_ids": [processo.pk]})
         assert resposta.status_code == 302
-        assert operador.get(resposta["Location"]).status_code == 200
-        resposta = operador.post(reverse("pagamentos:conferencia_processo_detail", args=[processo.pk]), {"action": "confirmar"})
+        resposta = submeter_formulario(
+            operador, resposta["Location"], reverse("pagamentos:aprovar_conferencia_action", args=[processo.pk])
+        )
         assert status_de(processo) == ProcessoStatus.PAGO_A_CONTABILIZAR
-        assert resposta.status_code == 302
+        # Fila de um item: termina e volta ao painel da etapa.
+        assert resposta["Location"] == reverse("pagamentos:conferencia_list")
 
     # §15 / guia 3.10 ----------------------------------------------------------
     def test_contabilizacao_aprova_via_fila(self, builder, personas):
         processo = builder.em_status(ProcessoStatus.PAGO_A_CONTABILIZAR)
         contador = personas["contador"]
         resposta = contador.post(reverse("pagamentos:iniciar_contabilizacao_action"), {"processo_ids": [processo.pk]})
-        assert contador.get(resposta["Location"]).status_code == 200
-        resposta = contador.post(reverse("pagamentos:contabilizacao_processo_detail", args=[processo.pk]), {"action": "aprovar"})
+        resposta = submeter_formulario(
+            contador, resposta["Location"], reverse("pagamentos:aprovar_contabilizacao_action", args=[processo.pk])
+        )
         assert status_de(processo) == ProcessoStatus.CONTABILIZADO_CONSELHO
-        assert resposta.status_code == 302
+        assert resposta["Location"] == reverse("pagamentos:contabilizacao_list")
+
+    def test_fila_segue_para_o_proximo_processo(self, builder, personas):
+        """Aprovar pela tela de revisão abre o próximo processo da fila."""
+        primeiro = builder.em_status(ProcessoStatus.PAGO_A_CONTABILIZAR)
+        segundo = builder.em_status(ProcessoStatus.PAGO_A_CONTABILIZAR)
+        contador = personas["contador"]
+        contador.post(reverse("pagamentos:iniciar_contabilizacao_action"), {"processo_ids": [primeiro.pk, segundo.pk]})
+        resposta = submeter_formulario(
+            contador,
+            reverse("pagamentos:contabilizacao_processo_detail", args=[primeiro.pk]),
+            reverse("pagamentos:aprovar_contabilizacao_action", args=[primeiro.pk]),
+        )
+        assert resposta["Location"] == reverse("pagamentos:contabilizacao_processo_detail", args=[segundo.pk])
+
+    def test_contabilizacao_recusa_pela_tela_com_pendencia(self, builder, personas):
+        from apps.pagamentos.domain_models import TiposDePendencias
+
+        processo = builder.em_status(ProcessoStatus.PAGO_A_CONTABILIZAR)
+        tipo, _ = TiposDePendencias.objects.get_or_create(tipo_pendencia="DOCUMENTAÇÃO INCOMPLETA")
+        contador = personas["contador"]
+        contador.post(reverse("pagamentos:iniciar_contabilizacao_action"), {"processo_ids": [processo.pk]})
+        submeter_formulario(
+            contador,
+            reverse("pagamentos:contabilizacao_processo_detail", args=[processo.pk]),
+            reverse("pagamentos:recusar_contabilizacao_action", args=[processo.pk]),
+            {"tipo": tipo.pk, "descricao": "Nota fiscal ilegível"},
+        )
+        assert status_de(processo) == ProcessoStatus.PAGO_EM_CONFERENCIA
+        assert processo.pendencias.filter(descricao="Nota fiscal ilegível").exists()
 
     def test_contabilizacao_aprova_via_rota_direta(self, builder, personas):
         processo = builder.em_status(ProcessoStatus.PAGO_A_CONTABILIZAR)
@@ -444,11 +482,12 @@ class TestEtapasHTTP:
         )
         reuniao.refresh_from_db()
         assert reuniao.status == ReuniaoConselhoStatus.EM_ANALISE
-        assert conselheiro.get(resposta["Location"]).status_code == 200
 
-        resposta = conselheiro.post(reverse("pagamentos:conselho_processo_detail", args=[processo.pk]), {"action": "aprovar"})
+        resposta = submeter_formulario(
+            conselheiro, resposta["Location"], reverse("pagamentos:aprovar_conselho_action", args=[processo.pk])
+        )
         assert status_de(processo) == ProcessoStatus.APROVADO_PENDENTE_ARQUIVAMENTO
-        assert resposta.status_code == 302
+        assert resposta["Location"] == reverse("pagamentos:analise_reuniao_detail", args=[reuniao.pk])
 
     # §17 / guia 3.12 ----------------------------------------------------------
     def test_arquivamento_definitivo(self, builder, personas):
@@ -465,7 +504,12 @@ class TestEtapasHTTP:
 # 3. Jornada ponta a ponta
 # ---------------------------------------------------------------------------
 def test_esteira_completa_via_http(builder, personas, persona_factory):
-    """Criação → arquivamento usando apenas rotas e os perfis canônicos de cada etapa."""
+    """Criação → arquivamento usando os perfis canônicos de cada etapa.
+
+    As decisões das etapas (liquidação, autorização, conferência, contabilização, pauta, conselho e
+    arquivamento) são enviadas pelos formulários das telas (``submeter_formulario``): a etapa só passa
+    se o botão existe na interface (BUG-056).
+    """
     editor = persona_factory("editor", perms=["pagamentos.pode_editar_processos_pagamento"])
     operador, ordenador = personas["operador"], personas["ordenador"]
     contador, conselheiro = personas["contador"], personas["conselheiro"]
@@ -488,11 +532,15 @@ def test_esteira_completa_via_http(builder, personas, persona_factory):
     rota_ateste = rota_por_view("alternar_ateste_nota_action")
     assert rota_ateste, "ateste sem rota"
     ok(operador.post(rota_ateste.url_exemplo({"pk": nota.pk}), {"estado_alvo": "true"}), "ateste")
-    ok(operador.post(reverse("pagamentos:avancar_para_pagamento_action", args=[processo.pk])), "liquidação")
+    ok(submeter_formulario(operador, reverse("pagamentos:process_detail", args=[processo.pk]),
+                           reverse("pagamentos:avancar_para_pagamento_action", args=[processo.pk])), "liquidação")
     assert status_de(processo) == ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO
 
     ok(operador.post(reverse("pagamentos:enviar_para_autorizacao_action"), {"processos_selecionados": [processo.pk]}), "envio")
-    ok(ordenador.post(reverse("pagamentos:autorizar_pagamento_action"), {"processos_selecionados": [processo.pk]}), "autorização")
+    ok(submeter_formulario(ordenador, reverse("pagamentos:painel_autorizacao"),
+                           reverse("pagamentos:autorizar_pagamento_action"),
+                           {"processos_selecionados": [processo.pk]}), "autorização")
+    assert status_de(processo) == ProcessoStatus.A_PAGAR_AUTORIZADO
     ok(operador.post(reverse("pagamentos:marcar_como_lancado_action"), {"processo_id": processo.pk}), "lançamento")
     assert status_de(processo) == ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE
 
@@ -506,15 +554,25 @@ def test_esteira_completa_via_http(builder, personas, persona_factory):
     assert json.loads(resposta.content)["sucesso"] is True, resposta.content
     assert status_de(processo) == ProcessoStatus.PAGO_EM_CONFERENCIA
 
-    operador.post(reverse("pagamentos:iniciar_conferencia_action"), {"processo_ids": [processo.pk]})
-    ok(operador.post(reverse("pagamentos:conferencia_processo_detail", args=[processo.pk]), {"action": "confirmar"}), "conferência")
-    contador.post(reverse("pagamentos:iniciar_contabilizacao_action"), {"processo_ids": [processo.pk]})
-    ok(contador.post(reverse("pagamentos:contabilizacao_processo_detail", args=[processo.pk]), {"action": "aprovar"}), "contabilização")
+    fila = operador.post(reverse("pagamentos:iniciar_conferencia_action"), {"processo_ids": [processo.pk]})
+    ok(submeter_formulario(operador, fila["Location"],
+                           reverse("pagamentos:aprovar_conferencia_action", args=[processo.pk])), "conferência")
+    assert status_de(processo) == ProcessoStatus.PAGO_A_CONTABILIZAR
+    fila = contador.post(reverse("pagamentos:iniciar_contabilizacao_action"), {"processo_ids": [processo.pk]})
+    ok(submeter_formulario(contador, fila["Location"],
+                           reverse("pagamentos:aprovar_contabilizacao_action", args=[processo.pk])), "contabilização")
+    assert status_de(processo) == ProcessoStatus.CONTABILIZADO_CONSELHO
 
     reuniao = builder.reuniao(numero=30)
-    ok(conselheiro.post(reverse("pagamentos:montar_pauta_reuniao_action", args=[reuniao.pk]), {"processos_selecionados": [processo.pk]}), "pauta")
-    conselheiro.post(reverse("pagamentos:iniciar_conselho_reuniao_action", args=[reuniao.pk]), {"processo_ids": [processo.pk]})
-    ok(conselheiro.post(reverse("pagamentos:conselho_processo_detail", args=[processo.pk]), {"action": "aprovar"}), "conselho")
-    ok(operador.post(reverse("pagamentos:arquivar_processo_action", args=[processo.pk])), "arquivamento")
+    ok(submeter_formulario(conselheiro, reverse("pagamentos:montar_pauta_reuniao_detail", args=[reuniao.pk]),
+                           reverse("pagamentos:montar_pauta_reuniao_action", args=[reuniao.pk]),
+                           {"processos_selecionados": [processo.pk]}), "pauta")
+    fila = conselheiro.post(reverse("pagamentos:iniciar_conselho_reuniao_action", args=[reuniao.pk]),
+                            {"processo_ids": [processo.pk]})
+    ok(submeter_formulario(conselheiro, fila["Location"],
+                           reverse("pagamentos:aprovar_conselho_action", args=[processo.pk])), "conselho")
+    assert status_de(processo) == ProcessoStatus.APROVADO_PENDENTE_ARQUIVAMENTO
+    ok(submeter_formulario(operador, reverse("pagamentos:arquivar_processo_detail", args=[processo.pk]),
+                           reverse("pagamentos:arquivar_processo_action", args=[processo.pk])), "arquivamento")
     assert status_de(processo) == ProcessoStatus.ARQUIVADO
     assert Decimal(processo.valor_liquido) == Decimal("1500.00")

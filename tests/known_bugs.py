@@ -101,17 +101,4 @@ BUGS: dict[str, dict] = {
         "doc": "docs/desenvolvedor/processamento_comprovantes_pagamento.md §7",
         "local": "apps/retencoes/templates/fiscal/painel_comprovantes.html (atualizarBarraTotal, solicitarVinculo)",
     },
-    "BUG-056": {
-        "titulo": "Actions de aprovação/recusa e etapas da esteira sem formulário na interface",
-        "severidade": "S1-CRÍTICA", "area": "pagamentos / verbas / suprimentos",
-        "esperado": "Toda action POST do fluxo é alcançável por um formulário ou botão em algum template.",
-        "observado": "Nenhum template referencia: autorizar/recusar autorização, aprovar conferência, aprovar/recusar "
-                  "contabilização e conselho, montar pauta, arquivar, avançar para pagamento, analisar contingência "
-                  "(pagamentos); autorizar diária (verbas); fechar suprimento (suprimentos). Os painéis listam os "
-                  "processos mas não oferecem a ação; ex.: autorizacao.html só tem o link para o detalhe.",
-        "doc": "docs/fluxos/pagamentos.md §§5, 9-11, 14-17; docs/fluxos/diarias.md; docs/fluxos/suprimento_fundos.md",
-        "local": "apps/pagamentos/templates/pagamentos/*.html; tests/integridade/test_integridade_rotas.py "
-                 "(test_action_post_tem_formulario_na_interface)",
-        "sugestao": "Adicionar os formulários nos painéis/hubs de cada etapa (mesmo padrão do BUG-043).",
-    },
 }

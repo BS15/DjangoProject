@@ -20,6 +20,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from html.parser import HTMLParser
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -94,6 +95,52 @@ def status_de(processo: Processo) -> str:
 def mensagens(response) -> list[str]:
     """Mensagens do framework ``messages`` presentes na resposta (seguindo redirect)."""
     return [str(m) for m in response.context["messages"]] if response.context else []
+
+
+class _ColetorDeFormularios(HTMLParser):
+    """Coleta os <form> de uma página: ``action``, campos ocultos e botões de envio nomeados."""
+
+    def __init__(self):
+        super().__init__()
+        self.formularios: list[dict] = []
+        self._atual: dict | None = None
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "form":
+            self._atual = {"action": attrs.get("action") or "", "ocultos": {}, "botoes": []}
+            self.formularios.append(self._atual)
+        elif self._atual is not None and tag == "input" and attrs.get("type") == "hidden" and attrs.get("name"):
+            if attrs["name"] != "csrfmiddlewaretoken":
+                self._atual["ocultos"][attrs["name"]] = attrs.get("value", "")
+        elif self._atual is not None and tag == "button" and attrs.get("name"):
+            self._atual["botoes"].append((attrs["name"], attrs.get("value", "")))
+
+    def handle_endtag(self, tag):
+        if tag == "form":
+            self._atual = None
+
+
+def submeter_formulario(persona, pagina: str, action: str, dados: dict | None = None, botao: str | None = None):
+    """Abre ``pagina``, acha o formulário que posta em ``action`` e o envia como o navegador faria.
+
+    Garante que a ação é alcançável pela interface (BUG-056): falha se a página não tiver o formulário.
+    Envia os campos ocultos do formulário, o botão ``botao`` (valor do botão nomeado) e ``dados``.
+    """
+    resposta = persona.get(pagina)
+    assert resposta.status_code == 200, f"GET {pagina} retornou {resposta.status_code}"
+    coletor = _ColetorDeFormularios()
+    coletor.feed(resposta.content.decode())
+    formularios = [f for f in coletor.formularios if (f["action"] or pagina) == action]
+    assert formularios, f"{pagina} não tem formulário que poste em {action}"
+    formulario = formularios[0]
+    corpo = dict(formulario["ocultos"])
+    if botao is not None:
+        nome = next((n for n, v in formulario["botoes"] if v == botao), None)
+        assert nome, f"Formulário de {action} em {pagina} não tem botão de valor {botao!r}"
+        corpo[nome] = botao
+    corpo.update(dados or {})
+    return persona.post(action, corpo)
 
 
 # ---------------------------------------------------------------------------

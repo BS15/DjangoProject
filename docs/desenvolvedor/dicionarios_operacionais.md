@@ -139,7 +139,7 @@ Campos usados em cada entrada:
 | Action | Arquivo | Rota | Permissão | Método | Entrada | Validações | Worker | Efeitos | Redirect | Feedback |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `iniciar_conferencia_action` | `apps/pagamentos/views/post_payment/conferencia/actions.py` | `iniciar_conferencia` (`/processos/conferencia/iniciar/`) | `pagamentos.operador_contas_a_pagar` | `POST` | seleção de processos | valida elegibilidade para conferência | `_iniciar_fila_sessao` | move processos para revisão de conferência | painel de conferência | `messages` success/error |
-| `aprovar_conferencia_action` | `apps/pagamentos/views/post_payment/conferencia/actions.py` | `aprovar_conferencia` (`/processos/conferencia/<int:pk>/aprovar/`) | `pagamentos.operador_contas_a_pagar` | `POST` | processo alvo | valida checklist da etapa | sem worker dedicado (ação atualmente sem mutação) | aprova conferência e avança fluxo | painel de conferência | `messages` success/error |
+| `aprovar_conferencia_action` | `apps/pagamentos/views/post_payment/conferencia/actions.py` | `aprovar_conferencia` (`/processos/conferencia/<int:pk>/aprovar/`) | `pagamentos.operador_contas_a_pagar` | `POST` | processo alvo | exige status `PAGO - EM CONFERÊNCIA` (sob lock) | `aprovar_processo_por_id` | `PAGO - EM CONFERÊNCIA → PAGO - A CONTABILIZAR`; com `fila=1` abre o próximo da fila | tela de revisão da conferência | `messages` success/error |
 
 #### Etapa `contabilizacao`
 
@@ -231,7 +231,6 @@ Campos usados em cada entrada:
 |---|---|---|---|---|---|---|---|---|---|---|
 | `add_suprimento_action` | `apps/suprimentos/views/cadastro/actions.py` | `add_suprimento_action` (`/suprimentos/novo/action/`) | `suprimentos.acesso_backoffice` | `POST` | dados cadastrais de suprimento | validação de formulário e limites | `_persistir_suprimento_com_processo` | cria suprimento e processo associado | painel/lista de suprimentos | `messages` success/error |
 | `adicionar_despesa_action` | `apps/suprimentos/views/prestacao_contas/actions.py` | `registrar_despesa_action` (`/suprimentos/<int:pk>/despesas/adicionar/action/`) | `suprimentos.pode_adicionar_despesas_suprimento` | `POST` | despesa e suprimento alvo | validação de prestação e documentos | `DespesaSuprimentoForm.save()` | registra despesa do suprimento | gerência de suprimento | `messages` success/error |
-| `fechar_suprimento_action` | `apps/suprimentos/views/prestacao_contas/actions.py` | `concluir_prestacao_action` (`/suprimentos/<int:pk>/fechar/action/`) | `suprimentos.pode_encerrar_suprimento` | `POST` | suprimento alvo | validação de fechamento e pendências | `_atualizar_status_apos_fechamento` | conclui prestação do suprimento | gerência/painel de suprimentos | `messages` success/error |
 
 ## Dicionário de Workers/Helpers Fiscais
 

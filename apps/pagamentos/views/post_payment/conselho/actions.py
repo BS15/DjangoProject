@@ -8,6 +8,8 @@ from apps.pagamentos.domain_models import ProcessoStatus, ReuniaoConselhoStatus
 from apps.pagamentos.services.revisao_fluxo import TransicaoNaoPermitida
 from apps.pagamentos.views.helpers import _aprovar_processo_view, _recusar_processo_view
 
+from .reviews import FILA_CONSELHO
+
 REUNIAO_STATUS_ATIVA = {ReuniaoConselhoStatus.AGENDADA, ReuniaoConselhoStatus.EM_ANALISE}
 
 
@@ -31,6 +33,7 @@ def aprovar_conselho_action(request: HttpRequest, pk: int) -> HttpResponse:
         new_status=ProcessoStatus.APROVADO_PENDENTE_ARQUIVAMENTO,
         status_origem=ProcessoStatus.CONTABILIZADO_CONSELHO,
         validar=_exigir_reuniao_ativa,
+        fila=FILA_CONSELHO,
         success_message="Processo #{processo_id} aprovado pelo Conselho e liberado para arquivamento!",
         redirect_to="pagamentos:conselho_list",
     )
@@ -47,6 +50,7 @@ def recusar_conselho_action(request: HttpRequest, pk: int) -> HttpResponse:
         status_devolucao=ProcessoStatus.PAGO_A_CONTABILIZAR,
         status_origem=ProcessoStatus.CONTABILIZADO_CONSELHO,
         validar=_exigir_reuniao_ativa,
+        fila=FILA_CONSELHO,
         error_message="Processo #{processo_id} recusado pelo Conselho Fiscal e devolvido para a Contabilidade!",
         redirect_to="pagamentos:conselho_list",
     )

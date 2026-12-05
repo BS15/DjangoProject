@@ -142,12 +142,12 @@ Consulte o [Fluxo de Cancelamento](cancelamento.md) para a especificação compl
 
 ---
 
-## 7. Ação legada de fechamento direto
+## 7. Fechamento direto (removido)
 
-Existe rota de fechamento direto (`fechar_suprimento_action`) que também chama `_atualizar_status_apos_fechamento`.  
-**Permissão:** `suprimentos.pode_encerrar_suprimento`
-
-No fluxo operacional recomendado, o fechamento deve ocorrer pela trilha formal de prestação (`ENVIADA` + aprovação).
+A rota legada `fechar_suprimento_action` foi removida em 2026-12 (BUG-056): encerrava o suprimento
+sem prestação enviada nem devolução do saldo, e não tinha botão na interface. O encerramento é
+feito apenas pela aprovação da prestação (seção 5). A permissão `suprimentos.pode_encerrar_suprimento`
+continua no catálogo, sem uso.
 
 ---
 

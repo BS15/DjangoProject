@@ -24,7 +24,6 @@ from apps.suprimentos.services.prestacao import (
 )
 
 from ..helpers import (
-    _atualizar_status_apos_fechamento,
     _pode_acessar_suprimento,
     _suprimento_encerrado,
 )
@@ -59,27 +58,6 @@ def adicionar_despesa_action(request: HttpRequest, pk: int) -> HttpResponse:
     else:
         messages.error(request, "Verifique os campos da despesa e tente novamente.")
         return redirect("suprimentos:adicionar_despesa_create", pk=suprimento.id)
-
-
-@require_POST
-@permission_required("suprimentos.pode_encerrar_suprimento", raise_exception=True)
-def fechar_suprimento_action(request: HttpRequest, pk: int) -> HttpResponse:
-    """Encerra a prestacao de contas e avanca o processo vinculado para conferencia."""
-    suprimento: Any = get_object_or_404(SuprimentoDeFundos.objects.select_related("suprido"), id=pk)
-    if not _pode_acessar_suprimento(request.user, suprimento):
-        raise PermissionDenied
-
-    if _suprimento_encerrado(suprimento):
-        messages.warning(request, f"Suprimento #{suprimento.id} já está encerrado.")
-        return redirect("suprimentos:suprimentos_list")
-
-    _atualizar_status_apos_fechamento(suprimento)
-    logger.info("mutation=fechar_suprimento suprimento_id=%s user_id=%s", suprimento.id, request.user.pk)
-    messages.success(
-        request,
-        f"Prestação de contas do suprimento #{suprimento.id} encerrada e enviada para Conferência!",
-    )
-    return redirect("suprimentos:suprimentos_list")
 
 
 @require_POST
@@ -198,5 +176,4 @@ __all__ = [
     "aprovar_prestacao_suprimento_action",
     "cancelar_suprimento_action",
     "enviar_prestacao_suprimento_action",
-    "fechar_suprimento_action",
 ]

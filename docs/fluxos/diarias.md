@@ -78,6 +78,7 @@ Após o cadastro, a diária segue o fluxo explícito de autorização:
 
 1. `solicitar_autorizacao_diaria_action`: `RASCUNHO → SOLICITADA`.
 2. `autorizar_diaria_action`: `SOLICITADA → APROVADA` (e marca `autorizada=True`), apenas quando o usuário autenticado é o `proponente` da diária.
+   O botão "Autorizar" fica no painel de autorização (`painel_autorizacao_diarias`), que lista as diárias `SOLICITADA` do proponente. O botão "Assinar" abre o documento na Autentique; **assinar não muda o status** da diária — a autorização é registrada pelo botão.
 
 No modo de solicitação já assinada, essas duas etapas não são necessárias, pois a diária já é persistida como `APROVADA`.
 
