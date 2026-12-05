@@ -139,7 +139,6 @@ class TestExcecoesDiaria:
         assert _status(diaria) == STATUS_VERBA_RASCUNHO
         assert resposta.status_code == 302
 
-    @pytest.mark.known_bug("BUG-013")
     @pytest.mark.parametrize("origem", [STATUS_VERBA_APROVADA, STATUS_VERBA_CANCELADA, STATUS_VERBA_PAGA])
     def test_solicitar_autorizacao_so_a_partir_de_rascunho(self, nova_diaria, gestor, origem):
         """diarias.md (diagrama): solicitar_autorizacao_diaria_action é RASCUNHO → SOLICITADA."""
@@ -205,7 +204,6 @@ class TestCancelamentoDiaria:
         assert _status(diaria) == STATUS_VERBA_PAGA
         assert resposta.status_code < 500
 
-    @pytest.mark.known_bug("BUG-030")
     def test_rascunho_sem_processo_pode_ser_cancelado(self, nova_diaria, gestor):
         """diarias.md (diagrama): RASCUNHO → CANCELADA_ANULADA via cancelar_diaria_action."""
         diaria = nova_diaria(STATUS_VERBA_RASCUNHO)
@@ -213,6 +211,28 @@ class TestCancelamentoDiaria:
         assert _status(diaria) == STATUS_VERBA_CANCELADA
         assert resposta.status_code == 302
 
+
+    @pytest.mark.parametrize("origem", [STATUS_VERBA_SOLICITADA, STATUS_VERBA_APROVADA])
+    def test_diaria_nao_vinculada_pode_ser_cancelada(self, nova_diaria, gestor, origem):
+        """diarias.md (diagrama): SOLICITADA/APROVADA → CANCELADA_ANULADA antes do vínculo."""
+        diaria = nova_diaria(origem)
+        self._cancelar(gestor, diaria, justificativa="Viagem cancelada")
+        assert _status(diaria) == STATUS_VERBA_CANCELADA
+        registro = CancelamentoProcessual.objects.get(diaria=diaria)
+        assert registro.processo_id is None
+        assert registro.tipo == CancelamentoProcessual.TIPO_DIARIA
+
+    def test_diaria_cancelada_nao_gera_segundo_cancelamento(self, nova_diaria, gestor):
+        diaria = nova_diaria(STATUS_VERBA_RASCUNHO)
+        self._cancelar(gestor, diaria, justificativa="primeiro")
+        resposta = self._cancelar(gestor, diaria, justificativa="segundo")
+        assert CancelamentoProcessual.objects.filter(diaria=diaria).count() == 1
+        assert resposta.status_code == 302
+
+    def test_solicitar_autorizacao_a_partir_de_rascunho(self, nova_diaria, gestor):
+        diaria = nova_diaria(STATUS_VERBA_RASCUNHO)
+        gestor.post(reverse("verbas_indenizatorias:solicitar_autorizacao_diaria_action", args=[diaria.pk]))
+        assert _status(diaria) == STATUS_VERBA_SOLICITADA
 
 def test_agrupamento_de_diarias_cria_processo_por_remessa_bancaria(nova_diaria, persona_factory, builder):
     """BUG-055: agrupar verbas revisadas cria o processo de pagamento (forma padrão: remessa bancária)."""

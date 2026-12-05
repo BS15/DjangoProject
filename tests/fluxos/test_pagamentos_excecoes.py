@@ -116,7 +116,6 @@ class TestMaquinaDeEstados:
         personas["ordenador"].post(reverse("pagamentos:autorizar_pagamento_action"), {"processos_selecionados": [processo.pk]})
         assert status_de(processo) == S.A_PAGAR_PENDENTE_AUTORIZACAO
 
-    @pytest.mark.known_bug("BUG-005")
     @pytest.mark.parametrize("origem", [S.ARQUIVADO, S.PAGO_EM_CONFERENCIA, S.A_EMPENHAR])
     def test_recusa_de_autorizacao_so_vale_para_processo_enviado(self, builder, personas, dados_pendencia, origem):
         """Recusa do ordenador não pode 'ressuscitar' um processo pago/arquivado para a fila de autorização."""
@@ -124,14 +123,12 @@ class TestMaquinaDeEstados:
         personas["ordenador"].post(reverse("pagamentos:recusar_autorizacao_action", args=[processo.pk]), dados_pendencia)
         assert status_de(processo) == origem
 
-    @pytest.mark.known_bug("BUG-006")
     @pytest.mark.parametrize("origem", [S.A_EMPENHAR, S.A_PAGAR_AUTORIZADO])
     def test_aprovacao_direta_de_contabilizacao_exige_status_a_contabilizar(self, builder, personas, origem):
         processo = builder.em_status(origem)
         personas["contador"].post(reverse("pagamentos:aprovar_contabilizacao_action", args=[processo.pk]))
         assert status_de(processo) == origem
 
-    @pytest.mark.known_bug("BUG-007")
     def test_aprovacao_direta_do_conselho_exige_reuniao_ativa(self, builder, personas):
         """pagamentos.md §16.6: processo somente aceito se vinculado a reunião ativa."""
         processo = builder.em_status(S.CONTABILIZADO_CONSELHO)
@@ -140,11 +137,66 @@ class TestMaquinaDeEstados:
         personas["conselheiro"].post(reverse("pagamentos:aprovar_conselho_action", args=[processo.pk]))
         assert status_de(processo) == S.CONTABILIZADO_CONSELHO
 
-    @pytest.mark.known_bug("BUG-007")
     def test_aprovacao_direta_do_conselho_exige_status_contabilizado(self, builder, personas):
         processo = builder.em_status(S.A_PAGAR_PENDENTE_AUTORIZACAO)
         personas["conselheiro"].post(reverse("pagamentos:aprovar_conselho_action", args=[processo.pk]))
         assert status_de(processo) == S.A_PAGAR_PENDENTE_AUTORIZACAO
+
+    def test_aprovacao_direta_do_conselho_exige_reuniao_nao_concluida(self, builder, personas):
+        """pagamentos.md §16.6: reunião CONCLUÍDA não delibera mais."""
+        reuniao = builder.reuniao(numero=42, status=ReuniaoConselhoStatus.CONCLUIDA)
+        processo = builder.em_status(S.CONTABILIZADO_CONSELHO, reuniao=reuniao)
+        resposta = personas["conselheiro"].post(reverse("pagamentos:aprovar_conselho_action", args=[processo.pk]))
+        assert status_de(processo) == S.CONTABILIZADO_CONSELHO
+        assert resposta.status_code == 302
+
+    def test_aprovacao_direta_do_conselho_em_reuniao_ativa(self, builder, personas):
+        processo = builder.em_status(S.CONTABILIZADO_CONSELHO)
+        personas["conselheiro"].post(reverse("pagamentos:aprovar_conselho_action", args=[processo.pk]))
+        assert status_de(processo) == S.APROVADO_PENDENTE_ARQUIVAMENTO
+
+    def test_recusa_do_conselho_exige_reuniao_ativa(self, builder, personas, dados_pendencia):
+        processo = builder.em_status(S.CONTABILIZADO_CONSELHO)
+        processo.reuniao_conselho = None
+        processo.save(update_fields=["reuniao_conselho"])
+        personas["conselheiro"].post(reverse("pagamentos:recusar_conselho_action", args=[processo.pk]), dados_pendencia)
+        assert status_de(processo) == S.CONTABILIZADO_CONSELHO
+        assert not processo.pendencias.exists()
+
+    @pytest.mark.parametrize("origem", [S.A_PAGAR_AUTORIZADO, S.ARQUIVADO])
+    def test_recusa_de_contabilizacao_exige_status_a_contabilizar(self, builder, personas, dados_pendencia, origem):
+        processo = builder.em_status(origem)
+        personas["contador"].post(reverse("pagamentos:recusar_contabilizacao_action", args=[processo.pk]), dados_pendencia)
+        assert status_de(processo) == origem
+        assert not processo.pendencias.exists()
+
+    def test_recusa_de_autorizacao_fora_da_etapa_nao_grava_pendencia(self, builder, personas, dados_pendencia):
+        processo = builder.em_status(S.ARQUIVADO)
+        resposta = personas["ordenador"].post(
+            reverse("pagamentos:recusar_autorizacao_action", args=[processo.pk]), dados_pendencia
+        )
+        assert not processo.pendencias.exists()
+        assert resposta.status_code == 302
+
+    def test_pauta_de_reuniao_concluida_nao_aceita_processos(self, builder, personas):
+        reuniao = builder.reuniao(numero=43, status=ReuniaoConselhoStatus.CONCLUIDA)
+        processo = builder.em_status(S.CONTABILIZADO_CONSELHO, reuniao=builder.reuniao(numero=44))
+        personas["conselheiro"].post(
+            reverse("pagamentos:montar_pauta_reuniao_action", args=[reuniao.pk]), {"processos_selecionados": [processo.pk]}
+        )
+        processo.refresh_from_db()
+        assert processo.reuniao_conselho_id != reuniao.pk
+
+    def test_pauta_aceita_contabilizados_e_ignora_ids_invalidos(self, builder, personas):
+        reuniao = builder.reuniao(numero=45)
+        processo = builder.em_status(S.CONTABILIZADO_CONSELHO, reuniao=builder.reuniao(numero=46))
+        resposta = personas["conselheiro"].post(
+            reverse("pagamentos:montar_pauta_reuniao_action", args=[reuniao.pk]),
+            {"processos_selecionados": [processo.pk, "abc"]},
+        )
+        processo.refresh_from_db()
+        assert processo.reuniao_conselho_id == reuniao.pk
+        _sem_erro_servidor(resposta)
 
     def test_conferencia_ignora_processo_fora_da_etapa(self, builder, personas):
         processo = builder.em_status(S.A_PAGAR_AUTORIZADO)
@@ -152,7 +204,6 @@ class TestMaquinaDeEstados:
         assert resposta.status_code == 302
         assert "conferencia" in resposta["Location"] and str(processo.pk) not in resposta["Location"].split("/")[-3:]
 
-    @pytest.mark.known_bug("BUG-024")
     def test_pauta_do_conselho_aceita_somente_processos_contabilizados(self, builder, personas):
         """pagamentos.md §16.2: pauta associa processos CONTABILIZADO..."""
         reuniao = builder.reuniao(numero=40)
@@ -352,7 +403,6 @@ class TestCancelamento:
         assert status_de(processo) == S.PAGO_EM_CONFERENCIA
         _sem_erro_servidor(resposta)
 
-    @pytest.mark.known_bug("BUG-025")
     def test_processo_arquivado_nao_pode_ser_cancelado(self, builder, personas):
         """pagamentos.md §3: cancelamento disponível enquanto o processo não estiver arquivado."""
         processo = builder.em_status(S.ARQUIVADO)
@@ -360,7 +410,6 @@ class TestCancelamento:
                        data_devolucao="2026-03-01", comprovante_devolucao=pdf_upload("gru.pdf"))
         assert status_de(processo) == S.ARQUIVADO
 
-    @pytest.mark.known_bug("BUG-025")
     def test_processo_ja_cancelado_nao_gera_segundo_cancelamento(self, builder, personas):
         """pagamentos.md §18: cancelamento é oferecido apenas a processos ainda não cancelados."""
         processo = builder.em_status(S.A_EMPENHAR)

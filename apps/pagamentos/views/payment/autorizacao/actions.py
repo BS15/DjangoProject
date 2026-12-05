@@ -34,6 +34,7 @@ def recusar_autorizacao_action(request: HttpRequest, pk: int) -> HttpResponse:
         pk,
         permission="pagamentos.pode_autorizar_pagamento",
         status_devolucao=ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO,
+        status_origem=ProcessoStatus.A_PAGAR_ENVIADO_PARA_AUTORIZACAO,
         error_message="Processo #{processo_id} não autorizado e devolvido com pendência!",
         redirect_to="pagamentos:painel_autorizacao",
     )

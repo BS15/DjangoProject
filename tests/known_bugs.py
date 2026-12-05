@@ -19,31 +19,6 @@ SEVERIDADES = {
 
 BUGS: dict[str, dict] = {
     # ------------------------------------------------------------------ S1
-    "BUG-005": {
-        "titulo": "Recusa de autorização aceita processo em qualquer status (máquina de estados violada)",
-        "severidade": "S1-CRÍTICA", "area": "pagamentos",
-        "esperado": "Recusa do ordenador só vale para 'A PAGAR - ENVIADO PARA AUTORIZAÇÃO'.",
-        "observado": "Processo ARQUIVADO, PAGO - EM CONFERÊNCIA ou A EMPENHAR volta para 'A PAGAR - PENDENTE AUTORIZAÇÃO'.",
-        "doc": "docs/fluxos/pagamentos.md §11",
-        "local": "apps/pagamentos/views/payment/autorizacao/actions.py:30 (recusar_autorizacao_action)",
-        "sugestao": "Validar status de origem antes de transicionar (como as actions em lote fazem).",
-    },
-    "BUG-006": {
-        "titulo": "Aprovação direta de contabilização aceita processo fora de 'PAGO - A CONTABILIZAR'",
-        "severidade": "S1-CRÍTICA", "area": "pagamentos",
-        "esperado": "Só processos PAGO - A CONTABILIZAR podem ser contabilizados.",
-        "observado": "Processos A EMPENHAR / A PAGAR - AUTORIZADO saltam para 'CONTABILIZADO - PARA APRECIAÇÃO DE CONSELHO FISCAL'.",
-        "doc": "docs/fluxos/pagamentos.md §15",
-        "local": "apps/pagamentos/views/post_payment/contabilizacao/actions.py:46",
-    },
-    "BUG-007": {
-        "titulo": "Aprovação direta do conselho ignora status e reunião ativa",
-        "severidade": "S1-CRÍTICA", "area": "pagamentos",
-        "esperado": "Conselho aprova apenas processos CONTABILIZADO incluídos em pauta de reunião ativa.",
-        "observado": "Processo sem reunião, ou ainda em A PAGAR - PENDENTE AUTORIZAÇÃO, vira 'APROVADO - PENDENTE ARQUIVAMENTO'.",
-        "doc": "docs/fluxos/pagamentos.md §16",
-        "local": "apps/pagamentos/views/post_payment/conselho/actions.py:13",
-    },
     "BUG-012": {
         "titulo": "Contingência fica APROVADA mesmo quando a aplicação dos dados falha",
         "severidade": "S1-CRÍTICA", "area": "pagamentos",
@@ -51,14 +26,6 @@ BUGS: dict[str, dict] = {
         "observado": "processar_aprovacao_contingencia marca APROVADA e libera em_contingencia sem aplicar os dados.",
         "doc": "docs/fluxos/pagamentos.md §5",
         "local": "apps/pagamentos/views/helpers/contingencias.py:228",
-    },
-    "BUG-013": {
-        "titulo": "Diária: solicitar autorização a partir de qualquer status",
-        "severidade": "S1-CRÍTICA", "area": "verbas_indenizatorias",
-        "esperado": "solicitar_autorizacao_diaria_action só faz RASCUNHO → SOLICITADA.",
-        "observado": "Diárias APROVADA, PAGA e CANCELADA voltam para SOLICITADA.",
-        "doc": "docs/fluxos/diarias.md (diagrama de estados)",
-        "local": "apps/verbas_indenizatorias/views/diarias/actions.py:167",
     },
     "BUG-015": {
         "titulo": "Processo de IMPOSTOS nunca satisfaz o turnpike de comprovantes",
@@ -137,22 +104,6 @@ BUGS: dict[str, dict] = {
         "local": "apps/pagamentos/views/payment/comprovantes/actions.py:35-52",
         "sugestao": "Mover a checagem para dentro do atomic com Processo.objects.select_for_update().get(pk=...).",
     },
-    "BUG-024": {
-        "titulo": "Pauta do conselho aceita processos não contabilizados",
-        "severidade": "S3-MÉDIA", "area": "pagamentos",
-        "esperado": "Somente CONTABILIZADO - PARA APRECIAÇÃO entra em pauta.",
-        "observado": "Processo em outro status recebe reuniao_conselho.",
-        "doc": "docs/fluxos/pagamentos.md §16.2",
-        "local": "apps/pagamentos/views/post_payment/reunioes/actions.py",
-    },
-    "BUG-025": {
-        "titulo": "Cancelamento de processo arquivado ou já cancelado é aceito",
-        "severidade": "S3-MÉDIA", "area": "pagamentos",
-        "esperado": "ARQUIVADO não pode ser cancelado; cancelar duas vezes não gera segundo CancelamentoProcessual.",
-        "observado": "ARQUIVADO vira CANCELADO / ANULADO; repetir a action cria um segundo registro.",
-        "doc": "docs/fluxos/pagamentos.md §§3, 18; cancelamento.md",
-        "local": "apps/pagamentos/views/support/cancelamento/actions.py:23",
-    },
     "BUG-026": {
         "titulo": "Contingência pré-autorização sem ordenador pula a contadora",
         "severidade": "S3-MÉDIA", "area": "pagamentos",
@@ -186,14 +137,6 @@ BUGS: dict[str, dict] = {
         "observado": "Gravado como 'suprimento_fundos' — filtros/relatórios por tipo não o encontram.",
         "doc": "docs/fluxos/cancelamento.md",
         "local": "apps/suprimentos/services/cancelamentos.py",
-    },
-    "BUG-030": {
-        "titulo": "Diária em RASCUNHO sem processo não pode ser cancelada",
-        "severidade": "S3-MÉDIA", "area": "verbas_indenizatorias",
-        "esperado": "RASCUNHO → CANCELADA via cancelar_diaria_action.",
-        "observado": "cancelar_verba exige processo vinculado; a diária permanece RASCUNHO.",
-        "doc": "docs/fluxos/diarias.md (diagrama)",
-        "local": "apps/pagamentos/services/cancelamentos.py (cancelar_verba)",
     },
     "BUG-036": {
         "titulo": "Pré-visualização dos comprovantes fatiados responde 404 em produção (/media/ internal)",

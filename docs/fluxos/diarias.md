@@ -229,6 +229,9 @@ Ao aprovar, `_aplicar_contingencia_diaria` usa `_bypass_domain_seal = True` para
   2. Define status do processo como `CANCELADO / ANULADO`.
   3. Define status da diária como `CANCELADO / ANULADO` e `autorizada=False`.
   4. Grava `CancelamentoProcessual` (tipo `DIARIA`).
+- Diária ainda **sem processo vinculado** (RASCUNHO, SOLICITADA ou APROVADA) é cancelada sozinha: não há
+  processo a anular e o `CancelamentoProcessual` é gravado com `processo` vazio. Diária PAGA sem processo
+  é recusada (a devolução exige o processo). Diária já cancelada não aceita novo cancelamento.
 
 Consulte o [Fluxo de Cancelamento](cancelamento.md) para a especificação completa, incluindo o partial compartilhado de devolução.
 

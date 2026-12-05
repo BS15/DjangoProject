@@ -69,13 +69,28 @@ def _criar_devolucao(processo, dados_devolucao: dict, motivo_padrao: str):
     )
 
 
+def _validar_processo_cancelavel(processo):
+    """pagamentos.md §3/§18: cancelamento só para processo não arquivado e ainda não cancelado."""
+    status = _status_processo(processo)
+    if status == StatusProcesso.ARQUIVADO:
+        raise ValidationError(f"Processo #{processo.pk} está arquivado e não pode ser cancelado.")
+    if status == StatusProcesso.CANCELADO_ANULADO:
+        raise ValidationError(f"Processo #{processo.pk} já está cancelado.")
+
+
 def registrar_cancelamento_processo(processo, justificativa: str, usuario, dados_devolucao: dict | None = None):
     """Cancela processo e registra devolução quando o processo já foi pago."""
     _validar_justificativa(justificativa)
+    _validar_processo_cancelavel(processo)
     processo_pago = _processo_pago_ou_posterior(processo)
     _validar_dados_devolucao(dados_devolucao, processo_pago, "Processo")
 
     with transaction.atomic():
+        # Revalida sob lock: duas submissões simultâneas não podem gerar dois cancelamentos.
+        processo = type(processo).objects.select_for_update().select_related("status").get(pk=processo.pk)
+        _validar_processo_cancelavel(processo)
+        if _processo_pago_ou_posterior(processo) != processo_pago:
+            raise ValidationError("O status do processo mudou durante o cancelamento. Tente novamente.")
         if processo_pago and dados_devolucao:
             _criar_devolucao(
                 processo,
@@ -104,11 +119,13 @@ def cancelar_verba(verba, justificativa: str, usuario, dados_devolucao: dict | N
     processo = getattr(verba, "processo", None)
     if not processo and hasattr(verba, "diaria") and verba.diaria:
         processo = verba.diaria.processo
-    if not processo:
-        raise ValidationError("A verba precisa estar vinculada a um processo para ser cancelada.")
 
     status_verba = ((getattr(getattr(verba, "status", None), "status_choice", "") or "").upper())
+    if status_verba == StatusProcesso.CANCELADO_ANULADO:
+        raise ValidationError("A verba já está cancelada.")
     verba_paga = status_verba == "PAGA"
+    if verba_paga and not processo:
+        raise ValidationError("Verba paga sem processo vinculado não pode ser cancelada: a devolução exige o processo.")
     _validar_dados_devolucao(dados_devolucao, verba_paga, "Verba indenizatória")
 
     tipo_cancelamento = None
@@ -136,7 +153,9 @@ def cancelar_verba(verba, justificativa: str, usuario, dados_devolucao: dict | N
                 dados_devolucao,
                 motivo_padrao=f"Devolução referente ao cancelamento da verba #{verba.pk}.",
             )
-        _set_processo_cancelado(processo)
+        # diarias.md (diagrama): antes do vínculo (RASCUNHO/SOLICITADA/APROVADA) só a verba é cancelada.
+        if processo:
+            _set_processo_cancelado(processo)
         verba.definir_status(StatusProcesso.CANCELADO_ANULADO, autorizada=False)
 
         CancelamentoProcessual.objects.create(

@@ -50,6 +50,7 @@ def aprovar_contabilizacao_action(request: HttpRequest, pk: int) -> HttpResponse
         pk,
         permission="pagamentos.pode_contabilizar",
         new_status=ProcessoStatus.CONTABILIZADO_CONSELHO,
+        status_origem=ProcessoStatus.PAGO_A_CONTABILIZAR,
         success_message="Processo #{processo_id} contabilizado e enviado ao Conselho Fiscal!",
         redirect_to="pagamentos:contabilizacao_list",
     )
@@ -64,6 +65,7 @@ def recusar_contabilizacao_action(request: HttpRequest, pk: int) -> HttpResponse
         pk,
         permission="pagamentos.pode_contabilizar",
         status_devolucao=ProcessoStatus.PAGO_EM_CONFERENCIA,
+        status_origem=ProcessoStatus.PAGO_A_CONTABILIZAR,
         error_message="Processo #{processo_id} recusado pela Contabilidade e devolvido para a Conferência!",
         redirect_to="pagamentos:contabilizacao_list",
     )

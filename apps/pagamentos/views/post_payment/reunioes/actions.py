@@ -4,7 +4,7 @@ import logging
 
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
@@ -57,18 +57,36 @@ def gerenciar_reunioes_action(request: HttpRequest) -> HttpResponse:
 def montar_pauta_reuniao_action(request: HttpRequest, reuniao_id: int) -> HttpResponse:
     """Vincula processos selecionados a pauta da reuniao do conselho."""
     reuniao = get_object_or_404(ReuniaoConselho, id=reuniao_id)
-    processos_ids = request.POST.getlist("processos_selecionados")
-    if processos_ids:
-        processos = Processo.objects.select_for_update().filter(id__in=processos_ids)
+    if reuniao.status not in REUNIAO_STATUS_ANALISE:
+        messages.error(request, "A reunião selecionada está concluída e não aceita novos processos na pauta.")
+        return redirect("pagamentos:montar_pauta_reuniao_detail", reuniao_id=reuniao_id)
+
+    processos_ids = [int(pid) for pid in request.POST.getlist("processos_selecionados") if pid.isdigit()]
+    if not processos_ids:
+        messages.warning(request, "Nenhum processo selecionado.")
+        return redirect("pagamentos:montar_pauta_reuniao_detail", reuniao_id=reuniao_id)
+
+    # pagamentos.md §16.2: a pauta só associa processos CONTABILIZADO - PARA APRECIAÇÃO DE CONSELHO FISCAL.
+    with transaction.atomic():
+        processos = Processo.objects.select_for_update().filter(
+            id__in=processos_ids,
+            status__opcao_status__iexact=ProcessoStatus.CONTABILIZADO_CONSELHO,
+        )
         updated = 0
         for processo in processos:
             processo.reuniao_conselho = reuniao
             processo.full_clean()
             processo.save(update_fields=["reuniao_conselho"])
             updated += 1
+
+    ignorados = len(set(processos_ids)) - updated
+    if updated:
         messages.success(request, f"{updated} processo(s) adicionado(s) à pauta.")
-    else:
-        messages.warning(request, "Nenhum processo selecionado.")
+    if ignorados:
+        messages.warning(
+            request,
+            f"{ignorados} processo(s) ignorado(s) por não estarem em \"{ProcessoStatus.CONTABILIZADO_CONSELHO}\".",
+        )
     return redirect("pagamentos:montar_pauta_reuniao_detail", reuniao_id=reuniao_id)
 
 

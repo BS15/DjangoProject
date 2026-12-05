@@ -4,26 +4,22 @@
     Gerado por `pytest --known-bugs-report=docs/qualidade/bugs_conhecidos.md`.
     A fonte da verdade é `tests/known_bugs.py`; não edite este arquivo à mão.
 
-Última geração: 2026-12-05 · Total de defeitos: 35
+Última geração: 2026-12-05 · Total de defeitos: 28
 
 ## Resumo por severidade
 
 | Severidade | Significado | Qtd. |
 |---|---|---|
-| S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 7 |
+| S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 3 |
 | S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 12 |
-| S3-MÉDIA | Divergência funcional com contorno disponível. | 14 |
+| S3-MÉDIA | Divergência funcional com contorno disponível. | 11 |
 | S4-BAIXA | Divergência documentação × código sem impacto funcional direto. | 2 |
 
 ## Índice
 
 | ID | Sev. | Área | Título | Status na última execução |
 |---|---|---|---|---|
-| [BUG-005](#bug-005) | S1-CRÍTICA | pagamentos | Recusa de autorização aceita processo em qualquer status (máquina de estados violada) | 🔴 reproduz |
-| [BUG-006](#bug-006) | S1-CRÍTICA | pagamentos | Aprovação direta de contabilização aceita processo fora de 'PAGO - A CONTABILIZAR' | 🔴 reproduz |
-| [BUG-007](#bug-007) | S1-CRÍTICA | pagamentos | Aprovação direta do conselho ignora status e reunião ativa | 🔴 reproduz |
 | [BUG-012](#bug-012) | S1-CRÍTICA | pagamentos | Contingência fica APROVADA mesmo quando a aplicação dos dados falha | 🔴 reproduz |
-| [BUG-013](#bug-013) | S1-CRÍTICA | verbas_indenizatorias | Diária: solicitar autorização a partir de qualquer status | 🔴 reproduz |
 | [BUG-015](#bug-015) | S1-CRÍTICA | retencoes | Processo de IMPOSTOS nunca satisfaz o turnpike de comprovantes | 🔴 reproduz |
 | [BUG-018](#bug-018) | S2-ALTA | pagamentos / governança | Contingência: ordenador, contador e conselheiro canônicos recebem 403 na análise | 🔴 reproduz |
 | [BUG-019](#bug-019) | S2-ALTA | pagamentos | Abertura de contingência com novo valor líquido: Decimal não serializável (500) | 🔴 reproduz |
@@ -32,13 +28,10 @@
 | [BUG-023](#bug-023) | S2-ALTA | verbas_indenizatorias | Views sem @permission_required | 🔴 reproduz |
 | [BUG-033](#bug-033) | S2-ALTA | pagamentos | Painel de comprovantes descarta edições do operador e envia comprovantes filtrados zerados | não executado |
 | [BUG-035](#bug-035) | S2-ALTA | pagamentos | Vinculação de comprovantes sem bloqueio: duas submissões simultâneas duplicam a baixa | não executado |
-| [BUG-024](#bug-024) | S3-MÉDIA | pagamentos | Pauta do conselho aceita processos não contabilizados | 🔴 reproduz |
-| [BUG-025](#bug-025) | S3-MÉDIA | pagamentos | Cancelamento de processo arquivado ou já cancelado é aceito | 🔴 reproduz |
 | [BUG-026](#bug-026) | S3-MÉDIA | pagamentos | Contingência pré-autorização sem ordenador pula a contadora | 🔴 reproduz |
 | [BUG-027](#bug-027) | S3-MÉDIA | suprimentos / governança | Suprimento: hub barra o backoffice e grupo canônico não concede suprimento | 🔴 reproduz |
 | [BUG-028](#bug-028) | S3-MÉDIA | suprimentos | Suprimento: despesa aceita após envio da prestação | 🔴 reproduz |
 | [BUG-029](#bug-029) | S3-MÉDIA | suprimentos | Cancelamento de suprimento grava tipo divergente | 🔴 reproduz |
-| [BUG-030](#bug-030) | S3-MÉDIA | verbas_indenizatorias | Diária em RASCUNHO sem processo não pode ser cancelada | 🔴 reproduz |
 | [BUG-036](#bug-036) | S3-MÉDIA | pagamentos / infraestrutura | Pré-visualização dos comprovantes fatiados responde 404 em produção (/media/ internal) | 🔴 reproduz |
 | [BUG-038](#bug-038) | S3-MÉDIA | pagamentos | Sugestão de credor falha em formatos comuns de agência, conta e CPF/CNPJ | 🔴 reproduz |
 | [BUG-039](#bug-039) | S3-MÉDIA | pagamentos | Número de autenticação do comprovante é extraído mas nunca gravado | não executado |
@@ -57,50 +50,6 @@
 
 ## Detalhamento
 
-### BUG-005
-
-**Recusa de autorização aceita processo em qualquer status (máquina de estados violada)**
-
-- **Severidade:** S1-CRÍTICA
-- **Área:** pagamentos
-- **Comportamento documentado:** Recusa do ordenador só vale para 'A PAGAR - ENVIADO PARA AUTORIZAÇÃO'.
-- **Comportamento observado:** Processo ARQUIVADO, PAGO - EM CONFERÊNCIA ou A EMPENHAR volta para 'A PAGAR - PENDENTE AUTORIZAÇÃO'.
-- **Referência na documentação:** docs/fluxos/pagamentos.md §11
-- **Local provável no código:** apps/pagamentos/views/payment/autorizacao/actions.py:30 (recusar_autorizacao_action)
-- **Sugestão de correção:** Validar status de origem antes de transicionar (como as actions em lote fazem).
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_pagamentos_excecoes.py::TestMaquinaDeEstados::test_recusa_de_autorizacao_so_vale_para_processo_enviado[A EMPENHAR]`
-    - `tests/fluxos/test_pagamentos_excecoes.py::TestMaquinaDeEstados::test_recusa_de_autorizacao_so_vale_para_processo_enviado[ARQUIVADO]`
-    - `tests/fluxos/test_pagamentos_excecoes.py::TestMaquinaDeEstados::test_recusa_de_autorizacao_so_vale_para_processo_enviado[PAGO - EM CONFER\xcaNCIA]`
-
-### BUG-006
-
-**Aprovação direta de contabilização aceita processo fora de 'PAGO - A CONTABILIZAR'**
-
-- **Severidade:** S1-CRÍTICA
-- **Área:** pagamentos
-- **Comportamento documentado:** Só processos PAGO - A CONTABILIZAR podem ser contabilizados.
-- **Comportamento observado:** Processos A EMPENHAR / A PAGAR - AUTORIZADO saltam para 'CONTABILIZADO - PARA APRECIAÇÃO DE CONSELHO FISCAL'.
-- **Referência na documentação:** docs/fluxos/pagamentos.md §15
-- **Local provável no código:** apps/pagamentos/views/post_payment/contabilizacao/actions.py:46
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_pagamentos_excecoes.py::TestMaquinaDeEstados::test_aprovacao_direta_de_contabilizacao_exige_status_a_contabilizar[A EMPENHAR]`
-    - `tests/fluxos/test_pagamentos_excecoes.py::TestMaquinaDeEstados::test_aprovacao_direta_de_contabilizacao_exige_status_a_contabilizar[A PAGAR - AUTORIZADO]`
-
-### BUG-007
-
-**Aprovação direta do conselho ignora status e reunião ativa**
-
-- **Severidade:** S1-CRÍTICA
-- **Área:** pagamentos
-- **Comportamento documentado:** Conselho aprova apenas processos CONTABILIZADO incluídos em pauta de reunião ativa.
-- **Comportamento observado:** Processo sem reunião, ou ainda em A PAGAR - PENDENTE AUTORIZAÇÃO, vira 'APROVADO - PENDENTE ARQUIVAMENTO'.
-- **Referência na documentação:** docs/fluxos/pagamentos.md §16
-- **Local provável no código:** apps/pagamentos/views/post_payment/conselho/actions.py:13
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_pagamentos_excecoes.py::TestMaquinaDeEstados::test_aprovacao_direta_do_conselho_exige_reuniao_ativa`
-    - `tests/fluxos/test_pagamentos_excecoes.py::TestMaquinaDeEstados::test_aprovacao_direta_do_conselho_exige_status_contabilizado`
-
 ### BUG-012
 
 **Contingência fica APROVADA mesmo quando a aplicação dos dados falha**
@@ -113,21 +62,6 @@
 - **Local provável no código:** apps/pagamentos/views/helpers/contingencias.py:228
 - **Testes que reproduzem:**
     - `tests/fluxos/test_pagamentos_excecoes.py::TestContingencia::test_aprovacao_que_falha_na_aplicacao_nao_deixa_contingencia_aprovada`
-
-### BUG-013
-
-**Diária: solicitar autorização a partir de qualquer status**
-
-- **Severidade:** S1-CRÍTICA
-- **Área:** verbas_indenizatorias
-- **Comportamento documentado:** solicitar_autorizacao_diaria_action só faz RASCUNHO → SOLICITADA.
-- **Comportamento observado:** Diárias APROVADA, PAGA e CANCELADA voltam para SOLICITADA.
-- **Referência na documentação:** docs/fluxos/diarias.md (diagrama de estados)
-- **Local provável no código:** apps/verbas_indenizatorias/views/diarias/actions.py:167
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_diarias.py::TestExcecoesDiaria::test_solicitar_autorizacao_so_a_partir_de_rascunho[APROVADA]`
-    - `tests/fluxos/test_diarias.py::TestExcecoesDiaria::test_solicitar_autorizacao_so_a_partir_de_rascunho[CANCELADO / ANULADO]`
-    - `tests/fluxos/test_diarias.py::TestExcecoesDiaria::test_solicitar_autorizacao_so_a_partir_de_rascunho[PAGA]`
 
 ### BUG-015
 
@@ -237,33 +171,6 @@
 - **Local provável no código:** apps/pagamentos/views/payment/comprovantes/actions.py:35-52
 - **Sugestão de correção:** Mover a checagem para dentro do atomic com Processo.objects.select_for_update().get(pk=...).
 
-### BUG-024
-
-**Pauta do conselho aceita processos não contabilizados**
-
-- **Severidade:** S3-MÉDIA
-- **Área:** pagamentos
-- **Comportamento documentado:** Somente CONTABILIZADO - PARA APRECIAÇÃO entra em pauta.
-- **Comportamento observado:** Processo em outro status recebe reuniao_conselho.
-- **Referência na documentação:** docs/fluxos/pagamentos.md §16.2
-- **Local provável no código:** apps/pagamentos/views/post_payment/reunioes/actions.py
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_pagamentos_excecoes.py::TestMaquinaDeEstados::test_pauta_do_conselho_aceita_somente_processos_contabilizados`
-
-### BUG-025
-
-**Cancelamento de processo arquivado ou já cancelado é aceito**
-
-- **Severidade:** S3-MÉDIA
-- **Área:** pagamentos
-- **Comportamento documentado:** ARQUIVADO não pode ser cancelado; cancelar duas vezes não gera segundo CancelamentoProcessual.
-- **Comportamento observado:** ARQUIVADO vira CANCELADO / ANULADO; repetir a action cria um segundo registro.
-- **Referência na documentação:** docs/fluxos/pagamentos.md §§3, 18; cancelamento.md
-- **Local provável no código:** apps/pagamentos/views/support/cancelamento/actions.py:23
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_pagamentos_excecoes.py::TestCancelamento::test_processo_arquivado_nao_pode_ser_cancelado`
-    - `tests/fluxos/test_pagamentos_excecoes.py::TestCancelamento::test_processo_ja_cancelado_nao_gera_segundo_cancelamento`
-
 ### BUG-026
 
 **Contingência pré-autorização sem ordenador pula a contadora**
@@ -317,19 +224,6 @@
 - **Local provável no código:** apps/suprimentos/services/cancelamentos.py
 - **Testes que reproduzem:**
     - `tests/fluxos/test_suprimentos.py::TestCancelamentoSuprimento::test_cancelamento_de_suprimento_aberto`
-
-### BUG-030
-
-**Diária em RASCUNHO sem processo não pode ser cancelada**
-
-- **Severidade:** S3-MÉDIA
-- **Área:** verbas_indenizatorias
-- **Comportamento documentado:** RASCUNHO → CANCELADA via cancelar_diaria_action.
-- **Comportamento observado:** cancelar_verba exige processo vinculado; a diária permanece RASCUNHO.
-- **Referência na documentação:** docs/fluxos/diarias.md (diagrama)
-- **Local provável no código:** apps/pagamentos/services/cancelamentos.py (cancelar_verba)
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_diarias.py::TestCancelamentoDiaria::test_rascunho_sem_processo_pode_ser_cancelado`
 
 ### BUG-036
 
