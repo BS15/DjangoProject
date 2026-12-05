@@ -136,6 +136,8 @@ def documento_fiscal_factory(db, processo_factory, credor_factory):
         atestada=False,
         processo=None,
         nome_emitente=None,
+        serie_nota=None,
+        is_rendimento_isento=False,
     ):
         if data_emissao is None:
             data_emissao = timezone.localdate()
@@ -149,10 +151,12 @@ def documento_fiscal_factory(db, processo_factory, credor_factory):
             nome_emitente=nome_emitente,
             cnpj_emitente=nome_emitente.cpf_cnpj,
             numero_nota_fiscal=numero_nota,
+            serie_nota_fiscal=serie_nota,
             data_emissao=data_emissao,
             valor_bruto=valor_bruto,
             valor_liquido=valor_liquido,
             atestada=atestada,
+            is_rendimento_isento=is_rendimento_isento,
         )
     return factory
 
@@ -167,6 +171,7 @@ def retencao_imposto_factory(db, documento_fiscal_factory, codigo_imposto_factor
         beneficiario=None,
         codigo=None,
         data_pagamento=None,
+        rendimento_tributavel=Decimal("1000.00"),
     ):
         if nota_fiscal is None:
             nota_fiscal = documento_fiscal_factory()
@@ -183,6 +188,6 @@ def retencao_imposto_factory(db, documento_fiscal_factory, codigo_imposto_factor
             codigo=codigo,
             valor=valor,
             data_pagamento=data_pagamento,
-            rendimento_tributavel=Decimal("1000.00"),
+            rendimento_tributavel=rendimento_tributavel,
         )
     return factory

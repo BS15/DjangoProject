@@ -35,35 +35,7 @@ SEM_PERMISSAO_POR_DESENHO = {
 }
 
 # Referências quebradas já catalogadas (ver tests/known_bugs.py).
-REFERENCIAS_QUEBRADAS_CONHECIDAS = {
-    "adicionar_despesa_view": "BUG-003",
-    "analise_reuniao": "BUG-001",
-    "api_fatiar_comprovantes": "BUG-001",
-    "api_vincular_comprovantes": "BUG-001",
-    "conferencia_processo": "BUG-001",
-    "conselho_processo": "BUG-001",
-    "contabilizacao_processo": "BUG-001",
-    "contas_a_pagar": "BUG-001",
-    "criar_reuniao_action": "BUG-001",
-    "gerar_parecer_conselho": "BUG-001",
-    "gerar_relatorio_prestacao_contas": "BUG-003",
-    "gerar_termo_prestacao_contas": "BUG-003",
-    "lancamento_bancario": "BUG-001",
-    "painel_autorizacao": "BUG-001",
-    "painel_comprovantes": "BUG-001",
-    "painel_conferencia": "BUG-001",
-    "painel_conselho": "BUG-001",
-    "painel_contabilizacao": "BUG-001",
-    "painel_pendencias_action": "BUG-001",
-    "painel_revisar_prestacoes": "BUG-003",
-    "revisar_prestacao_suprimento": "BUG-003",
-    "revisar_prestacoes_suprimento": "BUG-003",
-    "desenvolvedor:gerar_dados_fake": "BUG-022",
-    "desenvolvedor:painel_permissoes_dev": "BUG-022",
-    "desenvolvedor:painel_teste_pdfs": "BUG-022",
-    "documentos_fiscais": "BUG-022",
-    "gerar_pdf_fake": "BUG-022",
-}
+REFERENCIAS_QUEBRADAS_CONHECIDAS: dict[str, str] = {}  # nome -> BUG-ID
 ROTAS_SEM_RBAC_CONHECIDAS = {
     "verbas_indenizatorias:api_add_documento_verba": "BUG-023",
     "verbas_indenizatorias:tabela_valores_unitarios_list": "BUG-023",
