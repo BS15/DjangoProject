@@ -5,6 +5,18 @@ from functools import wraps
 from django.core.exceptions import PermissionDenied
 
 
+def superuser_required(view_func):
+    """Restringe a view a superusuários (403 para os demais)."""
+
+    @wraps(view_func)
+    def _wrapped(request, *args, **kwargs):
+        if not (request.user.is_authenticated and request.user.is_superuser):
+            raise PermissionDenied
+        return view_func(request, *args, **kwargs)
+
+    return _wrapped
+
+
 def any_permission_required(*permissions):
     """Exige que o usuário possua ao menos uma das permissões informadas (403 caso contrário)."""
 

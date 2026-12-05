@@ -114,13 +114,4 @@ BUGS: dict[str, dict] = {
                  "(test_action_post_tem_formulario_na_interface)",
         "sugestao": "Adicionar os formulários nos painéis/hubs de cada etapa (mesmo padrão do BUG-043).",
     },
-    "BUG-057": {
-        "titulo": "Health checks de integrações exigem a permissão inexistente 'auth.staff'",
-        "severidade": "S4-BAIXA", "area": "desenvolvedor / RBAC",
-        "esperado": "As telas de status das integrações ficam acessíveis ao perfil definido (ex.: is_staff).",
-        "observado": "@permission_required('auth.staff') nunca é satisfeito: só superusuário acessa.",
-        "doc": "docs/governanca/matriz_permissoes.md",
-        "local": "apps/desenvolvedor/health_check_views.py:20, 81",
-        "sugestao": "Decidir o público (staff ou superusuário) e usar staff_member_required/user_passes_test.",
-    },
 }

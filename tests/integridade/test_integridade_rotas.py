@@ -35,6 +35,9 @@ SEM_PERMISSAO_POR_DESENHO = {
     "pagamentos:liquidacoes_list",  # fiscal de contrato vê apenas as próprias notas
     "pagamentos:alternar_ateste_nota_action",  # fiscal designado na liquidação ou backoffice
     "pagamentos:arquivo_seguro_detail",  # _has_access() por documento
+    # Diagnóstico de integrações (só com DEBUG=True): restrito a superusuário, não a permissão.
+    "desenvolvedor:api_saude_conexoes",
+    "desenvolvedor:api_saude_autentique",
 }
 
 # Referências quebradas já catalogadas (ver tests/known_bugs.py).
@@ -42,7 +45,7 @@ REFERENCIAS_QUEBRADAS_CONHECIDAS: dict[str, str] = {}  # nome -> BUG-ID
 ROTAS_SEM_RBAC_CONHECIDAS: dict[str, str] = {}  # nome -> BUG-ID
 ACTIONS_ACEITAM_GET_CONHECIDAS = {}  # nome -> BUG-ID
 # Permissões citadas que não existem: só superusuário passa (has_perm é sempre False).
-PERMISSOES_INEXISTENTES_CONHECIDAS = {"auth.staff": "BUG-057"}
+PERMISSOES_INEXISTENTES_CONHECIDAS: dict[str, str] = {}  # permissão -> BUG-ID
 
 # Actions POST que nenhum template alcança (plano_correcao_retencoes.md, Etapa 7 — prevenção).
 ACTIONS_SEM_FORMULARIO_CONHECIDAS = {

@@ -4,7 +4,7 @@
     Gerado por `pytest --known-bugs-report=docs/qualidade/bugs_conhecidos.md`.
     A fonte da verdade é `tests/known_bugs.py`; não edite este arquivo à mão.
 
-Última geração: 2026-12-05 · Total de defeitos: 10
+Última geração: 2026-12-05 · Total de defeitos: 9
 
 ## Resumo por severidade
 
@@ -13,7 +13,7 @@
 | S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 1 |
 | S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 1 |
 | S3-MÉDIA | Divergência funcional com contorno disponível. | 6 |
-| S4-BAIXA | Divergência documentação × código sem impacto funcional direto. | 2 |
+| S4-BAIXA | Divergência documentação × código sem impacto funcional direto. | 1 |
 
 ## Índice
 
@@ -28,7 +28,6 @@
 | [BUG-040](#bug-040) | S3-MÉDIA | pagamentos / infraestrutura | Comprovantes fatiados e não vinculados acumulam em temp/ sem limpeza | não executado |
 | [BUG-042](#bug-042) | S4-BAIXA | pagamentos | Painel de comprovantes usa tolerâncias diferentes para destacar e para bloquear | não executado |
 | [BUG-056](#bug-056) | S1-CRÍTICA | pagamentos / verbas / suprimentos | Actions de aprovação/recusa e etapas da esteira sem formulário na interface | 🔴 reproduz |
-| [BUG-057](#bug-057) | S4-BAIXA | desenvolvedor / RBAC | Health checks de integrações exigem a permissão inexistente 'auth.staff' | 🔴 reproduz |
 
 ## Detalhamento
 
@@ -163,18 +162,4 @@
     - `tests/integridade/test_integridade_rotas.py::test_action_post_tem_formulario_na_interface[pagamentos:recusar_contabilizacao_action]`
     - `tests/integridade/test_integridade_rotas.py::test_action_post_tem_formulario_na_interface[suprimentos:fechar_suprimento_action]`
     - `tests/integridade/test_integridade_rotas.py::test_action_post_tem_formulario_na_interface[verbas_indenizatorias:autorizar_diaria_action]`
-
-### BUG-057
-
-**Health checks de integrações exigem a permissão inexistente 'auth.staff'**
-
-- **Severidade:** S4-BAIXA
-- **Área:** desenvolvedor / RBAC
-- **Comportamento documentado:** As telas de status das integrações ficam acessíveis ao perfil definido (ex.: is_staff).
-- **Comportamento observado:** @permission_required('auth.staff') nunca é satisfeito: só superusuário acessa.
-- **Referência na documentação:** docs/governanca/matriz_permissoes.md
-- **Local provável no código:** apps/desenvolvedor/health_check_views.py:20, 81
-- **Sugestão de correção:** Decidir o público (staff ou superusuário) e usar staff_member_required/user_passes_test.
-- **Testes que reproduzem:**
-    - `tests/integridade/test_integridade_rotas.py::test_permissao_citada_existe[auth.staff]`
 
