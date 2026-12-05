@@ -4,31 +4,27 @@
     Gerado por `pytest --known-bugs-report=docs/qualidade/bugs_conhecidos.md`.
     A fonte da verdade é `tests/known_bugs.py`; não edite este arquivo à mão.
 
-Última geração: 2026-12-05 · Total de defeitos: 28
+Última geração: 2026-12-05 · Total de defeitos: 24
 
 ## Resumo por severidade
 
 | Severidade | Significado | Qtd. |
 |---|---|---|
-| S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 3 |
-| S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 12 |
-| S3-MÉDIA | Divergência funcional com contorno disponível. | 11 |
+| S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 2 |
+| S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 10 |
+| S3-MÉDIA | Divergência funcional com contorno disponível. | 10 |
 | S4-BAIXA | Divergência documentação × código sem impacto funcional direto. | 2 |
 
 ## Índice
 
 | ID | Sev. | Área | Título | Status na última execução |
 |---|---|---|---|---|
-| [BUG-012](#bug-012) | S1-CRÍTICA | pagamentos | Contingência fica APROVADA mesmo quando a aplicação dos dados falha | 🔴 reproduz |
 | [BUG-015](#bug-015) | S1-CRÍTICA | retencoes | Processo de IMPOSTOS nunca satisfaz o turnpike de comprovantes | 🔴 reproduz |
-| [BUG-018](#bug-018) | S2-ALTA | pagamentos / governança | Contingência: ordenador, contador e conselheiro canônicos recebem 403 na análise | 🔴 reproduz |
-| [BUG-019](#bug-019) | S2-ALTA | pagamentos | Abertura de contingência com novo valor líquido: Decimal não serializável (500) | 🔴 reproduz |
 | [BUG-020](#bug-020) | S2-ALTA | suprimentos / verbas | Extrator de devolução duplicado em commons lê campos errados | 🔴 reproduz |
 | [BUG-021](#bug-021) | S2-ALTA | pagamentos | IDs não numéricos em ações de lote causam 500 | 🔴 reproduz |
 | [BUG-023](#bug-023) | S2-ALTA | verbas_indenizatorias | Views sem @permission_required | 🔴 reproduz |
 | [BUG-033](#bug-033) | S2-ALTA | pagamentos | Painel de comprovantes descarta edições do operador e envia comprovantes filtrados zerados | não executado |
 | [BUG-035](#bug-035) | S2-ALTA | pagamentos | Vinculação de comprovantes sem bloqueio: duas submissões simultâneas duplicam a baixa | não executado |
-| [BUG-026](#bug-026) | S3-MÉDIA | pagamentos | Contingência pré-autorização sem ordenador pula a contadora | 🔴 reproduz |
 | [BUG-027](#bug-027) | S3-MÉDIA | suprimentos / governança | Suprimento: hub barra o backoffice e grupo canônico não concede suprimento | 🔴 reproduz |
 | [BUG-028](#bug-028) | S3-MÉDIA | suprimentos | Suprimento: despesa aceita após envio da prestação | 🔴 reproduz |
 | [BUG-029](#bug-029) | S3-MÉDIA | suprimentos | Cancelamento de suprimento grava tipo divergente | 🔴 reproduz |
@@ -50,19 +46,6 @@
 
 ## Detalhamento
 
-### BUG-012
-
-**Contingência fica APROVADA mesmo quando a aplicação dos dados falha**
-
-- **Severidade:** S1-CRÍTICA
-- **Área:** pagamentos
-- **Comportamento documentado:** Aprovação final e aplicação dos dados propostos são atômicas.
-- **Comportamento observado:** processar_aprovacao_contingencia marca APROVADA e libera em_contingencia sem aplicar os dados.
-- **Referência na documentação:** docs/fluxos/pagamentos.md §5
-- **Local provável no código:** apps/pagamentos/views/helpers/contingencias.py:228
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_pagamentos_excecoes.py::TestContingencia::test_aprovacao_que_falha_na_aplicacao_nao_deixa_contingencia_aprovada`
-
 ### BUG-015
 
 **Processo de IMPOSTOS nunca satisfaz o turnpike de comprovantes**
@@ -75,36 +58,6 @@
 - **Local provável no código:** apps/retencoes/services/impostos.py:115,163; apps/retencoes/views/impostos/actions.py
 - **Testes que reproduzem:**
     - `tests/fluxos/test_retencoes.py::TestFluxoFelizRetencoes::test_processo_impostos_documentado_passa_no_turnpike_de_comprovantes`
-
-### BUG-018
-
-**Contingência: ordenador, contador e conselheiro canônicos recebem 403 na análise**
-
-- **Severidade:** S2-ALTA
-- **Área:** pagamentos / governança
-- **Comportamento documentado:** Cada aprovador canônico alcança analisar_contingencia_action na sua etapa.
-- **Comportamento observado:** A action exige permissão que só o backoffice possui; a cadeia trava em PENDENTE_ORDENADOR.
-- **Referência na documentação:** docs/fluxos/pagamentos.md §5 (tabela de permissões por etapa)
-- **Local provável no código:** apps/pagamentos/views/support/contingencia/actions.py:103
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_pagamentos_excecoes.py::TestContingencia::test_cadeia_completa_pos_pagamento_aplica_dados_propostos`
-    - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[analisar_contingencia_action-conselheiro-permite]`
-    - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[analisar_contingencia_action-contador-permite]`
-    - `tests/rbac/test_matriz_permissoes.py::test_matriz_de_permissoes[analisar_contingencia_action-ordenador-permite]`
-
-### BUG-019
-
-**Abertura de contingência com novo valor líquido: Decimal não serializável (500)**
-
-- **Severidade:** S2-ALTA
-- **Área:** pagamentos
-- **Comportamento documentado:** Proposta com valor monetário é aceita.
-- **Comportamento observado:** dados_propostos recebe Decimal → TypeError: Object of type Decimal is not JSON serializable.
-- **Referência na documentação:** docs/fluxos/pagamentos.md §5
-- **Local provável no código:** apps/pagamentos/views/support/contingencia/actions.py (abertura)
-- **Sugestão de correção:** Serializar com DjangoJSONEncoder ou converter para str.
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_pagamentos_excecoes.py::TestContingencia::test_abertura_propondo_novo_valor_liquido`
 
 ### BUG-020
 
@@ -170,19 +123,6 @@
 - **Referência na documentação:** docs/desenvolvedor/processamento_comprovantes_pagamento.md §8.1
 - **Local provável no código:** apps/pagamentos/views/payment/comprovantes/actions.py:35-52
 - **Sugestão de correção:** Mover a checagem para dentro do atomic com Processo.objects.select_for_update().get(pk=...).
-
-### BUG-026
-
-**Contingência pré-autorização sem ordenador pula a contadora**
-
-- **Severidade:** S3-MÉDIA
-- **Área:** pagamentos
-- **Comportamento documentado:** Supervisor → PENDENTE_CONTADOR (a contadora sempre revisa).
-- **Comportamento observado:** Supervisor aprova e a contingência vai direto para APROVADA.
-- **Referência na documentação:** docs/fluxos/pagamentos.md §5
-- **Local provável no código:** apps/pagamentos/views/helpers/contingencias.py
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_pagamentos_excecoes.py::TestContingencia::test_supervisor_aprova_e_segue_para_contadora`
 
 ### BUG-027
 

@@ -8,10 +8,14 @@ from django.views.decorators.http import require_GET
 from apps.pagamentos.domain_models import Contingencia
 from apps.pagamentos.filters import ContingenciaFilter
 from apps.pagamentos.views.shared import render_filtered_list
+from apps.pagamentos.views.support.contingencia.actions import (
+    PERMISSOES_ANALISE_CONTINGENCIA,
+)
+from commons.shared.access_utils import any_permission_required
 
 
 @require_GET
-@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
+@any_permission_required(*PERMISSOES_ANALISE_CONTINGENCIA)
 def painel_contingencias_view(request: HttpRequest) -> HttpResponse:
     """Lista todas as contingencias com filtros e ordenacao."""
     queryset = Contingencia.objects.select_related(

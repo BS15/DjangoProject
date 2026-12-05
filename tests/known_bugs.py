@@ -19,14 +19,6 @@ SEVERIDADES = {
 
 BUGS: dict[str, dict] = {
     # ------------------------------------------------------------------ S1
-    "BUG-012": {
-        "titulo": "Contingência fica APROVADA mesmo quando a aplicação dos dados falha",
-        "severidade": "S1-CRÍTICA", "area": "pagamentos",
-        "esperado": "Aprovação final e aplicação dos dados propostos são atômicas.",
-        "observado": "processar_aprovacao_contingencia marca APROVADA e libera em_contingencia sem aplicar os dados.",
-        "doc": "docs/fluxos/pagamentos.md §5",
-        "local": "apps/pagamentos/views/helpers/contingencias.py:228",
-    },
     "BUG-015": {
         "titulo": "Processo de IMPOSTOS nunca satisfaz o turnpike de comprovantes",
         "severidade": "S1-CRÍTICA", "area": "retencoes",
@@ -37,23 +29,6 @@ BUGS: dict[str, dict] = {
         "local": "apps/retencoes/services/impostos.py:115,163; apps/retencoes/views/impostos/actions.py",
     },
     # ------------------------------------------------------------------ S2
-    "BUG-018": {
-        "titulo": "Contingência: ordenador, contador e conselheiro canônicos recebem 403 na análise",
-        "severidade": "S2-ALTA", "area": "pagamentos / governança",
-        "esperado": "Cada aprovador canônico alcança analisar_contingencia_action na sua etapa.",
-        "observado": "A action exige permissão que só o backoffice possui; a cadeia trava em PENDENTE_ORDENADOR.",
-        "doc": "docs/fluxos/pagamentos.md §5 (tabela de permissões por etapa)",
-        "local": "apps/pagamentos/views/support/contingencia/actions.py:103",
-    },
-    "BUG-019": {
-        "titulo": "Abertura de contingência com novo valor líquido: Decimal não serializável (500)",
-        "severidade": "S2-ALTA", "area": "pagamentos",
-        "esperado": "Proposta com valor monetário é aceita.",
-        "observado": "dados_propostos recebe Decimal → TypeError: Object of type Decimal is not JSON serializable.",
-        "doc": "docs/fluxos/pagamentos.md §5",
-        "local": "apps/pagamentos/views/support/contingencia/actions.py (abertura)",
-        "sugestao": "Serializar com DjangoJSONEncoder ou converter para str.",
-    },
     "BUG-020": {
         "titulo": "Extrator de devolução duplicado em commons lê campos errados",
         "severidade": "S2-ALTA", "area": "suprimentos / verbas",
@@ -103,14 +78,6 @@ BUGS: dict[str, dict] = {
         "doc": "docs/desenvolvedor/processamento_comprovantes_pagamento.md §8.1",
         "local": "apps/pagamentos/views/payment/comprovantes/actions.py:35-52",
         "sugestao": "Mover a checagem para dentro do atomic com Processo.objects.select_for_update().get(pk=...).",
-    },
-    "BUG-026": {
-        "titulo": "Contingência pré-autorização sem ordenador pula a contadora",
-        "severidade": "S3-MÉDIA", "area": "pagamentos",
-        "esperado": "Supervisor → PENDENTE_CONTADOR (a contadora sempre revisa).",
-        "observado": "Supervisor aprova e a contingência vai direto para APROVADA.",
-        "doc": "docs/fluxos/pagamentos.md §5",
-        "local": "apps/pagamentos/views/helpers/contingencias.py",
     },
     "BUG-027": {
         "titulo": "Suprimento: hub barra o backoffice e grupo canônico não concede suprimento",

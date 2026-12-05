@@ -1,5 +1,27 @@
 """Funções utilitárias de acesso e ownership compartilhadas entre apps."""
 
+from functools import wraps
+
+from django.core.exceptions import PermissionDenied
+
+
+def any_permission_required(*permissions):
+    """Exige que o usuário possua ao menos uma das permissões informadas (403 caso contrário)."""
+
+    def decorator(view_func):
+        @wraps(view_func)
+        def _wrapped(request, *args, **kwargs):
+            if not request.user.is_authenticated:
+                raise PermissionDenied
+            if not any(request.user.has_perm(perm) for perm in permissions):
+                raise PermissionDenied
+            return view_func(request, *args, **kwargs)
+
+        return _wrapped
+
+    return decorator
+
+
 def user_can_access_document(user, document):
     """
     Returns True if the user is allowed to access the given document object.

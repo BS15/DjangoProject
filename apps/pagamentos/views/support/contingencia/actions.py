@@ -3,8 +3,6 @@
 import json
 import logging
 
-logger = logging.getLogger(__name__)
-
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import ValidationError
@@ -19,7 +17,21 @@ from apps.pagamentos.views.helpers import (
     normalizar_dados_propostos_contingencia,
     processar_aprovacao_contingencia,
     processar_revisao_contadora_contingencia,
+    serializar_dados_propostos_contingencia,
     sincronizar_flag_contingencia_processo,
+)
+from commons.shared.access_utils import any_permission_required
+
+logger = logging.getLogger(__name__)
+
+# Quem pode abrir o painel e agir na análise: o backoffice e cada aprovador canônico
+# (pagamentos.md §5). A permissão específica da etapa é conferida dentro da action.
+PERMISSOES_ANALISE_CONTINGENCIA = (
+    "pagamentos.operador_contas_a_pagar",
+    "pagamentos.pode_aprovar_contingencia_supervisor",
+    "pagamentos.pode_aprovar_contingencia_ordenador",
+    "pagamentos.pode_aprovar_contingencia_conselho",
+    "pagamentos.pode_revisar_contingencia_contadora",
 )
 
 
@@ -48,7 +60,10 @@ def add_contingencia_action(request: HttpRequest) -> HttpResponse:
         dados_propostos = {}
 
     try:
-        dados_propostos = normalizar_dados_propostos_contingencia(dados_propostos)
+        # JSONField: Decimal/date são gravados como texto e re-tipados na aplicação (BUG-019).
+        dados_propostos = serializar_dados_propostos_contingencia(
+            normalizar_dados_propostos_contingencia(dados_propostos)
+        )
     except ValidationError:
         logger.exception(
             "ValidationError ao normalizar dados de contingência: processo_id=%s",
@@ -99,7 +114,7 @@ _PERMISSAO_POR_STATUS_CONTINGENCIA = {
 
 
 @require_POST
-@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
+@any_permission_required(*PERMISSOES_ANALISE_CONTINGENCIA)
 def analisar_contingencia_action(request: HttpRequest, pk: int) -> HttpResponse:
     """Aprova ou rejeita uma contingencia pendente."""
     acao = (request.POST.get("action", "")).strip()

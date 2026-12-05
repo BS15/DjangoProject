@@ -119,6 +119,15 @@ stateDiagram-v2
 | Conselho Fiscal | `pode_aprovar_contingencia_conselho` |
 | Revisão Contadora | `pode_revisar_contingencia_contadora` |
 
+- O painel `contingencias_list` e a action `analisar_contingencia_action` aceitam o backoffice
+  (`operador_contas_a_pagar`) e qualquer aprovador acima; a permissão da etapa atual é conferida na action.
+- A contadora revisa sempre, inclusive em contingências abertas antes da autorização.
+- A aprovação final (parecer + avanço para `APROVADA` + aplicação dos `dados_propostos`) é uma única
+  transação: se a aplicação for recusada (ex.: valor líquido ≠ soma dos comprovantes), nada é gravado e a
+  contingência permanece na etapa em que estava.
+- Valores monetários e datas propostos são gravados como texto em `dados_propostos` (JSON) e convertidos
+  de volta no momento da aplicação.
+
 ---
 
 ## 6. Criação do processo

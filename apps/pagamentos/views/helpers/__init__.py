@@ -17,6 +17,7 @@ from .contingencias import (
     normalizar_dados_propostos_contingencia,
     processar_aprovacao_contingencia,
     processar_revisao_contadora_contingencia,
+    serializar_dados_propostos_contingencia,
     sincronizar_flag_contingencia_processo,
 )
 from .errors import ArquivamentoDefinitivoError, ArquivamentoSemDocumentosError
@@ -61,5 +62,6 @@ __all__ = [
     "normalizar_dados_propostos_contingencia",
     "processar_aprovacao_contingencia",
     "processar_revisao_contadora_contingencia",
+    "serializar_dados_propostos_contingencia",
     "sincronizar_flag_contingencia_processo",
 ]
