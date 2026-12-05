@@ -14,6 +14,14 @@ def _digits_only(value):
     return re.sub(r"\D", "", value or "")
 
 
+def ids_inteiros(valores) -> list[int]:
+    """Converte IDs vindos do request em inteiros, descartando valores não numéricos.
+
+    Ações em lote não devem responder 500 a entradas forjadas (BUG-021).
+    """
+    return [int(v) for v in (str(x).strip() for x in valores or []) if v.isdigit()]
+
+
 def normalize_text(value, *, collapse_spaces=True):
     """Normaliza texto para maiúsculas sem acentos, com espaços colapsados opcionalmente."""
     if not value:

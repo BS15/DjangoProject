@@ -90,7 +90,12 @@ sequenceDiagram
 
 Entrada: `multipart/form-data` com `pdf_banco` (arquivo) e `modo`. Somente o valor exato `manual` ativa o modo manual; **qualquer outro valor, ou a ausência do campo, é tratado como `auto`**.
 
-Não há validação de tamanho, de assinatura do arquivo nem de número de páginas antes do processamento ([BUG-041](../qualidade/bugs_conhecidos.md#bug-041)); um arquivo que não seja PDF só é recusado quando o `pypdf` falha ao lê-lo.
+Antes de processar, `validar_pdf_banco` recusa (resposta `{"sucesso": false, "erro": …}`) o arquivo que:
+
+- excede `settings.COMPROVANTES_MAX_BYTES` (padrão 20 MB);
+- não é PDF pela assinatura (magic bytes), qualquer que seja a extensão;
+- não pode ser lido pelo `pypdf`;
+- tem mais páginas que `settings.COMPROVANTES_MAX_PAGINAS` (padrão 200).
 
 ### 4.1 `split_pdf_to_temp_pages`
 
@@ -213,12 +218,12 @@ Vários comprovantes podem compor um único processo (pagamento parcelado em mai
 
 Os itens são todos validados antes de qualquer gravação: nenhum comprovante confirmado é descartado em silêncio.
 
-O processo é lido e o status é checado **fora** da transação e sem `select_for_update`; duas submissões simultâneas para o mesmo processo podem passar ambas pela checagem ([BUG-035](../qualidade/bugs_conhecidos.md#bug-035)).
+O status é checado de novo **dentro** da transação, com o processo travado (`select_for_update`): de duas submissões simultâneas para o mesmo processo, a segunda recebe `"Processo #N já foi baixado ou mudou de status..."` e nada grava.
 
 ### 8.2 Gravação
 
 1. Obtém (ou cria) o `TiposDeDocumento` **"Comprovante de Pagamento"** — ainda fora da transação.
-2. Abre `transaction.atomic` e, para cada comprovante:
+2. Abre `transaction.atomic`, trava o processo e revalida o status (8.1); depois, para cada comprovante:
     - lê o arquivo indicado por `temp_path` (já validado);
     - cria `DocumentoProcesso` (`tipo` = Comprovante de Pagamento, `ordem=99`, arquivo `Comprovante_Proc_<id>_<n>.pdf`);
     - cria `ComprovantePagamento` (`tipo` = Comprovante de Pagamento) com `credor_nome`, `valor_pago`, `data_pagamento`, `numero_comprovante` e cópia do mesmo arquivo.
@@ -250,20 +255,18 @@ Se o turnpike falhar, `ValidationError` desfaz a transação inteira (nenhum doc
 
 ## 10. Defeitos conhecidos e pontos de evolução
 
-Defeitos ainda abertos, registrados em [Registro de Defeitos Conhecidos](../qualidade/bugs_conhecidos.md), na ordem sugerida de correção (BUG-001, 009, 010, 032, 034 e 037 já foram corrigidos):
+Defeitos ainda abertos, registrados em [Registro de Defeitos Conhecidos](../qualidade/bugs_conhecidos.md), na ordem sugerida de correção (BUG-001, 009, 010, 032, 034, 035, 037 e 041 já foram corrigidos):
 
 | Ordem | ID | Sev. | Resumo |
 |---|---|---|---|
 | 1 | [BUG-033](../qualidade/bugs_conhecidos.md#bug-033) | S2 | Guardar edições em memória e calcular soma/payload a partir dela |
-| 2 | [BUG-035](../qualidade/bugs_conhecidos.md#bug-035) | S2 | Checar status dentro do `atomic` com `select_for_update` |
-| 3 | [BUG-036](../qualidade/bugs_conhecidos.md#bug-036) | S3 | Servir temporários por view autenticada |
-| 4 | [BUG-038](../qualidade/bugs_conhecidos.md#bug-038) | S3 | Regex tolerante (caixa, acento, `X`) e comparação por dígitos |
-| 5 | [BUG-039](../qualidade/bugs_conhecidos.md#bug-039) | S3 | Enviar `numero_comprovante` no payload |
-| 6 | [BUG-040](../qualidade/bugs_conhecidos.md#bug-040) | S3 | Limpar periodicamente `temp/temp_comprovante_*` |
-| 7 | [BUG-041](../qualidade/bugs_conhecidos.md#bug-041) | S3 | Limitar tamanho e páginas do upload |
-| 8 | [BUG-042](../qualidade/bugs_conhecidos.md#bug-042) | S4 | Unificar a tolerância de destaque e de bloqueio |
+| 2 | [BUG-036](../qualidade/bugs_conhecidos.md#bug-036) | S3 | Servir temporários por view autenticada |
+| 3 | [BUG-038](../qualidade/bugs_conhecidos.md#bug-038) | S3 | Regex tolerante (caixa, acento, `X`) e comparação por dígitos |
+| 4 | [BUG-039](../qualidade/bugs_conhecidos.md#bug-039) | S3 | Enviar `numero_comprovante` no payload |
+| 5 | [BUG-040](../qualidade/bugs_conhecidos.md#bug-040) | S3 | Limpar periodicamente `temp/temp_comprovante_*` |
+| 6 | [BUG-042](../qualidade/bugs_conhecidos.md#bug-042) | S4 | Unificar a tolerância de destaque e de bloqueio |
 
-Os testes que reproduzem esses defeitos ficam em `tests/fluxos/test_comprovantes_pagamento.py` e `tests/fluxos/test_pagamentos_fluxo_feliz.py`. Os defeitos que vivem só no JavaScript (BUG-033, BUG-039, BUG-042) e os de operação (BUG-035, BUG-040, BUG-041) não têm reprodução automatizada.
+Os testes que reproduzem esses defeitos ficam em `tests/fluxos/test_comprovantes_pagamento.py` e `tests/fluxos/test_pagamentos_fluxo_feliz.py`. Os defeitos que vivem só no JavaScript (BUG-033, BUG-039, BUG-042) e o de operação (BUG-040) não têm reprodução automatizada.
 
 Pontos de evolução que não são defeitos:
 

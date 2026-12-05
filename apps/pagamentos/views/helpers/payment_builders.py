@@ -9,6 +9,7 @@ from apps.pagamentos.services.acoes_lote import (
     atualizar_status_em_lote,
     obter_processos_elegiveis_por_status,
 )
+from commons.shared.text_tools import ids_inteiros
 
 
 def _obter_estatisticas_boletos(processo):
@@ -168,7 +169,7 @@ def _processar_acao_lote(
         valor_unico = request.POST.get(param_name)
         selecionados = [valor_unico] if valor_unico else []
 
-    selecionados = [pid for pid in selecionados if pid]
+    selecionados = ids_inteiros(selecionados)
     if not selecionados:
         messages.warning(request, msg_vazio)
         return redirect(redirect_to)

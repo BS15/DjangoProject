@@ -20,32 +20,6 @@ SEVERIDADES = {
 BUGS: dict[str, dict] = {
     # ------------------------------------------------------------------ S1
     # ------------------------------------------------------------------ S2
-    "BUG-020": {
-        "titulo": "Extrator de devolução duplicado em commons lê campos errados",
-        "severidade": "S2-ALTA", "area": "suprimentos / verbas",
-        "esperado": "Campos 'comprovante_devolucao' e 'motivo_devolucao' (cancelamento.md §1).",
-        "observado": "commons/shared/views.py lê 'comprovante' e 'motivo' — cancelar suprimento/jeton/reembolso/auxílio "
-                  "pago com devolução é sempre recusado ('O comprovante da devolução é obrigatório').",
-        "doc": "docs/fluxos/cancelamento.md §1",
-        "local": "commons/shared/views.py:58",
-        "sugestao": "Remover a cópia e usar apps.pagamentos.services.cancelamentos.extrair_dados_devolucao_do_post.",
-    },
-    "BUG-021": {
-        "titulo": "IDs não numéricos em ações de lote causam 500",
-        "severidade": "S2-ALTA", "area": "pagamentos",
-        "esperado": "Entrada inválida gera mensagem, não erro de servidor.",
-        "observado": "int('abc') não tratado em separar_para_lancamento_bancario_action → ValueError/500.",
-        "doc": "docs/fluxos/pagamentos.md §12",
-        "local": "apps/pagamentos/views/payment/lancamento/actions.py:15",
-    },
-    "BUG-023": {
-        "titulo": "Views sem @permission_required",
-        "severidade": "S2-ALTA", "area": "verbas_indenizatorias",
-        "esperado": "Toda view declara permissão (domain_knowledge.md §4).",
-        "observado": "api_add_documento_verba e tabela_valores_unitarios_list ficam acessíveis a qualquer usuário logado.",
-        "doc": "docs/arquitetura/domain_knowledge.md §4; docs/governanca/matriz_permissoes.md",
-        "local": "apps/verbas_indenizatorias/views/**",
-    },
     # ------------------------------------------------------------------ S3
     "BUG-033": {
         "titulo": "Painel de comprovantes descarta edições do operador e envia comprovantes filtrados zerados",
@@ -58,17 +32,6 @@ BUGS: dict[str, dict] = {
         "doc": "docs/desenvolvedor/processamento_comprovantes_pagamento.md §7",
         "local": "apps/retencoes/templates/fiscal/painel_comprovantes.html (renderizarTabela, calcularSomaSelecionados, solicitarVinculo)",
         "sugestao": "Gravar cada edição em comprovantesEmMemoria (listener input/change) e calcular soma e payload a partir do estado em memória.",
-    },
-    "BUG-035": {
-        "titulo": "Vinculação de comprovantes sem bloqueio: duas submissões simultâneas duplicam a baixa",
-        "severidade": "S2-ALTA", "area": "pagamentos",
-        "esperado": "Um processo recebe uma única baixa; a segunda tentativa é recusada por status.",
-        "observado": "O status é checado fora do transaction.atomic e sem select_for_update. Duas requisições "
-                  "concorrentes passam na checagem e gravam comprovantes em dobro; a segunda transição parte de "
-                  "PAGO - EM CONFERÊNCIA, para a qual o turnpike não tem regra.",
-        "doc": "docs/desenvolvedor/processamento_comprovantes_pagamento.md §8.1",
-        "local": "apps/pagamentos/views/payment/comprovantes/actions.py:35-52",
-        "sugestao": "Mover a checagem para dentro do atomic com Processo.objects.select_for_update().get(pk=...).",
     },
     "BUG-027": {
         "titulo": "Suprimento: hub barra o backoffice e grupo canônico não concede suprimento",
@@ -87,14 +50,6 @@ BUGS: dict[str, dict] = {
         "observado": "Nova despesa é gravada com prestação ENVIADA.",
         "doc": "docs/fluxos/suprimento_fundos.md §3",
         "local": "apps/suprimentos/views/prestacao_contas/actions.py",
-    },
-    "BUG-029": {
-        "titulo": "Cancelamento de suprimento grava tipo divergente",
-        "severidade": "S3-MÉDIA", "area": "suprimentos",
-        "esperado": "CancelamentoProcessual.tipo == TIPO_SUPRIMENTO ('SUPRIMENTO').",
-        "observado": "Gravado como 'suprimento_fundos' — filtros/relatórios por tipo não o encontram.",
-        "doc": "docs/fluxos/cancelamento.md",
-        "local": "apps/suprimentos/services/cancelamentos.py",
     },
     "BUG-036": {
         "titulo": "Pré-visualização dos comprovantes fatiados responde 404 em produção (/media/ internal)",
@@ -136,16 +91,6 @@ BUGS: dict[str, dict] = {
         "local": "commons/shared/pdf_tools.py (split_pdf_to_temp_pages); apps/pagamentos/views/payment/comprovantes/",
         "sugestao": "Comando de gestão/cron que remova temp/temp_comprovante_* com mais de N horas.",
     },
-    "BUG-041": {
-        "titulo": "Fatiamento de comprovantes não limita tamanho nem número de páginas do PDF",
-        "severidade": "S3-MÉDIA", "area": "pagamentos / segurança",
-        "esperado": "Uploads de comprovantes têm limites de tamanho e de páginas.",
-        "observado": "api_fatiar_comprovantes processa qualquer arquivo recebido, gravando uma cópia por página e "
-                  "rodando pdfplumber em cada uma dentro da requisição.",
-        "doc": "docs/desenvolvedor/processamento_comprovantes_pagamento.md §4",
-        "local": "apps/pagamentos/views/payment/comprovantes/apis.py:52-67",
-        "sugestao": "Validar tamanho e assinatura (validar_arquivo_seguro) e recusar PDFs acima de um limite de páginas.",
-    },
     # ------------------------------------------------------------------ S4
     "BUG-042": {
         "titulo": "Painel de comprovantes usa tolerâncias diferentes para destacar e para bloquear",
@@ -168,5 +113,14 @@ BUGS: dict[str, dict] = {
         "local": "apps/pagamentos/templates/pagamentos/*.html; tests/integridade/test_integridade_rotas.py "
                  "(test_action_post_tem_formulario_na_interface)",
         "sugestao": "Adicionar os formulários nos painéis/hubs de cada etapa (mesmo padrão do BUG-043).",
+    },
+    "BUG-057": {
+        "titulo": "Health checks de integrações exigem a permissão inexistente 'auth.staff'",
+        "severidade": "S4-BAIXA", "area": "desenvolvedor / RBAC",
+        "esperado": "As telas de status das integrações ficam acessíveis ao perfil definido (ex.: is_staff).",
+        "observado": "@permission_required('auth.staff') nunca é satisfeito: só superusuário acessa.",
+        "doc": "docs/governanca/matriz_permissoes.md",
+        "local": "apps/desenvolvedor/health_check_views.py:20, 81",
+        "sugestao": "Decidir o público (staff ou superusuário) e usar staff_member_required/user_passes_test.",
     },
 }

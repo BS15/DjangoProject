@@ -1,7 +1,6 @@
 """Panels (GET-only) do domínio de tabela de valores unitários."""
 
 from django.contrib.auth.decorators import permission_required
-from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, render
 
 from apps.pagamentos.views.shared import render_filtered_list
@@ -9,18 +8,17 @@ from apps.verbas_indenizatorias.filters import TabelaValoresUnitariosFilter
 from apps.verbas_indenizatorias.models import (
     Tabela_Valores_Unitarios_Verbas_Indenizatorias,
 )
+from commons.shared.access_utils import any_permission_required
 
 from .forms import TabelaValoresUnitariosForm
 
 
+@any_permission_required(
+    "verbas_indenizatorias.pode_visualizar_tabela_valores_unitarios",
+    "verbas_indenizatorias.pode_gerenciar_tabela_valores_unitarios",
+)
 def tabela_valores_unitarios_list_view(request):
     """Renderiza lista de valores unitários por tipo/cargo."""
-    if not (
-        request.user.has_perm("verbas_indenizatorias.pode_visualizar_tabela_valores_unitarios")
-        or request.user.has_perm("verbas_indenizatorias.pode_gerenciar_tabela_valores_unitarios")
-    ):
-        raise PermissionDenied
-
     queryset = (
         Tabela_Valores_Unitarios_Verbas_Indenizatorias.objects
         .select_related("tipo", "cargo_funcao")

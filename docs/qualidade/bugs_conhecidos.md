@@ -4,79 +4,33 @@
     Gerado por `pytest --known-bugs-report=docs/qualidade/bugs_conhecidos.md`.
     A fonte da verdade é `tests/known_bugs.py`; não edite este arquivo à mão.
 
-Última geração: 2026-12-05 · Total de defeitos: 15
+Última geração: 2026-12-05 · Total de defeitos: 10
 
 ## Resumo por severidade
 
 | Severidade | Significado | Qtd. |
 |---|---|---|
 | S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 1 |
-| S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 5 |
-| S3-MÉDIA | Divergência funcional com contorno disponível. | 8 |
-| S4-BAIXA | Divergência documentação × código sem impacto funcional direto. | 1 |
+| S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 1 |
+| S3-MÉDIA | Divergência funcional com contorno disponível. | 6 |
+| S4-BAIXA | Divergência documentação × código sem impacto funcional direto. | 2 |
 
 ## Índice
 
 | ID | Sev. | Área | Título | Status na última execução |
 |---|---|---|---|---|
-| [BUG-020](#bug-020) | S2-ALTA | suprimentos / verbas | Extrator de devolução duplicado em commons lê campos errados | 🔴 reproduz |
-| [BUG-021](#bug-021) | S2-ALTA | pagamentos | IDs não numéricos em ações de lote causam 500 | 🔴 reproduz |
-| [BUG-023](#bug-023) | S2-ALTA | verbas_indenizatorias | Views sem @permission_required | 🔴 reproduz |
 | [BUG-033](#bug-033) | S2-ALTA | pagamentos | Painel de comprovantes descarta edições do operador e envia comprovantes filtrados zerados | não executado |
-| [BUG-035](#bug-035) | S2-ALTA | pagamentos | Vinculação de comprovantes sem bloqueio: duas submissões simultâneas duplicam a baixa | não executado |
 | [BUG-027](#bug-027) | S3-MÉDIA | suprimentos / governança | Suprimento: hub barra o backoffice e grupo canônico não concede suprimento | 🔴 reproduz |
 | [BUG-028](#bug-028) | S3-MÉDIA | suprimentos | Suprimento: despesa aceita após envio da prestação | 🔴 reproduz |
-| [BUG-029](#bug-029) | S3-MÉDIA | suprimentos | Cancelamento de suprimento grava tipo divergente | 🔴 reproduz |
 | [BUG-036](#bug-036) | S3-MÉDIA | pagamentos / infraestrutura | Pré-visualização dos comprovantes fatiados responde 404 em produção (/media/ internal) | 🔴 reproduz |
 | [BUG-038](#bug-038) | S3-MÉDIA | pagamentos | Sugestão de credor falha em formatos comuns de agência, conta e CPF/CNPJ | 🔴 reproduz |
 | [BUG-039](#bug-039) | S3-MÉDIA | pagamentos | Número de autenticação do comprovante é extraído mas nunca gravado | não executado |
 | [BUG-040](#bug-040) | S3-MÉDIA | pagamentos / infraestrutura | Comprovantes fatiados e não vinculados acumulam em temp/ sem limpeza | não executado |
-| [BUG-041](#bug-041) | S3-MÉDIA | pagamentos / segurança | Fatiamento de comprovantes não limita tamanho nem número de páginas do PDF | não executado |
 | [BUG-042](#bug-042) | S4-BAIXA | pagamentos | Painel de comprovantes usa tolerâncias diferentes para destacar e para bloquear | não executado |
 | [BUG-056](#bug-056) | S1-CRÍTICA | pagamentos / verbas / suprimentos | Actions de aprovação/recusa e etapas da esteira sem formulário na interface | 🔴 reproduz |
+| [BUG-057](#bug-057) | S4-BAIXA | desenvolvedor / RBAC | Health checks de integrações exigem a permissão inexistente 'auth.staff' | 🔴 reproduz |
 
 ## Detalhamento
-
-### BUG-020
-
-**Extrator de devolução duplicado em commons lê campos errados**
-
-- **Severidade:** S2-ALTA
-- **Área:** suprimentos / verbas
-- **Comportamento documentado:** Campos 'comprovante_devolucao' e 'motivo_devolucao' (cancelamento.md §1).
-- **Comportamento observado:** commons/shared/views.py lê 'comprovante' e 'motivo' — cancelar suprimento/jeton/reembolso/auxílio pago com devolução é sempre recusado ('O comprovante da devolução é obrigatório').
-- **Referência na documentação:** docs/fluxos/cancelamento.md §1
-- **Local provável no código:** commons/shared/views.py:58
-- **Sugestão de correção:** Remover a cópia e usar apps.pagamentos.services.cancelamentos.extrair_dados_devolucao_do_post.
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_suprimentos.py::TestCancelamentoSuprimento::test_suprimento_encerrado_com_devolucao_cancela_atomicamente`
-
-### BUG-021
-
-**IDs não numéricos em ações de lote causam 500**
-
-- **Severidade:** S2-ALTA
-- **Área:** pagamentos
-- **Comportamento documentado:** Entrada inválida gera mensagem, não erro de servidor.
-- **Comportamento observado:** int('abc') não tratado em separar_para_lancamento_bancario_action → ValueError/500.
-- **Referência na documentação:** docs/fluxos/pagamentos.md §12
-- **Local provável no código:** apps/pagamentos/views/payment/lancamento/actions.py:15
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_pagamentos_excecoes.py::TestMaquinaDeEstados::test_ids_invalidos_na_separacao_de_lancamento_nao_quebram`
-
-### BUG-023
-
-**Views sem @permission_required**
-
-- **Severidade:** S2-ALTA
-- **Área:** verbas_indenizatorias
-- **Comportamento documentado:** Toda view declara permissão (domain_knowledge.md §4).
-- **Comportamento observado:** api_add_documento_verba e tabela_valores_unitarios_list ficam acessíveis a qualquer usuário logado.
-- **Referência na documentação:** docs/arquitetura/domain_knowledge.md §4; docs/governanca/matriz_permissoes.md
-- **Local provável no código:** apps/verbas_indenizatorias/views/**
-- **Testes que reproduzem:**
-    - `tests/integridade/test_integridade_rotas.py::test_view_declara_permission_required[verbas_indenizatorias:api_add_documento_verba]`
-    - `tests/integridade/test_integridade_rotas.py::test_view_declara_permission_required[verbas_indenizatorias:tabela_valores_unitarios_list]`
 
 ### BUG-033
 
@@ -89,18 +43,6 @@
 - **Referência na documentação:** docs/desenvolvedor/processamento_comprovantes_pagamento.md §7
 - **Local provável no código:** apps/retencoes/templates/fiscal/painel_comprovantes.html (renderizarTabela, calcularSomaSelecionados, solicitarVinculo)
 - **Sugestão de correção:** Gravar cada edição em comprovantesEmMemoria (listener input/change) e calcular soma e payload a partir do estado em memória.
-
-### BUG-035
-
-**Vinculação de comprovantes sem bloqueio: duas submissões simultâneas duplicam a baixa**
-
-- **Severidade:** S2-ALTA
-- **Área:** pagamentos
-- **Comportamento documentado:** Um processo recebe uma única baixa; a segunda tentativa é recusada por status.
-- **Comportamento observado:** O status é checado fora do transaction.atomic e sem select_for_update. Duas requisições concorrentes passam na checagem e gravam comprovantes em dobro; a segunda transição parte de PAGO - EM CONFERÊNCIA, para a qual o turnpike não tem regra.
-- **Referência na documentação:** docs/desenvolvedor/processamento_comprovantes_pagamento.md §8.1
-- **Local provável no código:** apps/pagamentos/views/payment/comprovantes/actions.py:35-52
-- **Sugestão de correção:** Mover a checagem para dentro do atomic com Processo.objects.select_for_update().get(pk=...).
 
 ### BUG-027
 
@@ -129,19 +71,6 @@
 - **Local provável no código:** apps/suprimentos/views/prestacao_contas/actions.py
 - **Testes que reproduzem:**
     - `tests/fluxos/test_suprimentos.py::TestExcecoesSuprimento::test_despesa_bloqueada_apos_envio_da_prestacao`
-
-### BUG-029
-
-**Cancelamento de suprimento grava tipo divergente**
-
-- **Severidade:** S3-MÉDIA
-- **Área:** suprimentos
-- **Comportamento documentado:** CancelamentoProcessual.tipo == TIPO_SUPRIMENTO ('SUPRIMENTO').
-- **Comportamento observado:** Gravado como 'suprimento_fundos' — filtros/relatórios por tipo não o encontram.
-- **Referência na documentação:** docs/fluxos/cancelamento.md
-- **Local provável no código:** apps/suprimentos/services/cancelamentos.py
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_suprimentos.py::TestCancelamentoSuprimento::test_cancelamento_de_suprimento_aberto`
 
 ### BUG-036
 
@@ -198,18 +127,6 @@
 - **Local provável no código:** commons/shared/pdf_tools.py (split_pdf_to_temp_pages); apps/pagamentos/views/payment/comprovantes/
 - **Sugestão de correção:** Comando de gestão/cron que remova temp/temp_comprovante_* com mais de N horas.
 
-### BUG-041
-
-**Fatiamento de comprovantes não limita tamanho nem número de páginas do PDF**
-
-- **Severidade:** S3-MÉDIA
-- **Área:** pagamentos / segurança
-- **Comportamento documentado:** Uploads de comprovantes têm limites de tamanho e de páginas.
-- **Comportamento observado:** api_fatiar_comprovantes processa qualquer arquivo recebido, gravando uma cópia por página e rodando pdfplumber em cada uma dentro da requisição.
-- **Referência na documentação:** docs/desenvolvedor/processamento_comprovantes_pagamento.md §4
-- **Local provável no código:** apps/pagamentos/views/payment/comprovantes/apis.py:52-67
-- **Sugestão de correção:** Validar tamanho e assinatura (validar_arquivo_seguro) e recusar PDFs acima de um limite de páginas.
-
 ### BUG-042
 
 **Painel de comprovantes usa tolerâncias diferentes para destacar e para bloquear**
@@ -246,4 +163,18 @@
     - `tests/integridade/test_integridade_rotas.py::test_action_post_tem_formulario_na_interface[pagamentos:recusar_contabilizacao_action]`
     - `tests/integridade/test_integridade_rotas.py::test_action_post_tem_formulario_na_interface[suprimentos:fechar_suprimento_action]`
     - `tests/integridade/test_integridade_rotas.py::test_action_post_tem_formulario_na_interface[verbas_indenizatorias:autorizar_diaria_action]`
+
+### BUG-057
+
+**Health checks de integrações exigem a permissão inexistente 'auth.staff'**
+
+- **Severidade:** S4-BAIXA
+- **Área:** desenvolvedor / RBAC
+- **Comportamento documentado:** As telas de status das integrações ficam acessíveis ao perfil definido (ex.: is_staff).
+- **Comportamento observado:** @permission_required('auth.staff') nunca é satisfeito: só superusuário acessa.
+- **Referência na documentação:** docs/governanca/matriz_permissoes.md
+- **Local provável no código:** apps/desenvolvedor/health_check_views.py:20, 81
+- **Sugestão de correção:** Decidir o público (staff ou superusuário) e usar staff_member_required/user_passes_test.
+- **Testes que reproduzem:**
+    - `tests/integridade/test_integridade_rotas.py::test_permissao_citada_existe[auth.staff]`
 

@@ -10,7 +10,9 @@ from apps.pagamentos.domain_models import (
     StatusChoicesProcesso,
     StatusProcesso,
 )
-from commons.shared.text_tools import parse_brl_decimal
+from commons.shared.views import (  # noqa: F401  (reexportado: extrator único, BUG-020)
+    extrair_dados_devolucao_do_post,
+)
 
 
 def _status_processo(processo) -> str:
@@ -202,20 +204,3 @@ def cancelar_suprimento(suprimento, justificativa: str, usuario, dados_devolucao
             registrado_por=usuario,
             suprimento=suprimento,
         )
-
-
-def extrair_dados_devolucao_do_post(request) -> dict | None:
-    """Extrai campos de devolução do POST/FILES do request.
-
-    Retorna um dict com os dados se `valor_devolvido` foi preenchido, ou None.
-    Usado pelas actions de cancelamento que precisam criar devolução atomicamente.
-    """
-    valor_raw = (request.POST.get("valor_devolvido") or "").strip()
-    if not valor_raw:
-        return None
-    return {
-        "valor_devolvido": parse_brl_decimal(valor_raw),
-        "data_devolucao": (request.POST.get("data_devolucao") or "").strip() or None,
-        "motivo": (request.POST.get("motivo_devolucao") or "").strip(),
-        "comprovante": request.FILES.get("comprovante_devolucao"),
-    }

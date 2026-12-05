@@ -46,7 +46,7 @@ GRUPOS_PERMISSOES = {
         "suprimentos.pode_gerenciar_concessao_suprimento",
         "suprimentos.pode_gerir_prestacao_contas_suprimento",
         "verbas_indenizatorias.analisar_prestacao_contas",
-        "pagamentos.pode_visualizar_verbas",
+        "verbas_indenizatorias.pode_visualizar_verbas",
         "verbas_indenizatorias.visualizar_prestacao_contas",
     ],
     "SUPERVISOR(A) CONTAS A PAGAR": [
@@ -58,7 +58,7 @@ GRUPOS_PERMISSOES = {
         "suprimentos.pode_gerenciar_concessao_suprimento",
         "suprimentos.pode_gerir_prestacao_contas_suprimento",
         "verbas_indenizatorias.analisar_prestacao_contas",
-        "pagamentos.pode_visualizar_verbas",
+        "verbas_indenizatorias.pode_visualizar_verbas",
         "verbas_indenizatorias.visualizar_prestacao_contas",
         "retencoes.pode_visualizar_retencoes",
     ],

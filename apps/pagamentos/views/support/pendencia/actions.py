@@ -8,6 +8,7 @@ from django.shortcuts import redirect
 from django.views.decorators.http import require_POST
 
 from apps.pagamentos.domain_models import Pendencia, StatusChoicesPendencias
+from commons.shared.text_tools import ids_inteiros
 
 PENDENCIA_ACAO_STATUS = {
     "resolver": "RESOLVIDO",
@@ -20,11 +21,11 @@ PENDENCIA_ACAO_STATUS = {
 def atualizar_pendencias_lote_action(request: HttpRequest) -> HttpResponse:
     """Atualiza status de pendências selecionadas em lote sem exclusão física."""
     acao_lote = (request.POST.get("acao_lote") or "").strip().lower()
-    ids_selecionados = [pid for pid in request.POST.getlist("pendencias_selecionadas") if pid]
+    ids_selecionados = ids_inteiros(request.POST.getlist("pendencias_selecionadas"))
     pendencia_id_unica = (request.POST.get("pendencia_id") or "").strip()
 
     if not ids_selecionados and pendencia_id_unica:
-        ids_selecionados = [pendencia_id_unica]
+        ids_selecionados = ids_inteiros([pendencia_id_unica])
 
     if not ids_selecionados:
         messages.warning(request, "Selecione ao menos uma pendência para executar a ação em lote.")

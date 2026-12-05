@@ -10,6 +10,8 @@ from django.shortcuts import get_object_or_404
 from django.urls import NoReverseMatch, reverse
 from django.views.decorators.http import require_POST
 
+from commons.shared.access_utils import any_permission_required
+
 from ...services.prestacao import obter_ou_criar_prestacao
 from ..shared.documents import (
     _obter_dados_upload_documento,
@@ -17,11 +19,14 @@ from ..shared.documents import (
 )
 from ..shared.registry import (
     _VERBA_CONFIG,
+    _VERBA_PERMISSION_MAP,
     _get_permissao_gestao_verba,
 )
 
 
 @require_POST
+# Barreira estática (RBAC global, BUG-023); a permissão do tipo de verba é conferida abaixo.
+@any_permission_required(*sorted(set(_VERBA_PERMISSION_MAP.values())))
 def api_add_documento_verba(request, tipo_verba, pk):
     """Anexa um documento a uma verba e retorna payload JSON para a UI.
 

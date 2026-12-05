@@ -287,7 +287,6 @@ class TestCancelamentoSuprimento:
         suprimento = novo_suprimento()
         assert gestor.get(reverse("suprimentos:cancelar_suprimento_spoke", args=[suprimento.pk])).status_code == 200
 
-    @pytest.mark.known_bug("BUG-029")
     def test_cancelamento_de_suprimento_aberto(self, novo_suprimento, gestor):
         suprimento = novo_suprimento()
         self._cancelar(gestor, suprimento, justificativa="Concessão em duplicidade")
@@ -313,7 +312,6 @@ class TestCancelamentoSuprimento:
         assert _status_suprimento(suprimento) == "ENCERRADO"
         assert resposta.status_code < 500
 
-    @pytest.mark.known_bug("BUG-020")
     def test_suprimento_encerrado_com_devolucao_cancela_atomicamente(self, novo_suprimento, gestor):
         suprimento = novo_suprimento()
         self._encerrar(suprimento)

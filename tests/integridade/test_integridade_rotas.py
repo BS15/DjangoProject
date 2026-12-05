@@ -7,14 +7,17 @@ docs/governanca/matriz_permissoes.md):
    uma rota existente — caso contrário a tela/ação quebra com NoReverseMatch (HTTP 500).
 2. Toda view roteada é protegida por ``@permission_required`` (RBAC global).
 3. Actions (``*_action``) aceitam apenas POST.
+4. Toda permissão citada no código ou em templates existe (``app_label.codename``).
 """
 
 import pytest
+from django.apps import apps as django_apps
 from django.test import Client
 
 from tests.integridade.rotas import (
     nomes_rotas,
     permissoes_declaradas,
+    referencias_de_permissao,
     referencias_de_url,
     todas_rotas,
 )
@@ -36,11 +39,10 @@ SEM_PERMISSAO_POR_DESENHO = {
 
 # Referências quebradas já catalogadas (ver tests/known_bugs.py).
 REFERENCIAS_QUEBRADAS_CONHECIDAS: dict[str, str] = {}  # nome -> BUG-ID
-ROTAS_SEM_RBAC_CONHECIDAS = {
-    "verbas_indenizatorias:api_add_documento_verba": "BUG-023",
-    "verbas_indenizatorias:tabela_valores_unitarios_list": "BUG-023",
-}
+ROTAS_SEM_RBAC_CONHECIDAS: dict[str, str] = {}  # nome -> BUG-ID
 ACTIONS_ACEITAM_GET_CONHECIDAS = {}  # nome -> BUG-ID
+# Permissões citadas que não existem: só superusuário passa (has_perm é sempre False).
+PERMISSOES_INEXISTENTES_CONHECIDAS = {"auth.staff": "BUG-057"}
 
 # Actions POST que nenhum template alcança (plano_correcao_retencoes.md, Etapa 7 — prevenção).
 ACTIONS_SEM_FORMULARIO_CONHECIDAS = {
@@ -148,4 +150,27 @@ def test_action_post_tem_formulario_na_interface(nome_action):
     """Toda action POST precisa de um formulário/botão em algum template (evita actions órfãs, ex.: BUG-043)."""
     assert _alcancada_pela_interface(nome_action, REFERENCIAS), (
         f"{nome_action} não é referenciada por nenhum template: a ação não tem como ser acionada pela interface."
+    )
+
+
+def _permissoes_existentes() -> set[str]:
+    existentes = set()
+    for modelo in django_apps.get_models():
+        meta = modelo._meta
+        existentes |= {f"{meta.app_label}.{codename}" for codename, _ in meta.permissions}
+        existentes |= {f"{meta.app_label}.{acao}_{meta.model_name}" for acao in meta.default_permissions}
+    return existentes
+
+
+_PERMISSOES_CITADAS = referencias_de_permissao({cfg.label for cfg in django_apps.get_app_configs()})
+
+
+@pytest.mark.parametrize(
+    "permissao",
+    [_param(p, PERMISSOES_INEXISTENTES_CONHECIDAS) for p in sorted(_PERMISSOES_CITADAS)],
+)
+def test_permissao_citada_existe(permissao):
+    """Permissão com rótulo de app errado (ex.: ``pagamentos.pode_gerenciar_jetons``) bloqueia a tela para todos."""
+    assert permissao in _permissoes_existentes(), (
+        f"{permissao} não existe; citada em {sorted(_PERMISSOES_CITADAS[permissao])}"
     )

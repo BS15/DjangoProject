@@ -2,8 +2,8 @@
 
 Reproduz, chamando as views diretamente, os defeitos da extração, da sugestão
 de credor, da vinculação e da entrega dos arquivos temporários. Os defeitos que
-vivem só no JavaScript do painel (BUG-033, BUG-039, BUG-042) e os de operação
-(BUG-035, BUG-040, BUG-041) não têm reprodução automatizada aqui.
+vivem só no JavaScript do painel (BUG-033, BUG-039, BUG-042) e o de operação
+(BUG-040) não têm reprodução automatizada aqui.
 """
 
 import json
@@ -114,11 +114,70 @@ class TestVinculacao:
         assert comprovante.tipo is not None and comprovante.numero_comprovante == "999"
         assert not default_storage.exists(temp)
 
+    def test_baixa_concorrente_e_recusada_sob_lock(self, builder, personas, monkeypatch):
+        """BUG-035: outra requisição baixa o processo entre a checagem inicial e a gravação."""
+        from apps.pagamentos.domain_models import StatusChoicesProcesso
+        from apps.pagamentos.views.payment.comprovantes import actions
+
+        processo = builder.em_status(ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE, com_lastro=False)
+        temp = default_storage.save("temp/temp_comprovante_conc1234_pag1.pdf", ContentFile(pdf_bytes()))
+        validar_original = actions._validar_comprovantes
+
+        def validar_e_simular_concorrente(comprovantes):
+            pago = StatusChoicesProcesso.objects.get_or_create(opcao_status=ProcessoStatus.PAGO_EM_CONFERENCIA)[0]
+            type(processo).objects.filter(pk=processo.pk).update(status=pago)
+            return validar_original(comprovantes)
+
+        monkeypatch.setattr(actions, "_validar_comprovantes", validar_e_simular_concorrente)
+        corpo = {"processo_id": processo.pk,
+                 "comprovantes": [{"temp_path": temp, "valor_pago": str(processo.valor_liquido)}]}
+
+        dados = json.loads(_vincular(personas["operador"].user, corpo).content)
+
+        assert dados["sucesso"] is False
+        assert "já foi baixado" in dados["erro"]
+        assert not processo.comprovantes_pagamento.exists()
+
     def test_processo_inexistente_responde_json(self, personas):
         resposta = _vincular(personas["operador"].user, {"processo_id": 999999, "comprovantes": [{"temp_path": "x"}]})
 
         assert resposta.status_code == 200
         assert json.loads(resposta.content) == {"sucesso": False, "erro": "Processo #999999 não encontrado."}
+
+
+# ---------------------------------------------------------------------------
+# Limites do PDF do banco (BUG-041)
+# ---------------------------------------------------------------------------
+class TestLimitesDoFatiamento:
+    def _fatiar(self, persona, conteudo, nome="banco.pdf"):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.urls import reverse
+
+        return persona.post(
+            reverse("pagamentos:api_fatiar_comprovantes"),
+            {"pdf_banco": SimpleUploadedFile(nome, conteudo, content_type="application/pdf"), "modo": "manual"},
+        ).json()
+
+    def test_arquivo_que_nao_e_pdf_e_recusado(self, personas):
+        dados = self._fatiar(personas["operador"], b"isto nao e um pdf" * 50, nome="falso.pdf")
+        assert dados["sucesso"] is False and "não é um PDF" in dados["erro"]
+
+    def test_pdf_acima_do_tamanho_maximo_e_recusado(self, personas, settings):
+        settings.COMPROVANTES_MAX_BYTES = 100
+        dados = self._fatiar(personas["operador"], pdf_bytes())
+        assert dados["sucesso"] is False and "limite" in dados["erro"]
+
+    def test_pdf_acima_do_limite_de_paginas_e_recusado(self, personas, settings):
+        settings.COMPROVANTES_MAX_PAGINAS = 2
+        dados = self._fatiar(personas["operador"], pdf_bytes(paginas=3))
+        assert dados["sucesso"] is False and "3 páginas" in dados["erro"]
+
+    def test_pdf_dentro_dos_limites_e_fatiado(self, personas, settings):
+        settings.COMPROVANTES_MAX_PAGINAS = 2
+        dados = self._fatiar(personas["operador"], pdf_bytes(paginas=2))
+        assert dados["sucesso"] is True and len(dados["comprovantes"]) == 2
+        for item in dados["comprovantes"]:
+            default_storage.delete(item["temp_path"])
 
 
 # ---------------------------------------------------------------------------

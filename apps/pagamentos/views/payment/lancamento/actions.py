@@ -8,19 +8,20 @@ from django.views.decorators.http import require_POST
 
 from apps.pagamentos.domain_models import ProcessoStatus
 from apps.pagamentos.views.helpers import _processar_acao_lote
+from commons.shared.text_tools import ids_inteiros
 
 
 @require_POST
 @permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
 def separar_para_lancamento_bancario_action(request: HttpRequest) -> HttpResponse:
     """Armazena em sessao os processos selecionados para lancamento."""
-    selecionados = request.POST.getlist("processos_selecionados")
+    selecionados = ids_inteiros(request.POST.getlist("processos_selecionados"))
 
     if not selecionados:
         messages.warning(request, "Nenhum processo foi selecionado.")
         return redirect("pagamentos:contas_a_pagar_list")
 
-    request.session["processos_lancamento"] = [int(pid) for pid in selecionados]
+    request.session["processos_lancamento"] = selecionados
     return redirect("pagamentos:lancamento_bancario_list")
 
 

@@ -223,7 +223,6 @@ class TestMaquinaDeEstados:
         assert "conselho_queue" not in personas["conselheiro"].client.session
         _sem_erro_servidor(resposta)
 
-    @pytest.mark.known_bug("BUG-021")
     def test_ids_invalidos_na_separacao_de_lancamento_nao_quebram(self, personas):
         resposta = personas["operador"].post(
             reverse("pagamentos:separar_para_lancamento_bancario_action"), {"processos_selecionados": ["abc"]}

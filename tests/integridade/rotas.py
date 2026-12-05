@@ -94,6 +94,24 @@ def referencias_de_url() -> dict[str, set[str]]:
     return refs
 
 
+_RE_PY_PERM = re.compile(r"""['"]([a-z_]+)\.([a-z][a-z0-9_]*)['"]""")
+_RE_TEMPLATE_PERM = re.compile(r"""\bperms\.([a-z_]+)\.([a-z][a-z0-9_]*)""")
+
+
+def referencias_de_permissao(rotulos_apps: set[str]) -> dict[str, set[str]]:
+    """Mapeia ``app.codename`` -> arquivos que citam a permissão (código Python e ``perms.`` em templates).
+
+    Só considera strings cujo prefixo é o rótulo de um app instalado.
+    """
+    refs: dict[str, set[str]] = {}
+    for sufixo, regex in ((".py", _RE_PY_PERM), (".html", _RE_TEMPLATE_PERM)):
+        for arq in _arquivos_fonte(sufixo):
+            for app, codename in regex.findall(arq.read_text(errors="ignore")):
+                if app in rotulos_apps:
+                    refs.setdefault(f"{app}.{codename}", set()).add(str(arq.relative_to(RAIZ)))
+    return refs
+
+
 def permissoes_declaradas(view) -> set[str]:
     """Permissões exigidas via ``@permission_required`` (inspeciona closures dos wrappers)."""
     encontradas: set[str] = set()
