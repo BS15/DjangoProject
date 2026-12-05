@@ -5,12 +5,18 @@ from datetime import datetime
 from urllib.parse import urlsplit
 
 from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import F
 from django.shortcuts import redirect
 from django.utils.http import url_has_allowed_host_and_scheme
 
-from apps.pagamentos.domain_models import DocumentoProcesso, TiposDeDocumento
+from apps.pagamentos.domain_models import (
+    DocumentoOrcamentario,
+    DocumentoProcesso,
+    TiposDeDocumento,
+)
 from apps.pagamentos.validators import (
     STATUS_BLOQUEADOS_TOTAL,
     STATUS_SOMENTE_DOCUMENTOS,
@@ -58,10 +64,10 @@ def _registrar_empenho_e_anexar_siscac(processo, n_empenho, data_empenho_str, si
     orçamentário, levanta `ValidationError` (a view converte em mensagem).
     """
     data_empenho = datetime.strptime(data_empenho_str, "%Y-%m-%d").date()  # noqa: DTZ007 — data sem horário, fuso irrelevante
-    processo.registrar_documento_orcamentario(
-        numero_nota_empenho=n_empenho,
-        data_empenho=data_empenho,
-        ano_exercicio=ano_exercicio or data_empenho.year,
+    ano_exercicio = ano_exercicio or data_empenho.year
+    tipo_doc, _ = TiposDeDocumento.objects.get_or_create(
+        tipo_documento__iexact=TIPO_DOCUMENTO_ORCAMENTARIO,
+        defaults={"tipo_documento": TIPO_DOCUMENTO_ORCAMENTARIO},
     )
 
     if siscac_file:
@@ -90,6 +96,33 @@ def _registrar_empenho_e_anexar_siscac(processo, n_empenho, data_empenho_str, si
         _criar_documento_orcamentario(processo, anexo.arquivo, anexo.tipo, n_empenho, data_empenho, ano_exercicio)
 
     processo.save()
+
+
+def _documento_orcamentario_completo(processo):
+    """Indica se o processo já tem documento orçamentário com arquivo e tipo."""
+    atual = processo.documento_orcamentario_principal
+    return bool(atual and atual.arquivo and atual.tipo_id)
+
+
+def _criar_documento_orcamentario(processo, arquivo, tipo, n_empenho, data_empenho, ano_exercicio):
+    """Cria o `DocumentoOrcamentario` com cópia própria do PDF.
+
+    A cópia evita que a exclusão do anexo comum (que remove o arquivo físico)
+    deixe o documento orçamentário sem arquivo.
+    """
+    arquivo.open("rb")
+    arquivo.seek(0)
+    conteudo = arquivo.read()
+    arquivo.seek(0)
+    nome = os.path.basename(arquivo.name or "siscac.pdf")
+    return DocumentoOrcamentario.objects.create(
+        processo=processo,
+        arquivo=ContentFile(conteudo, name=nome),
+        tipo=tipo,
+        numero_nota_empenho=n_empenho,
+        data_empenho=data_empenho,
+        ano_exercicio=ano_exercicio,
+    )
 
 
 def _eh_processo_de_verbas(processo):
