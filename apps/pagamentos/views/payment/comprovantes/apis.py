@@ -1,22 +1,41 @@
 """Endpoints API da etapa de comprovantes de pagamento."""
 
 import logging
+import re
 
 import magic
 from django.conf import settings
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import ValidationError
-from django.http import JsonResponse
+from django.core.files.storage import default_storage
+from django.http import Http404, JsonResponse
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_POST
 from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
+from apps.pagamentos.views.security import resposta_x_accel
 from commons.shared.pdf_tools import split_pdf_to_temp_pages
 
 from .actions import vincular_comprovantes_action as api_vincular_comprovantes
 from .helpers import processar_pdf_comprovantes
 
 logger = logging.getLogger(__name__)
+
+# Nome dos arquivos gerados por split_pdf_to_temp_pages (o storage pode acrescentar sufixo).
+_RE_NOME_TEMPORARIO = re.compile(r"temp_comprovante_[A-Za-z0-9_-]+\.pdf")
+
+
+@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
+@xframe_options_sameorigin
+def comprovante_temporario_view(request, nome):
+    """Entrega uma página fatiada de temp/ para pré-visualização antes do vínculo."""
+    if not _RE_NOME_TEMPORARIO.fullmatch(nome):
+        raise Http404("Arquivo temporário inválido.")
+    caminho = f"temp/{nome}"
+    if not default_storage.exists(caminho):
+        raise Http404("Arquivo temporário não encontrado (expirado ou já vinculado).")
+    return resposta_x_accel(caminho, nome)
 
 
 def serializar_comprovante(comp):

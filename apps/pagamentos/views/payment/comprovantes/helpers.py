@@ -6,6 +6,8 @@ import re
 import pdfplumber
 from django.conf import settings
 from django.core.files.storage import default_storage
+from django.db.models import Value
+from django.db.models.functions import Coalesce, Replace, Upper
 
 from commons.shared.pdf_tools import split_pdf_to_temp_pages
 from commons.shared.text_tools import normalize_account
@@ -31,7 +33,11 @@ def _extract_comprovante_fields(texto_flat):
             continue
 
     cpf_cnpj = re.findall(r"\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}|\d{3}\.\d{3}\.\d{3}-\d{2}", texto_flat)
-    contas = re.findall(r"AGENCIA:\s*([\d-]+)\s*CONTA:\s*([\d.-]+[Xx]?)", texto_flat)
+    contas = re.findall(
+        r"AG[EÊ]NCIA\s*:?\s*([\dXx-]+)\s*CONTA\s*:?\s*([\d.-]+[Xx]?)",
+        texto_flat,
+        re.IGNORECASE,
+    )
 
     data_pagamento = ""
     match_data = re.search(
@@ -62,6 +68,29 @@ def _extract_comprovante_fields(texto_flat):
     }
 
 
+def _variantes_cpf_cnpj(digitos):
+    """Formas em que um CPF/CNPJ pode estar gravado: só dígitos ou com máscara."""
+    variantes = [digitos]
+    if len(digitos) == 14:
+        variantes.append(f"{digitos[:2]}.{digitos[2:5]}.{digitos[5:8]}/{digitos[8:12]}-{digitos[12:]}")
+    elif len(digitos) == 11:
+        variantes.append(f"{digitos[:3]}.{digitos[3:6]}.{digitos[6:9]}-{digitos[9:]}")
+    return variantes
+
+
+def _chave_bancaria(valor):
+    """Chave de comparação de agência/conta: só dígitos e dígito verificador X, maiúsculo."""
+    return re.sub(r"[^0-9X]", "", (valor or "").upper())
+
+
+def _chave_bancaria_db(campo):
+    """Expressão SQL equivalente a ``_chave_bancaria`` para o campo informado."""
+    expr = Upper(Coalesce(campo, Value("")))
+    for caractere in ("-", ".", " ", "/"):
+        expr = Replace(expr, Value(caractere), Value(""))
+    return expr
+
+
 def _match_credor_por_cpf_cnpj(cpf_cnpj_list, cnpj_orgao_norm, Credor):
     """Relaciona CPF/CNPJ extraído ao credor cadastrado, ignorando o órgão."""
     credor_encontrado = None
@@ -70,7 +99,7 @@ def _match_credor_por_cpf_cnpj(cpf_cnpj_list, cnpj_orgao_norm, Credor):
     for cpf_cnpj in cpf_cnpj_list:
         cpf_cnpj_norm = re.sub(r"\D", "", cpf_cnpj or "")
         if cpf_cnpj_norm and cpf_cnpj_norm != cnpj_orgao_norm:
-            credor = Credor.objects.filter(cpf_cnpj=cpf_cnpj).first()
+            credor = Credor.objects.filter(cpf_cnpj__in=_variantes_cpf_cnpj(cpf_cnpj_norm)).first()
             cpf_cnpj_encontrados.append({"cpf_cnpj": cpf_cnpj, "credor": credor})
             if credor and not credor_encontrado:
                 credor_encontrado = credor
@@ -86,7 +115,15 @@ def _match_credor_por_contas(contas, agencia_orgao_norm, conta_orgao_norm, Conta
     for agencia, conta in contas:
         agencia_norm, conta_norm = normalize_account(agencia, conta)
         if agencia_norm != agencia_orgao_norm or conta_norm != conta_orgao_norm:
-            conta_db = ContasBancarias.objects.filter(agencia=agencia, conta=conta_norm).first()
+            conta_db = (
+                ContasBancarias.objects.annotate(
+                    _agencia_chave=_chave_bancaria_db("agencia"),
+                    _conta_chave=_chave_bancaria_db("conta"),
+                )
+                .filter(_agencia_chave=_chave_bancaria(agencia), _conta_chave=_chave_bancaria(conta))
+                .select_related("titular")
+                .first()
+            )
             titular = conta_db.titular if conta_db else None
             contas_encontradas.append({"agencia": agencia, "conta": conta_norm, "credor": titular})
             if titular and not credor_encontrado:

@@ -112,6 +112,35 @@ def _get_arquivo(documento, tipo_documento):
     )
 
 
+def resposta_x_accel(caminho_relativo, nome_arquivo):
+    """Monta a resposta que delega ao nginx a entrega de um arquivo de MEDIA_ROOT.
+
+    O location /media/ do nginx é ``internal``: só é alcançável por este
+    cabeçalho, depois de a view ter validado o acesso.
+    """
+    # Validate that the resolved absolute path stays inside MEDIA_ROOT to
+    # prevent path traversal via manipulated FileField values.
+    media_root = os.path.abspath(settings.MEDIA_ROOT)
+    abs_path = os.path.abspath(os.path.join(media_root, caminho_relativo))
+    if not abs_path.startswith(media_root + os.sep):
+        raise Http404("Caminho de arquivo inválido.")
+
+    # Build a safe relative path (forward slashes, percent-encoded) for the
+    # X-Accel-Redirect header that nginx will serve.
+    relative = os.path.relpath(abs_path, media_root).replace(os.sep, "/")
+    accel_path = "/media/" + quote(relative, safe="/")
+
+    # Sanitize the filename for the Content-Disposition header to prevent
+    # header injection (strip control chars and double-quotes).
+    safe_filename = re.sub(r'[\x00-\x1f"]', "_", nome_arquivo)
+
+    response = HttpResponse()
+    response["X-Accel-Redirect"] = accel_path
+    response["Content-Disposition"] = f"inline; filename*=UTF-8''{quote(safe_filename)}"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
 @xframe_options_sameorigin
 def download_arquivo_seguro(request, tipo_documento, documento_id):
     """Faz download do arquivo quando usuário possui autorização contextual.
@@ -136,28 +165,8 @@ def download_arquivo_seguro(request, tipo_documento, documento_id):
         ip_address=request.META.get("REMOTE_ADDR"),
     )
 
-    # Validate that the resolved absolute path stays inside MEDIA_ROOT to
-    # prevent path traversal via manipulated FileField values.
-    media_root = os.path.abspath(settings.MEDIA_ROOT)
-    abs_path = os.path.abspath(os.path.join(media_root, arquivo.name))
-    if not abs_path.startswith(media_root + os.sep):
-        raise Http404("Caminho de arquivo inválido.")
-
-    # Build a safe relative path (forward slashes, percent-encoded) for the
-    # X-Accel-Redirect header that nginx will serve.
-    relative = os.path.relpath(abs_path, media_root).replace(os.sep, "/")
-    accel_path = "/media/" + quote(relative, safe="/")
-
-    # Sanitize the filename for the Content-Disposition header to prevent
-    # header injection (strip control chars and double-quotes).
-    safe_filename = re.sub(r'[\x00-\x1f"]', "_", nome_arquivo)
-
-    response = HttpResponse()
-    response["X-Accel-Redirect"] = accel_path
-    response["Content-Disposition"] = f"inline; filename*=UTF-8''{quote(safe_filename)}"
-    response["X-Content-Type-Options"] = "nosniff"
-    return response
+    return resposta_x_accel(arquivo.name, nome_arquivo)
 
 
-__all__ = ["download_arquivo_seguro"]
+__all__ = ["download_arquivo_seguro", "resposta_x_accel"]
 

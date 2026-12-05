@@ -1,9 +1,9 @@
 """Baixa em lote de comprovantes — docs/desenvolvedor/processamento_comprovantes_pagamento.md.
 
-Reproduz, chamando as views diretamente, os defeitos da extração, da sugestão
-de credor, da vinculação e da entrega dos arquivos temporários. Os defeitos que
-vivem só no JavaScript do painel (BUG-033, BUG-039, BUG-042) e o de operação
-(BUG-040) não têm reprodução automatizada aqui.
+Cobre, chamando as views diretamente, a extração, a sugestão de credor, a
+vinculação e a entrega dos arquivos temporários. A limpeza dos temporários fica
+em test_limpeza_comprovantes_temporarios.py; o JavaScript do painel não tem
+teste automatizado.
 """
 
 import json
@@ -184,23 +184,19 @@ class TestLimitesDoFatiamento:
 # Extração e sugestão de credor (helpers.py)
 # ---------------------------------------------------------------------------
 class TestSugestaoDeCredor:
-    @pytest.mark.known_bug("BUG-038")
     def test_agencia_com_digito_verificador_x(self):
         campos = _extract_comprovante_fields("FAVORECIDO AGENCIA: 1234-X CONTA: 12.345-6 VALOR: 10,00")
         assert campos["contas"] == [("1234-X", "12.345-6")]
 
-    @pytest.mark.known_bug("BUG-038")
     def test_rotulos_com_acento_ou_caixa_mista(self):
         campos = _extract_comprovante_fields("Agência: 1234-5 Conta: 98765-0")
         assert campos["contas"] == [("1234-5", "98765-0")]
 
-    @pytest.mark.known_bug("BUG-038")
     def test_cpf_cnpj_cadastrado_sem_mascara(self, builder):
         credor = builder.credor(cpf_cnpj="12345678000195", tipo="PJ")
         encontrado, _ = _match_credor_por_cpf_cnpj(["12.345.678/0001-95"], "", Credor)
         assert encontrado == credor
 
-    @pytest.mark.known_bug("BUG-038")
     def test_agencia_cadastrada_em_formato_diferente(self, builder):
         credor = builder.credor()
         ContasBancarias.objects.create(titular=credor, agencia="12345", conta="987650")
@@ -212,7 +208,6 @@ class TestSugestaoDeCredor:
 # Entrega dos arquivos temporários
 # ---------------------------------------------------------------------------
 class TestArquivosTemporarios:
-    @pytest.mark.known_bug("BUG-036")
     def test_url_do_temporario_nao_depende_de_media_interno(self):
         """A pré-visualização usa default_storage.url; com /media/ 'internal' no nginx, ela responde 404."""
         from commons.shared.pdf_tools import split_pdf_to_temp_pages
@@ -225,3 +220,28 @@ class TestArquivosTemporarios:
         assert not (media_interno and url.startswith(settings.MEDIA_URL)), (
             f"{url} é servida pelo location /media/ marcado como internal no nginx."
         )
+
+    def test_temporario_e_entregue_por_x_accel_ao_operador(self, personas):
+        """A view autenticada valida a permissão e delega a entrega ao nginx (/media/ internal)."""
+        from commons.shared.pdf_tools import split_pdf_to_temp_pages
+
+        pagina = split_pdf_to_temp_pages(ContentFile(pdf_bytes(), name="banco.pdf"))[0]
+
+        resposta = personas["operador"].get(pagina["url"])
+
+        assert resposta.status_code == 200
+        assert resposta["X-Accel-Redirect"] == "/media/" + pagina["temp_path"]
+
+    def test_temporario_exige_permissao_de_operador(self, personas):
+        from commons.shared.pdf_tools import split_pdf_to_temp_pages
+
+        pagina = split_pdf_to_temp_pages(ContentFile(pdf_bytes(), name="banco.pdf"))[0]
+
+        assert personas["sem_permissao"].get(pagina["url"]).status_code == 403
+
+    @pytest.mark.parametrize("nome", ["sigiloso.pdf", "temp_comprovante_x.txt"])
+    def test_temporario_recusa_nome_fora_do_padrao(self, personas, nome):
+        from django.urls import reverse
+
+        url = reverse("pagamentos:comprovante_temporario_detail", args=[nome])
+        assert personas["operador"].get(url).status_code == 404

@@ -4,43 +4,25 @@
     Gerado por `pytest --known-bugs-report=docs/qualidade/bugs_conhecidos.md`.
     A fonte da verdade é `tests/known_bugs.py`; não edite este arquivo à mão.
 
-Última geração: 2026-12-05 · Total de defeitos: 8
+Última geração: 2026-12-05 · Total de defeitos: 2
 
 ## Resumo por severidade
 
 | Severidade | Significado | Qtd. |
 |---|---|---|
 | S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 0 |
-| S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 1 |
-| S3-MÉDIA | Divergência funcional com contorno disponível. | 6 |
-| S4-BAIXA | Divergência documentação × código sem impacto funcional direto. | 1 |
+| S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 0 |
+| S3-MÉDIA | Divergência funcional com contorno disponível. | 2 |
+| S4-BAIXA | Divergência documentação × código sem impacto funcional direto. | 0 |
 
 ## Índice
 
 | ID | Sev. | Área | Título | Status na última execução |
 |---|---|---|---|---|
-| [BUG-033](#bug-033) | S2-ALTA | pagamentos | Painel de comprovantes descarta edições do operador e envia comprovantes filtrados zerados | não executado |
 | [BUG-027](#bug-027) | S3-MÉDIA | suprimentos / governança | Suprimento: hub barra o backoffice e grupo canônico não concede suprimento | 🔴 reproduz |
 | [BUG-028](#bug-028) | S3-MÉDIA | suprimentos | Suprimento: despesa aceita após envio da prestação | 🔴 reproduz |
-| [BUG-036](#bug-036) | S3-MÉDIA | pagamentos / infraestrutura | Pré-visualização dos comprovantes fatiados responde 404 em produção (/media/ internal) | 🔴 reproduz |
-| [BUG-038](#bug-038) | S3-MÉDIA | pagamentos | Sugestão de credor falha em formatos comuns de agência, conta e CPF/CNPJ | 🔴 reproduz |
-| [BUG-039](#bug-039) | S3-MÉDIA | pagamentos | Número de autenticação do comprovante é extraído mas nunca gravado | não executado |
-| [BUG-040](#bug-040) | S3-MÉDIA | pagamentos / infraestrutura | Comprovantes fatiados e não vinculados acumulam em temp/ sem limpeza | não executado |
-| [BUG-042](#bug-042) | S4-BAIXA | pagamentos | Painel de comprovantes usa tolerâncias diferentes para destacar e para bloquear | não executado |
 
 ## Detalhamento
-
-### BUG-033
-
-**Painel de comprovantes descarta edições do operador e envia comprovantes filtrados zerados**
-
-- **Severidade:** S2-ALTA
-- **Área:** pagamentos
-- **Comportamento documentado:** Credor, valor e data revisados pelo operador são os enviados na vinculação (§7.2).
-- **Comportamento observado:** Os campos editáveis não gravam em comprovantesEmMemoria: filtrar ou ordenar redesenha a tabela com os valores extraídos e perde as edições. Soma e payload leem o DOM, então um comprovante selecionado mas oculto por filtro conta como R$ 0,00 e vai com credor e data vazios (data errada altera a competência das retenções).
-- **Referência na documentação:** docs/desenvolvedor/processamento_comprovantes_pagamento.md §7
-- **Local provável no código:** apps/retencoes/templates/fiscal/painel_comprovantes.html (renderizarTabela, calcularSomaSelecionados, solicitarVinculo)
-- **Sugestão de correção:** Gravar cada edição em comprovantesEmMemoria (listener input/change) e calcular soma e payload a partir do estado em memória.
 
 ### BUG-027
 
@@ -69,70 +51,4 @@
 - **Local provável no código:** apps/suprimentos/views/prestacao_contas/actions.py
 - **Testes que reproduzem:**
     - `tests/fluxos/test_suprimentos.py::TestExcecoesSuprimento::test_despesa_bloqueada_apos_envio_da_prestacao`
-
-### BUG-036
-
-**Pré-visualização dos comprovantes fatiados responde 404 em produção (/media/ internal)**
-
-- **Severidade:** S3-MÉDIA
-- **Área:** pagamentos / infraestrutura
-- **Comportamento documentado:** O operador visualiza cada página fatiada antes de vincular (§3).
-- **Comportamento observado:** split_pdf_to_temp_pages devolve default_storage.url (/media/temp/...), mas nginx/nginx.conf declara location /media/ como internal: iframe e botão 'Abrir PDF' recebem 404. Contorno: abrir o PDF original.
-- **Referência na documentação:** docs/desenvolvedor/processamento_comprovantes_pagamento.md §§3, 4.1, 9
-- **Local provável no código:** commons/shared/pdf_tools.py:166; nginx/nginx.conf:17-18
-- **Sugestão de correção:** Servir os temporários por view autenticada (permissão operador_contas_a_pagar) com X-Accel-Redirect.
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_comprovantes_pagamento.py::TestArquivosTemporarios::test_url_do_temporario_nao_depende_de_media_interno`
-
-### BUG-038
-
-**Sugestão de credor falha em formatos comuns de agência, conta e CPF/CNPJ**
-
-- **Severidade:** S3-MÉDIA
-- **Área:** pagamentos
-- **Comportamento documentado:** O credor é sugerido quando CPF/CNPJ ou agência/conta do comprovante existem no cadastro (§6).
-- **Comportamento observado:** A regex de agência não aceita dígito 'X' (comum no BB) e só casa 'AGENCIA:'/'CONTA:' em maiúsculas e sem acento; CPF/CNPJ é consultado com máscara e a agência sem normalização, mas o cadastro aceita qualquer formato. Contorno: digitar o credor.
-- **Referência na documentação:** docs/desenvolvedor/processamento_comprovantes_pagamento.md §§5.1, 6
-- **Local provável no código:** apps/pagamentos/views/payment/comprovantes/helpers.py:34,73,89; commons/shared/text_tools.py:30
-- **Sugestão de correção:** Regex case-insensitive e tolerante a acento, agência [\dXx-]+; comparar CPF/CNPJ, agência e conta só por dígitos (e X).
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_comprovantes_pagamento.py::TestSugestaoDeCredor::test_agencia_cadastrada_em_formato_diferente`
-    - `tests/fluxos/test_comprovantes_pagamento.py::TestSugestaoDeCredor::test_agencia_com_digito_verificador_x`
-    - `tests/fluxos/test_comprovantes_pagamento.py::TestSugestaoDeCredor::test_cpf_cnpj_cadastrado_sem_mascara`
-    - `tests/fluxos/test_comprovantes_pagamento.py::TestSugestaoDeCredor::test_rotulos_com_acento_ou_caixa_mista`
-
-### BUG-039
-
-**Número de autenticação do comprovante é extraído mas nunca gravado**
-
-- **Severidade:** S3-MÉDIA
-- **Área:** pagamentos
-- **Comportamento documentado:** numero_comprovante extraído no modo auto é persistido em ComprovantePagamento.
-- **Comportamento observado:** O payload de solicitarVinculo não inclui numero_comprovante; o campo fica NULL.
-- **Referência na documentação:** docs/desenvolvedor/processamento_comprovantes_pagamento.md §7
-- **Local provável no código:** apps/retencoes/templates/fiscal/painel_comprovantes.html (solicitarVinculo)
-- **Sugestão de correção:** Incluir numero_comprovante no payload (e torná-lo editável no modo manual).
-
-### BUG-040
-
-**Comprovantes fatiados e não vinculados acumulam em temp/ sem limpeza**
-
-- **Severidade:** S3-MÉDIA
-- **Área:** pagamentos / infraestrutura
-- **Comportamento documentado:** Arquivos temporários têm ciclo de vida limitado.
-- **Comportamento observado:** Só os temporários usados numa vinculação bem-sucedida são apagados; os demais (com dados bancários e CPF/CNPJ de terceiros) permanecem indefinidamente em temp/.
-- **Referência na documentação:** docs/desenvolvedor/processamento_comprovantes_pagamento.md §9
-- **Local provável no código:** commons/shared/pdf_tools.py (split_pdf_to_temp_pages); apps/pagamentos/views/payment/comprovantes/
-- **Sugestão de correção:** Comando de gestão/cron que remova temp/temp_comprovante_* com mais de N horas.
-
-### BUG-042
-
-**Painel de comprovantes usa tolerâncias diferentes para destacar e para bloquear**
-
-- **Severidade:** S4-BAIXA
-- **Área:** pagamentos
-- **Comportamento documentado:** Um mesmo critério de igualdade (R$ 0,01) para destaque e para validação.
-- **Comportamento observado:** O destaque exige |diferença| < 0,01; o bloqueio só ocorre com > 0,01. Diferença de exatamente R$ 0,01 não é destacada, mas é aceita (e o turnpike também aceita).
-- **Referência na documentação:** docs/desenvolvedor/processamento_comprovantes_pagamento.md §7
-- **Local provável no código:** apps/retencoes/templates/fiscal/painel_comprovantes.html (atualizarBarraTotal, solicitarVinculo)
 
