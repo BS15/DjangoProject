@@ -468,6 +468,10 @@
 const CSRF_TOKEN = '{{ csrf_token }}';
 const PROCESSO_URL = "{% url 'pagamentos:process_detail' pk=processo.id %}";
 const FISCAL_LOCKED = {% if pode_gerenciar_fiscal %}false{% else %}true{% endif %};
+const CREDOR_API_MODELO = "{% url 'cadastros:api_dados_credor' credor_id=0 %}";
+function urlDadosCredor(credorId) {
+    return CREDOR_API_MODELO.replace(/\/0\/$/, '/' + encodeURIComponent(credorId) + '/');
+}
 
 /* ── Unsaved changes tracking ── */
 let hasChanges = false;
@@ -545,7 +549,7 @@ document.addEventListener('change', function(e) {
         const credorId = e.target.value;
         if (!cnpjInput) return;
         if (!credorId) { cnpjInput.value = ''; return; }
-        fetch(`/api/credor/${credorId}/`)
+        fetch(urlDadosCredor(credorId))
             .then(r => r.json())
             .then(data => { cnpjInput.value = data.cpf_cnpj || ''; })
             .catch(err => { console.error('Erro ao buscar CPF/CNPJ do emitente:', err); cnpjInput.value = ''; });
@@ -560,7 +564,7 @@ document.addEventListener('change', function(e) {
         const credorId = e.target.value;
         if (!cnpjInput) return;
         if (!credorId) { cnpjInput.value = ''; return; }
-        fetch(`/api/credor/${credorId}/`)
+        fetch(urlDadosCredor(credorId))
             .then(r => r.json())
             .then(data => { cnpjInput.value = data.cpf_cnpj || ''; })
             .catch(err => { console.error('Erro ao buscar CPF/CNPJ do beneficiário:', err); cnpjInput.value = ''; });
