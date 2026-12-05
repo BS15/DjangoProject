@@ -72,6 +72,17 @@ não atesta nota sem fiscal). A tela de reuniões do conselho usa os campos reai
 `permissions.clear()` dos grupos canônicos, ver Etapa 4) → atribuir o grupo
 `OPERADOR(A) DE RETENÇÕES` aos usuários do setor fiscal.
 
+**Release B (etapas 5–8): implementada em 2026-12-05**, na branch de trabalho, pendente de deploy.
+
+| Etapa | Resultado |
+|---|---|
+| 5 | Testes corrigidos (Fase 0). Decisão: validadores de valor ficam no campo e no endpoint (aplicados em `full_clean()`); **sem** `CheckConstraint` no banco. Duplicidade de NF sem série é permitida (série opcional). |
+| 6 | BUG-015, BUG-045 e BUG-050 fechados. `DocumentoPagamentoImposto` reestruturado como recolhimento por código × competência (migrações `retencoes` 0005/0006; a 0005 falha se houver registros no formato antigo). Agrupamento em blocos; D8 (retenção tardia) implementada; anexação por recolhimento; turnpike e painel pelo recolhimento. CSV mensal e ordens 97–99 removidos. |
+| 7 | BUG-043 e BUG-049 fechados: visão `recolhimento` com modal de anexação; Recolhimentos e EFD-Reinf no menu. Teste de integridade "toda action POST tem formulário" — revelou **BUG-056** (13 actions da esteira sem formulário, fora do módulo de retenções). |
+| 8 | BUG-044 fechado (D5: ciclo guardado A RETER → AGRUPADA → RECOLHIDA, backfill na migração 0007). Filtro "tem retenção" da conferência alinhado (`!= RECOLHIDA`). |
+
+**Antes do deploy da Release B:** em produção, `DocumentoPagamentoImposto.objects.count()` deve ser 0 (senão a migração 0005 para com mensagem) e levantar processos de IMPOSTOS existentes sem recolhimento (`Processo.objects.filter(tipo_pagamento__tipo_pagamento="IMPOSTOS", recolhimento_imposto__isnull=True)`): o turnpike passa a exigi-lo.
+
 ## Visão geral
 
 | Etapa | Item | Sev. | Esforço | Migração | Decisão de negócio | Release |

@@ -42,6 +42,30 @@ ROTAS_SEM_RBAC_CONHECIDAS = {
 }
 ACTIONS_ACEITAM_GET_CONHECIDAS = {}  # nome -> BUG-ID
 
+# Actions POST que nenhum template alcança (plano_correcao_retencoes.md, Etapa 7 — prevenção).
+ACTIONS_SEM_FORMULARIO_CONHECIDAS = {
+    nome: "BUG-056"
+    for nome in (
+        "pagamentos:analisar_contingencia_action",
+        "pagamentos:aprovar_conferencia_action",
+        "pagamentos:aprovar_conselho_action",
+        "pagamentos:aprovar_contabilizacao_action",
+        "pagamentos:arquivar_processo_action",
+        "pagamentos:autorizar_pagamento_action",
+        "pagamentos:avancar_para_pagamento_action",
+        "pagamentos:montar_pauta_reuniao_action",
+        "pagamentos:recusar_autorizacao_action",
+        "pagamentos:recusar_conselho_action",
+        "pagamentos:recusar_contabilizacao_action",
+        "suprimentos:fechar_suprimento_action",
+        "verbas_indenizatorias:autorizar_diaria_action",
+    )
+}
+# Exceções justificadas: não são acionadas por formulário de template.
+ACTIONS_SEM_FORMULARIO_POR_DESENHO = {
+    "desenvolvedor:gerar_dummy_pdf_action",  # ferramenta de desenvolvedor (DEBUG)
+}
+
 
 def _param(nome, conhecidos):
     marks = [pytest.mark.known_bug(conhecidos[nome])] if nome in conhecidos else []
@@ -102,3 +126,26 @@ def test_action_rejeita_get(rota, django_user_model):
     client.force_login(admin)
     resposta = client.get(rota.url_exemplo())
     assert resposta.status_code == 405, f"GET {rota.url_exemplo()} retornou {resposta.status_code}"
+
+
+def _alcancada_pela_interface(nome, referencias):
+    """Referenciada por template/JS, ou por um nome de rota guardado em Python para o template (form_action_url)."""
+    arquivos = referencias.get(nome, set())
+    return any(a.endswith((".html", ".js")) for a in arquivos) or any(
+        a.endswith(".py") and "/views/" in a for a in arquivos
+    )
+
+
+@pytest.mark.parametrize(
+    "nome_action",
+    [
+        _param(r.nome, ACTIONS_SEM_FORMULARIO_CONHECIDAS)
+        for r in ROTAS
+        if r.eh_action and r.nome not in ACTIONS_SEM_FORMULARIO_POR_DESENHO
+    ],
+)
+def test_action_post_tem_formulario_na_interface(nome_action):
+    """Toda action POST precisa de um formulário/botão em algum template (evita actions órfãs, ex.: BUG-043)."""
+    assert _alcancada_pela_interface(nome_action, REFERENCIAS), (
+        f"{nome_action} não é referenciada por nenhum template: a ação não tem como ser acionada pela interface."
+    )

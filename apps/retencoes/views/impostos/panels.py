@@ -19,10 +19,14 @@ from apps.retencoes.models import (
     DocumentoPagamentoImposto,
     RetencaoImposto,
 )
+from apps.retencoes.services.impostos import (
+    pares_com_recolhimento_completo,
+    separar_em_blocos_de_recolhimento,
+)
 from commons.shared.query_tools import resolver_parametros_ordenacao
 
 DEFAULT_VIEW = "individual"
-VALID_VIEWS = {"individual", "nf", "processo"}
+VALID_VIEWS = {"individual", "nf", "processo", "recolhimento"}
 
 
 def _resolve_fonte_retentora_nome(retencao: RetencaoImposto) -> str:
@@ -73,6 +77,13 @@ def painel_impostos_view(request):
             ).order_by(order_field, "-id")
         )
         context.update({"filter": filtro, "notas_fiscais": notas, "ordem": ordem, "direcao": direcao})
+    elif visao == "recolhimento":
+        recolhimentos = list(
+            DocumentoPagamentoImposto.objects.select_related(
+                "codigo_imposto", "processo_recolhimento__status"
+            ).order_by("-competencia", "codigo_imposto__codigo")
+        )
+        context.update({"recolhimentos": recolhimentos})
     elif visao == "processo":
         queryset_base = Processo.objects.select_related("credor")
         filtro = apply_filterset(request, RetencaoProcessoFilter, queryset_base.order_by("-id"))
@@ -119,23 +130,16 @@ def painel_impostos_view(request):
             default_ordem="competencia",
             default_direcao="desc",
         )
-        retencoes = list(filtro.qs.prefetch_related("documentos_pagamento").order_by(order_field, "-id"))
-        retencao_ids = [r.id for r in retencoes]
-        docs_completos = set(
-            DocumentoPagamentoImposto.objects.filter(
-                retencao_id__in=retencao_ids,
-                relatorio_retencoes__isnull=False,
-                guia_recolhimento__isnull=False,
-                comprovante_pagamento__isnull=False,
-            )
-            .exclude(relatorio_retencoes="")
-            .exclude(guia_recolhimento="")
-            .exclude(comprovante_pagamento="")
-            .values_list("retencao_id", flat=True)
+        retencoes = list(filtro.qs.order_by(order_field, "-id"))
+        # Documentação completa = recolhimento do par (código, competência) com relação, guia e comprovante.
+        pares_completos = pares_com_recolhimento_completo(
+            {(r.codigo_id, r.competencia) for r in retencoes if r.processo_pagamento_id}
         )
         for retencao in retencoes:
             retencao.fonte_retentora_nome = _resolve_fonte_retentora_nome(retencao)
-            retencao.documentacao_completa = retencao.id in docs_completos
+            retencao.documentacao_completa = bool(
+                retencao.processo_pagamento_id and (retencao.codigo_id, retencao.competencia) in pares_completos
+            )
         context.update({"filter": filtro, "retencoes": retencoes, "ordem": ordem, "direcao": direcao})
     return render(request, "fiscal/painel_impostos.html", context)
 
@@ -173,6 +177,13 @@ def revisar_agrupamento_retencoes_view(request):
     for retencao in retencoes:
         retencao.fonte_retentora_nome = _resolve_fonte_retentora_nome(retencao)
 
+    blocos, sem_competencia = separar_em_blocos_de_recolhimento(retencoes)
+    if sem_competencia:
+        messages.warning(
+            request,
+            f"{len(sem_competencia)} retenção(ões) sem código ou competência não poderão ser agrupadas.",
+        )
+
     total_valor = sum((r.valor or Decimal(0)) for r in retencoes)
     total_base = sum((r.rendimento_tributavel or Decimal(0)) for r in retencoes)
     qtd = len(retencoes)
@@ -193,6 +204,7 @@ def revisar_agrupamento_retencoes_view(request):
         "fiscal/revisar_agrupamento_retencoes.html",
         {
             "retencoes": retencoes,
+            "blocos": blocos,
             "total_valor": total_valor,
             "total_base": total_base,
             "qtd": qtd,

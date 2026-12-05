@@ -296,7 +296,7 @@ def _ensure_fake_lookup_tables():
     for t in ["CONTAS FIXAS", "VERBAS INDENIZATÓRIAS", "IMPOSTOS"]:
         TiposDePagamento.objects.get_or_create(tipo_pagamento=t)
 
-    for s in ["A RECOLHER", "RECOLHIDA"]:
+    for s in ["A RETER", "AGRUPADA", "RECOLHIDA"]:
         StatusChoicesRetencoes.objects.get_or_create(status_choice=s)
 
     for s in _STATUS_VERBAS_CANONICOS:

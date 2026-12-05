@@ -19,15 +19,6 @@ SEVERIDADES = {
 
 BUGS: dict[str, dict] = {
     # ------------------------------------------------------------------ S1
-    "BUG-015": {
-        "titulo": "Processo de IMPOSTOS nunca satisfaz o turnpike de comprovantes",
-        "severidade": "S1-CRÍTICA", "area": "retencoes",
-        "esperado": "Após anexar guia+comprovante+relatório (§5), o processo pode ir para PAGO - EM CONFERÊNCIA (§6).",
-        "observado": "A anexação cria DocumentoProcesso (ordens 97-99), mas o turnpike exige DocumentoPagamentoImposto; "
-                  "criar_documentos_pagamento_impostos não é chamado por nenhum código de produção.",
-        "doc": "docs/fluxos/retencoes.md §§5-6",
-        "local": "apps/retencoes/services/impostos.py:115,163; apps/retencoes/views/impostos/actions.py",
-    },
     # ------------------------------------------------------------------ S2
     "BUG-020": {
         "titulo": "Extrator de devolução duplicado em commons lê campos errados",
@@ -165,6 +156,19 @@ BUGS: dict[str, dict] = {
         "doc": "docs/desenvolvedor/processamento_comprovantes_pagamento.md §7",
         "local": "apps/retencoes/templates/fiscal/painel_comprovantes.html (atualizarBarraTotal, solicitarVinculo)",
     },
+    "BUG-056": {
+        "titulo": "Actions de aprovação/recusa e etapas da esteira sem formulário na interface",
+        "severidade": "S1-CRÍTICA", "area": "pagamentos / verbas / suprimentos",
+        "esperado": "Toda action POST do fluxo é alcançável por um formulário ou botão em algum template.",
+        "observado": "Nenhum template referencia: autorizar/recusar autorização, aprovar conferência, aprovar/recusar "
+                  "contabilização e conselho, montar pauta, arquivar, avançar para pagamento, analisar contingência "
+                  "(pagamentos); autorizar diária (verbas); fechar suprimento (suprimentos). Os painéis listam os "
+                  "processos mas não oferecem a ação; ex.: autorizacao.html só tem o link para o detalhe.",
+        "doc": "docs/fluxos/pagamentos.md §§5, 9-11, 14-17; docs/fluxos/diarias.md; docs/fluxos/suprimento_fundos.md",
+        "local": "apps/pagamentos/templates/pagamentos/*.html; tests/integridade/test_integridade_rotas.py "
+                 "(test_action_post_tem_formulario_na_interface)",
+        "sugestao": "Adicionar os formulários nos painéis/hubs de cada etapa (mesmo padrão do BUG-043).",
+    },
     # ------------------------------------------------- Retenções (diagnóstico 2026-12)
     "BUG-054": {
         "titulo": "EFD-Reinf: botão 'Gerar Lote' envia a competência em formato que a action recusa (HTTP 400)",
@@ -175,36 +179,6 @@ BUGS: dict[str, dict] = {
         "doc": "docs/desenvolvedor/dicionarios_operacionais.md (gerar_lote_reinf_action)",
         "local": "apps/retencoes/views/reinf/panels.py:20; apps/retencoes/views/reinf/actions.py:18-31",
         "sugestao": "Aceitar MM/AAAA e AAAA-MM em _parse_competencia_post (plano, item 9.6).",
-    },
-    "BUG-043": {
-        "titulo": "Anexação de guia e comprovante de retenções sem formulário na interface",
-        "severidade": "S1-CRÍTICA", "area": "retencoes",
-        "esperado": "O operador anexa guia e comprovante do recolhimento pela tela (retencoes.md §5).",
-        "observado": "A rota retencoes:anexar_documentos_retencoes_action existe, mas nenhum template a referencia: "
-                  "a etapa só é alcançável por POST manual e o processo de IMPOSTOS nunca é documentado pela UI.",
-        "doc": "docs/fluxos/retencoes.md §5",
-        "local": "apps/retencoes/templates/fiscal/painel_impostos.html",
-        "sugestao": "Ver docs/qualidade/plano_correcao_retencoes.md, Etapa 7.",
-    },
-    "BUG-044": {
-        "titulo": "Status da retenção nunca sai de 'A RETER'",
-        "severidade": "S3-MÉDIA", "area": "retencoes",
-        "esperado": "A retenção reflete o ciclo registrada → agrupada → recolhida (diagrama de retencoes.md).",
-        "observado": "Só salvar_nota_fiscal_action atribui status ('A RETER', na criação). Agrupamento e anexação "
-                  "não alteram o status; filtros por status e o filtro 'com retenção' da conferência "
-                  "(status != 'PAGO') ficam sem significado.",
-        "doc": "docs/fluxos/retencoes.md (diagrama de workflow)",
-        "local": "apps/retencoes/views/impostos/actions.py; apps/pagamentos/views/post_payment/conferencia/panels.py:22",
-        "sugestao": "Ver docs/qualidade/plano_correcao_retencoes.md, Etapa 8.",
-    },
-    "BUG-045": {
-        "titulo": "Coluna 'documentação completa' do painel de retenções nunca fica verdadeira",
-        "severidade": "S3-MÉDIA", "area": "retencoes",
-        "esperado": "Após anexar guia, comprovante e relatório, a retenção aparece como documentada (retencoes.md §2).",
-        "observado": "O painel consulta DocumentoPagamentoImposto, que nenhum código de produção cria (mesma causa do BUG-015).",
-        "doc": "docs/fluxos/retencoes.md §2",
-        "local": "apps/retencoes/views/impostos/panels.py:115-130",
-        "sugestao": "Ver docs/qualidade/plano_correcao_retencoes.md, Etapa 6.",
     },
     "BUG-046": {
         "titulo": "EFD-Reinf: pagamento a pessoa física é declarado no evento de pessoa jurídica (R-4020)",
@@ -224,24 +198,6 @@ BUGS: dict[str, dict] = {
         "doc": "docs/modulos/modulo_fiscal.md (Integração EFD-Reinf)",
         "local": "apps/retencoes/services/reinf.py:131, 174",
         "sugestao": "settings.REINF_TP_AMB e geração de Id (plano, itens 9.2 e 9.3).",
-    },
-    "BUG-049": {
-        "titulo": "Painel EFD-Reinf sem acesso pelo menu",
-        "severidade": "S4-BAIXA", "area": "retencoes",
-        "esperado": "O painel Reinf é alcançável pela navegação do módulo de retenções.",
-        "observado": "A sidebar só tem 'Retenção de Impostos'; retencoes:reinf_list só é acessível digitando a URL.",
-        "doc": "docs/desenvolvedor/dicionarios_operacionais.md (gerar_lote_reinf_action)",
-        "local": "commons/templates/partials/sidebar.html",
-    },
-    "BUG-050": {
-        "titulo": "Agrupamento mistura códigos de imposto e competências num mesmo processo de recolhimento",
-        "severidade": "S2-ALTA", "area": "retencoes",
-        "esperado": "Regra de negócio: um recolhimento (guia + comprovante + relação) por código de imposto por "
-                 "competência; logo, um processo de recolhimento por par (código, competência).",
-        "observado": "agrupar_retencoes_action cria um único processo para qualquer seleção.",
-        "doc": "docs/qualidade/plano_correcao_retencoes.md (decisões D3/D4)",
-        "local": "apps/retencoes/views/impostos/actions.py (agrupar_retencoes_action)",
-        "sugestao": "Ver docs/qualidade/plano_correcao_retencoes.md, Etapa 6.2.",
     },
     "BUG-051": {
         "titulo": "EFD-Reinf: XMLs não identificam o prestador do serviço",

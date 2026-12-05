@@ -6,16 +6,11 @@ from datetime import date
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
-from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
-from django.db.models.signals import post_delete, pre_save
-from django.dispatch import receiver
 from simple_history.models import HistoricalRecords
 
 from commons.shared.field_validators import validar_cpf_cnpj
-from commons.shared.file_validators import validar_arquivo_seguro
-from commons.shared.storage_utils import _delete_file
 
 logger = logging.getLogger(__name__)
 
@@ -279,75 +274,74 @@ class RetencaoImposto(models.Model):
 
 
 def _upload_documento_pagamento_imposto(instance, filename):
-    """Monta caminho de upload para documentos de pagamento de imposto."""
+    """Legado: referenciado pelas migrações 0001/0002 (antigos FileFields do recolhimento)."""
     from commons.shared.storage_utils import _build_upload_path, _safe_filename
     competencia_str = instance.competencia.strftime("%Y-%m") if instance.competencia else "sem-competencia"
     return _build_upload_path("retencoes", "pagamentos_impostos", competencia_str, _safe_filename(filename))
 
 
 class DocumentoPagamentoImposto(models.Model):
-    """Documentação probatória do pagamento de imposto retido para uma competência."""
+    """Recolhimento de imposto: um conjunto relação + guia + comprovante por código × competência.
 
-    retencao = models.ForeignKey(
-        'RetencaoImposto',
-        on_delete=models.PROTECT,
-        related_name='documentos_pagamento',
-        db_index=True,
-        verbose_name="Retenção",
-    )
+    Regra de negócio (plano_correcao_retencoes.md, D3/D4): cada código de imposto em cada
+    competência tem exatamente um recolhimento, pago por um único processo de IMPOSTOS.
+    Os arquivos existem uma única vez, como ``DocumentoProcesso`` do processo de recolhimento;
+    este registro apenas aponta para eles.
+    """
+
     codigo_imposto = models.ForeignKey(
         'CodigosImposto',
         on_delete=models.PROTECT,
+        related_name='recolhimentos',
         verbose_name="Código de Imposto",
     )
     competencia = models.DateField(
         "Mês de Competência",
         help_text="Normalizado internamente para o primeiro dia do mês (YYYY-MM-01).",
     )
-    relatorio_retencoes = models.FileField(
-        "Relatório de Retenções",
-        upload_to=_upload_documento_pagamento_imposto,
-        validators=[validar_arquivo_seguro],
+    processo_recolhimento = models.OneToOneField(
+        'pagamentos.Processo',
+        on_delete=models.PROTECT,
+        related_name='recolhimento_imposto',
+        verbose_name="Processo de Recolhimento",
     )
-    guia_recolhimento = models.FileField(
-        "Guia de Recolhimento",
-        upload_to=_upload_documento_pagamento_imposto,
-        validators=[validar_arquivo_seguro],
+    relatorio = models.ForeignKey(
+        'pagamentos.DocumentoProcesso',
+        on_delete=models.PROTECT,
+        related_name='+',
+        null=True,
+        blank=True,
+        verbose_name="Relação de Retenções",
     )
-    comprovante_pagamento = models.FileField(
-        "Comprovante de Pagamento",
-        upload_to=_upload_documento_pagamento_imposto,
-        validators=[validar_arquivo_seguro],
+    guia = models.ForeignKey(
+        'pagamentos.DocumentoProcesso',
+        on_delete=models.PROTECT,
+        related_name='+',
+        null=True,
+        blank=True,
+        verbose_name="Guia de Recolhimento",
+    )
+    comprovante = models.ForeignKey(
+        'pagamentos.DocumentoProcesso',
+        on_delete=models.PROTECT,
+        related_name='+',
+        null=True,
+        blank=True,
+        verbose_name="Comprovante de Pagamento",
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     history = HistoricalRecords()
 
     class Meta:
-        verbose_name = "Documento de Pagamento de Imposto"
-        verbose_name_plural = "Documentos de Pagamento de Imposto"
+        verbose_name = "Recolhimento de Imposto"
+        verbose_name_plural = "Recolhimentos de Imposto"
         constraints = [
             models.UniqueConstraint(
-                fields=['retencao', 'codigo_imposto', 'competencia'],
-                name='unique_doc_pagamento_por_retencao_codigo_competencia',
+                fields=['codigo_imposto', 'competencia'],
+                name='unique_recolhimento_por_codigo_competencia',
             )
         ]
-
-    def clean(self):
-        """Valida correspondência entre código de imposto e competência da retenção vinculada."""
-        errors = {}
-        if self.retencao_id and self.codigo_imposto_id and self.retencao.codigo_id != self.codigo_imposto_id:
-            errors['codigo_imposto'] = ValidationError(
-                "O código de imposto deve corresponder ao código da retenção vinculada."
-            )
-        if self.retencao_id and self.competencia:
-            retencao_competencia = getattr(self.retencao, 'competencia', None)
-            if retencao_competencia and retencao_competencia != date(self.competencia.year, self.competencia.month, 1):
-                errors['competencia'] = ValidationError(
-                    "A competência deve corresponder à competência da retenção vinculada."
-                )
-        if errors:
-            raise ValidationError(errors)
 
     def save(self, *args, **kwargs):
         """Normaliza a competência para o primeiro dia do mês antes de salvar."""
@@ -356,43 +350,13 @@ class DocumentoPagamentoImposto(models.Model):
         super().save(*args, **kwargs)
 
     def documentacao_completa(self) -> bool:
-        """Retorna True se todos os três arquivos estão preenchidos."""
-        return bool(self.relatorio_retencoes and self.guia_recolhimento and self.comprovante_pagamento)
+        """True quando relação, guia e comprovante estão anexados."""
+        return bool(self.relatorio_id and self.guia_id and self.comprovante_id)
+
+    @property
+    def guia_e_comprovante_anexados(self) -> bool:
+        return bool(self.guia_id and self.comprovante_id)
 
     def __str__(self):
-        return f"DocPagImposto #{self.pk} – {self.codigo_imposto} / {self.competencia}"
-
-
-# ==============================================================================
-# FILE LIFECYCLE SIGNALS – documentos de pagamento de impostos
-# ==============================================================================
-
-@receiver(post_delete, sender=DocumentoPagamentoImposto)
-def auto_delete_files_on_delete_doc_pagamento_imposto(sender, instance, **kwargs):
-    """Remove todos os arquivos físicos ao excluir documento de pagamento de imposto."""
-    _delete_file(instance.relatorio_retencoes)
-    _delete_file(instance.guia_recolhimento)
-    _delete_file(instance.comprovante_pagamento)
-
-
-@receiver(pre_save, sender=DocumentoPagamentoImposto)
-def cleanup_old_files_on_save_doc_pagamento_imposto(sender, instance, **kwargs):
-    """Apaga arquivos antigos ao substituir versões de documentos de pagamento de imposto."""
-    if not instance.pk:
-        return
-    try:
-        old = sender.objects.get(pk=instance.pk)
-    except sender.DoesNotExist:
-        return
-    
-    # Limpeza de relatório de retenções
-    if old.relatorio_retencoes and old.relatorio_retencoes.name and old.relatorio_retencoes.name != instance.relatorio_retencoes.name:
-        _delete_file(old.relatorio_retencoes)
-    
-    # Limpeza de guia de recolhimento
-    if old.guia_recolhimento and old.guia_recolhimento.name and old.guia_recolhimento.name != instance.guia_recolhimento.name:
-        _delete_file(old.guia_recolhimento)
-    
-    # Limpeza de comprovante de pagamento
-    if old.comprovante_pagamento and old.comprovante_pagamento.name and old.comprovante_pagamento.name != instance.comprovante_pagamento.name:
-        _delete_file(old.comprovante_pagamento)
+        competencia = self.competencia.strftime("%m/%Y") if self.competencia else "sem competência"
+        return f"Recolhimento {self.codigo_imposto} – {competencia}"

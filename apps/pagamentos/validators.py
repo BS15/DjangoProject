@@ -25,7 +25,7 @@ STATUS_BLOQUEADOS_FORM = list(STATUS_PROCESSO_BLOQUEADOS_FORM)
 
 
 def validar_completude_recolhimento_impostos(processo):
-    """Valida se o processo de recolhimento de impostos possui documentação completa por retenção."""
+    """Valida se o processo de IMPOSTOS tem o recolhimento (relação, guia e comprovante) completo."""
     tipo_pagamento_nome = ""
     if getattr(processo, "tipo_pagamento_id", None):
         try:
@@ -44,12 +44,11 @@ def validar_completude_recolhimento_impostos(processo):
     if not pendentes:
         return []
 
-    lista = ", ".join(str(ret_id) for ret_id in pendentes[:10])
     return [
         (
-            "Para avançar o processo de recolhimento de impostos, todas as retenções devem possuir "
-            "DocumentoPagamentoImposto completo (relatório, guia e comprovante). "
-            f"Retenção(ões) pendente(s): {lista}."
+            "Para avançar o processo de recolhimento de impostos, o recolhimento do código de imposto × "
+            "competência deve ter relação, guia e comprovante anexados. "
+            f"Pendente(s): {', '.join(pendentes)}."
         )
     ]
 

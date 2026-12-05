@@ -18,6 +18,7 @@
         <option value="individual" {% if visao == "individual" %}selected{% endif %}>Individual</option>
         <option value="nf" {% if visao == "nf" %}selected{% endif %}>Nota Fiscal</option>
         <option value="processo" {% if visao == "processo" %}selected{% endif %}>Processo</option>
+        <option value="recolhimento" {% if visao == "recolhimento" %}selected{% endif %}>Recolhimento (código × competência)</option>
     </select>
 </div>
 {% for field in filter.form %}
@@ -55,7 +56,7 @@
 <th data-campo="codigo">Código Receita</th>
 <th data-campo="base_calculo">Base de Cálculo</th>
 <th data-campo="valor">Valor Retido</th>
-<th data-campo="status">Status Reinf</th>
+<th data-campo="status">Situação</th>
 <th class="no-sort">Documentação</th>
 {% elif visao == "nf" %}
 <th data-campo="nf">NF</th>
@@ -64,6 +65,16 @@
 <th data-campo="emissao">Emissão</th>
 <th data-campo="qtd_retencoes">Qtd. Retenções</th>
 <th data-campo="total_retido">Total Retido</th>
+{% elif visao == "recolhimento" %}
+<th class="no-sort">Código</th>
+<th class="no-sort">Competência</th>
+<th class="no-sort">Processo</th>
+<th class="no-sort">Status do Processo</th>
+<th class="no-sort">Total</th>
+<th class="no-sort">Relação</th>
+<th class="no-sort">Guia</th>
+<th class="no-sort">Comprovante</th>
+<th class="no-sort">Ações</th>
 {% else %}
 <th data-campo="processo">Processo</th>
 <th data-campo="credor">Credor</th>
@@ -98,11 +109,15 @@
     <td>R$ {{ retencao.rendimento_tributavel|floatformat:2|default:"0,00" }}</td>
     <td class="text-danger fw-bold">R$ {{ retencao.valor|floatformat:2 }}</td>
     <td>
-        {% if retencao.processo_pagamento_id %}
-        <span class="badge bg-success"><i class="bi bi-check-all"></i> Agrupado</span>
+        {% with situacao=retencao.status.status_choice|default:"A RETER"|upper %}
+        {% if situacao == "RECOLHIDA" %}
+        <span class="badge bg-success"><i class="bi bi-check-all"></i> Recolhida</span>
+        {% elif situacao == "AGRUPADA" %}
+        <span class="badge bg-primary"><i class="bi bi-collection"></i> Agrupada</span>
         {% else %}
-        <span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split"></i> Pendente</span>
+        <span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split"></i> A reter</span>
         {% endif %}
+        {% endwith %}
     </td>
     <td>
         {% if retencao.documentacao_completa %}
@@ -140,6 +155,36 @@
     <td colspan="6" class="text-center text-muted py-4">Nenhuma nota fiscal com retenção para os filtros aplicados.</td>
 </tr>
 {% endfor %}
+{% elif visao == "recolhimento" %}
+{% for recolhimento in recolhimentos %}
+<tr>
+    <td><span class="badge bg-dark">{{ recolhimento.codigo_imposto.codigo }}</span></td>
+    <td>{{ recolhimento.competencia|date:"m/Y" }}</td>
+    <td>
+        <a href="{% url 'pagamentos:process_detail' pk=recolhimento.processo_recolhimento_id %}" class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-box-arrow-up-right"></i> #{{ recolhimento.processo_recolhimento_id }}
+        </a>
+    </td>
+    <td><small>{{ recolhimento.processo_recolhimento.status.opcao_status|default:"-" }}</small></td>
+    <td class="text-danger fw-bold">R$ {{ recolhimento.processo_recolhimento.valor_liquido|floatformat:2 }}</td>
+    <td>{% if recolhimento.relatorio_id %}<i class="bi bi-check-circle-fill text-success" title="Anexada"></i>{% else %}<i class="bi bi-x-circle text-danger" title="Pendente"></i>{% endif %}</td>
+    <td>{% if recolhimento.guia_id %}<i class="bi bi-check-circle-fill text-success" title="Anexada"></i>{% else %}<i class="bi bi-x-circle text-danger" title="Pendente"></i>{% endif %}</td>
+    <td>{% if recolhimento.comprovante_id %}<i class="bi bi-check-circle-fill text-success" title="Anexado"></i>{% else %}<i class="bi bi-x-circle text-danger" title="Pendente"></i>{% endif %}</td>
+    <td>
+        {% if perms.retencoes.pode_registrar_recolhimento and not recolhimento.guia_e_comprovante_anexados %}
+        <button type="button" class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#modalAnexarRecolhimento{{ recolhimento.pk }}">
+            <i class="bi bi-paperclip"></i> Anexar guia e comprovante
+        </button>
+        {% elif recolhimento.documentacao_completa %}
+        <span class="badge bg-success"><i class="bi bi-file-earmark-check"></i> Completo</span>
+        {% endif %}
+    </td>
+</tr>
+{% empty %}
+<tr>
+    <td colspan="9" class="text-center text-muted py-4">Nenhum recolhimento gerado. Agrupe retenções na visão Individual.</td>
+</tr>
+{% endfor %}
 {% else %}
 {% for processo in processos %}
 <tr>
@@ -168,6 +213,39 @@
 {% endblock %}
 
 {% block extra_js %}
+{% if visao == "recolhimento" and perms.retencoes.pode_registrar_recolhimento %}
+{% for recolhimento in recolhimentos %}
+{% if not recolhimento.guia_e_comprovante_anexados %}
+<div class="modal fade" id="modalAnexarRecolhimento{{ recolhimento.pk }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="post" action="{% url 'retencoes:anexar_documentos_retencoes_action' %}" enctype="multipart/form-data" class="modal-content">
+            {% csrf_token %}
+            <input type="hidden" name="recolhimento_id" value="{{ recolhimento.pk }}">
+            <div class="modal-header">
+                <h5 class="modal-title">Recolhimento {{ recolhimento.codigo_imposto.codigo }} – {{ recolhimento.competencia|date:"m/Y" }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-3">Processo #{{ recolhimento.processo_recolhimento_id }}. Os arquivos são anexados ao processo e o recolhimento fica completo.</p>
+                <div class="mb-3">
+                    <label class="form-label" for="guia{{ recolhimento.pk }}">Guia de recolhimento (DARF/GPS)</label>
+                    <input class="form-control" type="file" name="guia_arquivo" id="guia{{ recolhimento.pk }}" accept=".pdf,.png,.jpg,.jpeg" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="comprovante{{ recolhimento.pk }}">Comprovante de pagamento</label>
+                    <input class="form-control" type="file" name="comprovante_arquivo" id="comprovante{{ recolhimento.pk }}" accept=".pdf,.png,.jpg,.jpeg" required>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-danger"><i class="bi bi-paperclip"></i> Anexar</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+{% endfor %}
+{% endif %}
 {% if visao == "individual" %}
 <script>
 const selectAll = document.getElementById('selectAll');
