@@ -105,18 +105,6 @@ BUGS: dict[str, dict] = {
         "doc": "docs/fluxos/pagamentos.md §12",
         "local": "apps/pagamentos/views/payment/lancamento/actions.py:15",
     },
-    "BUG-022": {
-        "titulo": "Templates/telas quebradas fora da esteira (500)",
-        "severidade": "S2-ALTA", "area": "cadastros",
-        "esperado": "Todas as páginas GET abrem para o superusuário.",
-        "observado": "Rotas do painel de desenvolvedor ainda mapeadas em tests/integridade/test_integridade_rotas.py "
-                  "(arquivo hoje não coletável por causa de BUG-002). "
-                  "(cadastros:template_csv_credores — NameError 'csv' — e a parte de nomes de URL do painel de "
-                  "desenvolvedor foram corrigidas; regressões cobertas por apps/cadastros/tests/test_imports.py "
-                  "e tests/desenvolvedor/.)",
-        "doc": "docs/arquitetura/manager_worker.md (contrato de páginas)",
-        "local": "apps/cadastros/views/**",
-    },
     "BUG-023": {
         "titulo": "Views sem @permission_required",
         "severidade": "S2-ALTA", "area": "verbas_indenizatorias",

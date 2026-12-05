@@ -40,7 +40,7 @@ class TestSuprimentoDomainSealing:
                 valor_liquido=Decimal("500.00"),
                 inicio_periodo=timezone.localdate(),
                 fim_periodo=timezone.localdate() + timedelta(days=30),
-                process=processo,
+                processo=processo,
                 status_id=1,
             )
 
@@ -124,6 +124,7 @@ class TestSuprimentoDelete:
     @patch('apps.suprimentos.models._is_processo_selado')
     def test_bloqueia_delete_suprimento_em_processo_selado(self, mock_is_sealed, suprimento_factory):
         """Deve bloquear delete de suprimento em processo pós-pagamento."""
+        mock_is_sealed.return_value = False
         suprimento = suprimento_factory()
         mock_is_sealed.return_value = True
 

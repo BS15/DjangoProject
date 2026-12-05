@@ -234,7 +234,7 @@ def editar_processo_capa_action(request: HttpRequest, pk: int) -> HttpResponse:
         return redirecionamento
     if somente_documentos:
         messages.error(request, "Neste status, apenas documentos podem ser alterados. Use a tela específica de documentos.")
-        return redirect("pagamentos:editar_processo_documentos_action", pk=pk)
+        return redirect("pagamentos:processo_documentos_detail", pk=pk)
 
     processo_form = ProcessoCapaEdicaoForm(request.POST, instance=processo, prefix="processo")
     next_url = request.POST.get("next") or ""
@@ -310,11 +310,11 @@ def extrair_codigo_barras_documento_action(request: HttpRequest, pk: int, docume
 
     if not _documento_eh_boleto_bancario(documento):
         messages.warning(request, "Extração permitida apenas para documentos do tipo BOLETO BANCÁRIO.")
-        return redirect("pagamentos:editar_processo_documentos_action", pk=pk)
+        return redirect("pagamentos:processo_documentos_detail", pk=pk)
 
     if not documento.arquivo:
         messages.error(request, "Documento sem arquivo para extração de código de barras.")
-        return redirect("pagamentos:editar_processo_documentos_action", pk=pk)
+        return redirect("pagamentos:processo_documentos_detail", pk=pk)
 
     try:
         with documento.arquivo.open("rb") as arquivo_pdf:
@@ -409,7 +409,7 @@ def extrair_codigos_barras_lote_action(request: HttpRequest, pk: int) -> HttpRes
     total = len(boletos)
     if total == 0:
         messages.warning(request, "Nenhum documento do tipo BOLETO BANCÁRIO com arquivo encontrado neste processo.")
-        return redirect("pagamentos:editar_processo_documentos_action", pk=pk)
+        return redirect("pagamentos:processo_documentos_detail", pk=pk)
 
     sucessos = sum(1 for doc in boletos if _extrair_e_persistir_barcode(doc))
     falhas = total - sucessos
@@ -430,7 +430,7 @@ def extrair_codigos_barras_lote_action(request: HttpRequest, pk: int) -> HttpRes
             f"{total} boleto(s) processado(s): {sucessos} extraído(s) com sucesso, {falhas} falha(s).",
         )
 
-    return redirect("pagamentos:editar_processo_documentos_action", pk=pk)
+    return redirect("pagamentos:processo_documentos_detail", pk=pk)
 
 
 @require_POST

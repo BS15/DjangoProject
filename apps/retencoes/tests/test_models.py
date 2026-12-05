@@ -44,14 +44,21 @@ class TestDocumentoFiscalModel:
         # Se falhou no create, é porque clean() foi chamado
 
     def test_validacao_valor_bruto_minimo(self, documento_fiscal_factory):
-        """Valor bruto deve ser >= 0.01."""
-        with pytest.raises(ValidationError):
-            documento_fiscal_factory(valor_bruto=Decimal("0.00"))
+        """Valor bruto deve ser >= 0.01 (validador do campo, aplicado em full_clean)."""
+        doc = documento_fiscal_factory()
+        doc.valor_bruto = Decimal("0.00")
+        doc.valor_liquido = Decimal("0.00")
+        with pytest.raises(ValidationError) as exc_info:
+            doc.full_clean()
+        assert "valor_bruto" in exc_info.value.message_dict
 
     def test_validacao_valor_liquido_nao_negativo(self, documento_fiscal_factory):
-        """Valor líquido não pode ser negativo."""
-        with pytest.raises(ValidationError):
-            documento_fiscal_factory(valor_liquido=Decimal("-10.00"))
+        """Valor líquido não pode ser negativo (validador do campo, aplicado em full_clean)."""
+        doc = documento_fiscal_factory()
+        doc.valor_liquido = Decimal("-10.00")
+        with pytest.raises(ValidationError) as exc_info:
+            doc.full_clean()
+        assert "valor_liquido" in exc_info.value.message_dict
 
     def test_liquidacao_criada_automaticamente(self, documento_fiscal_factory):
         """Save deve criar registro de LiquidacaoDocumentoFiscal automaticamente."""
@@ -81,11 +88,15 @@ class TestDocumentoFiscalModel:
         assert doc.atestada is False
 
     def test_unique_constraint_nf_por_processo(self, documento_fiscal_factory, processo_factory):
-        """Deve evitar duplicatas de NF por processo (com série)."""
+        """Deve evitar duplicatas de NF por processo quando a série é informada.
+
+        Sem série a duplicidade é permitida por decisão de negócio (série opcional).
+        """
         processo = processo_factory()
         doc1 = documento_fiscal_factory(
             processo=processo,
             numero_nota="NF-001",
+            serie_nota="1",
         )
 
         # Tentar criar outra com mesmo número em mesmo processo
@@ -95,10 +106,19 @@ class TestDocumentoFiscalModel:
                 nome_emitente=doc1.nome_emitente,
                 cnpj_emitente=doc1.cnpj_emitente,
                 numero_nota_fiscal="NF-001",
+                serie_nota_fiscal="1",
                 data_emissao=timezone.localdate(),
                 valor_bruto=Decimal("100.00"),
                 valor_liquido=Decimal("100.00"),
             )
+
+    def test_nf_sem_serie_pode_repetir_numero_no_processo(self, documento_fiscal_factory, processo_factory):
+        """Sem série, o mesmo número pode se repetir no processo (série opcional, decisão de negócio)."""
+        processo = processo_factory()
+        documento_fiscal_factory(processo=processo, numero_nota="NF-001")
+        documento_fiscal_factory(processo=processo, numero_nota="NF-001")
+
+        assert DocumentoFiscal.objects.filter(processo=processo, numero_nota_fiscal="NF-001").count() == 2
 
     def test_campo_isenção(self, documento_fiscal_factory):
         """Deve permitir marcar como isento/imune."""
@@ -154,14 +174,20 @@ class TestRetencaoImpostoModel:
         assert retencao.competencia == date(2026, 6, 1)
 
     def test_valor_retido_nao_negativo(self, retencao_imposto_factory):
-        """Valor retido deve ser >= 0."""
-        with pytest.raises(ValidationError):
-            retencao_imposto_factory(valor=Decimal("-50.00"))
+        """Valor retido deve ser >= 0 (validador do campo, aplicado em full_clean)."""
+        retencao = retencao_imposto_factory()
+        retencao.valor = Decimal("-50.00")
+        with pytest.raises(ValidationError) as exc_info:
+            retencao.full_clean()
+        assert "valor" in exc_info.value.message_dict
 
     def test_rendimento_tributavel_nao_negativo(self, retencao_imposto_factory):
-        """Rendimento tributável deve ser >= 0."""
-        with pytest.raises(ValidationError):
-            retencao_imposto_factory(rendimento_tributavel=Decimal("-100.00"))
+        """Rendimento tributável deve ser >= 0 (validador do campo, aplicado em full_clean)."""
+        retencao = retencao_imposto_factory()
+        retencao.rendimento_tributavel = Decimal("-100.00")
+        with pytest.raises(ValidationError) as exc_info:
+            retencao.full_clean()
+        assert "rendimento_tributavel" in exc_info.value.message_dict
 
     def test_str_representation(self, retencao_imposto_factory, codigo_imposto_factory):
         """__str__ deve retornar código e valor."""

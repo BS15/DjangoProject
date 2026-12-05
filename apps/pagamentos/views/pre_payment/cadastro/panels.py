@@ -7,10 +7,9 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET
 
 from apps.cadastros.models import Credor
-from apps.retencoes.models import CodigosImposto
 from apps.pagamentos.domain_models import Processo, ProcessoStatus
 from apps.pagamentos.services.revisao_fluxo import obter_tipos_documento_para_processo
-from apps.retencoes.models import CodigosImposto, DocumentoFiscal
+from apps.retencoes.models import CodigosImposto
 
 from .actions import _status_bloqueia_gestao_fiscal, notas_fiscais_por_documento
 from .forms import (

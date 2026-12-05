@@ -4,14 +4,14 @@
     Gerado por `pytest --known-bugs-report=docs/qualidade/bugs_conhecidos.md`.
     A fonte da verdade é `tests/known_bugs.py`; não edite este arquivo à mão.
 
-Última geração: 2026-12-04 · Total de defeitos: 36
+Última geração: 2026-12-05 · Total de defeitos: 35
 
 ## Resumo por severidade
 
 | Severidade | Significado | Qtd. |
 |---|---|---|
 | S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 7 |
-| S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 13 |
+| S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 12 |
 | S3-MÉDIA | Divergência funcional com contorno disponível. | 14 |
 | S4-BAIXA | Divergência documentação × código sem impacto funcional direto. | 2 |
 
@@ -29,8 +29,7 @@
 | [BUG-019](#bug-019) | S2-ALTA | pagamentos | Abertura de contingência com novo valor líquido: Decimal não serializável (500) | 🔴 reproduz |
 | [BUG-020](#bug-020) | S2-ALTA | suprimentos / verbas | Extrator de devolução duplicado em commons lê campos errados | 🔴 reproduz |
 | [BUG-021](#bug-021) | S2-ALTA | pagamentos | IDs não numéricos em ações de lote causam 500 | 🔴 reproduz |
-| [BUG-022](#bug-022) | S2-ALTA | cadastros | Templates/telas quebradas fora da esteira (500) | 🔴 reproduz |
-| [BUG-023](#bug-023) | S2-ALTA | verbas_indenizatorias | Views sem @permission_required | não executado |
+| [BUG-023](#bug-023) | S2-ALTA | verbas_indenizatorias | Views sem @permission_required | 🔴 reproduz |
 | [BUG-033](#bug-033) | S2-ALTA | pagamentos | Painel de comprovantes descarta edições do operador e envia comprovantes filtrados zerados | não executado |
 | [BUG-035](#bug-035) | S2-ALTA | pagamentos | Vinculação de comprovantes sem bloqueio: duas submissões simultâneas duplicam a baixa | não executado |
 | [BUG-024](#bug-024) | S3-MÉDIA | pagamentos | Pauta do conselho aceita processos não contabilizados | 🔴 reproduz |
@@ -200,19 +199,6 @@
 - **Testes que reproduzem:**
     - `tests/fluxos/test_pagamentos_excecoes.py::TestMaquinaDeEstados::test_ids_invalidos_na_separacao_de_lancamento_nao_quebram`
 
-### BUG-022
-
-**Templates/telas quebradas fora da esteira (500)**
-
-- **Severidade:** S2-ALTA
-- **Área:** cadastros
-- **Comportamento documentado:** Todas as páginas GET abrem para o superusuário.
-- **Comportamento observado:** Rotas do painel de desenvolvedor ainda mapeadas em tests/integridade/test_integridade_rotas.py (arquivo hoje não coletável por causa de BUG-002). (cadastros:template_csv_credores — NameError 'csv' — e a parte de nomes de URL do painel de desenvolvedor foram corrigidas; regressões cobertas por apps/cadastros/tests/test_imports.py e tests/desenvolvedor/.)
-- **Referência na documentação:** docs/arquitetura/manager_worker.md (contrato de páginas)
-- **Local provável no código:** apps/cadastros/views/**
-- **Testes que reproduzem:**
-    - `tests/integridade/test_integridade_rotas.py` (rotas `desenvolvedor:*` mapeadas para BUG-022)
-
 ### BUG-023
 
 **Views sem @permission_required**
@@ -223,6 +209,9 @@
 - **Comportamento observado:** api_add_documento_verba e tabela_valores_unitarios_list ficam acessíveis a qualquer usuário logado.
 - **Referência na documentação:** docs/arquitetura/domain_knowledge.md §4; docs/governanca/matriz_permissoes.md
 - **Local provável no código:** apps/verbas_indenizatorias/views/**
+- **Testes que reproduzem:**
+    - `tests/integridade/test_integridade_rotas.py::test_view_declara_permission_required[verbas_indenizatorias:api_add_documento_verba]`
+    - `tests/integridade/test_integridade_rotas.py::test_view_declara_permission_required[verbas_indenizatorias:tabela_valores_unitarios_list]`
 
 ### BUG-033
 
