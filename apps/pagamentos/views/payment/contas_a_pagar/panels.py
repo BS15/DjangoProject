@@ -38,7 +38,7 @@ def contas_a_pagar(request):
         request,
         campos_permitidos={
             "id": "id",
-            "data_pagamento": "data_pagamento",
+            "data_vencimento": "data_vencimento",
             "credor": "credor__nome",
             "valor_liquido": "valor_liquido",
             "status": "status__opcao_status",

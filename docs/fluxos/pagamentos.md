@@ -135,7 +135,11 @@ stateDiagram-v2
 **View:** `add_process_view` / **Action:** `add_process_action`  
 **Permissão:** `pagamentos.operador_contas_a_pagar`
 
-- O operador preenche a capa: credor, tipo de pagamento, valores, datas.
+- O operador preenche a capa: credor, tipo e forma de pagamento, vencimento, dados de empenho.
+- Valores bruto/líquido **não** são campos da capa: derivam dos documentos fiscais e retenções
+  (gestão fiscal) e são exibidos como "—" enquanto não apurados. A data de pagamento é definida
+  ao vincular o comprovante (`vincular_comprovantes_action`).
+- `A PAGAR - PENDENTE AUTORIZAÇÃO` → `A PAGAR - ENVIADO PARA AUTORIZAÇÃO` exige valor líquido > 0.
 - O campo `trigger_a_empenhar` define o status inicial:
   - Com trigger ✓ → `A EMPENHAR`
   - Sem trigger → `A PAGAR - PENDENTE AUTORIZAÇÃO`

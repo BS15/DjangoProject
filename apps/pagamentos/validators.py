@@ -4,7 +4,6 @@ import io
 import logging
 from decimal import Decimal
 
-from django.core.exceptions import ValidationError
 from pypdf import PdfReader
 
 from apps.pagamentos.domain_models.processos import (
@@ -157,6 +156,16 @@ def verificar_turnpike(processo, status_anterior, status_novo):
                     f'Documento(s) fiscal(is) com valor inválido (<= 0) impedem o avanço: {nomes_invalidos}.'
                 )
 
+    if (
+        anterior == StatusProcesso.A_PAGAR_PENDENTE_AUTORIZACAO
+        and novo == StatusProcesso.A_PAGAR_ENVIADO_PARA_AUTORIZACAO
+        and (not processo.valor_liquido or processo.valor_liquido <= 0)
+    ):
+        erros.append(
+            'Para enviar para autorização o processo precisa ter valor apurado: informe ao menos um '
+            'documento fiscal com valor na gestão fiscal do processo.'
+        )
+
     if anterior == StatusProcesso.LANCADO_AGUARDANDO_COMPROVANTE and novo == StatusProcesso.PAGO_EM_CONFERENCIA:
         erros.extend(validar_completude_recolhimento_impostos(processo))
 
@@ -206,21 +215,8 @@ def validar_regras_processo(cleaned_data):
     """
     errors = {}
 
-    data_pagamento = cleaned_data.get('data_pagamento')
-    data_vencimento = cleaned_data.get('data_vencimento')
-    valor_bruto = cleaned_data.get('valor_bruto')
-    valor_liquido = cleaned_data.get('valor_liquido')
-
-    if data_pagamento and data_vencimento and data_vencimento < data_pagamento:
-        errors['data_vencimento'] = ValidationError(
-            "A data de vencimento não pode ser anterior à data de pagamento."
-        )
-
-    if valor_bruto is not None and valor_liquido is not None and valor_bruto < valor_liquido:
-        errors['valor_bruto'] = ValidationError(
-            "O valor bruto não pode ser inferior ao valor líquido."
-        )
-
+    # Valores e data de pagamento não são campos da capa (derivam dos documentos fiscais e do
+    # comprovante); as regras entre eles ficam em ``Processo.clean`` e no turnpike.
     return errors
 
 

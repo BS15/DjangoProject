@@ -84,15 +84,15 @@ Cadastre a capa inicial. Documentos, fiscais e pendências serão informados nas
 </div>
 
 <div class="row g-3 mt-1">
-	<div class="col-md-3"><label class="form-label">Data do Empenho</label>{{ processo_form.data_empenho }}</div>
-	<div class="col-md-3"><label class="form-label">Vencimento</label>{{ processo_form.data_vencimento }}</div>
-	<div class="col-md-3"><label class="form-label">Data do Pagamento</label>{{ processo_form.data_pagamento }}</div>
-	<div class="col-md-3"><label class="form-label">Tag</label>{{ processo_form.tag }}</div>
+	<div class="col-md-4"><label class="form-label">Data do Empenho</label>{{ processo_form.data_empenho }}</div>
+	<div class="col-md-4"><label class="form-label">Vencimento</label>{{ processo_form.data_vencimento }}</div>
+	<div class="col-md-4"><label class="form-label">Tag</label>{{ processo_form.tag }}</div>
 </div>
 
-<div class="row g-3 mt-1">
-	<div class="col-md-6"><label class="form-label text-primary">Valor Bruto</label>{{ processo_form.valor_bruto }}</div>
-	<div class="col-md-6"><label class="form-label text-success">Valor Líquido</label>{{ processo_form.valor_liquido }}</div>
+<div class="alert alert-light border small mt-3 mb-0">
+	<i class="bi bi-info-circle me-1"></i>
+	Os valores bruto e líquido são calculados a partir dos documentos fiscais e retenções informados na
+	etapa de edição. A data de pagamento é registrada ao vincular o comprovante.
 </div>
 
 <div class="row g-3 mt-1">

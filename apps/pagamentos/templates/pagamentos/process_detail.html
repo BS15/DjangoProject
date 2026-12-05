@@ -25,8 +25,8 @@
 <div class="row g-3 mt-1">
 	<div class="col-md-3"><span class="text-muted small">Empenho</span><div class="fw-bold">{{ processo.n_nota_empenho|default:"-" }}</div></div>
 	<div class="col-md-3"><span class="text-muted small">Data Empenho</span><div class="fw-bold">{{ processo.data_empenho|date:"d/m/Y"|default:"-" }}</div></div>
-	<div class="col-md-3"><span class="text-muted small">Valor Bruto</span><div class="fw-bold">R$ {{ processo.valor_bruto|default:"0,00" }}</div></div>
-	<div class="col-md-3"><span class="text-muted small">Valor Líquido</span><div class="fw-bold text-success">R$ {{ processo.valor_liquido|default:"0,00" }}</div></div>
+	<div class="col-md-3"><span class="text-muted small">Valor Bruto</span><div class="fw-bold">{{ processo.valor_bruto|br_currency_pendente }}</div></div>
+	<div class="col-md-3"><span class="text-muted small">Valor Líquido</span><div class="fw-bold text-success">{{ processo.valor_liquido|br_currency_pendente }}</div></div>
 </div>
 {% endblock %}
 

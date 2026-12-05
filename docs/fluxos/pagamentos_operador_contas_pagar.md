@@ -44,14 +44,21 @@ Observação: no dia a dia, o operador normalmente executa a trilha até confer�
 ### O que preencher na interface
 
 - Credor
-- Tipo de pagamento
-- Datas e valores da capa
+- Tipo e forma de pagamento
+- Data de vencimento
 - Indicação de `trigger_a_empenhar`
+
+Valores **não** são informados na capa: o valor bruto e o líquido são apurados a partir dos
+documentos fiscais e retenções lançados na gestão fiscal do processo. Até lá o valor aparece
+como "—" (informação pendente). A **data de pagamento** também não é informada: ela é registrada
+ao vincular o comprovante de pagamento.
 
 ### Resultado esperado
 
 - Com trigger: processo inicia em `A EMPENHAR`
 - Sem trigger: processo inicia em `A PAGAR - PENDENTE AUTORIZAÇÃO`
+- O processo só pode ser enviado para autorização depois de ter valor apurado (ao menos um
+  documento fiscal com valor).
 
 ### Boas práticas
 

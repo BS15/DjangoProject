@@ -82,6 +82,21 @@ def format_brl_currency(value, empty_value="-"):
     return f"R$ {signal}{int_formatted},{dec_part}"
 
 
+VALOR_PENDENTE = "—"
+
+
+def format_brl_currency_pendente(value):
+    """Formata valor do processo exibindo traço enquanto ainda não foi apurado (ausente ou zero).
+
+    Os valores do processo derivam dos documentos fiscais; até que sejam informados, o valor
+    armazenado é zero e significa "informação pendente", não um pagamento de R$ 0,00.
+    """
+    parsed_value = parse_brl_decimal(value, default=None) if value is not None else None
+    if not parsed_value:
+        return VALOR_PENDENTE
+    return format_brl_currency(parsed_value)
+
+
 def format_brl_amount(value, empty_value="-", include_symbol=False):
     """Formata valor como montante brasileiro, com controle opcional do símbolo R$."""
     formatted = format_brl_currency(value, empty_value=empty_value)

@@ -1,6 +1,7 @@
 """Helpers de construção de dados para painéis de pagamento e ações em lote."""
 
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.db.models import Count
 from django.shortcuts import redirect
 
@@ -29,7 +30,8 @@ def _obter_estatisticas_boletos(processo):
 def _gerar_agrupamentos_contas_a_pagar(queryset):
     """Gera agregacoes dos filtros laterais da UI de contas a pagar."""
     return {
-        "datas_agrupadas": queryset.values("data_pagamento").annotate(total=Count("id")).order_by("data_pagamento"),
+        # A data de pagamento só é definida ao vincular o comprovante; antes disso agrupa-se pelo vencimento.
+        "datas_agrupadas": queryset.values("data_vencimento").annotate(total=Count("id")).order_by("data_vencimento"),
         "formas_agrupadas": queryset.values(
             "forma_pagamento__id", "forma_pagamento__forma_pagamento"
         ).annotate(total=Count("id")).order_by("forma_pagamento__forma_pagamento"),
@@ -59,7 +61,7 @@ def _aplicar_filtros_contas_a_pagar(queryset, params):
         qs = qs.filter(status__opcao_status=status)
 
     if data:
-        qs = qs.filter(data_pagamento__isnull=True) if data == "sem_data" else qs.filter(data_pagamento=data)
+        qs = qs.filter(data_vencimento__isnull=True) if data == "sem_data" else qs.filter(data_vencimento=data)
 
     if forma:
         if forma == "sem_forma":
@@ -182,12 +184,17 @@ def _processar_acao_lote(
     count_ignorados = len(selecionados) - count_elegiveis
 
     if count_elegiveis > 0:
-        _atualizar_status_em_lote(
-            selecionados,
-            status_destino,
-            usuario=request.user,
-            queryset_base=elegiveis,
-        )
+        try:
+            _atualizar_status_em_lote(
+                selecionados,
+                status_destino,
+                usuario=request.user,
+                queryset_base=elegiveis,
+            )
+        except ValidationError as exc:
+            # Lote é atômico: a recusa de um processo pelo turnpike desfaz todo o lote.
+            messages.error(request, "Nenhum processo foi atualizado. " + " ".join(exc.messages))
+            return redirect(redirect_to)
         messages.success(request, msg_sucesso.format(count=count_elegiveis, processo_id=selecionados[0]))
     else:
         messages.error(
