@@ -6,6 +6,10 @@ import xml.etree.ElementTree as ET
 from collections import defaultdict
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
+from itertools import count
+
+from django.conf import settings
+from django.utils import timezone
 
 from apps.retencoes.models import DadosContribuinte, RetencaoImposto
 
@@ -28,6 +32,26 @@ def _digits_only(value: str | None) -> str:
 def _natureza_rendimento_valida(natureza: str | None) -> bool:
     """Verifica se a natureza do rendimento é válida (5 dígitos)."""
     return bool(re.fullmatch(r"\d{5}", str(natureza or "")))
+
+
+def _tp_amb() -> str:
+    """Ambiente de envio (1 = produção, 2 = produção restrita), via ``settings.REINF_TP_AMB``."""
+    return str(getattr(settings, "REINF_TP_AMB", "2") or "2")
+
+
+def gerar_id_evento(cnpj_contribuinte: str, sequencial: int, momento=None) -> str:
+    """Id do evento no leiaute EFD-Reinf: ``ID`` + tpInsc + nrInsc (14) + AAAAMMDDHHMMSS + sequencial (5)."""
+    momento = momento or timezone.localtime()
+    return f"ID1{_digits_only(cnpj_contribuinte).zfill(14)}{momento:%Y%m%d%H%M%S}{sequencial:05d}"
+
+
+def _ide_evento(evt, month: int, year: int) -> None:
+    ide_evento = ET.SubElement(evt, 'ideEvento')
+    ET.SubElement(ide_evento, 'indRetif').text = '1'
+    ET.SubElement(ide_evento, 'perApur').text = f'{year}-{month:02d}'
+    ET.SubElement(ide_evento, 'tpAmb').text = _tp_amb()
+    ET.SubElement(ide_evento, 'procEmi').text = '1'
+    ET.SubElement(ide_evento, 'verProc').text = '1.0'
 
 
 def get_serie_2000_data(month: int | None, year: int | None) -> list:
@@ -119,17 +143,21 @@ def get_serie_4000_data(month: int | None, year: int | None) -> list:
     return result
 
 
-def _build_r2010_xml(cnpj: str, retencoes: list, month: int, year: int) -> str:
-    """Gera XML do evento R-2010 (serviços tomados com retenção INSS) para a competência."""
-    root = ET.Element('Reinf', xmlns='http://www.reinf.esocial.gov.br/schemas/evtServTom/v2_01_01')
-    evt = ET.SubElement(root, 'evtServTom')
+def _build_r2010_xml(
+    cnpj: str,
+    retencoes: list,
+    month: int,
+    year: int,
+    cnpj_prestador: str | None = None,
+    id_evento: str | None = None,
+) -> str:
+    """Gera XML do evento R-2010 (serviços tomados com retenção INSS) para a competência.
 
-    ide_evento = ET.SubElement(evt, 'ideEvento')
-    ET.SubElement(ide_evento, 'indRetif').text = '1'
-    ET.SubElement(ide_evento, 'perApur').text = f'{year}-{month:02d}'
-    ET.SubElement(ide_evento, 'tpAmb').text = '2'
-    ET.SubElement(ide_evento, 'procEmi').text = '1'
-    ET.SubElement(ide_evento, 'verProc').text = '1.0'
+    ``cnpj`` identifica o contribuinte (tomador); ``cnpj_prestador``, o prestador do serviço.
+    """
+    root = ET.Element('Reinf', xmlns='http://www.reinf.esocial.gov.br/schemas/evtServTom/v2_01_01')
+    evt = ET.SubElement(root, 'evtServTom', Id=id_evento or gerar_id_evento(cnpj, 1))
+    _ide_evento(evt, month, year)
 
     ide_contrib = ET.SubElement(evt, 'ideContrib')
     ET.SubElement(ide_contrib, 'tpInsc').text = '1'
@@ -139,7 +167,10 @@ def _build_r2010_xml(cnpj: str, retencoes: list, month: int, year: int) -> str:
     ET.SubElement(ide_estab, 'tpInsc').text = '1'
     ET.SubElement(ide_estab, 'nrInsc').text = cnpj
 
-    det_evt = ET.SubElement(ide_estab, 'detEvt')
+    ide_prest = ET.SubElement(ide_estab, 'idePrestServ')
+    ET.SubElement(ide_prest, 'cnpjPrestador').text = cnpj_prestador or ''
+
+    det_evt = ET.SubElement(ide_prest, 'detEvt')
     for retencao in retencoes:
         nota_fiscal = retencao.nota_fiscal
         nf_seq = ET.SubElement(det_evt, 'nfSeq')
@@ -155,31 +186,34 @@ def _build_r2010_xml(cnpj: str, retencoes: list, month: int, year: int) -> str:
     return xml.dom.minidom.parseString(raw).toprettyxml(indent='  ')
 
 
-def _build_r4020_xml(cnpj: str, items: list, month: int, year: int) -> str:
+def _build_r4020_xml(
+    cnpj: str,
+    items: list,
+    month: int,
+    year: int,
+    cnpj_prestador: str | None = None,
+    id_evento: str | None = None,
+) -> str:
     """Gera XML do evento R-4020 (pagamentos a PJ com retenção CSRF ou isentos).
-    
+
     Args:
-        cnpj: CNPJ do prestador/tomador
+        cnpj: CNPJ do contribuinte (órgão pagador), em ideContrib
         items: Lista mista de RetencaoImposto e DocumentoFiscal (isentas)
         month: Mês da competência
         year: Ano da competência
+        cnpj_prestador: CNPJ do beneficiário PJ, em idePJ
+        id_evento: Id do evento; gerado se omitido
     """
     root = ET.Element('Reinf', xmlns='http://www.reinf.esocial.gov.br/schemas/evtRetPJ/v2_01_01')
-    evt = ET.SubElement(root, 'evtRetPJ')
-
-    ide_evento = ET.SubElement(evt, 'ideEvento')
-    ET.SubElement(ide_evento, 'indRetif').text = '1'
-    ET.SubElement(ide_evento, 'perApur').text = f'{year}-{month:02d}'
-    ET.SubElement(ide_evento, 'tpAmb').text = '2'
-    ET.SubElement(ide_evento, 'procEmi').text = '1'
-    ET.SubElement(ide_evento, 'verProc').text = '1.0'
+    evt = ET.SubElement(root, 'evtRetPJ', Id=id_evento or gerar_id_evento(cnpj, 1))
+    _ide_evento(evt, month, year)
 
     ide_contrib = ET.SubElement(evt, 'ideContrib')
     ET.SubElement(ide_contrib, 'tpInsc').text = '1'
     ET.SubElement(ide_contrib, 'nrInsc').text = cnpj
 
     ide_pj = ET.SubElement(evt, 'idePJ')
-    ET.SubElement(ide_pj, 'cnpjPrestador').text = cnpj
+    ET.SubElement(ide_pj, 'cnpjPrestador').text = cnpj_prestador or ''
 
     # Agrupa por natureza de rendimento
     det_pag_map: dict = defaultdict(lambda: {'vlrRet': 0, 'vlrBaseRet': 0, 'vlrIsento': 0, 'tpIsencao': None, 'descIsencao': None})
@@ -269,7 +303,7 @@ def gerar_lotes_reinf(month: int, year: int) -> dict:
     retencoes = RetencaoImposto.objects.filter(
         competencia=_build_competencia_date(month, year),
         nota_fiscal__atestada=True,
-    ).select_related('nota_fiscal', 'nota_fiscal__nome_emitente', 'codigo')
+    ).select_related('nota_fiscal', 'nota_fiscal__nome_emitente', 'codigo', 'beneficiario')
 
     inconsistencias = []
     for retencao in retencoes:
@@ -281,6 +315,12 @@ def gerar_lotes_reinf(month: int, year: int) -> dict:
             )
 
         if retencao.codigo.serie_reinf == 'S4000':
+            favorecido = retencao.beneficiario or emitente
+            if favorecido is not None and favorecido.tipo == 'PF':
+                inconsistencias.append(
+                    f"Retencao #{retencao.id}: pagamento a pessoa física exige o evento R-4010 "
+                    "(evtRetPF), ainda não suportado; não pode ser declarado no R-4020."
+                )
             natureza = retencao.codigo.natureza_rendimento
             if not _natureza_rendimento_valida(natureza):
                 inconsistencias.append(
@@ -322,12 +362,17 @@ def gerar_lotes_reinf(month: int, year: int) -> dict:
         'Federais_R4020/R4099_Fechamento.xml': _build_fechamento_xml('evtFechaEvPer', per_apur),
     }
     cnpj_contribuinte = _digits_only(contribuinte.cnpj)
+    # Ids únicos no lote: mesmo instante, sequencial crescente.
+    momento = timezone.localtime()
+    sequencial = count(1)
     for provider_cnpj, rets in inss_por_cnpj.items():
         xmls[f'INSS_R2010/R2010_CNPJ_{provider_cnpj}_{year}{month:02d}.xml'] = _build_r2010_xml(
             cnpj_contribuinte,
             rets,
             month,
             year,
+            cnpj_prestador=provider_cnpj,
+            id_evento=gerar_id_evento(cnpj_contribuinte, next(sequencial), momento),
         )
     for provider_cnpj, rets in federal_por_cnpj.items():
         xmls[f'Federais_R4020/R4020_CNPJ_{provider_cnpj}_{year}{month:02d}.xml'] = _build_r4020_xml(
@@ -335,6 +380,8 @@ def gerar_lotes_reinf(month: int, year: int) -> dict:
             rets,
             month,
             year,
+            cnpj_prestador=provider_cnpj,
+            id_evento=gerar_id_evento(cnpj_contribuinte, next(sequencial), momento),
         )
 
     return xmls

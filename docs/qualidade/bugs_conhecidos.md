@@ -4,14 +4,14 @@
     Gerado por `pytest --known-bugs-report=docs/qualidade/bugs_conhecidos.md`.
     A fonte da verdade é `tests/known_bugs.py`; não edite este arquivo à mão.
 
-Última geração: 2026-12-05 · Total de defeitos: 19
+Última geração: 2026-12-05 · Total de defeitos: 15
 
 ## Resumo por severidade
 
 | Severidade | Significado | Qtd. |
 |---|---|---|
 | S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 1 |
-| S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 9 |
+| S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 5 |
 | S3-MÉDIA | Divergência funcional com contorno disponível. | 8 |
 | S4-BAIXA | Divergência documentação × código sem impacto funcional direto. | 1 |
 
@@ -34,10 +34,6 @@
 | [BUG-041](#bug-041) | S3-MÉDIA | pagamentos / segurança | Fatiamento de comprovantes não limita tamanho nem número de páginas do PDF | não executado |
 | [BUG-042](#bug-042) | S4-BAIXA | pagamentos | Painel de comprovantes usa tolerâncias diferentes para destacar e para bloquear | não executado |
 | [BUG-056](#bug-056) | S1-CRÍTICA | pagamentos / verbas / suprimentos | Actions de aprovação/recusa e etapas da esteira sem formulário na interface | 🔴 reproduz |
-| [BUG-054](#bug-054) | S2-ALTA | retencoes / reinf | EFD-Reinf: botão 'Gerar Lote' envia a competência em formato que a action recusa (HTTP 400) | 🔴 reproduz |
-| [BUG-046](#bug-046) | S2-ALTA | retencoes / reinf | EFD-Reinf: pagamento a pessoa física é declarado no evento de pessoa jurídica (R-4020) | 🔴 reproduz |
-| [BUG-047](#bug-047) | S2-ALTA | retencoes / reinf | EFD-Reinf: eventos sem atributo Id e com tpAmb fixo em 2 (produção restrita) | 🔴 reproduz |
-| [BUG-051](#bug-051) | S2-ALTA | retencoes / reinf | EFD-Reinf: XMLs não identificam o prestador do serviço | 🔴 reproduz |
 
 ## Detalhamento
 
@@ -250,63 +246,4 @@
     - `tests/integridade/test_integridade_rotas.py::test_action_post_tem_formulario_na_interface[pagamentos:recusar_contabilizacao_action]`
     - `tests/integridade/test_integridade_rotas.py::test_action_post_tem_formulario_na_interface[suprimentos:fechar_suprimento_action]`
     - `tests/integridade/test_integridade_rotas.py::test_action_post_tem_formulario_na_interface[verbas_indenizatorias:autorizar_diaria_action]`
-
-### BUG-054
-
-**EFD-Reinf: botão 'Gerar Lote' envia a competência em formato que a action recusa (HTTP 400)**
-
-- **Severidade:** S2-ALTA
-- **Área:** retencoes / reinf
-- **Comportamento documentado:** O botão do painel Reinf gera o ZIP da competência exibida.
-- **Comportamento observado:** painel_reinf_view envia competencia='MM/AAAA'; gerar_lote_reinf_action só aceita 'AAAA-MM' e responde 400. A documentação (dicionarios_operacionais.md) promete os dois formatos.
-- **Referência na documentação:** docs/desenvolvedor/dicionarios_operacionais.md (gerar_lote_reinf_action)
-- **Local provável no código:** apps/retencoes/views/reinf/panels.py:20; apps/retencoes/views/reinf/actions.py:18-31
-- **Sugestão de correção:** Aceitar MM/AAAA e AAAA-MM em _parse_competencia_post (plano, item 9.6).
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_reinf.py::test_botao_gerar_lote_do_painel_funciona`
-
-### BUG-046
-
-**EFD-Reinf: pagamento a pessoa física é declarado no evento de pessoa jurídica (R-4020)**
-
-- **Severidade:** S2-ALTA
-- **Área:** retencoes / reinf
-- **Comportamento documentado:** Retenções série 4000 de beneficiário PF geram R-4010 (evtRetPF).
-- **Comportamento observado:** get_serie_4000_data classifica PF como R-4010, mas gerar_lotes_reinf só emite _build_r4020_xml (evtRetPJ) para todos os emitentes.
-- **Referência na documentação:** docs/modulos/modulo_fiscal.md (Integração EFD-Reinf)
-- **Local provável no código:** apps/retencoes/services/reinf.py:112, 333-339
-- **Sugestão de correção:** Bloquear PF com mensagem até existir o builder de R-4010 (plano, item 9.4).
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_reinf.py::test_pessoa_fisica_nao_vai_para_evento_de_pessoa_juridica`
-
-### BUG-047
-
-**EFD-Reinf: eventos sem atributo Id e com tpAmb fixo em 2 (produção restrita)**
-
-- **Severidade:** S2-ALTA
-- **Área:** retencoes / reinf
-- **Comportamento documentado:** Cada evento tem Id no formato do leiaute e o ambiente é configurável.
-- **Comportamento observado:** Os builders R-2010/R-4020 não definem Id em evtServTom/evtRetPJ e gravam tpAmb='2' fixo.
-- **Referência na documentação:** docs/modulos/modulo_fiscal.md (Integração EFD-Reinf)
-- **Local provável no código:** apps/retencoes/services/reinf.py:131, 174
-- **Sugestão de correção:** settings.REINF_TP_AMB e geração de Id (plano, itens 9.2 e 9.3).
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_reinf.py::test_ambiente_reinf_e_configuravel`
-    - `tests/fluxos/test_reinf.py::test_evento_tem_id[S2000-INSS_R2010/R2010_]`
-    - `tests/fluxos/test_reinf.py::test_evento_tem_id[S4000-Federais_R4020/R4020_]`
-
-### BUG-051
-
-**EFD-Reinf: XMLs não identificam o prestador do serviço**
-
-- **Severidade:** S2-ALTA
-- **Área:** retencoes / reinf
-- **Comportamento documentado:** R-4020 informa o CNPJ do beneficiário em idePJ/cnpjPrestador; R-2010 informa o prestador em idePrestServ.
-- **Comportamento observado:** R-4020 grava em cnpjPrestador o CNPJ do próprio órgão (o mesmo de ideContrib); R-2010 não tem idePrestServ. Os arquivos são gerados um por prestador, mas o conteúdo não diz qual é.
-- **Referência na documentação:** docs/modulos/modulo_fiscal.md (Integração EFD-Reinf)
-- **Local provável no código:** apps/retencoes/services/reinf.py:123-157, 182-183, 326-339
-- **Sugestão de correção:** Passar o CNPJ do prestador aos builders; validar contra XSD (plano, item 9.1).
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_reinf.py::test_r2010_identifica_o_prestador`
-    - `tests/fluxos/test_reinf.py::test_r4020_identifica_o_prestador`
 

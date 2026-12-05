@@ -15,9 +15,11 @@ O módulo `fiscal` centraliza [retenções](/negocio/glossario_conselho.md#reten
 
 ## Integração EFD-Reinf
 
-- Agrupamento de eventos fiscais.
-- Geração de lotes para envio.
-- Rastreamento de retorno e status de processamento.
+- Agrupamento de eventos fiscais por prestador (R-2010 para INSS, R-4020 para IR/CSRF a pessoa jurídica).
+- Geração de lotes (ZIP de XMLs) para importação em software de transmissão, que assina e envia.
+- Cada evento recebe `Id` no formato do leiaute; o ambiente (`tpAmb`) vem de `REINF_TP_AMB`.
+- Pagamento a pessoa física na série 4000 (R-4010) ainda não é suportado: a geração é recusada com mensagem.
+- A transmissão direta ao e-CAC ainda não está habilitada.
 
 ## Relação com o fluxo
 

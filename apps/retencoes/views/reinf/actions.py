@@ -17,18 +17,24 @@ logger = logging.getLogger(__name__)
 
 
 def _parse_competencia_post(request: HttpRequest) -> tuple[int, int]:
+    """Lê a competência do POST, em ``MM/AAAA`` (o que o painel exibe) ou ``AAAA-MM``."""
     competencia = request.POST.get("competencia")
     if not competencia or not competencia.strip():
-        raise ValidationError("Competência obrigatória. Informe no formato AAAA-MM.")
+        raise ValidationError("Competência obrigatória. Informe no formato MM/AAAA ou AAAA-MM.")
     competencia = competencia.strip()
     try:
-        ano_str, mes_str = competencia.split("-", 1)
+        if "/" in competencia:
+            mes_str, ano_str = competencia.split("/", 1)
+        else:
+            ano_str, mes_str = competencia.split("-", 1)
         mes = int(mes_str)
         ano = int(ano_str)
     except (ValueError, TypeError):
-        raise ValidationError("Formato de competência inválido. Use AAAA-MM (ex: 2024-03).")
+        raise ValidationError("Formato de competência inválido. Use MM/AAAA (ex: 03/2024) ou AAAA-MM.")
     if not 1 <= mes <= 12:
         raise ValidationError("Mês inválido na competência. Use valores de 01 a 12.")
+    if not 1900 <= ano <= 9999:
+        raise ValidationError("Ano inválido na competência.")
     return mes, ano
 
 

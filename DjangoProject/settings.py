@@ -42,6 +42,9 @@ SECRET_KEY = _secret_key
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv('DEBUG', 'False').lower() in ('true', '1', 'yes')
 
+# EFD-Reinf: ambiente de envio (1 = produção, 2 = produção restrita/homologação).
+REINF_TP_AMB = os.getenv('REINF_TP_AMB', '2')
+
 # Comma-separated list of allowed hosts, e.g. "yourdomain.com,www.yourdomain.com"
 _allowed_hosts_env = os.getenv('ALLOWED_HOSTS', '127.0.0.1,localhost')
 ALLOWED_HOSTS = [h.strip() for h in _allowed_hosts_env.split(',') if h.strip()]

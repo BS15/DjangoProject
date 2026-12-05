@@ -55,6 +55,7 @@ cp .env.example .env
 | `SECURE_SSL_REDIRECT` | Recomendado | `True` em produção atrás de proxy com SSL |
 | `USE_X_FORWARDED_PROTO` | Recomendado | `True` quando atrás de proxy confiável |
 | `GUNICORN_WORKERS` | Opcional | Número de workers Gunicorn (padrão: 3) |
+| `REINF_TP_AMB` | Recomendado | Ambiente da EFD-Reinf gravado nos XMLs: `1` produção, `2` produção restrita (padrão). Defina `1` em produção |
 
 ---
 

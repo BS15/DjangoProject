@@ -61,11 +61,11 @@ Campos usados em cada entrada:
 | Permissão | `retencoes.pode_gerar_reinf` |
 | Método | `POST` |
 | Entrada | `competencia` (formatos `MM/AAAA` ou `AAAA-MM`) |
-| Validações | exige competência no formato AAAA-MM; mês deve estar em 1-12; retorna HTTP 400 com mensagem descritiva quando ausente ou inválida |
+| Validações | exige competência em `MM/AAAA` (formato exibido e enviado pelo painel) ou `AAAA-MM`; mês deve estar em 1-12; retorna HTTP 400 com mensagem descritiva quando ausente ou inválida |
 | Worker | `fiscal.services.gerar_lotes_reinf` |
 | Efeitos | gera XMLs de lotes EFD-Reinf e devolve zip em resposta HTTP |
 | Redirect | não aplica (retorna arquivo) |
-| Feedback | HTTP 400 com mensagem de erro quando competência inválida; HTTP 404 quando não há lotes elegíveis para a competência informada |
+| Feedback | HTTP 400 com mensagem de erro quando competência inválida; HTTP 404 quando a geração é recusada (contribuinte não configurado ou inconsistência fiscal, p.ex. beneficiário PF na série 4000, que exige R-4010 ainda não suportado) |
 
 ### transmitir_lote_reinf_action
 
