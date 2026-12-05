@@ -27,6 +27,7 @@ python -m pytest tests -m excecao           # só desvios/RBAC
 python -m pytest tests -m integridade       # checagens estruturais (rápidas)
 python -m pytest tests --known-bugs-report=docs/qualidade/bugs_conhecidos.md   # regenera o registro
 python -m pytest tests --run-known-bugs     # roda os known_bug como testes normais (veja as falhas reais)
+python -m pytest tests/e2e                  # jornadas no navegador (exige playwright + Chromium, ver abaixo)
 ```
 
 Resultado esperado hoje: **tudo verde**, com os defeitos conhecidos aparecendo como `xfailed`.
@@ -44,9 +45,43 @@ Ao final da execução, o terminal lista cada `BUG-XXX` e se ele ainda reproduz.
 | Matriz de permissões | `tests/rbac/test_matriz_permissoes.py` | Para cada operação documentada, quais grupos canônicos podem/não podem executá-la (segregação de funções). |
 | Fluxos — Pagamentos | `tests/fluxos/test_pagamentos_fluxo_feliz.py`, `test_pagamentos_excecoes.py` | Esteira completa e cada etapa isolada; recusas, máquina de estados, turnpikes, selo de domínio, cancelamento, contingência, ateste contextual. |
 | Fluxos — Satélites | `tests/fluxos/test_suprimentos.py`, `test_diarias.py`, `test_retencoes.py` | Concessão/prestação/cancelamento de suprimento; ciclo da diária; agrupamento e recolhimento de retenções. |
+| Download seguro | `tests/rbac/test_download_seguro.py` | Quais perfis abrem os documentos do processo (`arquivo_seguro_detail`). |
+| E2E no navegador | `tests/e2e/test_jornada_*.py` | Comportamento que depende de JavaScript e que o client HTTP não executa: formset dinâmico de documentos, painel de comprovantes (fatiar, revisar, somar, vincular), modal de envio da prestação de suprimento, `confirm()`/`alert()`, recursos carregados pela página. |
 
 Infra de suporte: `tests/conftest.py` (personas, builder), `tests/integridade/rotas.py`
-(introspecção do URLConf/templates), `tests/plugins/known_bugs.py` (marcador + relatório).
+(introspecção do URLConf/templates), `tests/plugins/known_bugs.py` (marcador + relatório),
+`tests/e2e/conftest.py` (navegador autenticado como persona, assets de CDN locais).
+
+---
+
+## Jornadas E2E (Playwright)
+
+Ação 5.1 do [plano](plano_acao_testes.md). Poucas jornadas, só onde o JavaScript é parte da regra:
+
+| Jornada | Arquivo | Documentação |
+|---|---|---|
+| Cadastro da capa (trigger "A EMPENHAR") e documentos pelo formset dinâmico | `test_jornada_cadastro_processo.py` | pagamentos.md §6–7; guia 3.1–3.2 |
+| Fatiar o PDF do banco, revisar, somar e vincular comprovantes | `test_jornada_comprovantes.py` | pagamentos.md §13; guia 3.8; processamento_comprovantes_pagamento.md §7 |
+| Despesa, envio da prestação pelo modal e aprovação do suprimento | `test_jornada_prestacao_suprimento.py` | suprimento_fundos.md §3–5 |
+
+Como rodar:
+
+```bash
+pip install -r requirements-dev.txt     # inclui playwright
+playwright install chromium             # uma vez por máquina
+python -m pytest tests/e2e              # ou: python -m pytest -m e2e
+```
+
+- **Opcionais por ambiente:** sem `playwright` ou sem Chromium, as jornadas são puladas com o motivo
+  (a CI atual não as instala). Rodam com `live_server` + `transactional_db` (SQLite).
+- **Herméticas:** Bootstrap/jQuery vêm de CDNs nos templates; as jornadas servem cópias locais
+  (`tests/e2e/vendor/`, mesmas versões) e bloqueiam qualquer outro host externo.
+- **Mesmas personas** da suíte de fluxos: o navegador recebe o cookie de sessão da persona.
+- **Reprovam por erro do navegador:** `pageerror`, `console.error` e sub-recursos/`fetch` com
+  HTTP >= 400 durante a jornada falham o teste, com a URL. `alert`/`confirm` são aceitos e
+  registrados (`pagina.dialogos`) para asserção.
+- Defeitos achados aqui seguem o mesmo fluxo de `known_bug` (BUG-056, BUG-057 e BUG-058 vieram das jornadas;
+  a jornada de comprovantes passou a reproduzir o BUG-033).
 
 ---
 

@@ -4,6 +4,9 @@
 pytest>=8.0.0
 pytest-django>=4.8.0
 
+# Jornadas E2E no navegador (tests/e2e). Depois de instalar: playwright install chromium
+playwright>=1.50.0
+
 # Faker is for generating test data only — not for production
 Faker>=20.0.0
 

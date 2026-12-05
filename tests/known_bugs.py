@@ -355,4 +355,52 @@ BUGS: dict[str, dict] = {
         "local": "apps/retencoes/services/reinf.py:123-157, 182-183, 326-339",
         "sugestao": "Passar o CNPJ do prestador aos builders; validar contra XSD (plano, item 9.1).",
     },
+    "BUG-056": {
+        "titulo": "Salvar a capa de um novo processo volta para a tela de criação em vez de ir ao Hub",
+        "severidade": "S3-MÉDIA", "area": "pagamentos",
+        "esperado": "Após salvar a capa, o operador cai no Hub do processo (botão 'Salvar Capa e Ir ao Hub'; "
+                    "pagamentos.md §6–7, guia 3.1).",
+        "observado": "Sem ?next na URL, add_process_action usa o HTTP Referer do POST, que é a própria tela "
+                     "/adicionar/: o operador volta para um formulário vazio (risco de cadastrar em duplicidade). "
+                     "Vindo da Home ou de 'A Empenhar', volta para a página de origem, nunca para o Hub. "
+                     "Encontrado pela jornada E2E no navegador.",
+        "doc": "docs/fluxos/pagamentos.md §6–7; docs/fluxos/pagamentos_operador_contas_pagar.md §3.1",
+        "local": "apps/pagamentos/views/pre_payment/cadastro/actions.py:202 (fallback para HTTP_REFERER); "
+                 "panels.py:36 (_get_next_url com allow_referer=True)",
+        "sugestao": "Usar só o 'next' explícito (sem referer) e, na ausência dele, redirecionar ao Hub.",
+    },
+    "BUG-057": {
+        "titulo": "Download seguro nega ao backoffice os documentos que ele opera (operador, supervisor, ordenador e contador: 403)",
+        "severidade": "S2-ALTA", "area": "pagamentos / suprimentos / segurança",
+        "esperado": "Quem cadastra, confere, autoriza ou contabiliza o processo abre os documentos dele: o backoffice "
+                    "gere 'capa, documentos e pendências' (catalogo_permissoes_grupos.md) e revisa anexos na "
+                    "conferência (guia 3.9); o revisor da prestação de suprimento vê o comprovante de devolução.",
+        "observado": "_has_access libera só superusuário, pode_auditar_conselho e o 'dono' (credor/suprido por e-mail). "
+                     "Os botões 'Pré-visualizar'/'Abrir' do formset de documentos e o iframe do comprovante na revisão "
+                     "da prestação de suprimento respondem 403 para os grupos canônicos de backoffice. "
+                     "Encontrado pela jornada E2E da prestação de suprimento.",
+        "doc": "docs/governanca/catalogo_permissoes_grupos.md (pode_editar_processos_pagamento); "
+               "docs/fluxos/pagamentos_operador_contas_pagar.md §3.9; docs/fluxos/suprimento_fundos.md §5; "
+               "docs/arquitetura/gestao_documentos_armazenamento.md §6 ('ownership/perfil')",
+        "local": "apps/pagamentos/views/security/__init__.py (_has_access); commons/shared/access_utils.py",
+        "sugestao": "Liberar por perfil além do dono: permissões de visualização/edição do domínio do objeto-pai "
+                    "(ex.: pode_visualizar_processos_pagamento para 'processo', pode_gerir_prestacao_contas_suprimento "
+                    "para 'suprimento_prestacao') e alinhar controle_acesso_contextual.md §6.",
+    },
+    "BUG-058": {
+        "titulo": "Botões de navegação apontam para actions POST-only e respondem 405",
+        "severidade": "S3-MÉDIA", "area": "suprimentos / verbas_indenizatorias / pagamentos",
+        "esperado": "Cada botão leva à tela GET da operação (spoke/form), que então envia o POST à action "
+                    "(manager_worker.md; cancelamento.md §3: cancelar_suprimento_spoke_view).",
+        "observado": "<a href> para *_action: no hub do suprimento, 'Cancelar Suprimento' e 'Registrar Devolução "
+                     "Manual' (sem outro acesso às telas cancelar_suprimento_spoke e devolucao_create); nas listas "
+                     "de reembolsos, jetons e auxílios, 'Novo' (contorno: painel de verbas); na tabela de valores "
+                     "unitários, 'Novo' e 'Editar' (sem outro acesso). Encontrado na leitura da jornada E2E de "
+                     "suprimento; coberto pela regra 4 de test_integridade_rotas.",
+        "doc": "docs/arquitetura/manager_worker.md; docs/fluxos/cancelamento.md §3",
+        "local": "apps/suprimentos/templates/suprimentos/gerenciar_suprimento.html:122,128; "
+                 "apps/verbas_indenizatorias/templates/verbas/{reembolsos,jetons,auxilios,tabela_valores_unitarios}_list.html",
+        "sugestao": "Trocar os hrefs pelas rotas GET (cancelar_suprimento_spoke, devolucao_create, reembolso_create, "
+                    "jeton_create, auxilio_create, tabela_valor_unitario_create/_edit).",
+    },
 }

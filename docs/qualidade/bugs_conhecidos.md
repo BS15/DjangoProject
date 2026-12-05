@@ -4,15 +4,15 @@
     Gerado por `pytest --known-bugs-report=docs/qualidade/bugs_conhecidos.md`.
     A fonte da verdade é `tests/known_bugs.py`; não edite este arquivo à mão.
 
-Última geração: 2026-12-04 · Total de defeitos: 36
+Última geração: 2026-12-05 · Total de defeitos: 39
 
 ## Resumo por severidade
 
 | Severidade | Significado | Qtd. |
 |---|---|---|
 | S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 7 |
-| S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 13 |
-| S3-MÉDIA | Divergência funcional com contorno disponível. | 14 |
+| S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 14 |
+| S3-MÉDIA | Divergência funcional com contorno disponível. | 16 |
 | S4-BAIXA | Divergência documentação × código sem impacto funcional direto. | 2 |
 
 ## Índice
@@ -29,9 +29,9 @@
 | [BUG-019](#bug-019) | S2-ALTA | pagamentos | Abertura de contingência com novo valor líquido: Decimal não serializável (500) | 🔴 reproduz |
 | [BUG-020](#bug-020) | S2-ALTA | suprimentos / verbas | Extrator de devolução duplicado em commons lê campos errados | 🔴 reproduz |
 | [BUG-021](#bug-021) | S2-ALTA | pagamentos | IDs não numéricos em ações de lote causam 500 | 🔴 reproduz |
-| [BUG-022](#bug-022) | S2-ALTA | cadastros | Templates/telas quebradas fora da esteira (500) | 🔴 reproduz |
-| [BUG-023](#bug-023) | S2-ALTA | verbas_indenizatorias | Views sem @permission_required | não executado |
-| [BUG-033](#bug-033) | S2-ALTA | pagamentos | Painel de comprovantes descarta edições do operador e envia comprovantes filtrados zerados | não executado |
+| [BUG-022](#bug-022) | S2-ALTA | cadastros | Templates/telas quebradas fora da esteira (500) | não executado |
+| [BUG-023](#bug-023) | S2-ALTA | verbas_indenizatorias | Views sem @permission_required | 🔴 reproduz |
+| [BUG-033](#bug-033) | S2-ALTA | pagamentos | Painel de comprovantes descarta edições do operador e envia comprovantes filtrados zerados | 🔴 reproduz |
 | [BUG-035](#bug-035) | S2-ALTA | pagamentos | Vinculação de comprovantes sem bloqueio: duas submissões simultâneas duplicam a baixa | não executado |
 | [BUG-024](#bug-024) | S3-MÉDIA | pagamentos | Pauta do conselho aceita processos não contabilizados | 🔴 reproduz |
 | [BUG-025](#bug-025) | S3-MÉDIA | pagamentos | Cancelamento de processo arquivado ou já cancelado é aceito | 🔴 reproduz |
@@ -55,6 +55,9 @@
 | [BUG-049](#bug-049) | S4-BAIXA | retencoes | Painel EFD-Reinf sem acesso pelo menu | 🔴 reproduz |
 | [BUG-050](#bug-050) | S2-ALTA | retencoes | Agrupamento mistura códigos de imposto e competências num mesmo processo de recolhimento | 🔴 reproduz |
 | [BUG-051](#bug-051) | S2-ALTA | retencoes / reinf | EFD-Reinf: XMLs não identificam o prestador do serviço | 🔴 reproduz |
+| [BUG-056](#bug-056) | S3-MÉDIA | pagamentos | Salvar a capa de um novo processo volta para a tela de criação em vez de ir ao Hub | 🔴 reproduz |
+| [BUG-057](#bug-057) | S2-ALTA | pagamentos / suprimentos / segurança | Download seguro nega ao backoffice os documentos que ele opera (operador, supervisor, ordenador e contador: 403) | 🔴 reproduz |
+| [BUG-058](#bug-058) | S3-MÉDIA | suprimentos / verbas_indenizatorias / pagamentos | Botões de navegação apontam para actions POST-only e respondem 405 | 🔴 reproduz |
 
 ## Detalhamento
 
@@ -210,8 +213,6 @@
 - **Comportamento observado:** Rotas do painel de desenvolvedor ainda mapeadas em tests/integridade/test_integridade_rotas.py (arquivo hoje não coletável por causa de BUG-002). (cadastros:template_csv_credores — NameError 'csv' — e a parte de nomes de URL do painel de desenvolvedor foram corrigidas; regressões cobertas por apps/cadastros/tests/test_imports.py e tests/desenvolvedor/.)
 - **Referência na documentação:** docs/arquitetura/manager_worker.md (contrato de páginas)
 - **Local provável no código:** apps/cadastros/views/**
-- **Testes que reproduzem:**
-    - `tests/integridade/test_integridade_rotas.py` (rotas `desenvolvedor:*` mapeadas para BUG-022)
 
 ### BUG-023
 
@@ -223,6 +224,9 @@
 - **Comportamento observado:** api_add_documento_verba e tabela_valores_unitarios_list ficam acessíveis a qualquer usuário logado.
 - **Referência na documentação:** docs/arquitetura/domain_knowledge.md §4; docs/governanca/matriz_permissoes.md
 - **Local provável no código:** apps/verbas_indenizatorias/views/**
+- **Testes que reproduzem:**
+    - `tests/integridade/test_integridade_rotas.py::test_view_declara_permission_required[verbas_indenizatorias:api_add_documento_verba]`
+    - `tests/integridade/test_integridade_rotas.py::test_view_declara_permission_required[verbas_indenizatorias:tabela_valores_unitarios_list]`
 
 ### BUG-033
 
@@ -235,6 +239,8 @@
 - **Referência na documentação:** docs/desenvolvedor/processamento_comprovantes_pagamento.md §7
 - **Local provável no código:** apps/retencoes/templates/fiscal/painel_comprovantes.html (renderizarTabela, calcularSomaSelecionados, solicitarVinculo)
 - **Sugestão de correção:** Gravar cada edição em comprovantesEmMemoria (listener input/change) e calcular soma e payload a partir do estado em memória.
+- **Testes que reproduzem:**
+    - `tests/e2e/test_jornada_comprovantes.py::test_edicao_do_operador_sobrevive_a_ordenacao`
 
 ### BUG-035
 
@@ -547,4 +553,56 @@
 - **Testes que reproduzem:**
     - `tests/fluxos/test_reinf.py::test_r2010_identifica_o_prestador`
     - `tests/fluxos/test_reinf.py::test_r4020_identifica_o_prestador`
+
+### BUG-056
+
+**Salvar a capa de um novo processo volta para a tela de criação em vez de ir ao Hub**
+
+- **Severidade:** S3-MÉDIA
+- **Área:** pagamentos
+- **Comportamento documentado:** Após salvar a capa, o operador cai no Hub do processo (botão 'Salvar Capa e Ir ao Hub'; pagamentos.md §6–7, guia 3.1).
+- **Comportamento observado:** Sem ?next na URL, add_process_action usa o HTTP Referer do POST, que é a própria tela /adicionar/: o operador volta para um formulário vazio (risco de cadastrar em duplicidade). Vindo da Home ou de 'A Empenhar', volta para a página de origem, nunca para o Hub. Encontrado pela jornada E2E no navegador.
+- **Referência na documentação:** docs/fluxos/pagamentos.md §6–7; docs/fluxos/pagamentos_operador_contas_pagar.md §3.1
+- **Local provável no código:** apps/pagamentos/views/pre_payment/cadastro/actions.py:202 (fallback para HTTP_REFERER); panels.py:36 (_get_next_url com allow_referer=True)
+- **Sugestão de correção:** Usar só o 'next' explícito (sem referer) e, na ausência dele, redirecionar ao Hub.
+- **Testes que reproduzem:**
+    - `tests/e2e/test_jornada_cadastro_processo.py::test_salvar_capa_leva_ao_hub`
+
+### BUG-057
+
+**Download seguro nega ao backoffice os documentos que ele opera (operador, supervisor, ordenador e contador: 403)**
+
+- **Severidade:** S2-ALTA
+- **Área:** pagamentos / suprimentos / segurança
+- **Comportamento documentado:** Quem cadastra, confere, autoriza ou contabiliza o processo abre os documentos dele: o backoffice gere 'capa, documentos e pendências' (catalogo_permissoes_grupos.md) e revisa anexos na conferência (guia 3.9); o revisor da prestação de suprimento vê o comprovante de devolução.
+- **Comportamento observado:** _has_access libera só superusuário, pode_auditar_conselho e o 'dono' (credor/suprido por e-mail). Os botões 'Pré-visualizar'/'Abrir' do formset de documentos e o iframe do comprovante na revisão da prestação de suprimento respondem 403 para os grupos canônicos de backoffice. Encontrado pela jornada E2E da prestação de suprimento.
+- **Referência na documentação:** docs/governanca/catalogo_permissoes_grupos.md (pode_editar_processos_pagamento); docs/fluxos/pagamentos_operador_contas_pagar.md §3.9; docs/fluxos/suprimento_fundos.md §5; docs/arquitetura/gestao_documentos_armazenamento.md §6 ('ownership/perfil')
+- **Local provável no código:** apps/pagamentos/views/security/__init__.py (_has_access); commons/shared/access_utils.py
+- **Sugestão de correção:** Liberar por perfil além do dono: permissões de visualização/edição do domínio do objeto-pai (ex.: pode_visualizar_processos_pagamento para 'processo', pode_gerir_prestacao_contas_suprimento para 'suprimento_prestacao') e alinhar controle_acesso_contextual.md §6.
+- **Testes que reproduzem:**
+    - `tests/e2e/test_jornada_prestacao_suprimento.py::test_revisor_ve_o_comprovante_de_devolucao`
+    - `tests/rbac/test_download_seguro.py::test_documento_do_processo_abre_para_quem_opera_a_esteira[contador]`
+    - `tests/rbac/test_download_seguro.py::test_documento_do_processo_abre_para_quem_opera_a_esteira[operador]`
+    - `tests/rbac/test_download_seguro.py::test_documento_do_processo_abre_para_quem_opera_a_esteira[ordenador]`
+    - `tests/rbac/test_download_seguro.py::test_documento_do_processo_abre_para_quem_opera_a_esteira[supervisor]`
+
+### BUG-058
+
+**Botões de navegação apontam para actions POST-only e respondem 405**
+
+- **Severidade:** S3-MÉDIA
+- **Área:** suprimentos / verbas_indenizatorias / pagamentos
+- **Comportamento documentado:** Cada botão leva à tela GET da operação (spoke/form), que então envia o POST à action (manager_worker.md; cancelamento.md §3: cancelar_suprimento_spoke_view).
+- **Comportamento observado:** <a href> para *_action: no hub do suprimento, 'Cancelar Suprimento' e 'Registrar Devolução Manual' (sem outro acesso às telas cancelar_suprimento_spoke e devolucao_create); nas listas de reembolsos, jetons e auxílios, 'Novo' (contorno: painel de verbas); na tabela de valores unitários, 'Novo' e 'Editar' (sem outro acesso). Encontrado na leitura da jornada E2E de suprimento; coberto pela regra 4 de test_integridade_rotas.
+- **Referência na documentação:** docs/arquitetura/manager_worker.md; docs/fluxos/cancelamento.md §3
+- **Local provável no código:** apps/suprimentos/templates/suprimentos/gerenciar_suprimento.html:122,128; apps/verbas_indenizatorias/templates/verbas/{reembolsos,jetons,auxilios,tabela_valores_unitarios}_list.html
+- **Sugestão de correção:** Trocar os hrefs pelas rotas GET (cancelar_suprimento_spoke, devolucao_create, reembolso_create, jeton_create, auxilio_create, tabela_valor_unitario_create/_edit).
+- **Testes que reproduzem:**
+    - `tests/integridade/test_integridade_rotas.py::test_link_nao_aponta_para_action[pagamentos:registrar_devolucao_action]`
+    - `tests/integridade/test_integridade_rotas.py::test_link_nao_aponta_para_action[suprimentos:cancelar_suprimento_action]`
+    - `tests/integridade/test_integridade_rotas.py::test_link_nao_aponta_para_action[verbas_indenizatorias:add_auxilio_action]`
+    - `tests/integridade/test_integridade_rotas.py::test_link_nao_aponta_para_action[verbas_indenizatorias:add_jeton_action]`
+    - `tests/integridade/test_integridade_rotas.py::test_link_nao_aponta_para_action[verbas_indenizatorias:add_reembolso_action]`
+    - `tests/integridade/test_integridade_rotas.py::test_link_nao_aponta_para_action[verbas_indenizatorias:add_tabela_valor_unitario_action]`
+    - `tests/integridade/test_integridade_rotas.py::test_link_nao_aponta_para_action[verbas_indenizatorias:edit_tabela_valor_unitario_action]`
 

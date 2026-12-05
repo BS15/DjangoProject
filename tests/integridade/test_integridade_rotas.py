@@ -7,12 +7,14 @@ docs/governanca/matriz_permissoes.md):
    uma rota existente — caso contrário a tela/ação quebra com NoReverseMatch (HTTP 500).
 2. Toda view roteada é protegida por ``@permission_required`` (RBAC global).
 3. Actions (``*_action``) aceitam apenas POST.
+4. Nenhum link (``<a href>``) aponta para uma action: o clique faria GET e cairia em 405.
 """
 
 import pytest
 from django.test import Client
 
 from tests.integridade.rotas import (
+    links_de_template,
     nomes_rotas,
     permissoes_declaradas,
     referencias_de_url,
@@ -24,6 +26,7 @@ pytestmark = pytest.mark.integridade
 ROTAS = todas_rotas()
 NOMES = nomes_rotas()
 REFERENCIAS = referencias_de_url()
+LINKS = links_de_template()
 
 # Rotas que, por desenho, não exigem permissão específica (apenas login global).
 SEM_PERMISSAO_POR_DESENHO = {
@@ -69,6 +72,15 @@ ROTAS_SEM_RBAC_CONHECIDAS = {
     "verbas_indenizatorias:tabela_valores_unitarios_list": "BUG-023",
 }
 ACTIONS_ACEITAM_GET_CONHECIDAS = {}  # nome -> BUG-ID
+LINKS_PARA_ACTION_CONHECIDOS = {  # nome da action -> BUG-ID
+    "pagamentos:registrar_devolucao_action": "BUG-058",
+    "suprimentos:cancelar_suprimento_action": "BUG-058",
+    "verbas_indenizatorias:add_auxilio_action": "BUG-058",
+    "verbas_indenizatorias:add_jeton_action": "BUG-058",
+    "verbas_indenizatorias:add_reembolso_action": "BUG-058",
+    "verbas_indenizatorias:add_tabela_valor_unitario_action": "BUG-058",
+    "verbas_indenizatorias:edit_tabela_valor_unitario_action": "BUG-058",
+}
 
 
 def _param(nome, conhecidos):
@@ -130,3 +142,23 @@ def test_action_rejeita_get(rota, django_user_model):
     client.force_login(admin)
     resposta = client.get(rota.url_exemplo())
     assert resposta.status_code == 405, f"GET {rota.url_exemplo()} retornou {resposta.status_code}"
+
+
+ACTIONS = {r.nome for r in ROTAS if r.eh_action}
+
+
+@pytest.mark.parametrize(
+    "nome_url",
+    [_param(n, LINKS_PARA_ACTION_CONHECIDOS) for n in sorted(LINKS) if n in ACTIONS],
+)
+def test_link_nao_aponta_para_action(nome_url):
+    """Um ``<a href>`` navega por GET; actions só aceitam POST (regra 3) e responderiam 405."""
+    pytest.fail(
+        f"<a href> para a action '{nome_url}' em {sorted(LINKS[nome_url])}: o clique responde 405. "
+        "Aponte para a tela GET correspondente (spoke/form) ou use um <form method=post>."
+    )
+
+
+def test_varredura_de_links_encontra_links():
+    """Sanidade do regex da regra 4: a varredura enxerga os links dos templates."""
+    assert "pagamentos:processo_create" in LINKS

@@ -108,7 +108,7 @@ de `pagamentos`, `retencoes`, `suprimentos` **≥ 85%**.
 
 | # | Ação | Critério de aceite |
 |---|---|---|
-| 5.1 | E2E com Playwright em 3–5 jornadas críticas (cadastro de processo com formset JS, vinculação de comprovantes, prestação de suprimento). Rodar só em `main`/nightly. | Jornadas verdes; screenshots/traces só em falha. |
+| 5.1 | E2E com Playwright em 3–5 jornadas críticas (cadastro de processo com formset JS, vinculação de comprovantes, prestação de suprimento). Rodar só em `main`/nightly. | Jornadas verdes; screenshots/traces só em falha. **Em andamento (2026-12-05):** as 3 jornadas existem em `tests/e2e/` e passam localmente; falta o job nightly na CI e os traces em falha. Achados: BUG-056, BUG-057 e o primeiro reprodutor do BUG-033. |
 | 5.2 | Testes de mutação (`mutmut`) nos módulos de turnpikes e máquina de estados, mensal ou nightly. | Score de mutação ≥ 70% nesses módulos. |
 | 5.3 | `pytest-randomly` sempre ligado; `pytest-xdist` para manter a suíte < 2 min. | Sem dependência de ordem; tempo monitorado. |
 | 5.4 | Painel de métricas na CI: tempo da suíte, cobertura, nº de bugs abertos por severidade e idade média. | Publicado a cada execução em `main`. |

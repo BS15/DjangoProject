@@ -79,6 +79,18 @@ _RE_PY_URL = re.compile(
 )
 
 
+_RE_LINK_URL = re.compile(r"""<a\b[^>]*\bhref\s*=\s*["']\{%\s*url\s+['"]([^'"]+)['"]""", re.IGNORECASE)
+
+
+def links_de_template() -> dict[str, set[str]]:
+    """Mapeia nome de URL -> templates que o usam como ``<a href>`` (navegação por GET)."""
+    links: dict[str, set[str]] = {}
+    for arq in _arquivos_fonte(".html"):
+        for nome in _RE_LINK_URL.findall(arq.read_text(errors="ignore")):
+            links.setdefault(nome, set()).add(str(arq.relative_to(RAIZ)))
+    return links
+
+
 def referencias_de_url() -> dict[str, set[str]]:
     """Mapeia nome de URL -> arquivos que o referenciam (templates e código Python)."""
     refs: dict[str, set[str]] = {}
