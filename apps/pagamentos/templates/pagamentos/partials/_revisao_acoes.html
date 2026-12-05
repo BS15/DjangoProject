@@ -1,0 +1,49 @@
+{% comment %}
+Barra de decisão da revisão (BUG-056). Posta nas actions da etapa, que conferem a etapa do
+processo sob lock; com fila=1 a action segue para o próximo processo da fila.
+Parâmetros: aprovar_url, aprovar_label, recusar_url (opcional), recusar_label, recusar_ajuda.
+{% endcomment %}
+{% if pode_interagir %}
+<div class="container-fluid px-3 d-flex gap-2">
+	<form method="post" action="{{ aprovar_url }}" class="m-0">
+		{% csrf_token %}
+		{% if em_fila %}<input type="hidden" name="fila" value="1">{% endif %}
+		<button type="submit" class="btn btn-success fw-bold"><i class="bi bi-check-lg"></i> {{ aprovar_label }}</button>
+	</form>
+	{% if recusar_url %}
+	<button type="button" class="btn btn-outline-danger fw-bold" data-bs-toggle="modal" data-bs-target="#modalRecusaRevisao">
+		<i class="bi bi-x-circle"></i> {{ recusar_label }}
+	</button>
+	{% endif %}
+</div>
+
+{% if recusar_url %}
+<div class="modal fade" id="modalRecusaRevisao" tabindex="-1" aria-labelledby="modalRecusaRevisaoLabel" aria-hidden="true">
+	<div class="modal-dialog">
+		<form method="post" action="{{ recusar_url }}" class="modal-content">
+			{% csrf_token %}
+			{% if em_fila %}<input type="hidden" name="fila" value="1">{% endif %}
+			<div class="modal-header">
+				<h5 class="modal-title" id="modalRecusaRevisaoLabel">{{ recusar_label }} — Processo #{{ processo.id }}</h5>
+				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+			</div>
+			<div class="modal-body">
+				<p class="text-muted small">{{ recusar_ajuda }}</p>
+				<div class="mb-3">
+					<label for="{{ pendencia_form.tipo.id_for_label }}" class="form-label fw-semibold">Tipo de pendência</label>
+					{{ pendencia_form.tipo }}
+				</div>
+				<div class="mb-0">
+					<label for="{{ pendencia_form.descricao.id_for_label }}" class="form-label fw-semibold">Descrição</label>
+					{{ pendencia_form.descricao }}
+				</div>
+			</div>
+			<div class="modal-footer">
+				<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+				<button type="submit" class="btn btn-danger fw-bold">Registrar pendência e devolver</button>
+			</div>
+		</form>
+	</div>
+</div>
+{% endif %}
+{% endif %}

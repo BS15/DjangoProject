@@ -15,16 +15,7 @@
 		</div>
 	</div>
 
-	{% if queue %}
-	<div class="alert alert-info d-flex justify-content-between align-items-center py-2 mt-3 mb-0">
-		<span><i class="bi bi-list-ol me-1"></i> Fila do Conselho: <strong>{{ queue_position }}</strong> de <strong>{{ queue_length }}</strong></span>
-		<div class="d-flex gap-2">
-			{% if prev_pk %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="voltar"><button class="btn btn-sm btn-outline-secondary"><i class="bi bi-chevron-left"></i> Anterior</button></form>{% endif %}
-			{% if next_pk %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="pular"><button class="btn btn-sm btn-outline-secondary">Próximo <i class="bi bi-chevron-right"></i></button></form>{% endif %}
-			<form method="post">{% csrf_token %}<input type="hidden" name="action" value="sair"><button class="btn btn-sm btn-outline-danger">Sair da Fila</button></form>
-		</div>
-	</div>
-	{% endif %}
+	{% include "pagamentos/partials/_revisao_fila_nav.html" with titulo_fila="Conselho" %}
 
 	{% if contingencias %}
 	<div class="alert alert-warning mt-3 mb-0">
@@ -87,18 +78,9 @@
 {% endblock %}
 
 {% block queue_navigation %}
-{% if pode_interagir %}
-<div class="container-fluid px-3 d-flex gap-2">
-	<form method="post" class="m-0">
-		{% csrf_token %}
-		<button name="action" value="aprovar" class="btn btn-success fw-bold"><i class="bi bi-check-lg"></i> Aprovar no Conselho</button>
-	</form>
-	<form method="post" class="m-0">
-		{% csrf_token %}
-		<button name="action" value="rejeitar" class="btn btn-outline-danger fw-bold"><i class="bi bi-x-circle"></i> Rejeitar</button>
-	</form>
-</div>
-{% endif %}
+{% url 'pagamentos:aprovar_conselho_action' pk=processo.id as aprovar_url %}
+{% url 'pagamentos:recusar_conselho_action' pk=processo.id as recusar_url %}
+{% include "pagamentos/partials/_revisao_acoes.html" with aprovar_label="Aprovar no Conselho" recusar_label="Rejeitar" recusar_ajuda="O processo volta para a Contabilidade com a pendência registrada." %}
 {% endblock %}
 
 {% block extra_js %}

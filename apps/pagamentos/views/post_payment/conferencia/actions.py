@@ -7,6 +7,9 @@ from django.shortcuts import redirect
 from django.views.decorators.http import require_POST
 
 from apps.pagamentos.domain_models import Processo, ProcessoStatus
+from apps.pagamentos.views.helpers import _aprovar_processo_view
+
+from .reviews import FILA_CONFERENCIA
 
 
 @require_POST
@@ -43,9 +46,17 @@ def iniciar_conferencia_action(request: HttpRequest) -> HttpResponse:
 @require_POST
 @permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
 def aprovar_conferencia_action(request: HttpRequest, pk: int) -> HttpResponse:
-    """Mantem compatibilidade da rota de aprovacao direta da conferencia."""
-    messages.error(request, "A aprovação direta foi desativada. Abra o processo para realizar a conferência.")
-    return redirect("pagamentos:conferencia_list")
+    """Confirma a conferencia e envia o processo para contabilizacao (pagamentos.md §14)."""
+    return _aprovar_processo_view(
+        request,
+        pk,
+        permission="pagamentos.operador_contas_a_pagar",
+        new_status=ProcessoStatus.PAGO_A_CONTABILIZAR,
+        status_origem=ProcessoStatus.PAGO_EM_CONFERENCIA,
+        fila=FILA_CONFERENCIA,
+        success_message="Processo #{processo_id} confirmado na conferência e enviado para Contabilização!",
+        redirect_to="pagamentos:conferencia_list",
+    )
 
 
 __all__ = ["aprovar_conferencia_action", "iniciar_conferencia_action"]

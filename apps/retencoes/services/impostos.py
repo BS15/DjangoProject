@@ -1,26 +1,58 @@
-"""Serviços fiscais para anexação documental e orquestração de retenções."""
+"""Serviços de recolhimento de impostos retidos.
 
+Regra de negócio (plano_correcao_retencoes.md, D3/D4/D8): cada **código de imposto em cada
+competência** tem exatamente um recolhimento (relação + guia + comprovante), pago por um único
+processo de IMPOSTOS. O recolhimento é ``DocumentoPagamentoImposto``.
+
+Ciclo da retenção (D5): A RETER ──agrupar──► AGRUPADA ──guia + comprovante──► RECOLHIDA.
+"""
+
+from collections import OrderedDict
+from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import TYPE_CHECKING
 
 from django.apps import apps
+from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Max, Sum
 
-from apps.pagamentos.domain_models import TiposDeDocumento, TiposDePagamento
+from apps.cadastros.models import Credor
+from apps.pagamentos.domain_models import (
+    DocumentoProcesso,
+    FormasDePagamento,
+    Processo,
+    StatusChoicesProcesso,
+    StatusProcesso,
+    TiposDeDocumento,
+    TiposDePagamento,
+)
 from apps.retencoes.services.impostos_relatorios import (
     gerar_relatorio_retencoes_agrupamento_pdf,
-    gerar_relatorio_retencoes_mensal_csv,
 )
+from commons.shared.file_validators import validar_arquivo_seguro
 
 if TYPE_CHECKING:
-    from apps.pagamentos.domain_models import Processo
-    from apps.retencoes.models import RetencaoImposto
+    from apps.retencoes.models import DocumentoPagamentoImposto, RetencaoImposto
 
 DOC_GUIA = "GUIA DE RECOLHIMENTO DE IMPOSTOS"
 DOC_COMPROVANTE = "COMPROVANTE DE RECOLHIMENTO DE IMPOSTOS"
-DOC_RELATORIO = "RELATÓRIO MENSAL DE RETENÇÕES"
 DOC_RELATORIO_AGRUPAMENTO = "RELATÓRIO DE RETENÇÕES AGRUPADAS"
+
+STATUS_RETENCAO_A_RETER = "A RETER"
+STATUS_RETENCAO_AGRUPADA = "AGRUPADA"
+STATUS_RETENCAO_RECOLHIDA = "RECOLHIDA"
+
+CREDOR_ORGAO_ARRECADADOR = "Órgão Arrecadador (A Definir)"
+FORMA_PAGAMENTO_GUIA = "GERENCIADOR/BOLETO BANCÁRIO"
+
+# D8: retenção tardia só entra no processo do par enquanto ele não foi enviado para autorização.
+STATUS_PROCESSO_ACEITA_RETENCAO_TARDIA = frozenset({
+    StatusProcesso.A_EMPENHAR,
+    StatusProcesso.AGUARDANDO_LIQUIDACAO,
+    StatusProcesso.A_PAGAR_PENDENTE_AUTORIZACAO,
+})
 
 
 def _get_tipo_documento_impostos(nome_tipo: str) -> TiposDeDocumento:
@@ -37,163 +69,325 @@ def _get_tipo_documento_impostos(nome_tipo: str) -> TiposDeDocumento:
     return tipo_documento
 
 
-def anexar_relatorio_agrupamento_retencoes_no_processo(
-    processo: "Processo",
-    retencoes: list["RetencaoImposto"],
-):
-    """Anexa relatório PDF do agrupamento na ordem 1 do processo informado."""
+def obter_status_retencao(nome: str):
+    """Retorna (criando se preciso) o status do catálogo de retenções."""
+    StatusChoicesRetencoes = apps.get_model("retencoes", "StatusChoicesRetencoes")
+    status, _ = StatusChoicesRetencoes.objects.get_or_create(
+        status_choice__iexact=nome,
+        defaults={"status_choice": nome},
+    )
+    return status
+
+
+def _definir_status_retencoes(retencoes, nome: str):
+    status = obter_status_retencao(nome)
+    RetencaoImposto = apps.get_model("retencoes", "RetencaoImposto")
+    RetencaoImposto.objects.filter(pk__in=[r.pk for r in retencoes]).update(status=status)
+    for retencao in retencoes:
+        retencao.status = status
+
+
+def _competencia_label(competencia) -> str:
+    return competencia.strftime("%m/%Y") if competencia else "sem competência"
+
+
+# ---------------------------------------------------------------------------
+# Agrupamento (Etapa 6.2)
+# ---------------------------------------------------------------------------
+@dataclass
+class BlocoRecolhimento:
+    """Retenções de um mesmo par (código de imposto, competência)."""
+
+    codigo: object
+    competencia: object
+    retencoes: list = field(default_factory=list)
+
+    @property
+    def chave(self):
+        return (self.codigo.pk, self.competencia)
+
+    @property
+    def rotulo(self) -> str:
+        return f"{self.codigo.codigo} – {_competencia_label(self.competencia)}"
+
+    @property
+    def qtd(self) -> int:
+        return len(self.retencoes)
+
+    @property
+    def total_valor(self) -> Decimal:
+        return sum((r.valor or Decimal(0)) for r in self.retencoes)
+
+    @property
+    def total_base(self) -> Decimal:
+        return sum((r.rendimento_tributavel or Decimal(0)) for r in self.retencoes)
+
+
+def separar_em_blocos_de_recolhimento(retencoes):
+    """Separa retenções em blocos por (código, competência).
+
+    Retorna ``(blocos, sem_competencia)``: retenções sem código ou competência não podem ser
+    recolhidas e são devolvidas à parte.
+    """
+    blocos: OrderedDict[tuple, BlocoRecolhimento] = OrderedDict()
+    sem_competencia = []
+    for retencao in sorted(retencoes, key=lambda r: (getattr(r.codigo, "codigo", "") or "", r.competencia or "", r.pk)):
+        if not retencao.codigo_id or not retencao.competencia:
+            sem_competencia.append(retencao)
+            continue
+        chave = (retencao.codigo_id, retencao.competencia)
+        if chave not in blocos:
+            blocos[chave] = BlocoRecolhimento(codigo=retencao.codigo, competencia=retencao.competencia)
+        blocos[chave].retencoes.append(retencao)
+    return list(blocos.values()), sem_competencia
+
+
+@dataclass
+class ResultadoAgrupamento:
+    processos_criados: list = field(default_factory=list)
+    processos_atualizados: list = field(default_factory=list)
+    recusas: list = field(default_factory=list)
+
+    @property
+    def processos(self):
+        return self.processos_criados + self.processos_atualizados
+
+
+def _gerar_relacao_pdf(processo, retencoes) -> ContentFile:
+    pdf_bytes = gerar_relatorio_retencoes_agrupamento_pdf(retencoes, processo.id)
+    return ContentFile(pdf_bytes, name=f"relatorio_retencoes_agrupadas_proc_{processo.id}.pdf")
+
+
+def anexar_relatorio_agrupamento_retencoes_no_processo(processo: "Processo", retencoes: list["RetencaoImposto"]):
+    """Anexa a relação PDF das retenções na ordem 1 do processo informado."""
     if not retencoes:
         return None
-
-    DocumentoProcesso = apps.get_model("pagamentos", "DocumentoProcesso")
-    tipo_relatorio = _get_tipo_documento_impostos(DOC_RELATORIO_AGRUPAMENTO)
-    pdf_bytes = gerar_relatorio_retencoes_agrupamento_pdf(retencoes, processo.id)
-
     processo.documentos.all().update(ordem=F("ordem") + 1)
     return DocumentoProcesso.objects.create(
         processo=processo,
-        arquivo=ContentFile(pdf_bytes, name=f"relatorio_retencoes_agrupadas_proc_{processo.id}.pdf"),
-        tipo=tipo_relatorio,
+        arquivo=_gerar_relacao_pdf(processo, retencoes),
+        tipo=_get_tipo_documento_impostos(DOC_RELATORIO_AGRUPAMENTO),
         ordem=1,
     )
 
 
-def anexar_guia_comprovante_relatorio_em_processos(
-    retencoes: list,
-    guia_bytes: bytes,
-    guia_nome: str,
-    comprovante_bytes: bytes,
-    comprovante_nome: str,
-    mes: int,
-    ano: int,
-) -> int:
-    """Anexa guia, comprovante e relatório mensal em cada processo de recolhimento envolvido."""
-    DocumentoProcesso = apps.get_model("pagamentos", "DocumentoProcesso")
-    processo_ids = sorted({retencao.processo_pagamento_id for retencao in retencoes if retencao.processo_pagamento_id})
-    if not processo_ids:
-        return 0
-
-    tipo_guia = _get_tipo_documento_impostos(DOC_GUIA)
-    tipo_comprovante = _get_tipo_documento_impostos(DOC_COMPROVANTE)
-    tipo_relatorio = _get_tipo_documento_impostos(DOC_RELATORIO)
-
-    relatorio_bytes = gerar_relatorio_retencoes_mensal_csv(retencoes, mes, ano)
-
-    total_processos = 0
-    with transaction.atomic():
-        for processo_id in processo_ids:
-            processo_referencia = next(
-                (retencao.processo_pagamento for retencao in retencoes if retencao.processo_pagamento_id == processo_id),
-                None,
-            )
-            if processo_referencia is None:
-                continue
-
-            DocumentoProcesso.objects.create(
-                processo=processo_referencia,
-                arquivo=ContentFile(guia_bytes, name=f"guia_proc_{processo_id}_{guia_nome}"),
-                tipo=tipo_guia,
-                ordem=97,
-            )
-            DocumentoProcesso.objects.create(
-                processo=processo_referencia,
-                arquivo=ContentFile(comprovante_bytes, name=f"comprovante_proc_{processo_id}_{comprovante_nome}"),
-                tipo=tipo_comprovante,
-                ordem=98,
-            )
-            DocumentoProcesso.objects.create(
-                processo=processo_referencia,
-                arquivo=ContentFile(relatorio_bytes, name=f"relatorio_retencoes_{mes:02d}_{ano}_proc_{processo_id}.csv"),
-                tipo=tipo_relatorio,
-                ordem=99,
-            )
-            total_processos += 1
-
-    return total_processos
-
-
-def criar_documentos_pagamento_impostos(
-    retencoes: list,
-    relatorio_bytes: bytes,
-    relatorio_nome: str,
-    guia_bytes: bytes,
-    guia_nome: str,
-    comprovante_bytes: bytes,
-    comprovante_nome: str,
-    competencia,
-) -> list:
-    """Cria um DocumentoPagamentoImposto por retenção selecionada, retornando os objetos criados.
-
-    Idempotente: se já existir documento para a combinação retencao/codigo/competencia, ignora.
-    """
-    from datetime import date as _date
-
-    from django.core.files.base import ContentFile
-
-    from apps.retencoes.models import DocumentoPagamentoImposto
-
-    competencia_normalizada = _date(competencia.year, competencia.month, 1)
-    criados = []
-
-    with transaction.atomic():
-        for retencao in retencoes:
-            _, created = DocumentoPagamentoImposto.objects.get_or_create(
-                retencao=retencao,
-                codigo_imposto=retencao.codigo,
-                competencia=competencia_normalizada,
-                defaults={
-                    'relatorio_retencoes': ContentFile(
-                        relatorio_bytes,
-                        name=f"relatorio_{retencao.id}_{relatorio_nome}",
-                    ),
-                    'guia_recolhimento': ContentFile(
-                        guia_bytes,
-                        name=f"guia_{retencao.id}_{guia_nome}",
-                    ),
-                    'comprovante_pagamento': ContentFile(
-                        comprovante_bytes,
-                        name=f"comprovante_{retencao.id}_{comprovante_nome}",
-                    ),
-                },
-            )
-            if created:
-                criados.append(retencao.id)
-
-    return criados
-
-
-def verificar_completude_documentos_impostos(processo) -> list:
-    """Verifica se todas as retenções vinculadas ao processo possuem DocumentoPagamentoImposto completo.
-
-    Retorna lista de IDs de retenções pendentes. Lista vazia = processo completo.
-    """
-    from apps.retencoes.models import DocumentoPagamentoImposto
-
-    retencoes = list(
-        processo.impostos_recolhidos.select_related('codigo').all()
+def _criar_processo_recolhimento(bloco: BlocoRecolhimento):
+    status_padrao, _ = StatusChoicesProcesso.objects.get_or_create(
+        opcao_status__iexact=StatusProcesso.A_PAGAR_PENDENTE_AUTORIZACAO,
+        defaults={"opcao_status": StatusProcesso.A_PAGAR_PENDENTE_AUTORIZACAO},
     )
-    if not retencoes:
-        return []
+    credor_orgao, _ = Credor.objects.get_or_create(
+        nome=CREDOR_ORGAO_ARRECADADOR,
+        defaults={"nome": CREDOR_ORGAO_ARRECADADOR},
+    )
+    tipo_pagamento_impostos, _ = TiposDePagamento.objects.get_or_create(tipo_pagamento="IMPOSTOS")
+    # Guias de recolhimento (DARF/GPS) são pagas por código de barras no gerenciador bancário.
+    forma_pagamento_guia, _ = FormasDePagamento.objects.get_or_create(
+        forma_pagamento__iexact=FORMA_PAGAMENTO_GUIA,
+        defaults={"forma_pagamento": FORMA_PAGAMENTO_GUIA},
+    )
+    return Processo.objects.create(
+        credor=credor_orgao,
+        valor_bruto=bloco.total_valor,
+        valor_liquido=bloco.total_valor,
+        detalhamento=f"Recolhimento de impostos retidos – código {bloco.rotulo}",
+        observacao="Gerado automaticamente.",
+        status=status_padrao,
+        tipo_pagamento=tipo_pagamento_impostos,
+        forma_pagamento=forma_pagamento_guia,
+    )
 
-    retencao_ids = [r.id for r in retencoes]
-    docs_completos = set(
-        DocumentoPagamentoImposto.objects.filter(
-            retencao_id__in=retencao_ids,
-            relatorio_retencoes__isnull=False,
-            guia_recolhimento__isnull=False,
-            comprovante_pagamento__isnull=False,
+
+def _vincular_retencoes(retencoes, processo):
+    RetencaoImposto = apps.get_model("retencoes", "RetencaoImposto")
+    RetencaoImposto.objects.filter(pk__in=[r.pk for r in retencoes]).update(processo_pagamento=processo)
+    for retencao in retencoes:
+        retencao.processo_pagamento = processo
+    _definir_status_retencoes(retencoes, STATUS_RETENCAO_AGRUPADA)
+
+
+def _incluir_retencoes_tardias(recolhimento, bloco: BlocoRecolhimento):
+    """D8: inclui retenções no processo do par ainda não enviado e regenera relação e valores."""
+    processo = recolhimento.processo_recolhimento
+    _vincular_retencoes(bloco.retencoes, processo)
+
+    total = processo.impostos_recolhidos.aggregate(total=Sum("valor"))["total"] or Decimal(0)
+    processo.valor_bruto = total
+    processo.valor_liquido = total
+    processo.save(update_fields=["valor_bruto", "valor_liquido"])
+
+    todas = list(processo.impostos_recolhidos.select_related("codigo", "nota_fiscal").order_by("id"))
+    if recolhimento.relatorio_id:
+        relatorio = recolhimento.relatorio
+        relatorio.arquivo = _gerar_relacao_pdf(processo, todas)
+        relatorio.save(update_fields=["arquivo"])
+    else:
+        recolhimento.relatorio = anexar_relatorio_agrupamento_retencoes_no_processo(processo, todas)
+        recolhimento.save(update_fields=["relatorio", "updated_at"])
+
+
+def agrupar_retencoes_em_recolhimentos(retencoes) -> ResultadoAgrupamento:
+    """Agrupa retenções (já travadas e ainda não agrupadas) em um processo por (código, competência).
+
+    - Par sem recolhimento: cria processo de IMPOSTOS, relação (ordem 1) e recolhimento.
+    - Par com recolhimento cujo processo ainda não foi enviado para autorização e sem guia
+      anexada: inclui as retenções nele (D8).
+    - Demais casos, retenções sem competência e blocos de valor zero: recusados com mensagem.
+
+    Deve ser chamada dentro de ``transaction.atomic()``.
+    """
+    DocumentoPagamentoImposto = apps.get_model("retencoes", "DocumentoPagamentoImposto")
+    resultado = ResultadoAgrupamento()
+
+    blocos, sem_competencia = separar_em_blocos_de_recolhimento(retencoes)
+    if sem_competencia:
+        resultado.recusas.append(
+            f"{len(sem_competencia)} retenção(ões) sem código de imposto ou competência definida "
+            "não podem ser agrupadas."
         )
-        .exclude(relatorio_retencoes="")
-        .exclude(guia_recolhimento="")
-        .exclude(comprovante_pagamento="")
-        .values_list("retencao_id", flat=True)
-    )
-    return [retencao.id for retencao in retencoes if retencao.id not in docs_completos]
+
+    for bloco in blocos:
+        if bloco.total_valor <= 0:
+            resultado.recusas.append(f"{bloco.rotulo}: as retenções selecionadas não possuem valores válidos.")
+            continue
+
+        recolhimento = (
+            DocumentoPagamentoImposto.objects.select_for_update()
+            .select_related("processo_recolhimento__status", "relatorio")
+            .filter(codigo_imposto_id=bloco.codigo.pk, competencia=bloco.competencia)
+            .first()
+        )
+        if recolhimento is None:
+            processo = _criar_processo_recolhimento(bloco)
+            _vincular_retencoes(bloco.retencoes, processo)
+            relatorio = anexar_relatorio_agrupamento_retencoes_no_processo(processo, bloco.retencoes)
+            DocumentoPagamentoImposto.objects.create(
+                codigo_imposto=bloco.codigo,
+                competencia=bloco.competencia,
+                processo_recolhimento=processo,
+                relatorio=relatorio,
+            )
+            resultado.processos_criados.append(processo)
+            continue
+
+        processo = recolhimento.processo_recolhimento
+        status_processo = (processo.status.opcao_status if processo.status else "").upper()
+        if status_processo in STATUS_PROCESSO_ACEITA_RETENCAO_TARDIA and not recolhimento.guia_e_comprovante_anexados:
+            _incluir_retencoes_tardias(recolhimento, bloco)
+            resultado.processos_atualizados.append(processo)
+        else:
+            resultado.recusas.append(
+                f"{bloco.rotulo}: o recolhimento deste código e competência já está no Processo #{processo.pk} "
+                f"({status_processo or 'sem status'}) e não aceita novas retenções. "
+                "Trate por contingência ou guia complementar."
+            )
+
+    return resultado
+
+
+# ---------------------------------------------------------------------------
+# Registro do recolhimento: guia + comprovante (Etapa 6.3)
+# ---------------------------------------------------------------------------
+def _proxima_ordem(processo) -> int:
+    return (processo.documentos.aggregate(m=Max("ordem"))["m"] or 0) + 1
+
+
+def registrar_recolhimento(recolhimento_id: int, guia, comprovante) -> "DocumentoPagamentoImposto":
+    """Anexa guia e comprovante ao recolhimento e marca suas retenções como RECOLHIDA.
+
+    Os arquivos viram ``DocumentoProcesso`` do processo de recolhimento. Re-anexação é recusada:
+    substituir documentos exige ação explícita (fora deste fluxo).
+    """
+    DocumentoPagamentoImposto = apps.get_model("retencoes", "DocumentoPagamentoImposto")
+
+    if not guia or not comprovante:
+        raise ValidationError("É obrigatório anexar a guia e o comprovante para concluir a operação.")
+    for arquivo in (guia, comprovante):
+        validar_arquivo_seguro(arquivo)
+        arquivo.seek(0)
+
+    with transaction.atomic():
+        try:
+            recolhimento = (
+                DocumentoPagamentoImposto.objects.select_for_update()
+                .select_related("processo_recolhimento", "codigo_imposto")
+                .get(pk=recolhimento_id)
+            )
+        except DocumentoPagamentoImposto.DoesNotExist as exc:
+            raise ValidationError("Recolhimento não encontrado.") from exc
+
+        if recolhimento.guia_e_comprovante_anexados:
+            raise ValidationError(
+                f"{recolhimento} já possui guia e comprovante anexados. "
+                "A substituição de documentos exige ação explícita."
+            )
+
+        processo = recolhimento.processo_recolhimento
+        ordem = _proxima_ordem(processo)
+        recolhimento.guia = DocumentoProcesso.objects.create(
+            processo=processo,
+            arquivo=ContentFile(guia.read(), name=f"guia_proc_{processo.pk}_{guia.name}"),
+            tipo=_get_tipo_documento_impostos(DOC_GUIA),
+            ordem=ordem,
+        )
+        recolhimento.comprovante = DocumentoProcesso.objects.create(
+            processo=processo,
+            arquivo=ContentFile(comprovante.read(), name=f"comprovante_proc_{processo.pk}_{comprovante.name}"),
+            tipo=_get_tipo_documento_impostos(DOC_COMPROVANTE),
+            ordem=ordem + 1,
+        )
+        recolhimento.save(update_fields=["guia", "comprovante", "updated_at"])
+
+        _definir_status_retencoes(list(processo.impostos_recolhidos.all()), STATUS_RETENCAO_RECOLHIDA)
+
+    return recolhimento
+
+
+# ---------------------------------------------------------------------------
+# Turnpike e painel (Etapa 6.4)
+# ---------------------------------------------------------------------------
+def verificar_completude_documentos_impostos(processo) -> list[str]:
+    """Lista o que falta no recolhimento do processo de IMPOSTOS. Lista vazia = completo."""
+    DocumentoPagamentoImposto = apps.get_model("retencoes", "DocumentoPagamentoImposto")
+    recolhimento = DocumentoPagamentoImposto.objects.filter(processo_recolhimento_id=processo.pk).first()
+    if recolhimento is None:
+        return ["registro de recolhimento (código de imposto × competência)"]
+    pendentes = []
+    if not recolhimento.relatorio_id:
+        pendentes.append("relação de retenções")
+    if not recolhimento.guia_id:
+        pendentes.append("guia")
+    if not recolhimento.comprovante_id:
+        pendentes.append("comprovante")
+    return pendentes
+
+
+def pares_com_recolhimento_completo(pares) -> set:
+    """Dos pares (codigo_id, competencia) informados, devolve os que têm recolhimento completo."""
+    DocumentoPagamentoImposto = apps.get_model("retencoes", "DocumentoPagamentoImposto")
+    pares = {p for p in pares if p[0] and p[1]}
+    if not pares:
+        return set()
+    codigos = {c for c, _ in pares}
+    competencias = {m for _, m in pares}
+    completos = DocumentoPagamentoImposto.objects.filter(
+        codigo_imposto_id__in=codigos,
+        competencia__in=competencias,
+        relatorio__isnull=False,
+        guia__isnull=False,
+        comprovante__isnull=False,
+    ).values_list("codigo_imposto_id", "competencia")
+    return set(completos) & pares
 
 
 __all__ = [
-    "anexar_guia_comprovante_relatorio_em_processos",
+    "BlocoRecolhimento",
+    "ResultadoAgrupamento",
+    "agrupar_retencoes_em_recolhimentos",
     "anexar_relatorio_agrupamento_retencoes_no_processo",
-    "criar_documentos_pagamento_impostos",
+    "obter_status_retencao",
+    "pares_com_recolhimento_completo",
+    "registrar_recolhimento",
+    "separar_em_blocos_de_recolhimento",
     "verificar_completude_documentos_impostos",
 ]

@@ -1,0 +1,7 @@
+# Testes de navegador (tests/e2e) — só no job "e2e" da CI e em quem for rodá-los localmente.
+# Após instalar: python -m playwright install --with-deps chromium
+# Versão fixa: o navegador baixado acompanha a versão do pacote.
+-r requirements.txt
+pytest>=8.0.0
+pytest-django>=4.8.0
+playwright==1.63.0

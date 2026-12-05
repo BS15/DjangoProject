@@ -83,21 +83,26 @@ sequenceDiagram
 - Serializa para o template apenas `id`, `credor_nome` (`"Sem Credor"` se ausente), `valor_liquido` (string, `"0.00"` se nulo) e `n_nota_empenho` (`"S/N"` se nulo).
 - A tela tem três áreas: upload/lista de comprovantes, pré-visualização do PDF (iframe que só carrega URLs da mesma origem) e lista de processos pendentes com filtro por credor ou empenho.
 
-!!! warning "Pré-visualização em produção — BUG-036"
-    A pré-visualização e o botão "Abrir PDF" usam a `url` devolvida pelo fatiamento (`/media/temp/...`). Em `nginx/nginx.conf`, `location /media/` é `internal` (só serve respostas com `X-Accel-Redirect`), portanto essas URLs respondem 404 atrás do nginx. Ver [BUG-036](../qualidade/bugs_conhecidos.md#bug-036).
+!!! note "Pré-visualização"
+    A pré-visualização e o botão "Abrir PDF" usam a `url` devolvida pelo fatiamento, que aponta para `comprovante_temporario_view` (`/pagamentos/api/comprovantes/temporario/<nome>/`). A view exige `pagamentos.operador_contas_a_pagar`, só aceita nomes no formato `temp_comprovante_*.pdf` e entrega o arquivo via `X-Accel-Redirect`, pois `location /media/` é `internal` no nginx.
 
 ## 4. Fatiamento do PDF (`api_fatiar_comprovantes`)
 
 Entrada: `multipart/form-data` com `pdf_banco` (arquivo) e `modo`. Somente o valor exato `manual` ativa o modo manual; **qualquer outro valor, ou a ausência do campo, é tratado como `auto`**.
 
-Não há validação de tamanho, de assinatura do arquivo nem de número de páginas antes do processamento ([BUG-041](../qualidade/bugs_conhecidos.md#bug-041)); um arquivo que não seja PDF só é recusado quando o `pypdf` falha ao lê-lo.
+Antes de processar, `validar_pdf_banco` recusa (resposta `{"sucesso": false, "erro": …}`) o arquivo que:
+
+- excede `settings.COMPROVANTES_MAX_BYTES` (padrão 20 MB);
+- não é PDF pela assinatura (magic bytes), qualquer que seja a extensão;
+- não pode ser lido pelo `pypdf`;
+- tem mais páginas que `settings.COMPROVANTES_MAX_PAGINAS` (padrão 200).
 
 ### 4.1 `split_pdf_to_temp_pages`
 
 1. Lê o PDF com `pypdf.PdfReader`.
 2. Para **cada página**, cria um `PdfWriter` com aquela página única — premissa: **uma página = um comprovante**.
 3. Salva em `default_storage` no caminho `temp/temp_comprovante_<uuid8>_pag<N>.pdf`.
-4. Devolve, por página: `temp_path`, `url` (`default_storage.url`, ver BUG-036) e `pagina` (1-based).
+4. Devolve, por página: `temp_path`, `url` (rota autenticada `pagamentos:comprovante_temporario_detail`, seção 3) e `pagina` (1-based).
 
 ### 4.2 Modos
 
@@ -125,7 +130,7 @@ Para cada página temporária, `processar_pdf_comprovantes`:
 |---|---|---|
 | `valor_extraido` | `VALOR TOTAL`, `VALOR DO DOCUMENTO`, `VALOR COBRADO`, `VALOR EM DINHEIRO` ou `VALOR`, seguido de `:` e `R$` opcionais e de `[\d.,]+` (case-insensitive) | Usa a **primeira** ocorrência no texto que seja conversível (a ordem das alternativas não dá prioridade a `VALOR TOTAL`). Formato brasileiro: remove `.` e troca `,` por `.`. Sem ocorrência válida → `0.00` |
 | `cpf_cnpj` | `\d{2}.\d{3}.\d{3}/\d{4}-\d{2}` ou `\d{3}.\d{3}.\d{3}-\d{2}` | Todas as ocorrências; exige a **máscara formatada** |
-| `contas` | `AGENCIA:\s*([\d-]+)\s*CONTA:\s*([\d.-]+[Xx]?)` | Todas as ocorrências; **case-sensitive** e sem acento (`AGÊNCIA` e `Agencia` não casam); a agência **não aceita dígito `X`** — só a conta aceita ([BUG-038](../qualidade/bugs_conhecidos.md#bug-038)) |
+| `contas` | `AG[EÊ]NCIA\s*:?\s*([\dXx-]+)\s*CONTA\s*:?\s*([\d.-]+[Xx]?)` (case-insensitive) | Todas as ocorrências; aceita `AGENCIA`, `Agência` etc., `:` opcional e dígito verificador `X` na agência e na conta |
 | `data_pagamento` | `DATA`, `DATA DO PAGAMENTO`, `DATA DA TRANSFERENCIA` ou `DEBITO EM`, seguido de `:` opcional e de `dd/mm/aaaa` (case-insensitive) | Primeira ocorrência, convertida para ISO `aaaa-mm-dd`; ausente → `""` |
 | `numero_comprovante` | `NR.AUTENTICACAO` + código **alfanumérico** no formato `X.XXX.XXX.XXX.XXX.XXX` (case-insensitive) | Ausente → `""` |
 
@@ -164,8 +169,8 @@ flowchart TD
 Detalhes:
 
 - **Prioridade:** CPF/CNPJ vence conta bancária; em cada critério vale o **primeiro** registro encontrado.
-- **CPF/CNPJ:** a comparação com o órgão usa apenas dígitos, mas a consulta a `Credor.cpf_cnpj` usa o valor **com máscara**, como aparece no PDF. O cadastro aceita CPF/CNPJ com ou sem máscara, então credores cadastrados só com dígitos não são encontrados ([BUG-038](../qualidade/bugs_conhecidos.md#bug-038)).
-- **Conta:** `normalize_account` remove espaços (e pontos da conta) e converte para maiúsculas; hífens são mantidos. A consulta a `ContasBancarias` usa a agência **bruta** e a conta **normalizada**, então divergências de formato com o cadastro (hífen, ponto, dígito verificador) impedem o casamento.
+- **CPF/CNPJ:** comparado por dígitos. Como o cadastro aceita CPF/CNPJ com ou sem máscara, a consulta a `Credor.cpf_cnpj` procura as duas formas (só dígitos e mascarada).
+- **Conta:** agência e conta são comparadas por uma chave só com dígitos e `X` (maiúsculo), calculada dos dois lados — no extraído em Python (`_chave_bancaria`) e no cadastro por expressão SQL (`_chave_bancaria_db`, que remove `-`, `.`, espaço e `/`). Assim `1234-5 / 98765-0` casa com `12345 / 987650`. A exclusão da conta do órgão continua usando `normalize_account`.
 - Todos os candidatos (encontrados ou não) são devolvidos em `cpf_cnpj_encontrados` e `contas_encontradas`, para diagnóstico.
 
 ## 7. Seleção e validação no front-end
@@ -173,10 +178,10 @@ Detalhes:
 Toda a associação comprovante ↔ processo é feita no navegador (`painel_comprovantes.html`):
 
 1. Os comprovantes ficam em memória (`comprovantesEmMemoria`), com filtros e ordenação por página, credor, valor e data.
-2. Credor, valor e data de cada linha são campos editáveis, e o que segue para o servidor é o **valor lido do DOM** no momento do envio. As edições **não são gravadas em memória**: qualquer filtro ou ordenação redesenha a tabela com os valores extraídos e descarta o que o operador digitou ([BUG-033](../qualidade/bugs_conhecidos.md#bug-033)).
-3. O operador marca um ou mais comprovantes. A soma dos valores selecionados é recalculada a cada marcação, lendo o campo de valor de cada linha no DOM. Um comprovante selecionado mas oculto por filtro entra na soma como R$ 0,00 e vai no payload com credor e data vazios (BUG-033).
-4. Processos cujo `valor_liquido` difere da soma em **menos** de R$ 0,01 recebem destaque (`selecionavel-ativo`) — é esse o **critério de associação**: valor, não credor.
-5. Ao clicar num processo, `solicitarVinculo` bloqueia a operação se não houver comprovantes carregados/selecionados ou se `|soma − valor_liquido| > 0,01`, mostrando a diferença. Com diferença de exatamente R$ 0,01 o processo não é destacado, mas o vínculo é aceito ([BUG-042](../qualidade/bugs_conhecidos.md#bug-042)).
+2. Credor, valor e data de cada linha são campos editáveis. Cada edição é gravada imediatamente em `comprovantesEmMemoria`, que é a única fonte de verdade: filtros e ordenação redesenham a tabela a partir dela sem perder o que o operador digitou, e soma e payload também são calculados dela — nunca do DOM.
+3. O operador marca um ou mais comprovantes. A soma dos valores selecionados é recalculada a cada marcação e a cada edição de valor, inclusive para comprovantes selecionados que estejam ocultos por filtro.
+4. Processos cujo `valor_liquido` confere com a soma recebem destaque (`selecionavel-ativo`) — é esse o **critério de associação**: valor, não credor.
+5. Ao clicar num processo, `solicitarVinculo` bloqueia a operação se não houver comprovantes carregados/selecionados ou se a soma não conferir, mostrando a diferença. Destaque e bloqueio usam a mesma função, `valoresConferem`: diferença de até R$ 0,01, comparada em centavos — o mesmo critério do turnpike (seção 8).
 6. Após confirmação, envia `POST` JSON:
 
 ```json
@@ -184,15 +189,16 @@ Toda a associação comprovante ↔ processo é feita no navegador (`painel_comp
   "processo_id": 123,
   "comprovantes": [
     {"temp_path": "temp/temp_comprovante_ab12cd34_pag1.pdf", "valor_pago": 1500.0,
-     "credor_nome": "FORNECEDOR X", "data_pagamento": "2026-11-28"}
+     "credor_nome": "FORNECEDOR X", "data_pagamento": "2026-11-28",
+     "numero_comprovante": "A.B1C.2D3.E4F.5G6.H7I"}
   ]
 }
 ```
 
 Vários comprovantes podem compor um único processo (pagamento parcelado em mais de uma transação). Em caso de sucesso, os comprovantes usados e o processo saem das listas, sem recarregar a página. A action responde sempre JSON (inclusive para processo inexistente e recusa do turnpike); um 403 ou 500 é informado como tal ao operador, sem a mensagem genérica de "Erro de conexão".
 
-!!! note "Número do comprovante — BUG-039"
-    `numero_comprovante` é extraído no modo `auto` e aceito pela action, mas o front-end atual **não o envia** no payload — o campo é gravado como `NULL`. Ver [BUG-039](../qualidade/bugs_conhecidos.md#bug-039).
+!!! note "Número do comprovante"
+    `numero_comprovante` é extraído no modo `auto` e enviado no payload; no modo `manual` vai vazio e é gravado como `NULL`.
 
 !!! note "`temp_path` controlado pelo cliente"
     A action só aceita caminhos no formato gerado pelo fatiamento (`temp/temp_comprovante_*.pdf`); qualquer outro caminho do storage é recusado antes de qualquer gravação.
@@ -213,12 +219,12 @@ Vários comprovantes podem compor um único processo (pagamento parcelado em mai
 
 Os itens são todos validados antes de qualquer gravação: nenhum comprovante confirmado é descartado em silêncio.
 
-O processo é lido e o status é checado **fora** da transação e sem `select_for_update`; duas submissões simultâneas para o mesmo processo podem passar ambas pela checagem ([BUG-035](../qualidade/bugs_conhecidos.md#bug-035)).
+O status é checado de novo **dentro** da transação, com o processo travado (`select_for_update`): de duas submissões simultâneas para o mesmo processo, a segunda recebe `"Processo #N já foi baixado ou mudou de status..."` e nada grava.
 
 ### 8.2 Gravação
 
 1. Obtém (ou cria) o `TiposDeDocumento` **"Comprovante de Pagamento"** — ainda fora da transação.
-2. Abre `transaction.atomic` e, para cada comprovante:
+2. Abre `transaction.atomic`, trava o processo e revalida o status (8.1); depois, para cada comprovante:
     - lê o arquivo indicado por `temp_path` (já validado);
     - cria `DocumentoProcesso` (`tipo` = Comprovante de Pagamento, `ordem=99`, arquivo `Comprovante_Proc_<id>_<n>.pdf`);
     - cria `ComprovantePagamento` (`tipo` = Comprovante de Pagamento) com `credor_nome`, `valor_pago`, `data_pagamento`, `numero_comprovante` e cópia do mesmo arquivo.
@@ -244,26 +250,13 @@ Se o turnpike falhar, `ValidationError` desfaz a transação inteira (nenhum doc
 
 - São criados em `temp/` a cada fatiamento (nos dois modos).
 - Só são removidos quando usados numa vinculação bem-sucedida.
-- Páginas não vinculadas, ou PDFs fatiados e abandonados, **permanecem** em `temp/` — não há rotina de limpeza ([BUG-040](../qualidade/bugs_conhecidos.md#bug-040)). Esses arquivos contêm dados bancários e CPF/CNPJ de terceiros.
-- São referenciados por URL direta de `/media/`, inacessível atrás do nginx (BUG-036).
+- Páginas não vinculadas, ou PDFs fatiados e abandonados, são removidos pelo comando `python manage.py limpar_comprovantes_temporarios` (padrão: arquivos com mais de 24 horas; `--horas N`, `--dry-run`). Esses arquivos contêm dados bancários e CPF/CNPJ de terceiros, por isso o comando deve ser agendado (ver [Deploy](../operacoes/deploy.md#limpeza-de-comprovantes-temporarios)).
+- São entregues apenas pela view autenticada da seção 3, nunca por URL direta de `/media/`.
 - O conteúdo vinculado é persistido duas vezes (no `DocumentoProcesso` e no `ComprovantePagamento`).
 
 ## 10. Defeitos conhecidos e pontos de evolução
 
-Defeitos ainda abertos, registrados em [Registro de Defeitos Conhecidos](../qualidade/bugs_conhecidos.md), na ordem sugerida de correção (BUG-001, 009, 010, 032, 034 e 037 já foram corrigidos):
-
-| Ordem | ID | Sev. | Resumo |
-|---|---|---|---|
-| 1 | [BUG-033](../qualidade/bugs_conhecidos.md#bug-033) | S2 | Guardar edições em memória e calcular soma/payload a partir dela |
-| 2 | [BUG-035](../qualidade/bugs_conhecidos.md#bug-035) | S2 | Checar status dentro do `atomic` com `select_for_update` |
-| 3 | [BUG-036](../qualidade/bugs_conhecidos.md#bug-036) | S3 | Servir temporários por view autenticada |
-| 4 | [BUG-038](../qualidade/bugs_conhecidos.md#bug-038) | S3 | Regex tolerante (caixa, acento, `X`) e comparação por dígitos |
-| 5 | [BUG-039](../qualidade/bugs_conhecidos.md#bug-039) | S3 | Enviar `numero_comprovante` no payload |
-| 6 | [BUG-040](../qualidade/bugs_conhecidos.md#bug-040) | S3 | Limpar periodicamente `temp/temp_comprovante_*` |
-| 7 | [BUG-041](../qualidade/bugs_conhecidos.md#bug-041) | S3 | Limitar tamanho e páginas do upload |
-| 8 | [BUG-042](../qualidade/bugs_conhecidos.md#bug-042) | S4 | Unificar a tolerância de destaque e de bloqueio |
-
-Os testes que reproduzem esses defeitos ficam em `tests/fluxos/test_comprovantes_pagamento.py` e `tests/fluxos/test_pagamentos_fluxo_feliz.py`. Os defeitos que vivem só no JavaScript (BUG-033, BUG-039, BUG-042) e os de operação (BUG-035, BUG-040, BUG-041) não têm reprodução automatizada.
+Não há defeitos abertos neste fluxo. Os já corrigidos (BUG-001, 009, 010, 032, 033, 034, 035, 036, 037, 038, 039, 040, 041 e 042) têm testes de regressão em `tests/fluxos/test_comprovantes_pagamento.py`, `tests/fluxos/test_limpeza_comprovantes_temporarios.py` e `tests/fluxos/test_pagamentos_fluxo_feliz.py`. Os do JavaScript do painel (BUG-033, 039 e 042) são cobertos por testes de navegador em `tests/e2e/test_painel_comprovantes.py`.
 
 Pontos de evolução que não são defeitos:
 

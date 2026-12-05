@@ -69,6 +69,8 @@ MATRIZ = [
     ("pagamentos:analisar_contingencia_action", "post", {"pk": 1},
      # operador passa pelo RBAC; a guarda de etapa (mensagem + redirect) é testada em test_pagamentos_excecoes.
      TODOS - {"operador_retencoes"}, "pagamentos.md §5 (tabela de permissões por etapa)"),
+    ("pagamentos:contingencias_list", "get", {}, TODOS - {"operador_retencoes"},
+     "pagamentos.md §5 (aprovadores acessam o painel onde analisam)"),
     ("cadastros:credores_list", "get", {}, BACKOFFICE, "matriz: domínio credores"),
     # Domínio de retenções: permissões por ação (catalogo_permissoes_grupos.md, seção Fiscal).
     ("retencoes:impostos_list", "get", {}, {"operador_retencoes", "supervisor", "contador", "conselheiro"},
@@ -83,9 +85,7 @@ MATRIZ = [
 ]
 
 # (rota, perfil) -> BUG-ID (preenchido na triagem)
-DIVERGENCIAS_CONHECIDAS = {
-    **{("pagamentos:analisar_contingencia_action", p): "BUG-018" for p in ("ordenador", "contador", "conselheiro")},
-}
+DIVERGENCIAS_CONHECIDAS: dict[tuple[str, str], str] = {}
 
 
 def _casos():

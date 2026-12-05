@@ -1,0 +1,142 @@
+"""Recolhimento de imposto (DocumentoPagamentoImposto): modelo, registro e turnpike.
+
+Regra: um recolhimento (relação + guia + comprovante) por código de imposto × competência
+(docs/qualidade/plano_correcao_retencoes.md, Etapa 6).
+"""
+
+from datetime import date
+from decimal import Decimal
+
+import pytest
+from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import IntegrityError
+
+from apps.pagamentos.validators import verificar_turnpike
+from apps.retencoes.models import (
+    CodigosImposto,
+    DocumentoPagamentoImposto,
+    RetencaoImposto,
+)
+from apps.retencoes.services.impostos import registrar_recolhimento
+
+pytestmark = pytest.mark.django_db
+
+LANCADO = "LANÇADO - AGUARDANDO COMPROVANTE"
+CONFERENCIA = "PAGO - EM CONFERÊNCIA"
+
+
+@pytest.fixture
+def codigo():
+    return CodigosImposto.objects.create(codigo="1708", regra_competencia="emissao")
+
+
+@pytest.fixture
+def processo_impostos(processo_factory, add_documento_processo, add_comprovante):
+    """Processo de IMPOSTOS pronto para o turnpike de comprovantes, exceto pelo recolhimento."""
+    processo = processo_factory(status=LANCADO, tipo_pagamento_nome="IMPOSTOS")
+    processo.valor_liquido = Decimal("100.00")
+    processo.save(update_fields=["valor_liquido"])
+    add_documento_processo(processo, tipo_nome="COMPROVANTE DE PAGAMENTO", nome_arquivo="lastro.pdf")
+    add_comprovante(processo, valor_pago=Decimal("100.00"))
+    return processo
+
+
+@pytest.fixture
+def recolhimento_factory(codigo, add_documento_processo):
+    def criar(processo, *, relatorio=True, guia=True, comprovante=True):
+        def doc(nome):
+            return add_documento_processo(processo, tipo_nome=nome.upper(), nome_arquivo=f"{nome}.pdf")
+        return DocumentoPagamentoImposto.objects.create(
+            codigo_imposto=codigo,
+            competencia=date(2026, 4, 1),
+            processo_recolhimento=processo,
+            relatorio=doc("relacao") if relatorio else None,
+            guia=doc("guia") if guia else None,
+            comprovante=doc("comprovante") if comprovante else None,
+        )
+    return criar
+
+
+def _erros_recolhimento(processo):
+    return [e for e in verificar_turnpike(processo, LANCADO, CONFERENCIA) if "recolhimento" in e.lower()]
+
+
+def _pdf(nome, pdf_bytes):
+    return SimpleUploadedFile(nome, pdf_bytes, content_type="application/pdf")
+
+
+class TestModelo:
+    def test_um_recolhimento_por_codigo_e_competencia(self, processo_factory, recolhimento_factory, codigo):
+        recolhimento_factory(processo_factory(tipo_pagamento_nome="IMPOSTOS"))
+        with pytest.raises(IntegrityError):
+            DocumentoPagamentoImposto.objects.create(
+                codigo_imposto=codigo,
+                competencia=date(2026, 4, 1),
+                processo_recolhimento=processo_factory(tipo_pagamento_nome="IMPOSTOS"),
+            )
+
+    def test_competencia_normalizada_para_o_dia_primeiro(self, processo_factory, codigo):
+        recolhimento = DocumentoPagamentoImposto.objects.create(
+            codigo_imposto=codigo, competencia=date(2026, 4, 17),
+            processo_recolhimento=processo_factory(tipo_pagamento_nome="IMPOSTOS"),
+        )
+        assert recolhimento.competencia == date(2026, 4, 1)
+        assert not recolhimento.documentacao_completa()
+
+
+class TestTurnpike:
+    def test_processo_impostos_sem_recolhimento_e_bloqueado(self, processo_impostos):
+        assert _erros_recolhimento(processo_impostos)
+
+    @pytest.mark.parametrize("faltando", ["relatorio", "guia", "comprovante"])
+    def test_recolhimento_incompleto_bloqueia(self, processo_impostos, recolhimento_factory, faltando):
+        recolhimento_factory(processo_impostos, **{faltando: False})
+        assert _erros_recolhimento(processo_impostos)
+
+    def test_recolhimento_completo_libera(self, processo_impostos, recolhimento_factory):
+        recolhimento_factory(processo_impostos)
+        assert _erros_recolhimento(processo_impostos) == []
+
+    def test_processo_que_nao_e_de_impostos_ignora_recolhimento(self, processo_factory):
+        processo = processo_factory(status=LANCADO)
+        assert _erros_recolhimento(processo) == []
+
+
+class TestRegistrarRecolhimento:
+    def test_anexa_guia_e_comprovante_e_marca_retencoes_recolhidas(
+        self, processo_factory, recolhimento_factory, add_nota_fiscal, codigo, pdf_bytes
+    ):
+        processo = processo_factory(tipo_pagamento_nome="IMPOSTOS")
+        recolhimento = recolhimento_factory(processo, guia=False, comprovante=False)
+        nota = add_nota_fiscal(processo_factory(), atestada=True)
+        retencao = RetencaoImposto.objects.create(
+            nota_fiscal=nota, codigo=codigo, valor=Decimal("10.00"), processo_pagamento=processo,
+        )
+
+        registrar_recolhimento(recolhimento.pk, _pdf("darf.pdf", pdf_bytes), _pdf("comp.pdf", pdf_bytes))
+
+        recolhimento.refresh_from_db()
+        retencao.refresh_from_db()
+        assert recolhimento.documentacao_completa()
+        assert recolhimento.guia.processo_id == recolhimento.comprovante.processo_id == processo.pk
+        assert retencao.status.status_choice == "RECOLHIDA"
+
+    def test_reanexacao_e_recusada(self, processo_factory, recolhimento_factory, pdf_bytes):
+        recolhimento = recolhimento_factory(processo_factory(tipo_pagamento_nome="IMPOSTOS"))
+        guia_original = recolhimento.guia_id
+        with pytest.raises(ValidationError):
+            registrar_recolhimento(recolhimento.pk, _pdf("darf.pdf", pdf_bytes), _pdf("comp.pdf", pdf_bytes))
+        recolhimento.refresh_from_db()
+        assert recolhimento.guia_id == guia_original
+
+    def test_arquivo_ausente_ou_invalido_e_recusado(self, processo_factory, recolhimento_factory, pdf_bytes):
+        recolhimento = recolhimento_factory(processo_factory(tipo_pagamento_nome="IMPOSTOS"), guia=False, comprovante=False)
+        with pytest.raises(ValidationError):
+            registrar_recolhimento(recolhimento.pk, _pdf("darf.pdf", pdf_bytes), None)
+        with pytest.raises(ValidationError):
+            registrar_recolhimento(
+                recolhimento.pk, SimpleUploadedFile("darf.exe", b"MZ\x90\x00binario"), _pdf("comp.pdf", pdf_bytes)
+            )
+        recolhimento.refresh_from_db()
+        assert not recolhimento.guia_id and not recolhimento.comprovante_id

@@ -15,16 +15,7 @@
 		</div>
 	</div>
 
-	{% if queue %}
-	<div class="alert alert-info d-flex justify-content-between align-items-center py-2 mt-3 mb-0">
-		<span><i class="bi bi-list-ol me-1"></i> Fila de Contabilização: <strong>{{ queue_position }}</strong> de <strong>{{ queue_length }}</strong></span>
-		<div class="d-flex gap-2">
-			{% if prev_pk %}<button type="submit" form="fila-form" name="action" value="voltar" class="btn btn-sm btn-outline-secondary"><i class="bi bi-chevron-left"></i> Anterior</button>{% endif %}
-			{% if next_pk %}<button type="submit" form="fila-form" name="action" value="pular" class="btn btn-sm btn-outline-secondary">Próximo <i class="bi bi-chevron-right"></i></button>{% endif %}
-			<button type="submit" form="fila-form" name="action" value="sair" class="btn btn-sm btn-outline-danger">Sair da Fila</button>
-		</div>
-	</div>
-	{% endif %}
+	{% include "pagamentos/partials/_revisao_fila_nav.html" with titulo_fila="Contabilização" %}
 
 	{% if contingencias %}
 	<div class="alert alert-warning mt-3 mb-0">
@@ -68,7 +59,6 @@
 {% endblock %}
 
 {% block review_panel %}
-{% if doc_formset %}
 <div class="card shadow-sm border-0 mb-3">
 	<div class="card-header bg-white border-bottom py-3">
 		<h6 class="mb-0 fw-bold text-secondary"><i class="bi bi-file-earmark-text"></i> Dados do Processo</h6>
@@ -90,31 +80,14 @@
 	</div>
 </div>
 
-<form method="post" enctype="multipart/form-data" id="fila-form" class="d-none">
-	{% csrf_token %}
-	{{ doc_formset.management_form }}
-	{{ pendencia_formset.management_form }}
-	<div aria-hidden="true">
-		{% for form in doc_formset %}
-			{{ form }}
-		{% endfor %}
-		{% for form in pendencia_formset %}
-			{{ form }}
-		{% endfor %}
-	</div>
-</form>
-{% endif %}
 
 {% include "pagamentos/partials/_processo_review_verification.html" %}
 {% endblock %}
 
 {% block queue_navigation %}
-{% if pode_interagir %}
-<div class="container-fluid px-3 d-flex gap-2">
-	<button type="submit" form="fila-form" name="action" value="salvar" class="btn btn-outline-primary fw-bold"><i class="bi bi-floppy"></i> Salvar</button>
-	<button type="submit" form="fila-form" name="action" value="aprovar" class="btn btn-success fw-bold"><i class="bi bi-check-lg"></i> Confirmar Contabilização</button>
-</div>
-{% endif %}
+{% url 'pagamentos:aprovar_contabilizacao_action' pk=processo.id as aprovar_url %}
+{% url 'pagamentos:recusar_contabilizacao_action' pk=processo.id as recusar_url %}
+{% include "pagamentos/partials/_revisao_acoes.html" with aprovar_label="Confirmar Contabilização" recusar_label="Recusar" recusar_ajuda="O processo volta para a Conferência com a pendência registrada." %}
 {% endblock %}
 
 {% block extra_js %}

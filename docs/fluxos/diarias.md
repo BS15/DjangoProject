@@ -78,6 +78,7 @@ Após o cadastro, a diária segue o fluxo explícito de autorização:
 
 1. `solicitar_autorizacao_diaria_action`: `RASCUNHO → SOLICITADA`.
 2. `autorizar_diaria_action`: `SOLICITADA → APROVADA` (e marca `autorizada=True`), apenas quando o usuário autenticado é o `proponente` da diária.
+   O botão "Autorizar" fica no painel de autorização (`painel_autorizacao_diarias`), que lista as diárias `SOLICITADA` do proponente. O botão "Assinar" abre o documento na Autentique; **assinar não muda o status** da diária — a autorização é registrada pelo botão.
 
 No modo de solicitação já assinada, essas duas etapas não são necessárias, pois a diária já é persistida como `APROVADA`.
 
@@ -229,6 +230,9 @@ Ao aprovar, `_aplicar_contingencia_diaria` usa `_bypass_domain_seal = True` para
   2. Define status do processo como `CANCELADO / ANULADO`.
   3. Define status da diária como `CANCELADO / ANULADO` e `autorizada=False`.
   4. Grava `CancelamentoProcessual` (tipo `DIARIA`).
+- Diária ainda **sem processo vinculado** (RASCUNHO, SOLICITADA ou APROVADA) é cancelada sozinha: não há
+  processo a anular e o `CancelamentoProcessual` é gravado com `processo` vazio. Diária PAGA sem processo
+  é recusada (a devolução exige o processo). Diária já cancelada não aceita novo cancelamento.
 
 Consulte o [Fluxo de Cancelamento](cancelamento.md) para a especificação completa, incluindo o partial compartilhado de devolução.
 

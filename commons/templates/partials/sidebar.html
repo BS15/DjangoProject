@@ -56,6 +56,10 @@
 
         <h6 class="sidebar-section-title module-retencoes"><i class="bi bi-receipt-cutoff"></i> Módulo de Retenções</h6>
         <a href="{% url 'retencoes:impostos_list' %}" class="btn sidebar-link module-retencoes w-100 fw-bold shadow-sm"><i class="bi bi-percent"></i> Retenção de Impostos</a>
+        <a href="{% url 'retencoes:impostos_list' %}?visao=recolhimento" class="btn sidebar-link module-retencoes w-100 fw-bold shadow-sm mt-2"><i class="bi bi-paperclip"></i> Recolhimentos</a>
+        {% if perms.retencoes.pode_gerar_reinf %}
+        <a href="{% url 'retencoes:reinf_list' %}" class="btn sidebar-link module-retencoes w-100 fw-bold shadow-sm mt-2"><i class="bi bi-filetype-xml"></i> EFD-Reinf</a>
+        {% endif %}
 
         <hr class="my-4 text-muted">
 

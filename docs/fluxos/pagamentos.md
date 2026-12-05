@@ -119,6 +119,15 @@ stateDiagram-v2
 | Conselho Fiscal | `pode_aprovar_contingencia_conselho` |
 | Revisão Contadora | `pode_revisar_contingencia_contadora` |
 
+- O painel `contingencias_list` e a action `analisar_contingencia_action` aceitam o backoffice
+  (`operador_contas_a_pagar`) e qualquer aprovador acima; a permissão da etapa atual é conferida na action.
+- A contadora revisa sempre, inclusive em contingências abertas antes da autorização.
+- A aprovação final (parecer + avanço para `APROVADA` + aplicação dos `dados_propostos`) é uma única
+  transação: se a aplicação for recusada (ex.: valor líquido ≠ soma dos comprovantes), nada é gravado e a
+  contingência permanece na etapa em que estava.
+- Valores monetários e datas propostos são gravados como texto em `dados_propostos` (JSON) e convertidos
+  de volta no momento da aplicação.
+
 ---
 
 ## 6. Criação do processo
@@ -180,7 +189,7 @@ para o Hub, mantendo a exigência de `pode_editar_processos_pagamento`.
 - O Fiscal de Contrato visualiza somente suas NFs; o backoffice vê todas.
 - Spoke `documentos_fiscais_view`: associa documento à nota fiscal, informa dados da NF e registra retenções.
 - `alternar_ateste_nota_action` (POST `/liquidacoes/atestar/<pk>/`, botão "Atestar"/"Revogar ateste" no painel): alterna `nota.atestada`; cria/remove pendência de ateste de liquidação. Bloqueado após o pagamento; nota sem fiscal designado só é atestada pelo backoffice.
-- Transição: `AGUARDANDO LIQUIDAÇÃO → A PAGAR - PENDENTE AUTORIZAÇÃO` (via `avancar_para_pagamento_action`).
+- Transição: `AGUARDANDO LIQUIDAÇÃO → A PAGAR - PENDENTE AUTORIZAÇÃO` (botão "Avançar para pagamento" no hub `process_detail`, para o backoffice → `avancar_para_pagamento_action`; o turnpike recusa se houver nota não atestada).
 - Turnpike: todas as NFs do processo devem estar atestadas e valores devem ser consistentes.
 
 ---
@@ -203,8 +212,8 @@ para o Hub, mantendo a exigência de `pode_editar_processos_pagamento`.
 
 Duas filas simultâneas: pendentes de autorização e já autorizados.
 
-- **Autorizar em lote:** `A PAGAR - ENVIADO PARA AUTORIZAÇÃO → A PAGAR - AUTORIZADO`.
-- **Recusar** (por processo): devolve para `A PAGAR - PENDENTE AUTORIZAÇÃO` com pendência registrada.
+- **Autorizar em lote** (caixas de seleção + "Autorizar selecionados" → `autorizar_pagamento_action`): `A PAGAR - ENVIADO PARA AUTORIZAÇÃO → A PAGAR - AUTORIZADO`.
+- **Recusar** (botão por processo, modal com tipo e descrição da pendência → `recusar_autorizacao_action`): devolve para `A PAGAR - PENDENTE AUTORIZAÇÃO` com pendência registrada.
 
 ---
 
@@ -245,8 +254,14 @@ Duas filas simultâneas: pendentes de autorização e já autorizados.
 
 - Fila de processos `PAGO - EM CONFERÊNCIA` com filtros: com pendência, com retenção, ambos, sem pendências.
 - Revisão detalhada em fila de sessão (`conferencia_queue`).
-- Aprovação: `PAGO - EM CONFERÊNCIA → PAGO - A CONTABILIZAR`.
-- Permite salvar ajustes durante a revisão.
+- Aprovação ("Confirmar e Avançar" → `aprovar_conferencia_action`): `PAGO - EM CONFERÊNCIA → PAGO - A CONTABILIZAR`.
+
+!!! note "Telas de revisão (conferência, contabilização, conselho)"
+    A tela de revisão só navega pela fila (anterior, próximo, sair). Os botões de decisão postam nas
+    actions da etapa (`aprovar_*_action`/`recusar_*_action`), que conferem a etapa do processo sob
+    lock; com `fila=1` a action abre o próximo processo da fila ou, no fim, volta ao painel. A recusa
+    abre um modal com o tipo e a descrição da pendência. Ajustes de documentos são feitos no hub do
+    processo (spoke de documentos), não na tela de revisão.
 
 ---
 
@@ -256,8 +271,8 @@ Duas filas simultâneas: pendentes de autorização e já autorizados.
 **Permissão:** `pagamentos.pode_contabilizar`
 
 - Revisão em fila de sessão (`contabilizacao_queue`).
-- Aprovação: `PAGO - A CONTABILIZAR → CONTABILIZADO - PARA APRECIAÇÃO DE CONSELHO FISCAL`.
-- Recusa: devolve para `PAGO - EM CONFERÊNCIA`.
+- Aprovação (`aprovar_contabilizacao_action`): `PAGO - A CONTABILIZAR → CONTABILIZADO - PARA APRECIAÇÃO DE CONSELHO FISCAL`.
+- Recusa (`recusar_contabilizacao_action`, com pendência): devolve para `PAGO - EM CONFERÊNCIA`.
 
 ---
 
@@ -267,17 +282,17 @@ Duas filas simultâneas: pendentes de autorização e já autorizados.
 **Permissão:** `pagamentos.pode_auditar_conselho`
 
 1. Criação de `ReuniaoConselho` (número, trimestre, data).
-2. Montagem de pauta: associar processos `CONTABILIZADO...` à reunião.
+2. Montagem de pauta (`montar_pauta_reuniao_detail` → `montar_pauta_reuniao_action`): associar processos `CONTABILIZADO...` à reunião.
 3. Iniciar análise coloca reunião em status `EM_ANALISE` e abre fila de sessão (`conselho_queue`).
-4. Aprovação: `CONTABILIZADO... → APROVADO - PENDENTE ARQUIVAMENTO`.
-5. Recusa: devolve para `PAGO - A CONTABILIZAR`.
+4. Aprovação (`aprovar_conselho_action`): `CONTABILIZADO... → APROVADO - PENDENTE ARQUIVAMENTO`.
+5. Recusa (`recusar_conselho_action`, com pendência): devolve para `PAGO - A CONTABILIZAR`. Ao fim da fila volta à análise da reunião.
 6. Processo somente aceito se vinculado a reunião ativa.
 
 ---
 
 ## 17. Arquivamento
 
-**Views:** `painel_arquivamento_view` / `arquivar_processo_action`  
+**Views:** `painel_arquivamento_view` / `arquivar_processo_view` (ficha) / `arquivar_processo_action` (botão "Arquivar Definitivamente" da ficha)  
 **Permissão:** `pagamentos.pode_arquivar`
 
 - Exibe pendentes (`APROVADO - PENDENTE ARQUIVAMENTO`) e histórico com filtro.

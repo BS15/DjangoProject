@@ -36,7 +36,7 @@ tem tela; a EFD-Reinf gera XML com lacunas.
 | BUG-053 (S1) | Concessão de suprimento: campo `tipo_de_pagamento` inexistente e `forma_pagamento` ausente | **Corrigido**: campo `tipo_pagamento` e forma `CARTÃO PRÉ-PAGO` (ver `suprimento_fundos.md` §2). |
 | BUG-055 (S1) | Agrupamento de verbas indenizatórias sem `forma_pagamento` (mesmo defeito do BUG-053) | **Corrigido**: forma padrão `REMESSA BANCÁRIA`; junto, alinhadas as rotas `processo_verbas_*` (nomes registrados na `main` em paralelo) e os cards do hub de verbas (parte do BUG-002) que impediam concluir o fluxo. |
 | BUG-001/002/003 (S1) | Nomes de URL inexistentes em pagamentos, diárias/verbas e prestação de suprimentos (HTTP 500 após transições) | **Corrigidos** fora do escopo de retenções; ver resumo abaixo. |
-| BUG-054 (S2) | Botão "Gerar Lote" da Reinf envia `MM/AAAA` e a action só aceita `AAAA-MM` (400) | Entra no item 9.6 (Release C). |
+| BUG-054 (S2) | Botão "Gerar Lote" da Reinf envia `MM/AAAA` e a action só aceita `AAAA-MM` (400) | **Corrigido** no item 9.6 (Release C). |
 
 **BUG-052 corrigido** (pré-requisito do deploy da Release A): as duas actions da tela fiscal
 foram roteadas em `pagamentos` e revisadas, pois nunca haviam executado. Além das rotas:
@@ -71,6 +71,30 @@ não atesta nota sem fiscal). A tela de reuniões do conselho usa os campos reai
 **Deploy da Release A:** `migrate` (cria as 5 permissões) → `setup_headstart` (atenção ao
 `permissions.clear()` dos grupos canônicos, ver Etapa 4) → atribuir o grupo
 `OPERADOR(A) DE RETENÇÕES` aos usuários do setor fiscal.
+
+**Release B (etapas 5–8): implementada em 2026-12-05**, na branch de trabalho, pendente de deploy.
+
+| Etapa | Resultado |
+|---|---|
+| 5 | Testes corrigidos (Fase 0). Decisão: validadores de valor ficam no campo e no endpoint (aplicados em `full_clean()`); **sem** `CheckConstraint` no banco. Duplicidade de NF sem série é permitida (série opcional). |
+| 6 | BUG-015, BUG-045 e BUG-050 fechados. `DocumentoPagamentoImposto` reestruturado como recolhimento por código × competência (migrações `retencoes` 0005/0006; a 0005 falha se houver registros no formato antigo). Agrupamento em blocos; D8 (retenção tardia) implementada; anexação por recolhimento; turnpike e painel pelo recolhimento. CSV mensal e ordens 97–99 removidos. |
+| 7 | BUG-043 e BUG-049 fechados: visão `recolhimento` com modal de anexação; Recolhimentos e EFD-Reinf no menu. Teste de integridade "toda action POST tem formulário" — revelou **BUG-056** (13 actions da esteira sem formulário, fora do módulo de retenções). |
+| 8 | BUG-044 fechado (D5: ciclo guardado A RETER → AGRUPADA → RECOLHIDA, backfill na migração 0007). Filtro "tem retenção" da conferência alinhado (`!= RECOLHIDA`). |
+
+**Antes do deploy da Release B:** em produção, `DocumentoPagamentoImposto.objects.count()` deve ser 0 (senão a migração 0005 para com mensagem) e levantar processos de IMPOSTOS existentes sem recolhimento (`Processo.objects.filter(tipo_pagamento__tipo_pagamento="IMPOSTOS", recolhimento_imposto__isnull=True)`): o turnpike passa a exigi-lo.
+
+**Release C (bloco 3), parcial: implementada em 2026-12-05**, na branch de trabalho, pendente de deploy.
+
+| Item | Resultado |
+|---|---|
+| 9.1 | **Pendente.** XSDs oficiais não versionados no repositório; os testes conferem a estrutura por XPath. |
+| 9.2 | `settings.REINF_TP_AMB` (variável de ambiente, padrão `2`). **Produção deve definir `REINF_TP_AMB=1`.** |
+| 9.3 | Atributo `Id` em `evtServTom`/`evtRetPJ`: `ID` + `1` + CNPJ do contribuinte (14) + `AAAAMMDDHHMMSS` + sequencial (5), único dentro do lote. BUG-047 fechado. |
+| 9.4 | D6 (paliativo): retenção série 4000 cujo beneficiário é PF recusa a geração do lote com mensagem citando o R-4010. BUG-046 fechado; R-4010 (`evtRetPF`) segue pendente. |
+| — | BUG-051 fechado: R-4020 grava o CNPJ do prestador em `idePJ/cnpjPrestador` e o R-2010 ganhou `ideEstab/idePrestServ/cnpjPrestador`. |
+| 9.5 | **Pendente** (D7, validar com a contabilidade). |
+| 9.6 | BUG-054 fechado: `_parse_competencia_post` aceita `MM/AAAA` (o que o painel envia) e `AAAA-MM`. |
+| 9.7 | Fora do escopo (transmissão segue placeholder). |
 
 ## Visão geral
 
@@ -423,15 +447,15 @@ Cada etapa atualiza a doc que contradiz. Ao final, revisar:
 | D2 | Após agrupar, ir ao **detalhe** do processo (consequência de D1: o operador de retenções não edita processos) | Etapa 3 corrige a doc, não o código |
 | D3 | Um conjunto guia + comprovante + relação/relatório **por código de imposto por competência** | Etapa 6.1 (modelo) e 6.3 (anexação) |
 | D4 | Um processo de recolhimento = um par (código, competência) | Etapa 6.2 (agrupamento em blocos) |
+| D5 | Guardar o ciclo da retenção (A RETER → AGRUPADA → RECOLHIDA) | Etapa 8 |
+| D6 | PF na Reinf: bloquear agora com mensagem; R-4010 depois | 9.4 |
+| D8 | Retenção tardia entra no processo do par se ele ainda não foi enviado para autorização; depois disso, recusa | Etapa 6.2 |
 
 ### Pendentes
 
 | ID | Pergunta | Recomendação | Bloqueia |
 |---|---|---|---|
-| D5 | Status da retenção: guardar o ciclo ou derivar do recolhimento? | Guardar (A RETER → AGRUPADA → RECOLHIDA), por ser o que os filtros já esperam | Etapa 8 |
-| D6 | Pessoa física na Reinf: implementar R-4010 agora? | Bloquear agora, implementar em seguida | 9.4 |
 | D7 | Regra de competência por série Reinf | Série 4000 = pagamento; R-2010 = emissão | 9.5 |
-| D8 | **Retenção tardia**: chega uma NF com INSS de fevereiro/2026 depois que o recolhimento de INSS-02/2026 já existe. O que fazer? | Se o processo do par ainda não foi enviado para autorização, **incluir** a retenção nele (recalcula valor e regenera a relação). Depois disso, **recusar** com mensagem e tratar por contingência/guia complementar — exige rever a regra "exatamente um conjunto" para guias complementares | Etapa 6.2 |
 | D9 | Quem transmite a EFD-Reinf? | `CONTADOR(A)` (`pode_transmitir_reinf`) | Etapa 4 (só a atribuição; a transmissão em si é placeholder) |
 | D10 | O registro das linhas de retenção na NF deve exigir permissão do módulo de retenções? | Não: continua na liquidação (`pagamentos.pode_editar_processos_pagamento`) | — |
 

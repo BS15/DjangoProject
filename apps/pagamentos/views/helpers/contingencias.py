@@ -1,7 +1,7 @@
 """State machine e regras de negocio para contingencias do fluxo financeiro."""
 
 import logging
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
@@ -37,8 +37,9 @@ logger = logging.getLogger(__name__)
 def determinar_requisitos_contingencia(status_processo):
     """Define quais níveis de aprovação a contingência deve cumprir.
 
-    Regras:
-    - Pré-autorização: Supervisor (sem revisão contábil)
+    Retorna ``(exige_ordenador, exige_conselho, exige_contadora)``. Pela pagamentos.md §5 a
+    contadora revisa sempre (toda cadeia termina em PENDENTE_CONTADOR):
+    - Pré-autorização: Supervisor + revisão contábil
     - Pós-autorização e antes de aprovação final do conselho: Supervisor + Ordenador + revisão contábil
     - Após aprovação do conselho fiscal: Supervisor + Ordenador + Conselho + revisão contábil
     """
@@ -48,7 +49,7 @@ def determinar_requisitos_contingencia(status_processo):
         return True, True, True
 
     if status_norm in _STATUS_PRE_AUTORIZACAO:
-        return False, False, False
+        return False, False, True
 
     return True, False, True
 
@@ -160,70 +161,115 @@ def normalizar_dados_propostos_contingencia(dados_propostos):
     return normalizado
 
 
+def serializar_dados_propostos_contingencia(dados_normalizados):
+    """Converte o payload normalizado em valores JSON (Decimal → str, date → ISO).
+
+    ``Contingencia.dados_propostos`` é um JSONField: Decimal e date não são serializáveis.
+    Os valores voltam a ser tipados por ``normalizar_dados_propostos_contingencia`` na aplicação.
+    """
+    serializado = {}
+    for campo, valor in dados_normalizados.items():
+        if isinstance(valor, Decimal):
+            serializado[campo] = str(valor)
+        elif isinstance(valor, date):
+            serializado[campo] = valor.isoformat()
+        else:
+            serializado[campo] = valor
+    return serializado
+
+
+class _FalhaAplicacaoContingencia(Exception):
+    """Interrompe a transação de aprovação para desfazer tudo o que foi gravado nela."""
+
+    def __init__(self, mensagem):
+        super().__init__(mensagem)
+        self.mensagem = mensagem
+
+
+def _aplicar_dados_contingencia(contingencia):
+    """Aplica os dados propostos e marca APROVADA; levanta _FalhaAplicacaoContingencia se não puder.
+
+    Deve ser chamada dentro de ``transaction.atomic()``: a exceção desfaz as gravações parciais.
+    """
+    processo = contingencia.processo
+    try:
+        dados = normalizar_dados_propostos_contingencia(contingencia.dados_propostos)
+    except ValidationError as exc:
+        raise _FalhaAplicacaoContingencia(" ".join(exc.messages)) from exc
+
+    if "valor_liquido" in dados:
+        novo_valor_liquido = dados["valor_liquido"]
+        soma_comprovantes = sum(
+            comp.valor_pago for comp in processo.comprovantes_pagamento.all() if comp.valor_pago is not None
+        )
+        if abs(novo_valor_liquido - Decimal(str(soma_comprovantes))) > Decimal("0.01"):
+            raise _FalhaAplicacaoContingencia(
+                "A contingência não pode ser aprovada. O novo valor líquido proposto não corresponde à "
+                "soma dos comprovantes bancários anexados no sistema. O setor responsável deve anexar "
+                "os comprovantes restantes antes da aprovação."
+            )
+
+    campos_alterados = []
+    campos_orcamentarios = {}
+    for campo, valor in dados.items():
+        if campo in {"n_nota_empenho", "data_empenho", "ano_exercicio"}:
+            campos_orcamentarios[campo] = valor
+            continue
+        if campo in _CAMPOS_PERMITIDOS_CONTINGENCIA and hasattr(processo, campo):
+            setattr(processo, campo, valor)
+            campos_alterados.append(campo)
+
+    if not campos_alterados and not campos_orcamentarios:
+        raise _FalhaAplicacaoContingencia("Nenhum campo válido foi informado para atualização no processo.")
+
+    if campos_orcamentarios:
+        processo.registrar_documento_orcamentario(
+            numero_nota_empenho=campos_orcamentarios.get("n_nota_empenho", processo.n_nota_empenho),
+            data_empenho=campos_orcamentarios.get("data_empenho", processo.data_empenho),
+            ano_exercicio=campos_orcamentarios.get("ano_exercicio", processo.ano_exercicio),
+        )
+
+    if campos_alterados:
+        processo._bypass_domain_seal = True
+        try:
+            processo.save(update_fields=campos_alterados)
+        finally:
+            processo._bypass_domain_seal = False
+
+    contingencia.status = "APROVADA"
+    contingencia.save(update_fields=["status"])
+    sincronizar_flag_contingencia_processo(processo)
+
+
+def _descartar_alteracoes_em_memoria(contingencia):
+    """Após rollback, realinha os objetos em memória com o banco."""
+    contingencia.refresh_from_db()
+    contingencia.processo.refresh_from_db()
+
+
 def aplicar_aprovacao_contingencia(contingencia):
     """Aplica uma contingência aprovada ao processo com validações financeiras.
 
     Quando houver alteração de valor líquido, valida a compatibilidade com os
-    comprovantes anexados. As atualizações do processo e o encerramento da
-    contingência são persistidos atomicamente.
+    comprovantes anexados. A atualização do processo e o encerramento da
+    contingência (APROVADA) são atômicos: se a aplicação falhar, nada é gravado.
+
+    Retorna (sucesso: bool, mensagem_erro: str | None).
     """
-    processo = contingencia.processo
-
-    if "valor_liquido" in contingencia.dados_propostos:
-        raw_value = contingencia.dados_propostos["valor_liquido"]
-        novo_valor_liquido = parse_brl_decimal(raw_value)
-        if novo_valor_liquido is None:
-            return False, "O valor líquido proposto na contingência é inválido."
-
-        soma_comprovantes = sum(
-            comp.valor_pago for comp in processo.comprovantes_pagamento.all() if comp.valor_pago is not None
-        )
-
-        if abs(novo_valor_liquido - Decimal(str(soma_comprovantes))) > Decimal("0.01"):
-            return (
-                False,
-                (
-                    "A contingência não pode ser aprovada. O novo valor líquido proposto não corresponde à "
-                    "soma dos comprovantes bancários anexados no sistema. O setor responsável deve anexar "
-                    "os comprovantes restantes antes da aprovação."
-                ),
-            )
-
-    with transaction.atomic():
-        campos_alterados = []
-        campos_orcamentarios = {}
-        for campo, valor in contingencia.dados_propostos.items():
-            if campo in {"n_nota_empenho", "data_empenho", "ano_exercicio"}:
-                campos_orcamentarios[campo] = valor
-                continue
-
-            if campo in _CAMPOS_PERMITIDOS_CONTINGENCIA and hasattr(processo, campo):
-                setattr(processo, campo, valor)
-                campos_alterados.append(campo)
-
-        if campos_orcamentarios:
-            processo.registrar_documento_orcamentario(
-                numero_nota_empenho=campos_orcamentarios.get("n_nota_empenho", processo.n_nota_empenho),
-                data_empenho=campos_orcamentarios.get("data_empenho", processo.data_empenho),
-                ano_exercicio=campos_orcamentarios.get("ano_exercicio", processo.ano_exercicio),
-            )
-
-        if not campos_alterados and not campos_orcamentarios:
-            return False, "Nenhum campo válido foi informado para atualização no processo."
-
-        if campos_alterados:
-            processo._bypass_domain_seal = True
-            try:
-                processo.save(update_fields=campos_alterados)
-            finally:
-                processo._bypass_domain_seal = False
-
-        contingencia.status = "APROVADA"
-        contingencia.save(update_fields=["status"])
-
-        sincronizar_flag_contingencia_processo(processo)
-
+    try:
+        with transaction.atomic():
+            _aplicar_dados_contingencia(contingencia)
+    except _FalhaAplicacaoContingencia as falha:
+        _descartar_alteracoes_em_memoria(contingencia)
+        return False, falha.mensagem
     return True, None
+
+
+_CAMPOS_APROVACAO_POR_ETAPA = {
+    "PENDENTE_SUPERVISOR": ("parecer_supervisor", "aprovado_por_supervisor", "data_aprovacao_supervisor"),
+    "PENDENTE_ORDENADOR": ("parecer_ordenador", "aprovado_por_ordenador", "data_aprovacao_ordenador"),
+    "PENDENTE_CONSELHO": ("parecer_conselho", "aprovado_por_conselho", "data_aprovacao_conselho"),
+}
 
 
 def processar_aprovacao_contingencia(contingencia, usuario, parecer):
@@ -231,6 +277,10 @@ def processar_aprovacao_contingencia(contingencia, usuario, parecer):
     Executa a lógica de aprovação para a etapa atual da contingência.
     Aplica os campos do aprovador, avança o status, e chama
     aplicar_aprovacao_contingencia quando o fluxo estiver completo.
+
+    Tudo ocorre numa única transação: se a aplicação final falhar, o parecer, o
+    avanço de etapa e os dados do processo são desfeitos (a contingência continua
+    pendente na mesma etapa).
 
     Retorna (sucesso: bool, mensagem_erro: str | None).
     Levanta nenhuma exceção — erros de negócio são retornados como (False, msg).
@@ -240,41 +290,33 @@ def processar_aprovacao_contingencia(contingencia, usuario, parecer):
     if contingencia.status == "PENDENTE_CONTADOR":
         return False, "A etapa de contador não pode ser processada como aprovação comum. Use a ação de revisão contábil."
 
-    with transaction.atomic():
-        if contingencia.status == "PENDENTE_SUPERVISOR":
-            contingencia.parecer_supervisor = parecer
-            contingencia.aprovado_por_supervisor = usuario
-            contingencia.data_aprovacao_supervisor = timezone.now()
-            contingencia.save(update_fields=[
-                "parecer_supervisor", "aprovado_por_supervisor", "data_aprovacao_supervisor"
-            ])
-        elif contingencia.status == "PENDENTE_ORDENADOR":
-            contingencia.parecer_ordenador = parecer
-            contingencia.aprovado_por_ordenador = usuario
-            contingencia.data_aprovacao_ordenador = timezone.now()
-            contingencia.save(update_fields=[
-                "parecer_ordenador", "aprovado_por_ordenador", "data_aprovacao_ordenador"
-            ])
-        elif contingencia.status == "PENDENTE_CONSELHO":
-            contingencia.parecer_conselho = parecer
-            contingencia.aprovado_por_conselho = usuario
-            contingencia.data_aprovacao_conselho = timezone.now()
-            contingencia.save(update_fields=[
-                "parecer_conselho", "aprovado_por_conselho", "data_aprovacao_conselho"
-            ])
-        else:
-            return False, f"Etapa '{contingencia.status}' não suporta aprovação."
+    campos = _CAMPOS_APROVACAO_POR_ETAPA.get(contingencia.status)
+    if campos is None:
+        return False, f"Etapa '{contingencia.status}' não suporta aprovação."
 
-        proximo = proximo_status_contingencia(contingencia)
-        contingencia.status = proximo
-        contingencia.save(update_fields=["status"])
+    status_esperado = contingencia.status
+    try:
+        with transaction.atomic():
+            atual = type(contingencia).objects.select_for_update().get(pk=contingencia.pk)
+            if atual.status != status_esperado:
+                raise _FalhaAplicacaoContingencia(
+                    "A contingência mudou de etapa enquanto era analisada. Atualize a página e tente novamente."
+                )
 
-        if proximo == "APROVADA":
-            sucesso, msg_erro = aplicar_aprovacao_contingencia(contingencia)
-            if not sucesso:
-                return False, msg_erro
+            campo_parecer, campo_usuario, campo_data = campos
+            setattr(contingencia, campo_parecer, parecer)
+            setattr(contingencia, campo_usuario, usuario)
+            setattr(contingencia, campo_data, timezone.now())
+            contingencia.status = proximo_status_contingencia(contingencia)
+            contingencia.save(update_fields=[campo_parecer, campo_usuario, campo_data, "status"])
 
-        sincronizar_flag_contingencia_processo(contingencia.processo)
+            if contingencia.status == "APROVADA":
+                _aplicar_dados_contingencia(contingencia)
+            else:
+                sincronizar_flag_contingencia_processo(contingencia.processo)
+    except _FalhaAplicacaoContingencia as falha:
+        _descartar_alteracoes_em_memoria(contingencia)
+        return False, falha.mensagem
 
     return True, None
 
@@ -282,6 +324,8 @@ def processar_aprovacao_contingencia(contingencia, usuario, parecer):
 def processar_revisao_contadora_contingencia(contingencia, usuario, parecer):
     """
     Executa a revisão obrigatória da contadora e aplica a aprovação.
+
+    Parecer e aplicação são atômicos: se a aplicação falhar, nada é gravado.
     Retorna (sucesso: bool, mensagem_erro: str | None).
     """
     from django.utils import timezone
@@ -289,17 +333,23 @@ def processar_revisao_contadora_contingencia(contingencia, usuario, parecer):
     if not parecer:
         return False, "O parecer da contadora é obrigatório para concluir a revisão."
 
-    with transaction.atomic():
-        contingencia.parecer_contadora = parecer
-        contingencia.revisado_por_contadora = usuario
-        contingencia.data_revisao_contadora = timezone.now()
-        contingencia.save(update_fields=[
-            "parecer_contadora", "revisado_por_contadora", "data_revisao_contadora"
-        ])
-
-        sucesso, msg_erro = aplicar_aprovacao_contingencia(contingencia)
-        if not sucesso:
-            return False, msg_erro
+    try:
+        with transaction.atomic():
+            atual = type(contingencia).objects.select_for_update().get(pk=contingencia.pk)
+            if atual.status != "PENDENTE_CONTADOR":
+                raise _FalhaAplicacaoContingencia(
+                    "A revisão contábil só pode ser feita quando a contingência estiver pendente da contadora."
+                )
+            contingencia.parecer_contadora = parecer
+            contingencia.revisado_por_contadora = usuario
+            contingencia.data_revisao_contadora = timezone.now()
+            contingencia.save(update_fields=[
+                "parecer_contadora", "revisado_por_contadora", "data_revisao_contadora"
+            ])
+            _aplicar_dados_contingencia(contingencia)
+    except _FalhaAplicacaoContingencia as falha:
+        _descartar_alteracoes_em_memoria(contingencia)
+        return False, falha.mensagem
 
     return True, None
 
@@ -314,5 +364,6 @@ __all__ = [
     "processar_aprovacao_contingencia",
     "processar_revisao_contadora_contingencia",
     "proximo_status_contingencia",
+    "serializar_dados_propostos_contingencia",
     "sincronizar_flag_contingencia_processo",
 ]

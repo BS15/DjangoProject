@@ -21,6 +21,7 @@ from apps.verbas_indenizatorias.services.processo_integration import (
     criar_processo_e_vincular_verbas,
 )
 from commons.shared.logging_gradients import log_audit
+from commons.shared.text_tools import ids_inteiros
 
 from ..shared.registry import (
     _CREDOR_AGRUPAMENTO_MULTIPLO,
@@ -37,7 +38,7 @@ from .helpers import (
 @permission_required("verbas_indenizatorias.pode_agrupar_verbas", raise_exception=True)
 def agrupar_verbas_view(request, tipo_verba):
     """Agrupa verbas revisadas em um novo processo de pagamento canonico."""
-    selecionados = request.POST.getlist('verbas_selecionadas')
+    selecionados = ids_inteiros(request.POST.getlist('verbas_selecionadas'))
 
     config = _VERBA_CONFIG.get(tipo_verba)
     if not config:

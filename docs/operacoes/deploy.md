@@ -55,6 +55,7 @@ cp .env.example .env
 | `SECURE_SSL_REDIRECT` | Recomendado | `True` em produção atrás de proxy com SSL |
 | `USE_X_FORWARDED_PROTO` | Recomendado | `True` quando atrás de proxy confiável |
 | `GUNICORN_WORKERS` | Opcional | Número de workers Gunicorn (padrão: 3) |
+| `REINF_TP_AMB` | Recomendado | Ambiente da EFD-Reinf gravado nos XMLs: `1` produção, `2` produção restrita (padrão). Defina `1` em produção |
 
 ---
 
@@ -108,10 +109,23 @@ Pontos relevantes:
 
 - `client_max_body_size 20M` — limite de upload alinhado com a validação da aplicação.
 - `/static/` → alias para `static_volume` com cache de 30 dias.
-- `/media/` → alias para `media_volume` com `X-Content-Type-Options: nosniff`.
+- `/media/` → alias para `media_volume` com `X-Content-Type-Options: nosniff`, marcado como `internal`: só é servido quando a aplicação responde com `X-Accel-Redirect`, depois de validar o acesso.
 - Todo o restante é proxiado para `web:8000` com headers `X-Forwarded-For` e `X-Forwarded-Proto`.
 
 Para SSL, adicione um server block com `listen 443 ssl` e configure os certificados antes do bloco existente.
+
+---
+
+## Limpeza de Comprovantes Temporários
+
+A baixa em lote de comprovantes grava cada página fatiada em `media/temp/temp_comprovante_*.pdf`. As páginas não vinculadas contêm dados bancários e CPF/CNPJ de terceiros e devem ser removidas periodicamente. Agende no host (ex.: cron diário):
+
+```bash
+# Remove temporários de comprovante com mais de 24 horas
+docker compose exec -T web python manage.py limpar_comprovantes_temporarios --horas 24
+```
+
+Use `--dry-run` para apenas listar o que seria removido.
 
 ---
 

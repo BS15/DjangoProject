@@ -1,0 +1,13 @@
+{% comment %}
+Navegação da fila de revisão (posta na própria tela). Parâmetro: titulo_fila.
+{% endcomment %}
+{% if queue %}
+<div class="alert alert-info d-flex justify-content-between align-items-center py-2 mt-3 mb-0">
+	<span><i class="bi bi-list-ol me-1"></i> Fila de {{ titulo_fila }}: <strong>{{ queue_position }}</strong> de <strong>{{ queue_length }}</strong></span>
+	<div class="d-flex gap-2">
+		{% if prev_pk %}<form method="post" class="m-0">{% csrf_token %}<button type="submit" name="action" value="voltar" class="btn btn-sm btn-outline-secondary"><i class="bi bi-chevron-left"></i> Anterior</button></form>{% endif %}
+		{% if next_pk %}<form method="post" class="m-0">{% csrf_token %}<button type="submit" name="action" value="pular" class="btn btn-sm btn-outline-secondary">Próximo <i class="bi bi-chevron-right"></i></button></form>{% endif %}
+		<form method="post" class="m-0">{% csrf_token %}<button type="submit" name="action" value="sair" class="btn btn-sm btn-outline-danger">Sair da Fila</button></form>
+	</div>
+</div>
+{% endif %}

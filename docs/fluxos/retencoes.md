@@ -8,13 +8,17 @@ Este documento descreve o fluxo canônico de [retenções de impostos](/negocio/
 
 ```mermaid
 stateDiagram-v2
-    [*] --> RETENCAO_REGISTRADA : salvar_nota_fiscal_action
-    RETENCAO_REGISTRADA --> EM_REVISAO : preparar_revisao_agrupamento_action
-    EM_REVISAO --> AGRUPADA_EM_PROCESSO : agrupar_retencoes_action (confirmação)
-    AGRUPADA_EM_PROCESSO --> DOCUMENTOS_ANEXADOS_NO_PROCESSO : anexar_documentos_retencoes_action
-    DOCUMENTOS_ANEXADOS_NO_PROCESSO --> TURNPIKE_VALIDO : documentos completos por retenção
-    TURNPIKE_VALIDO --> [*]
+    [*] --> A_RETER : salvar_nota_fiscal_action
+    A_RETER --> AGRUPADA : agrupar_retencoes_action (1 processo por código × competência)
+    AGRUPADA --> RECOLHIDA : anexar_documentos_retencoes_action (guia + comprovante do recolhimento)
+    RECOLHIDA --> [*] : turnpike do processo de IMPOSTOS satisfeito
 ```
+
+**Regra de recolhimento:** cada **código de imposto em cada competência** tem exatamente um
+recolhimento — relação + guia + comprovante — pago por **um único processo** de IMPOSTOS
+(`DocumentoPagamentoImposto`, exibido como "Recolhimento de Imposto"; `UniqueConstraint`
+em código × competência). Os arquivos são `DocumentoProcesso` do processo de recolhimento; o
+recolhimento apenas aponta para eles.
 
 ---
 
@@ -83,18 +87,20 @@ fornecedor e continua sob `pagamentos.pode_editar_processos_pagamento`.
 **View:** `painel_impostos_view` — GET `/retencoes/impostos/`  
 **Permissão:** `retencoes.pode_visualizar_retencoes`
 
-Três visões selecionáveis via `?visao=`:
+Quatro visões selecionáveis via `?visao=`:
 
 | Visão | Dataset principal | Filterset |
 |-------|------------------|-----------|
 | `individual` (padrão) | `RetencaoImposto` | `RetencaoIndividualFilter` |
 | `nf` | `DocumentoFiscal` | `RetencaoNotaFilter` |
 | `processo` | `Processo` | `RetencaoProcessoFilter` |
+| `recolhimento` | `DocumentoPagamentoImposto` | — (uma linha por código × competência, com processo, status, total e situação de relação/guia/comprovante; botão **"Anexar guia e comprovante"** com `pode_registrar_recolhimento`) |
 
 Na visão `individual` o painel resolve e anota em cada objeto:
 
 - **`fonte_retentora_nome`** — beneficiário direto ou, se ausente, emitente da NF; fallback `"NOME NAO INFORMADO"`.
-- **`documentacao_completa`** — `True` se existe `DocumentoPagamentoImposto` com `relatorio_retencoes`, `guia_recolhimento` e `comprovante_pagamento` todos preenchidos.
+- **`documentacao_completa`** — `True` quando a retenção está agrupada e o recolhimento do seu par (código, competência) tem relação, guia e comprovante.
+- **Situação** — status da retenção: `A RETER`, `AGRUPADA` ou `RECOLHIDA`.
 
 O agrupamento é iniciado a partir desta visão: o operador marca checkboxes e clica em **"Agrupar Selecionados para Guia"**, que envia os IDs para `preparar_revisao_agrupamento_action`.
 
@@ -153,19 +159,17 @@ O template exibe:
 
 Executado somente após confirmação explícita na página de revisão.
 
-Dentro de `transaction.atomic()` com `select_for_update`:
+Dentro de `transaction.atomic()` com `select_for_update`, o serviço
+`agrupar_retencoes_em_recolhimentos` (em `apps/retencoes/services/impostos.py`):
 
 1. Filtra novamente as retenções elegíveis (`processo_pagamento__isnull=True`), garantindo idempotência.
-2. Valida que a soma dos valores é positiva.
-3. Cria o `Processo` de recolhimento com:
-   - credor: `"Órgão Arrecadador (A Definir)"` (get_or_create);
-   - tipo de pagamento: `"IMPOSTOS"` (get_or_create);
-   - status inicial: `"A PAGAR - PENDENTE AUTORIZAÇÃO"` (get_or_create);
-   - `valor_bruto` e `valor_liquido` = soma das retenções.
-4. Vincula cada retenção ao processo criado (`retencao.processo_pagamento = novo_processo`).
-5. Chama `anexar_relatorio_agrupamento_retencoes_no_processo`.
+2. Separa a seleção em **blocos por (código, competência)**; retenções sem código ou competência são recusadas com mensagem. A página de revisão (§3.2) já mostra esses blocos.
+3. Para cada bloco com total positivo:
+   - **Par sem recolhimento:** cria o `Processo` de recolhimento (credor `"Órgão Arrecadador (A Definir)"`, tipo `"IMPOSTOS"`, forma `GERENCIADOR/BOLETO BANCÁRIO`, status `"A PAGAR - PENDENTE AUTORIZAÇÃO"`, `valor_bruto` = `valor_liquido` = soma do bloco), anexa a relação PDF (ordem 1) e cria o recolhimento apontando para ela.
+   - **Par com recolhimento — retenção tardia (D8):** se o processo do par ainda **não foi enviado para autorização** (`A EMPENHAR`, `AGUARDANDO LIQUIDAÇÃO` ou `A PAGAR - PENDENTE AUTORIZAÇÃO`) e a guia não foi anexada, as retenções entram nele: valores recalculados e relação regenerada. Caso contrário o bloco é **recusado** com mensagem (tratar por contingência ou guia complementar).
+4. As retenções vinculadas passam a `AGRUPADA`.
 
-Redireciona para o detalhe do processo criado (`pagamentos:process_detail`). O detalhe, e não a edição, é o destino porque o operador de retenções tem acesso de leitura aos processos de pagamento, mas não os edita (segregação de funções).
+Com um único processo resultante, redireciona para o seu detalhe (`pagamentos:process_detail`); com vários, para a visão `recolhimento` do painel. O detalhe, e não a edição, é o destino porque o operador de retenções tem acesso de leitura aos processos de pagamento, mas não os edita (segregação de funções).
 
 ### Relatório PDF de agrupamento
 
@@ -180,33 +184,29 @@ Redireciona para o detalhe do processo criado (`pagamentos:process_detail`). O d
 
 ---
 
-## 5. Anexação mensal de documentos no processo agrupado
+## 5. Anexação de guia e comprovante ao recolhimento
 
 **Action:** `anexar_documentos_retencoes_action`  
 **URL:** `POST /retencoes/impostos/anexar-documentos/action/`  
-**Permissão:** `retencoes.pode_registrar_recolhimento`
+**Permissão:** `retencoes.pode_registrar_recolhimento`  
+**Interface:** painel, visão `recolhimento` → botão **"Anexar guia e comprovante"** (modal, `multipart/form-data`)
 
 **Entradas obrigatórias:**
 
 | Campo | Tipo | Descrição |
 |-------|------|-----------|
-| `retencao_ids` | lista de IDs | Retenções já agrupadas na competência informada |
-| `guia_arquivo` | arquivo | Guia de recolhimento (DARF etc.) |
-| `comprovante_arquivo` | arquivo | Comprovante de pagamento |
-| `mes_referencia` | inteiro 1–12 | Mês da competência |
-| `ano_referencia` | inteiro | Ano da competência |
+| `recolhimento_id` | ID | Recolhimento (código × competência); código e competência vêm do registro |
+| `guia_arquivo` | arquivo PDF/JPEG/PNG | Guia de recolhimento (DARF/GPS) |
+| `comprovante_arquivo` | arquivo PDF/JPEG/PNG | Comprovante de pagamento |
 
-**Execução** (dentro de `transaction.atomic()`):
+**Execução** (`registrar_recolhimento`, dentro de `transaction.atomic()` com `select_for_update` no recolhimento):
 
-1. Filtra retenções da competência informada que já estão agrupadas em processo.
-2. Para cada processo de recolhimento envolvido, chama `anexar_guia_comprovante_relatorio_em_processos`.
-3. O serviço gera relatório mensal CSV consolidado (agrupado por código de receita + linhas de detalhe) e cria três `DocumentoProcesso`:
+1. Valida os dois arquivos (`validar_arquivo_seguro`).
+2. Recusa a operação se o recolhimento já tiver guia e comprovante (substituição exige ação explícita).
+3. Cria guia e comprovante como `DocumentoProcesso` do processo de recolhimento (tipos `GUIA DE RECOLHIMENTO DE IMPOSTOS` e `COMPROVANTE DE RECOLHIMENTO DE IMPOSTOS`, ao fim da lista de documentos) e aponta o recolhimento para eles.
+4. As retenções do processo passam a `RECOLHIDA`.
 
-| Ordem | Tipo de documento | Conteúdo |
-|-------|-------------------|----------|
-| 97 | `GUIA DE RECOLHIMENTO DE IMPOSTOS` | arquivo enviado pelo operador |
-| 98 | `COMPROVANTE DE RECOLHIMENTO DE IMPOSTOS` | arquivo enviado pelo operador |
-| 99 | `RELATÓRIO MENSAL DE RETENÇÕES` | CSV gerado automaticamente (UTF-8 BOM) |
+O CSV mensal e as ordens fixas 97–99 deixaram de existir: a relação gerada no agrupamento já é a relação do recolhimento.
 
 ---
 
@@ -216,7 +216,7 @@ Na transição `LANÇADO - AGUARDANDO COMPROVANTE` → `PAGO - EM CONFERÊNCIA`,
 
 1. Chama `validar_completude_recolhimento_impostos`.
 2. Que chama `verificar_completude_documentos_impostos` (em `apps/retencoes/services/impostos.py`).
-3. Bloqueia a transição se qualquer retenção vinculada ao processo não possuir `DocumentoPagamentoImposto` com os três arquivos preenchidos (`relatorio_retencoes`, `guia_recolhimento`, `comprovante_pagamento`).
+3. Bloqueia a transição se o processo não tiver recolhimento ou se faltar relação, guia ou comprovante; a mensagem lista o que está pendente.
 
 ---
 
@@ -228,6 +228,6 @@ Na transição `LANÇADO - AGUARDANDO COMPROVANTE` → `PAGO - EM CONFERÊNCIA`,
 | Turnpikes de transição de status | `apps/pagamentos/validators.py` |
 | Painel e página de revisão (GET) | `apps/retencoes/views/impostos/panels.py` |
 | Actions de seleção, agrupamento e anexação (POST) | `apps/retencoes/views/impostos/actions.py` |
-| Serviços: PDF, CSV, anexação | `apps/retencoes/services/impostos.py` |
+| Serviços: agrupamento por código × competência, registro do recolhimento, completude | `apps/retencoes/services/impostos.py` |
 | Modelos fiscais | `apps/retencoes/models.py` |
 | URLs fiscais | `apps/retencoes/urls.py` |

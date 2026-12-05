@@ -3,10 +3,10 @@
 import logging
 
 import requests
-from django.contrib.auth.decorators import permission_required
 from django.http import JsonResponse
 from django.views.decorators.http import require_http_methods
 
+from commons.shared.access_utils import superuser_required
 from commons.shared.integracoes.autentique import (
     AUTENTIQUE_API_TOKEN,
     AUTENTIQUE_API_URL,
@@ -17,7 +17,8 @@ from commons.shared.integracoes.autentique import (
 logger = logging.getLogger(__name__)
 
 
-@permission_required("auth.staff", raise_exception=True)
+# Diagnóstico de integrações: só superusuário (BUG-057). O app só é montado com DEBUG=True.
+@superuser_required
 @require_http_methods(["GET"])
 def health_check_autentique(request):
     """Check if Autentique API is accessible and authentication is valid."""
@@ -78,7 +79,8 @@ def health_check_autentique(request):
     return JsonResponse(results, status=status_code)
 
 
-@permission_required("auth.staff", raise_exception=True)
+# Diagnóstico de integrações: só superusuário (BUG-057). O app só é montado com DEBUG=True.
+@superuser_required
 @require_http_methods(["GET"])
 def connection_status_dashboard(request):
     """Return connection status for all integrations."""

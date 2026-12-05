@@ -144,6 +144,7 @@ urlpatterns = [
     path('contas-a-pagar/', payment_contas_panels.contas_a_pagar, name='contas_a_pagar_list'),
     path('processos/comprovantes/', payment_comprovantes_panels.painel_comprovantes_view, name='painel_comprovantes'),
     path('api/comprovantes/fatiar/', payment_comprovantes_apis.api_fatiar_comprovantes, name='api_fatiar_comprovantes'),
+    path('api/comprovantes/temporario/<str:nome>/', payment_comprovantes_apis.comprovante_temporario_view, name='comprovante_temporario_detail'),
     path('api/comprovantes/vincular/', payment_comprovantes_apis.api_vincular_comprovantes, name='api_vincular_comprovantes'),
     path('a-empenhar/', pre_payment_panels.a_empenhar_view, name='a_empenhar_list'),
     path('a-empenhar/registrar-empenho/action/', pre_payment_actions.registrar_empenho_action, name='registrar_empenho_action'),

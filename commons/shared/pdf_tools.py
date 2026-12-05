@@ -16,6 +16,7 @@ import uuid
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
+from django.urls import reverse
 from pypdf import PdfReader, PdfWriter
 from pypdf.errors import PdfReadError
 from reportlab.lib.pagesizes import A4
@@ -162,7 +163,8 @@ def split_pdf_to_temp_pages(arquivo_pdf):
 
         paginas.append({
             "temp_path": caminho_salvo,
-            "url": default_storage.url(caminho_salvo),
+            # /media/ é internal no nginx: a pré-visualização passa por view autenticada.
+            "url": reverse("pagamentos:comprovante_temporario_detail", args=[caminho_salvo.rsplit("/", 1)[-1]]),
             "pagina": numero_pagina + 1,
         })
 

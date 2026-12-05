@@ -161,7 +161,14 @@ class CancelamentoProcessual(models.Model):
         (TIPO_SUPRIMENTO, "Suprimento de Fundos"),
     ]
 
-    processo = models.ForeignKey("pagamentos.Processo", on_delete=models.PROTECT, related_name="cancelamentos")
+    # Opcional: verbas canceladas antes do vínculo (RASCUNHO/SOLICITADA/APROVADA) não têm processo.
+    processo = models.ForeignKey(
+        "pagamentos.Processo",
+        on_delete=models.PROTECT,
+        related_name="cancelamentos",
+        null=True,
+        blank=True,
+    )
     tipo = models.CharField(max_length=20, choices=TIPO_CHOICES)
     justificativa = models.TextField("Justificativa")
     registrado_por = models.ForeignKey(User, on_delete=models.PROTECT, related_name="cancelamentos_registrados")

@@ -37,7 +37,6 @@ flowchart TD
 flowchart TD
     add_suprimento_action --> _persistir_suprimento_com_processo
     adicionar_despesa_action --> DespesaSuprimentoForm_save[DespesaSuprimentoForm.save]
-    fechar_suprimento_action --> _atualizar_status_apos_fechamento
     enviar_prestacao_suprimento_action --> enviar_prestacao_suprimento
     aprovar_prestacao_suprimento_action --> encerrar_prestacao_suprimento
     cancelar_suprimento_action --> cancelar_suprimento
@@ -47,7 +46,6 @@ flowchart TD
 |---|---|---|
 | `add_suprimento_action` | `_persistir_suprimento_com_processo` | cria suprimento e processo financeiro associado |
 | `adicionar_despesa_action` | `DespesaSuprimentoForm.save()` | registra despesa da prestação |
-| `fechar_suprimento_action` | `_atualizar_status_apos_fechamento` | fecha a prestação por trilha direta |
 | `enviar_prestacao_suprimento_action` | `enviar_prestacao_suprimento` | envia a prestação para revisão |
 | `aprovar_prestacao_suprimento_action` | `encerrar_prestacao_suprimento` | aprova e encerra a prestação |
 | `cancelar_suprimento_action` | `cancelar_suprimento` | cancela o suprimento com devolução quando aplicável |

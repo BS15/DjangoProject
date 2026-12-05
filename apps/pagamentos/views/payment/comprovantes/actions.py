@@ -100,6 +100,12 @@ def vincular_comprovantes_action(request):
 
     try:
         with transaction.atomic():
+            # Revalida sob lock: duas submissões simultâneas não podem baixar o processo duas vezes (BUG-035).
+            processo = Processo.objects.select_for_update().select_related("status").get(pk=processo.pk)
+            if (processo.status.opcao_status or "").upper() != ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE:
+                return _erro(
+                    f"Processo #{processo_id} já foi baixado ou mudou de status. Status atual: {processo.status}"
+                )
             for idx, comprovante in enumerate(comprovantes, start=1):
                 with default_storage.open(comprovante["temp_path"]) as temp_file:
                     conteudo_arquivo = temp_file.read()

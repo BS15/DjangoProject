@@ -25,7 +25,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install ruff coverage pytest-django
+          pip install ruff==0.16.9 coverage pytest-django
 
       - name: 1. Static Analysis (Ruff)
         run: ruff check .
@@ -47,9 +47,37 @@ jobs:
           coverage run -m pytest
           coverage report -m
           
+  e2e:
+    name: Browser Tests (Playwright)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: requirements-e2e.txt
+
+      - name: Install Dependencies and Chromium
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-e2e.txt
+          python -m playwright install --with-deps chromium
+
+      - name: Browser Tests (tests/e2e)
+        env:
+          DJANGO_SETTINGS_MODULE: DjangoProject.settings
+          # Navegador ausente é falha aqui, não skip (ver tests/e2e/conftest.py).
+          E2E_OBRIGATORIO: '1'
+        run: pytest tests/e2e -m e2e
+
   deploy:
     name: Deploy to Production
-    needs: audit_and_test # <--- CRITICAL: This forces deployment to wait for tests!
+    needs: [audit_and_test, e2e] # <--- CRITICAL: This forces deployment to wait for tests!
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main' # Only deploy on main branch
     

@@ -176,8 +176,14 @@ def add_diaria_assinada_action(request):
 @require_POST
 @permission_required('verbas_indenizatorias.pode_gerenciar_diarias', raise_exception=True)
 def solicitar_autorizacao_diaria_action(request, pk):
-    diaria = get_object_or_404(Diaria, id=pk)
-    diaria.definir_status(STATUS_VERBA_SOLICITADA, autorizada=False)
+    with transaction.atomic():
+        diaria = get_object_or_404(Diaria.objects.select_for_update(), id=pk)
+        # diarias.md (diagrama de estados): a solicitação só vale para RASCUNHO → SOLICITADA.
+        status_atual = (getattr(getattr(diaria, 'status', None), 'status_choice', '') or '').upper()
+        if status_atual != STATUS_VERBA_RASCUNHO:
+            messages.error(request, 'Só é possível solicitar autorização de diária em RASCUNHO.')
+            return redirect('verbas_indenizatorias:diaria_detail', pk=diaria.id)
+        diaria.definir_status(STATUS_VERBA_SOLICITADA, autorizada=False)
     logger.info("mutation=solicitar_autorizacao_diaria diaria_id=%s user_id=%s", diaria.id, request.user.pk)
     messages.success(request, 'Solicitação de diária enviada para autorização.')
     return redirect('verbas_indenizatorias:diaria_detail', pk=diaria.id)
@@ -203,7 +209,7 @@ def autorizar_diaria_action(request, pk):
 
 
 @require_POST
-@permission_required('pagamentos.pode_visualizar_verbas', raise_exception=True)
+@permission_required('verbas_indenizatorias.pode_visualizar_verbas', raise_exception=True)
 def registrar_comprovante_action(request, pk):
     with transaction.atomic():
         diaria = get_object_or_404(Diaria.objects.select_for_update().select_related('beneficiario'), id=pk)
@@ -254,7 +260,7 @@ def registrar_comprovante_action(request, pk):
 
 
 @require_POST
-@permission_required('pagamentos.pode_visualizar_verbas', raise_exception=True)
+@permission_required('verbas_indenizatorias.pode_visualizar_verbas', raise_exception=True)
 def encerrar_prestacao_action(request, pk):
     with transaction.atomic():
         diaria = get_object_or_404(Diaria.objects.select_for_update().select_related('beneficiario'), id=pk)

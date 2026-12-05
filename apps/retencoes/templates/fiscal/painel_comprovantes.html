@@ -331,6 +331,20 @@
             });
         });
 
+        // Edições do operador vão para o estado em memória: filtros, ordenação, soma e
+        // payload leem dali, não do DOM (linhas ocultas por filtro não existem no DOM).
+        const camposEditaveis = { 'comp-credor': 'credor_extraido', 'comp-valor': 'valor_extraido', 'comp-data': 'data_pagamento' };
+        Object.entries(camposEditaveis).forEach(([classe, campo]) => {
+            container.querySelectorAll('.' + classe).forEach(input => {
+                input.addEventListener('input', function() {
+                    const comp = comprovantesEmMemoria[parseInt(this.getAttribute('data-idx'))];
+                    if (!comp) return;
+                    comp[campo] = this.value;
+                    if (campo === 'valor_extraido') atualizarBarraTotal();
+                });
+            });
+        });
+
         // Checkbox events
         container.querySelectorAll('.comp-check').forEach(cb => {
             cb.addEventListener('change', function() {
@@ -397,7 +411,7 @@
 
         document.querySelectorAll('.processo-row').forEach(row => {
             const vliq = parseFloat(row.getAttribute('data-valor') || 0);
-            if (qtd > 0 && Math.abs(soma - vliq) < 0.01) {
+            if (qtd > 0 && valoresConferem(soma, vliq)) {
                 row.classList.add('selecionavel-ativo');
             } else {
                 row.classList.remove('selecionavel-ativo');
@@ -408,10 +422,15 @@
     function calcularSomaSelecionados() {
         let soma = 0;
         selecionados.forEach(idx => {
-            const input = document.querySelector(`.comp-valor[data-idx="${idx}"]`);
-            soma += parseFloat(input ? input.value : 0) || 0;
+            const comp = comprovantesEmMemoria[idx];
+            soma += parseFloat(comp ? comp.valor_extraido : 0) || 0;
         });
         return soma;
+    }
+
+    // Mesmo critério do turnpike (validators.py): diferença de até R$ 0,01, comparada em centavos.
+    function valoresConferem(soma, valorLiquido) {
+        return Math.abs(Math.round(soma * 100) - Math.round(valorLiquido * 100)) <= 1;
     }
 
     function limparSelecao() {
@@ -551,7 +570,7 @@
         const soma = calcularSomaSelecionados();
         const diff = Math.abs(soma - valorLiquido);
 
-        if (diff > 0.01) {
+        if (!valoresConferem(soma, valorLiquido)) {
             alert(
                 `Validação falhou!\n\n` +
                 `Soma dos comprovantes selecionados: R$ ${formatarBRL(soma)}\n` +
@@ -572,14 +591,13 @@
         if (!confirm(msg)) return;
 
         const comprovantesParaEnviar = [...selecionados].map(idx => {
-            const credorInput = document.querySelector(`.comp-credor[data-idx="${idx}"]`);
-            const valorInput = document.querySelector(`.comp-valor[data-idx="${idx}"]`);
-            const dataInput = document.querySelector(`.comp-data[data-idx="${idx}"]`);
+            const comp = comprovantesEmMemoria[idx];
             return {
-                temp_path: comprovantesEmMemoria[idx].temp_path,
-                valor_pago: parseFloat(valorInput ? valorInput.value : 0) || 0,
-                credor_nome: credorInput ? credorInput.value.trim() : '',
-                data_pagamento: dataInput ? dataInput.value : '',
+                temp_path: comp.temp_path,
+                valor_pago: parseFloat(comp.valor_extraido || 0) || 0,
+                credor_nome: String(comp.credor_extraido || '').trim(),
+                data_pagamento: comp.data_pagamento || '',
+                numero_comprovante: comp.numero_comprovante || '',
             };
         });
 

@@ -1,9 +1,10 @@
 """Fluxo de Retenções de Impostos — docs/fluxos/retencoes.md.
 
-Fluxo feliz: preparar revisão (§3.1) → página de revisão (§3.2) → agrupar em processo IMPOSTOS (§4)
-→ anexar guia/comprovante/relatório mensal (§5) → turnpike de comprovantes satisfeito (§6).
-Exceções: seleção vazia, retenções já agrupadas, competência sem retenções, mês inválido,
-arquivos ausentes, turnpike bloqueando processo IMPOSTOS incompleto.
+Fluxo feliz: preparar revisão (§3.1) → página de revisão (§3.2) → agrupar em um processo IMPOSTOS
+por código × competência (§4) → anexar guia e comprovante ao recolhimento (§5) → turnpike de
+comprovantes satisfeito (§6).
+Exceções: seleção vazia, retenções já agrupadas, recolhimento inexistente, arquivos ausentes,
+re-anexação, retenção tardia (D8), turnpike bloqueando processo IMPOSTOS incompleto.
 """
 
 from decimal import Decimal
@@ -15,7 +16,12 @@ from django.utils import timezone
 
 from apps.pagamentos.domain_models import Processo, ProcessoStatus
 from apps.pagamentos.validators import verificar_turnpike
-from apps.retencoes.models import CodigosImposto, RetencaoImposto
+from apps.retencoes.models import (
+    CodigosImposto,
+    DocumentoPagamentoImposto,
+    RetencaoImposto,
+)
+from apps.retencoes.services.impostos import agrupar_retencoes_em_recolhimentos
 from tests.conftest import pdf_bytes, status_de
 
 pytestmark = pytest.mark.django_db
@@ -79,24 +85,27 @@ def nova_retencao(builder):
 
 
 @pytest.fixture
-def retencao_agrupada(nova_retencao, builder):
-    """Semeia o resultado do §4 diretamente, para testar §5/§6 isolados do agrupamento via HTTP."""
-    def criar():
-        processo = builder.criar(ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO, tipo="IMPOSTOS")
-        return nova_retencao(processo_pagamento=processo)
+def retencao_agrupada(nova_retencao):
+    """Semeia o resultado do §4 pelo serviço, para testar §5/§6 isolados do agrupamento via HTTP."""
+    def criar(**kwargs):
+        retencao = nova_retencao(**kwargs)
+        agrupar_retencoes_em_recolhimentos([retencao])
+        retencao.refresh_from_db()
+        return retencao
     return criar
+
+
+def _recolhimento(retencao):
+    retencao.refresh_from_db()
+    return DocumentoPagamentoImposto.objects.get(processo_recolhimento=retencao.processo_pagamento)
 
 
 def _agrupar(persona, *retencoes):
     return persona.post(reverse("retencoes:agrupar_retencoes_action"), {"retencao_ids": [r.pk for r in retencoes]})
 
 
-def _anexar(persona, retencoes, mes=None, ano=None, guia=True, comprovante=True):
-    dados = {
-        "retencao_ids": [r.pk for r in retencoes],
-        "mes_referencia": str(HOJE.month if mes is None else mes),
-        "ano_referencia": str(HOJE.year if ano is None else ano),
-    }
+def _anexar(persona, retencao, guia=True, comprovante=True, recolhimento_id=None):
+    dados = {"recolhimento_id": str(recolhimento_id if recolhimento_id is not None else _recolhimento(retencao).pk)}
     if guia:
         dados["guia_arquivo"] = SimpleUploadedFile("darf.pdf", pdf_bytes(), content_type="application/pdf")
     if comprovante:
@@ -114,7 +123,7 @@ class TestFluxoFelizRetencoes:
     def test_painel_abre(self, fiscal):
         assert fiscal.get(reverse("retencoes:impostos_list")).status_code == 200
 
-    @pytest.mark.parametrize("visao", ["individual", "nf", "processo"])
+    @pytest.mark.parametrize("visao", ["individual", "nf", "processo", "recolhimento"])
     def test_painel_abre_com_retencoes(self, fiscal, nova_retencao, visao):
         """§2: as três visões listam retenções existentes (links para o processo incluídos)."""
         nova_retencao()
@@ -156,21 +165,44 @@ class TestFluxoFelizRetencoes:
         processo = _processo_agrupado(r1)
         assert resposta.url == reverse("pagamentos:process_detail", kwargs={"pk": processo.pk})
 
-    def test_anexar_documentos_mensais(self, fiscal, retencao_agrupada):
-        r1 = retencao_agrupada()
-        processo = _processo_agrupado(r1)
-        resposta = _anexar(fiscal, [r1])
-        assert resposta.status_code == 302
-        assert set(processo.documentos.filter(ordem__in=[97, 98, 99]).values_list("ordem", flat=True)) == {97, 98, 99}
+    def test_agrupar_cria_recolhimento_com_relacao(self, fiscal, nova_retencao):
+        r1 = nova_retencao()
+        _agrupar(fiscal, r1)
+        recolhimento = _recolhimento(r1)
+        assert (recolhimento.codigo_imposto_id, recolhimento.competencia) == (r1.codigo_id, r1.competencia)
+        assert recolhimento.relatorio.processo_id == recolhimento.processo_recolhimento_id
+        assert not recolhimento.guia_id and not recolhimento.comprovante_id
 
-    @pytest.mark.known_bug("BUG-015")
-    def test_processo_impostos_documentado_passa_no_turnpike_de_comprovantes(self, fiscal, retencao_agrupada):
-        """retencoes.md §5 + §6: após a anexação mensal o processo deve poder avançar para PAGO - EM CONFERÊNCIA."""
+    def test_anexar_guia_e_comprovante(self, fiscal, retencao_agrupada):
         r1 = retencao_agrupada()
-        _anexar(fiscal, [r1])
+        resposta = _anexar(fiscal, r1)
+        recolhimento = _recolhimento(r1)
+        assert resposta.status_code == 302
+        assert recolhimento.documentacao_completa()
+        assert {recolhimento.guia.processo_id, recolhimento.comprovante.processo_id} == {r1.processo_pagamento_id}
+
+    def test_processo_impostos_documentado_passa_no_turnpike_de_comprovantes(self, fiscal, retencao_agrupada):
+        """retencoes.md §5 + §6: após anexar guia e comprovante o processo pode avançar para PAGO - EM CONFERÊNCIA."""
+        r1 = retencao_agrupada()
+        _anexar(fiscal, r1)
         processo = Processo.objects.get(pk=_processo_agrupado(r1).pk)
         erros = verificar_turnpike(processo, ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE, ProcessoStatus.PAGO_EM_CONFERENCIA)
-        assert not [e for e in erros if "DocumentoPagamentoImposto" in e], erros
+        assert not [e for e in erros if "recolhimento" in e.lower()], erros
+
+    def test_fluxo_pela_interface_painel_modal_anexacao(self, fiscal, nova_retencao):
+        """Etapa 7: agrupar → visão Recolhimento mostra o formulário → POST → recolhimento completo."""
+        r1 = nova_retencao()
+        _agrupar(fiscal, r1)
+        recolhimento = _recolhimento(r1)
+        painel = fiscal.get(reverse("retencoes:impostos_list"), {"visao": "recolhimento"})
+        html = painel.content.decode()
+        assert painel.status_code == 200
+        assert reverse("retencoes:anexar_documentos_retencoes_action") in html
+        assert f'name="recolhimento_id" value="{recolhimento.pk}"' in html
+        assert 'enctype="multipart/form-data"' in html
+        _anexar(fiscal, r1)
+        recolhimento.refresh_from_db()
+        assert recolhimento.documentacao_completa()
 
 
 @pytest.mark.excecao
@@ -206,31 +238,59 @@ class TestExcecoesRetencoes:
         assert Processo.objects.count() == antes
         assert _processo_agrupado(r1) is None
 
-    @pytest.mark.parametrize("ajuste", [{"guia": False}, {"comprovante": False}, {"mes": 13}, {"mes": "x"}])
+    @pytest.mark.parametrize("ajuste", [{"guia": False}, {"comprovante": False}, {"recolhimento_id": "x"},
+                                        {"recolhimento_id": 999999}])
     def test_anexacao_com_entrada_invalida_e_recusada(self, fiscal, retencao_agrupada, ajuste):
         r1 = retencao_agrupada()
-        processo = _processo_agrupado(r1)
-        resposta = _anexar(fiscal, [r1], **ajuste)
+        resposta = _anexar(fiscal, r1, **ajuste)
+        recolhimento = _recolhimento(r1)
         assert resposta.status_code == 302
-        assert not processo.documentos.filter(ordem__in=[97, 98, 99]).exists()
+        assert not recolhimento.guia_id and not recolhimento.comprovante_id
 
-    def test_anexacao_exige_retencao_agrupada(self, fiscal, nova_retencao):
-        r1 = nova_retencao()
-        resposta = _anexar(fiscal, [r1])
-        assert resposta.status_code == 302
-        assert resposta.url == reverse("retencoes:impostos_list")
-
-    def test_anexacao_em_outra_competencia_e_recusada(self, fiscal, retencao_agrupada):
+    def test_reanexacao_e_recusada(self, fiscal, retencao_agrupada):
         r1 = retencao_agrupada()
-        processo = _processo_agrupado(r1)
-        _anexar(fiscal, [r1], ano=HOJE.year - 5)
-        assert not processo.documentos.filter(ordem__in=[97, 98, 99]).exists()
+        _anexar(fiscal, r1)
+        guia = _recolhimento(r1).guia_id
+        docs = r1.processo_pagamento.documentos.count()
+        _anexar(fiscal, r1)
+        assert _recolhimento(r1).guia_id == guia
+        assert r1.processo_pagamento.documentos.count() == docs
 
     def test_turnpike_bloqueia_processo_impostos_sem_documentacao(self, fiscal, retencao_agrupada):
         r1 = retencao_agrupada()
         processo = _processo_agrupado(r1)
         erros = verificar_turnpike(processo, ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE, ProcessoStatus.PAGO_EM_CONFERENCIA)
-        assert any("DocumentoPagamentoImposto" in e for e in erros)
+        assert any("recolhimento" in e.lower() and "guia" in e for e in erros)
+
+    def test_retencao_sem_competencia_nao_e_agrupada(self, fiscal, nova_retencao):
+        r1 = nova_retencao()
+        RetencaoImposto.objects.filter(pk=r1.pk).update(competencia=None)
+        _agrupar(fiscal, r1)
+        assert _processo_agrupado(r1) is None
+
+    def test_retencao_tardia_entra_no_processo_ainda_nao_enviado(self, fiscal, nova_retencao):
+        """D8: o par já tem processo, ainda não enviado para autorização → a retenção entra nele."""
+        r1 = nova_retencao(Decimal("100.00"))
+        _agrupar(fiscal, r1)
+        processo = _processo_agrupado(r1)
+        r2 = nova_retencao(Decimal("40.00"))
+        resposta = _agrupar(fiscal, r2)
+        processo.refresh_from_db()
+        assert _processo_agrupado(r2) == processo
+        assert processo.valor_liquido == processo.valor_bruto == Decimal("140.00")
+        assert resposta.url == reverse("pagamentos:process_detail", kwargs={"pk": processo.pk})
+        assert DocumentoPagamentoImposto.objects.filter(codigo_imposto=r1.codigo, competencia=r1.competencia).count() == 1
+
+    def test_retencao_tardia_e_recusada_apos_envio_para_autorizacao(self, fiscal, nova_retencao):
+        r1 = nova_retencao()
+        _agrupar(fiscal, r1)
+        processo = _processo_agrupado(r1)
+        processo.avancar_status(ProcessoStatus.A_PAGAR_ENVIADO_PARA_AUTORIZACAO)
+        r2 = nova_retencao()
+        _agrupar(fiscal, r2)
+        processo.refresh_from_db()
+        assert _processo_agrupado(r2) is None
+        assert processo.valor_liquido == Decimal("100.00")
 
     def test_operador_de_contas_a_pagar_nao_agrupa_retencoes(self, personas, nova_retencao):
         """Segregação: agrupar retenções é do operador de retenções, não do contas a pagar."""
@@ -242,7 +302,6 @@ class TestExcecoesRetencoes:
 # ---------------------------------------------------------------------------
 # Defeitos do diagnóstico de 2026-12 (docs/qualidade/plano_correcao_retencoes.md)
 # ---------------------------------------------------------------------------
-@pytest.mark.known_bug("BUG-050")
 def test_agrupamento_separa_por_codigo_de_imposto(fiscal, nova_retencao):
     """Regra: um processo de recolhimento por (código de imposto, competência)."""
     inss, irrf = nova_retencao(codigo="1162"), nova_retencao(codigo="1708")
@@ -252,7 +311,6 @@ def test_agrupamento_separa_por_codigo_de_imposto(fiscal, nova_retencao):
     assert p_inss != p_irrf
 
 
-@pytest.mark.known_bug("BUG-044")
 def test_retencao_agrupada_muda_de_status(fiscal, nova_retencao):
     r1 = nova_retencao()
     _agrupar(fiscal, r1)
@@ -261,10 +319,25 @@ def test_retencao_agrupada_muda_de_status(fiscal, nova_retencao):
     assert r1.status is not None and r1.status.status_choice.upper() == "AGRUPADA"
 
 
-@pytest.mark.known_bug("BUG-045")
+def test_retencao_recolhida_apos_anexar_guia_e_comprovante(fiscal, nova_retencao):
+    r1 = nova_retencao()
+    _agrupar(fiscal, r1)
+    _anexar(fiscal, r1)
+    r1.refresh_from_db()
+    assert r1.status.status_choice.upper() == "RECOLHIDA"
+
+
+def test_agrupamento_separa_por_competencia(fiscal, nova_retencao):
+    from datetime import date
+    r1, r2 = nova_retencao(), nova_retencao()
+    RetencaoImposto.objects.filter(pk=r2.pk).update(competencia=date(2025, 1, 1))
+    _agrupar(fiscal, r1, r2)
+    assert _processo_agrupado(r1) != _processo_agrupado(r2)
+
+
 def test_painel_marca_retencao_documentada(fiscal, retencao_agrupada):
     r1 = retencao_agrupada()
-    _anexar(fiscal, [r1])
+    _anexar(fiscal, r1)
     resposta = fiscal.get(reverse("retencoes:impostos_list"), {"visao": "individual"})
     assert resposta.status_code == 200
     linha = next(r for r in resposta.context["retencoes"] if r.pk == r1.pk)
@@ -276,11 +349,9 @@ def _templates_que_referenciam(nome_url):
     return {arq for arq in referencias_de_url().get(nome_url, set()) if arq.endswith(".html")}
 
 
-@pytest.mark.known_bug("BUG-043")
 def test_anexacao_tem_formulario_na_interface():
     assert _templates_que_referenciam("retencoes:anexar_documentos_retencoes_action")
 
 
-@pytest.mark.known_bug("BUG-049")
 def test_painel_reinf_esta_no_menu():
     assert "commons/templates/partials/sidebar.html" in _templates_que_referenciam("retencoes:reinf_list")

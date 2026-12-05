@@ -3,6 +3,7 @@
 from django.shortcuts import render
 
 from commons.shared.query_tools import resolver_parametros_ordenacao
+from commons.shared.text_tools import parse_brl_decimal
 
 
 def apply_filterset(request, filter_class, queryset):
@@ -53,17 +54,19 @@ def render_filtered_list(
         context.update(extra_context)
     return render(request, template_name, context)
 
-from commons.shared.text_tools import parse_brl_decimal
-
-
 def extrair_dados_devolucao_do_post(request) -> dict | None:
-    """Extrai campos de devolução do POST/FILES do request."""
+    """Extrai os campos de devolução do formulário de cancelamento (cancelamento.md §1).
+
+    Campos do partial ``commons/partials/_cancelamento_devolucao.html``: ``valor_devolvido``,
+    ``data_devolucao``, ``motivo_devolucao`` e o arquivo ``comprovante_devolucao``.
+    Retorna ``None`` quando ``valor_devolvido`` não foi preenchido.
+    """
     valor_raw = (request.POST.get("valor_devolvido") or "").strip()
     if not valor_raw:
         return None
     return {
         "valor_devolvido": parse_brl_decimal(valor_raw),
         "data_devolucao": (request.POST.get("data_devolucao") or "").strip() or None,
-        "motivo": (request.POST.get("motivo") or "").strip() or None,
-        "comprovante": request.FILES.get("comprovante") or None,
+        "motivo": (request.POST.get("motivo_devolucao") or "").strip(),
+        "comprovante": request.FILES.get("comprovante_devolucao"),
     }

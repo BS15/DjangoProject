@@ -22,7 +22,7 @@ def painel_conferencia_view(request):
         tem_pendencia=Exists(Contingencia.objects.filter(processo=OuterRef("pk"))),
         tem_retencao=Exists(
             RetencaoImposto.objects.filter(nota_fiscal__processo=OuterRef("pk")).exclude(
-                status__status_choice__iexact="PAGO"
+                status__status_choice__iexact="RECOLHIDA"
             )
         ),
     )

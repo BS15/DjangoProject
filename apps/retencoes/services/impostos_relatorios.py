@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import csv
-from io import BytesIO, StringIO
+from io import BytesIO
 
 from reportlab.pdfgen import canvas
 
@@ -67,32 +66,6 @@ def gerar_relatorio_retencoes_agrupamento_pdf(retencoes, processo_id):
     return buffer.getvalue()
 
 
-def gerar_relatorio_retencoes_mensal_csv(retencoes, mes, ano):
-    """Gera CSV mensal de retencoes para anexacao documental."""
-    output = StringIO()
-    writer = csv.writer(output)
-
-    writer.writerow(["mes", "ano", "retencao_id", "nota_fiscal_id", "codigo", "valor", "competencia", "processo_pagamento_id"])
-
-    for retencao in retencoes:
-        codigo_obj = getattr(retencao, "codigo", None)
-        writer.writerow(
-            [
-                mes,
-                ano,
-                getattr(retencao, "id", ""),
-                getattr(retencao, "nota_fiscal_id", ""),
-                getattr(codigo_obj, "codigo", "") if codigo_obj is not None else "",
-                _stringify_value(getattr(retencao, "valor", None)),
-                _stringify_value(getattr(retencao, "competencia", None)),
-                getattr(retencao, "processo_pagamento_id", ""),
-            ]
-        )
-
-    return output.getvalue().encode("utf-8")
-
-
 __all__ = [
     "gerar_relatorio_retencoes_agrupamento_pdf",
-    "gerar_relatorio_retencoes_mensal_csv",
 ]

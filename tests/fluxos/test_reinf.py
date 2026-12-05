@@ -62,14 +62,32 @@ def test_gera_lotes_para_competencia(retencao_reinf):
     assert any(nome.startswith("Federais_R4020/R4020_CNPJ_") for nome in xmls)
 
 
-@pytest.mark.known_bug("BUG-046")
 def test_pessoa_fisica_nao_vai_para_evento_de_pessoa_juridica(retencao_reinf):
+    """PF exige R-4010 (ainda não suportado): a geração recusa em vez de declarar no R-4020."""
     retencao_reinf(tipo_credor="PF", documento="52998224725")
-    xmls = _xmls()
-    assert not any("52998224725" in nome and "R4020" in nome for nome in xmls)
+    with pytest.raises(ValueError, match="R-4010"):
+        _xmls()
 
 
-@pytest.mark.known_bug("BUG-047")
+def test_ids_de_evento_sao_unicos_no_lote(retencao_reinf):
+    retencao_reinf(documento="45997418000153")
+    retencao_reinf(serie="S2000", documento="11444777000161")
+    ids = [_evento(v).get("Id") for k, v in _xmls().items() if "/R2010_" in k or "/R4020_" in k]
+    assert len(ids) == 2 and len(set(ids)) == 2
+    assert all(i.startswith("ID1" + CNPJ_ORGAO) and len(i) == 36 for i in ids)
+
+
+def test_competencia_aceita_formato_iso(retencao_reinf, persona_factory):
+    from django.urls import reverse
+
+    retencao_reinf()
+    operador = persona_factory("reinf", grupos=["OPERADOR(A) DE RETENÇÕES"])
+    resposta = operador.post(reverse("retencoes:gerar_lote_reinf_action"), {"competencia": "2026-02"})
+    assert resposta.status_code == 200
+    assert operador.post(reverse("retencoes:gerar_lote_reinf_action"),
+                         {"competencia": "13/2026"}).status_code == 400
+
+
 @pytest.mark.parametrize("serie,pasta", [("S4000", "Federais_R4020/R4020_"), ("S2000", "INSS_R2010/R2010_")])
 def test_evento_tem_id(retencao_reinf, serie, pasta):
     retencao_reinf(serie=serie)
@@ -77,7 +95,6 @@ def test_evento_tem_id(retencao_reinf, serie, pasta):
     assert _evento(xml_evento).get("Id")
 
 
-@pytest.mark.known_bug("BUG-047")
 def test_ambiente_reinf_e_configuravel(retencao_reinf, settings):
     settings.REINF_TP_AMB = "1"
     retencao_reinf()
@@ -85,21 +102,18 @@ def test_ambiente_reinf_e_configuravel(retencao_reinf, settings):
     assert _evento(xml_evento).find("{*}ideEvento/{*}tpAmb").text == "1"
 
 
-@pytest.mark.known_bug("BUG-051")
 def test_r4020_identifica_o_prestador(retencao_reinf):
     retencao_reinf(documento="45997418000153")
     xml_evento = next(v for k, v in _xmls().items() if k.startswith("Federais_R4020/R4020_"))
     assert _evento(xml_evento).find("{*}idePJ/{*}cnpjPrestador").text == "45997418000153"
 
 
-@pytest.mark.known_bug("BUG-051")
 def test_r2010_identifica_o_prestador(retencao_reinf):
     retencao_reinf(serie="S2000", documento="45997418000153")
     xml_evento = next(v for k, v in _xmls().items() if k.startswith("INSS_R2010/R2010_"))
     assert "45997418000153" in xml_evento.replace(CNPJ_ORGAO, "")
 
 
-@pytest.mark.known_bug("BUG-054")
 def test_botao_gerar_lote_do_painel_funciona(retencao_reinf, persona_factory):
     """O formulário do painel envia a competência que ele mesmo exibe."""
     from django.urls import reverse

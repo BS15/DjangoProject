@@ -52,14 +52,18 @@
                 <i class="bi bi-file-earmark-pdf"></i>
             </a>
             {% if item.autentique_url_pendente %}
-            <a href="{{ item.autentique_url_pendente }}" target="_blank" class="btn btn-sm btn-success" title="Abrir documento para autorização">
-                <i class="bi bi-box-arrow-up-right"></i> Autorizar
+            <a href="{{ item.autentique_url_pendente }}" target="_blank" class="btn btn-sm btn-outline-primary" title="Assinar o documento na Autentique">
+                <i class="bi bi-pen"></i> Assinar
             </a>
-            {% else %}
-            <button type="button" class="btn btn-sm btn-outline-secondary" disabled title="Documento sem link de assinatura disponível">
-                <i class="bi bi-link-45deg"></i> Sem link
-            </button>
             {% endif %}
+            {# diarias.md: SOLICITADA → APROVADA pelo proponente (a assinatura não muda o status). #}
+            <form method="post" action="{% url 'verbas_indenizatorias:autorizar_diaria_action' pk=diaria.pk %}" class="m-0">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-success fw-bold"
+                    onclick="return confirm('Autorizar a diária {{ diaria.numero_siscac|default:diaria.pk }}?')">
+                    <i class="bi bi-check-lg"></i> Autorizar
+                </button>
+            </form>
         </div>
     </td>
 </tr>

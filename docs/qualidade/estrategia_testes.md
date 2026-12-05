@@ -27,6 +27,7 @@ python -m pytest tests -m excecao           # só desvios/RBAC
 python -m pytest tests -m integridade       # checagens estruturais (rápidas)
 python -m pytest tests --known-bugs-report=docs/qualidade/bugs_conhecidos.md   # regenera o registro
 python -m pytest tests --run-known-bugs     # roda os known_bug como testes normais (veja as falhas reais)
+python -m pytest tests/e2e                  # testes de navegador (requer Playwright, ver abaixo)
 ```
 
 Resultado esperado hoje: **tudo verde**, com os defeitos conhecidos aparecendo como `xfailed`.
@@ -44,6 +45,7 @@ Ao final da execução, o terminal lista cada `BUG-XXX` e se ele ainda reproduz.
 | Matriz de permissões | `tests/rbac/test_matriz_permissoes.py` | Para cada operação documentada, quais grupos canônicos podem/não podem executá-la (segregação de funções). |
 | Fluxos — Pagamentos | `tests/fluxos/test_pagamentos_fluxo_feliz.py`, `test_pagamentos_excecoes.py` | Esteira completa e cada etapa isolada; recusas, máquina de estados, turnpikes, selo de domínio, cancelamento, contingência, ateste contextual. |
 | Fluxos — Satélites | `tests/fluxos/test_suprimentos.py`, `test_diarias.py`, `test_retencoes.py` | Concessão/prestação/cancelamento de suprimento; ciclo da diária; agrupamento e recolhimento de retenções. |
+| Navegador (e2e) | `tests/e2e/` | JavaScript dos templates, que o cliente de teste do Django não executa (ex.: painel de comprovantes — soma, filtros, payload, tolerância). |
 
 Infra de suporte: `tests/conftest.py` (personas, builder), `tests/integridade/rotas.py`
 (introspecção do URLConf/templates), `tests/plugins/known_bugs.py` (marcador + relatório).
@@ -115,6 +117,35 @@ documentada não tratada (500/estado inconsistente) · **S3** divergência funci
 
 ---
 
+## Testes de navegador (`tests/e2e`)
+
+Usam Playwright (Chromium headless) para exercitar o JavaScript inline dos templates.
+
+```bash
+pip install -r requirements-e2e.txt
+python -m playwright install --with-deps chromium   # uma vez por máquina
+python -m pytest tests/e2e
+```
+
+Como funcionam (`tests/e2e/conftest.py`, `abrir_pagina`):
+
+- a página é renderizada pelo cliente de teste do Django com uma persona real — template,
+  contexto e permissões são os de produção;
+- o HTML é servido ao Chromium numa origem fictícia e **toda** a rede é interceptada: os
+  endpoints JSON são simulados pelo teste (que depois inspeciona o que o JS enviou) e os
+  estáticos respondem 404. Sem live server: os testes rodam na transação normal do pytest-django;
+- erros de JavaScript (`pageerror`) e `alert()` são capturados; `confirm()` responde "OK".
+
+Escopo: só telas com lógica relevante em JS. Regras de negócio continuam sendo testadas no
+servidor, que é mais rápido e estável. Ao corrigir um defeito de JS, escreva o teste e confirme
+que ele **falha** contra o template antigo antes de considerá-lo regressão válida.
+
+Sem o pacote `playwright` instalado os testes são ignorados (é o caso do job principal da CI).
+No job `e2e`, `E2E_OBRIGATORIO=1` transforma a falta do navegador em erro, para a suíte nunca
+"passar" vazia.
+
+---
+
 ## Adicionando cobertura
 
 - **Nova etapa documentada:** adicione um teste em `TestEtapasHTTP` partindo de
@@ -129,7 +160,9 @@ documentada não tratada (500/estado inconsistente) · **S3** divergência funci
 
 ## Notas de CI
 
-- A CI (`.github/workflows/deploy.yml`) instala apenas `ruff coverage pytest-django`; o projeto
+- Os testes de navegador rodam num job separado (`e2e`), com `requirements-e2e.txt` e o
+  Chromium do Playwright; o deploy espera os dois jobs.
+- O job principal da CI (`.github/workflows/deploy.yml`) instala apenas `ruff coverage pytest-django`; o projeto
   importa `debug_toolbar` em `DEBUG=True`, então instale `requirements-dev.txt` (que o inclui) para rodar os testes na CI.
 - Os testes usam SQLite; `select_for_update` fora de `transaction.atomic()` é ignorado no
   SQLite mas **falha no PostgreSQL** — vale rodar a suíte também contra Postgres.

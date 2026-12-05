@@ -256,5 +256,14 @@
 {% endblock %}
 
 {% block detail_actions %}
+{% if pode_avancar_para_pagamento %}
+<form method="post" action="{% url 'pagamentos:avancar_para_pagamento_action' pk=processo.id %}" class="d-inline">
+	{% csrf_token %}
+	<button type="submit" class="btn btn-success fw-bold"
+		title="{% if notas_nao_atestadas %}Há nota(s) fiscal(is) não atestada(s): o avanço será recusado.{% else %}Todas as notas fiscais estão atestadas.{% endif %}">
+		<i class="bi bi-arrow-right-circle"></i> Avançar para pagamento
+	</button>
+</form>
+{% endif %}
 <a href="{% url 'pagamentos:home_detail' %}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> Voltar</a>
 {% endblock %}

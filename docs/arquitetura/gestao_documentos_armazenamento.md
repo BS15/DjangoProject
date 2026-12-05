@@ -113,7 +113,7 @@ location /media/ {
 
 Com `internal`, o nginx só entrega arquivos de `/media/` em resposta a um `X-Accel-Redirect` emitido pelo Django (seção 6). Uma requisição direta do navegador a `/media/...` recebe **404**.
 
-Consequência: qualquer tela que use URL direta de media (`arquivo.url` ou `default_storage.url`) não funciona atrás do nginx, embora funcione em desenvolvimento. Exemplo conhecido: a pré-visualização dos comprovantes fatiados na baixa em lote ([BUG-036](../qualidade/bugs_conhecidos.md#bug-036)). Novos links para arquivos devem passar pela rota segura.
+Consequência: qualquer tela que use URL direta de media (`arquivo.url` ou `default_storage.url`) não funciona atrás do nginx, embora funcione em desenvolvimento. Novos links para arquivos devem passar por rota segura: `download_arquivo_seguro` para documentos vinculados e `comprovante_temporario_view` para as páginas fatiadas da baixa em lote — ambas usam `resposta_x_accel` (`apps/pagamentos/views/security`).
 
 ## 8. Limpeza de arquivos (delete/substituição)
 

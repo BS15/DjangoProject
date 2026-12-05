@@ -16,13 +16,13 @@ def test_contas_a_pagar_e_comprovantes_render_com_rotas_validas(
     user.user_permissions.add(*permissions)
     client.force_login(user)
 
-    response = client.get(reverse("pagamentos:contas_a_pagar_list"))
+    response = client.get(reverse("pagamentos:contas_a_pagar_list"), secure=True)
 
     assert response.status_code == 200
     assert reverse("pagamentos:painel_autorizacao").encode() in response.content
     assert reverse("pagamentos:painel_comprovantes").encode() in response.content
 
-    response = client.get(reverse("pagamentos:painel_comprovantes"))
+    response = client.get(reverse("pagamentos:painel_comprovantes"), secure=True)
 
     assert response.status_code == 200
     assert reverse("pagamentos:api_fatiar_comprovantes").encode() in response.content

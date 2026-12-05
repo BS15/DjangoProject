@@ -38,11 +38,11 @@ Consulte também o [Catálogo de Permissões e Grupos](catalogo_permissoes_grupo
 |---|---|---|---|
 | Criação de diária | `verbas_indenizatorias.pode_criar_diarias` | Operador de Pagamentos | Inclusão de despesa indenizatória sem autorização de cadastro. |
 | Gestão operacional de diárias | `verbas_indenizatorias.pode_gerenciar_diarias` | Responsável por Liquidação/Conferência de Diárias | Alteração indevida de status e comprovantes de diária. |
-| Gestão operacional de reembolsos | `pagamentos.pode_gerenciar_reembolsos` | Autorizador de Verbas | Pagamento de reembolso sem validação formal de competência. |
-| Gestão operacional de auxílios | `pagamentos.pode_gerenciar_auxilios` | Autorizador de Verbas | Concessão de benefício indenizatório sem elegibilidade validada. |
+| Gestão operacional de reembolsos | `verbas_indenizatorias.pode_gerenciar_reembolsos` | Autorizador de Verbas | Pagamento de reembolso sem validação formal de competência. |
+| Gestão operacional de auxílios | `verbas_indenizatorias.pode_gerenciar_auxilios` | Autorizador de Verbas | Concessão de benefício indenizatório sem elegibilidade validada. |
 | Agrupar verbas em processo de pagamento | `verbas_indenizatorias.pode_agrupar_verbas` | Operador de Verbas | Consolidação financeira indevida de itens sem governança. |
 | Gerir capa, documentos e pendências do processo de verbas | `verbas_indenizatorias.pode_gerenciar_processos_verbas` | Operador de Verbas | Edição indevida de dados processuais e documentais. |
-| Gerir ciclo de vida de jetons | `pagamentos.pode_gerenciar_jetons` | Autorizador de Verbas | Autorização/cancelamento de jeton por perfil sem competência. |
+| Gerir ciclo de vida de jetons | `verbas_indenizatorias.pode_gerenciar_jetons` | Autorizador de Verbas | Autorização/cancelamento de jeton por perfil sem competência. |
 
 ### Domínio Suprimentos
 
@@ -50,7 +50,7 @@ Consulte também o [Catálogo de Permissões e Grupos](catalogo_permissoes_grupo
 |---|---|---|---|
 | Criação e cancelamento de suprimento | `suprimentos.acesso_backoffice` | Operador de Suprimentos | Concessão/cancelamento de adiantamento sem competência operacional. |
 | Registro de despesas no suprimento | `suprimentos.pode_adicionar_despesas_suprimento` | Operador de Suprimentos - Despesas | Inclusão indevida de gastos e comprovantes em prestação. |
-| Encerramento do suprimento | `suprimentos.pode_encerrar_suprimento` | Operador de Suprimentos - Encerramento | Fechamento indevido de ciclo com impacto no status do processo. |
+| Encerramento do suprimento | `suprimentos.pode_gerir_prestacao_contas_suprimento` (aprovação da prestação) | Operador de Suprimentos | Fechamento indevido de ciclo com impacto no status do processo. |
 | Envio, revisão e aprovação de prestação de contas | `suprimentos.pode_gerir_prestacao_contas_suprimento` | Gestor de Prestação de Contas de Suprimento | Aprovação indevida de prestação e devolução automática sem segregação. |
 
 ### Domínio Pagamentos
