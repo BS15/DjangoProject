@@ -62,6 +62,16 @@ python3 -m pytest -q apps/retencoes/tests
 python3 -m pytest -q apps/pagamentos/tests
 ```
 
+Os testes de navegador (`tests/e2e`) são ignorados até o Playwright ser instalado:
+
+```bash
+pip install -r requirements-e2e.txt
+python -m playwright install --with-deps chromium
+python3 -m pytest -q tests/e2e
+```
+
+Ver [Estratégia de Testes](../qualidade/estrategia_testes.md#testes-de-navegador-testse2e).
+
 ## Seed e dados de apoio
 Para viabilizar cenários de teste funcional, execute os scripts de carga após preparar o banco. Verifique se existem scripts de seed disponíveis na raiz do projeto ou em `desenvolvedor/` e execute-os conforme documentado nos próprios scripts.
 

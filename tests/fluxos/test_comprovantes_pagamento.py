@@ -2,8 +2,8 @@
 
 Cobre, chamando as views diretamente, a extração, a sugestão de credor, a
 vinculação e a entrega dos arquivos temporários. A limpeza dos temporários fica
-em test_limpeza_comprovantes_temporarios.py; o JavaScript do painel não tem
-teste automatizado.
+em test_limpeza_comprovantes_temporarios.py; o JavaScript do painel, em
+tests/e2e/test_painel_comprovantes.py.
 """
 
 import json

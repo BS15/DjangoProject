@@ -256,7 +256,7 @@ Se o turnpike falhar, `ValidationError` desfaz a transação inteira (nenhum doc
 
 ## 10. Defeitos conhecidos e pontos de evolução
 
-Não há defeitos abertos neste fluxo. Os já corrigidos (BUG-001, 009, 010, 032, 033, 034, 035, 036, 037, 038, 039, 040, 041 e 042) têm testes de regressão em `tests/fluxos/test_comprovantes_pagamento.py`, `tests/fluxos/test_limpeza_comprovantes_temporarios.py` e `tests/fluxos/test_pagamentos_fluxo_feliz.py`. Os do JavaScript do painel (BUG-033, 039 e 042) foram verificados em navegador, sem teste automatizado.
+Não há defeitos abertos neste fluxo. Os já corrigidos (BUG-001, 009, 010, 032, 033, 034, 035, 036, 037, 038, 039, 040, 041 e 042) têm testes de regressão em `tests/fluxos/test_comprovantes_pagamento.py`, `tests/fluxos/test_limpeza_comprovantes_temporarios.py` e `tests/fluxos/test_pagamentos_fluxo_feliz.py`. Os do JavaScript do painel (BUG-033, 039 e 042) são cobertos por testes de navegador em `tests/e2e/test_painel_comprovantes.py`.
 
 Pontos de evolução que não são defeitos:
 
