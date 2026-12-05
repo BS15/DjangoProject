@@ -96,6 +96,19 @@ não atesta nota sem fiscal). A tela de reuniões do conselho usa os campos reai
 | 9.6 | BUG-054 fechado: `_parse_competencia_post` aceita `MM/AAAA` (o que o painel envia) e `AAAA-MM`. |
 | 9.7 | Fora do escopo (transmissão segue placeholder). |
 
+**Verificação ponta a ponta pela interface (2026-12-05)**, da tela "Liquidações e retenções" até o
+agrupamento, no navegador. Revelou dois defeitos no script da tela, que os testes com o cliente do
+Django não alcançavam (eles postam o JSON direto no endpoint):
+
+- o modelo de linha de retenção e a barra "Salvar Todos e Sair" estavam fora de qualquer `{% block %}`
+  e não eram renderizados: "Adicionar Imposto" não fazia nada e o script quebrava ao carregar — **não
+  era possível registrar a primeira retenção de uma nota pela interface**;
+- o CPF/CNPJ de emitente e beneficiário era buscado em `/api/credor/<id>/` (404); a rota é
+  `cadastros:api_dados_credor`.
+
+Ambos corrigidos; cobertura em `tests/e2e/test_tela_fiscal_retencoes.py` (o JSON montado pelo script
+é enviado ao endpoint real e a retenção é agrupada).
+
 ## Visão geral
 
 | Etapa | Item | Sev. | Esforço | Migração | Decisão de negócio | Release |
