@@ -4,13 +4,13 @@
     Gerado por `pytest --known-bugs-report=docs/qualidade/bugs_conhecidos.md`.
     A fonte da verdade é `tests/known_bugs.py`; não edite este arquivo à mão.
 
-Última geração: 2026-12-04 · Total de defeitos: 37
+Última geração: 2026-12-04 · Total de defeitos: 36
 
 ## Resumo por severidade
 
 | Severidade | Significado | Qtd. |
 |---|---|---|
-| S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 8 |
+| S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 7 |
 | S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 13 |
 | S3-MÉDIA | Divergência funcional com contorno disponível. | 14 |
 | S4-BAIXA | Divergência documentação × código sem impacto funcional direto. | 2 |
@@ -22,7 +22,6 @@
 | [BUG-005](#bug-005) | S1-CRÍTICA | pagamentos | Recusa de autorização aceita processo em qualquer status (máquina de estados violada) | 🔴 reproduz |
 | [BUG-006](#bug-006) | S1-CRÍTICA | pagamentos | Aprovação direta de contabilização aceita processo fora de 'PAGO - A CONTABILIZAR' | 🔴 reproduz |
 | [BUG-007](#bug-007) | S1-CRÍTICA | pagamentos | Aprovação direta do conselho ignora status e reunião ativa | 🔴 reproduz |
-| [BUG-008](#bug-008) | S1-CRÍTICA | pagamentos | Registro de empenho impossível: metadado criado antes do arquivo (ValidationError → 500) | 🔴 reproduz |
 | [BUG-012](#bug-012) | S1-CRÍTICA | pagamentos | Contingência fica APROVADA mesmo quando a aplicação dos dados falha | 🔴 reproduz |
 | [BUG-013](#bug-013) | S1-CRÍTICA | verbas_indenizatorias | Diária: solicitar autorização a partir de qualquer status | 🔴 reproduz |
 | [BUG-015](#bug-015) | S1-CRÍTICA | retencoes | Processo de IMPOSTOS nunca satisfaz o turnpike de comprovantes | 🔴 reproduz |
@@ -31,7 +30,7 @@
 | [BUG-020](#bug-020) | S2-ALTA | suprimentos / verbas | Extrator de devolução duplicado em commons lê campos errados | 🔴 reproduz |
 | [BUG-021](#bug-021) | S2-ALTA | pagamentos | IDs não numéricos em ações de lote causam 500 | 🔴 reproduz |
 | [BUG-022](#bug-022) | S2-ALTA | cadastros | Templates/telas quebradas fora da esteira (500) | 🔴 reproduz |
-| [BUG-023](#bug-023) | S2-ALTA | verbas_indenizatorias | Views sem @permission_required | 🔴 reproduz |
+| [BUG-023](#bug-023) | S2-ALTA | verbas_indenizatorias | Views sem @permission_required | não executado |
 | [BUG-033](#bug-033) | S2-ALTA | pagamentos | Painel de comprovantes descarta edições do operador e envia comprovantes filtrados zerados | não executado |
 | [BUG-035](#bug-035) | S2-ALTA | pagamentos | Vinculação de comprovantes sem bloqueio: duas submissões simultâneas duplicam a baixa | não executado |
 | [BUG-024](#bug-024) | S3-MÉDIA | pagamentos | Pauta do conselho aceita processos não contabilizados | 🔴 reproduz |
@@ -102,21 +101,6 @@
 - **Testes que reproduzem:**
     - `tests/fluxos/test_pagamentos_excecoes.py::TestMaquinaDeEstados::test_aprovacao_direta_do_conselho_exige_reuniao_ativa`
     - `tests/fluxos/test_pagamentos_excecoes.py::TestMaquinaDeEstados::test_aprovacao_direta_do_conselho_exige_status_contabilizado`
-
-### BUG-008
-
-**Registro de empenho impossível: metadado criado antes do arquivo (ValidationError → 500)**
-
-- **Severidade:** S1-CRÍTICA
-- **Área:** pagamentos
-- **Comportamento documentado:** Upload do PDF SISCAC com nº/data de empenho leva o processo a AGUARDANDO LIQUIDAÇÃO; sem documento orçamentário a transição é recusada com mensagem.
-- **Comportamento observado:** registrar_empenho_action salva DocumentoOrcamentario sem arquivo/tipo; o selo de domínio levanta ValidationError não tratada → HTTP 500 nos dois cenários. Toda a esteira para na etapa 2.
-- **Referência na documentação:** docs/fluxos/pagamentos.md §8
-- **Local provável no código:** apps/pagamentos/views/pre_payment/empenho/actions.py:22
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_pagamentos_excecoes.py::TestTurnpikes::test_empenho_sem_documento_orcamentario_e_bloqueado`
-    - `tests/fluxos/test_pagamentos_fluxo_feliz.py::TestEtapasHTTP::test_empenho_com_pdf_siscac_avanca_para_aguardando_liquidacao`
-    - `tests/fluxos/test_pagamentos_fluxo_feliz.py::test_esteira_completa_via_http`
 
 ### BUG-012
 
@@ -239,9 +223,6 @@
 - **Comportamento observado:** api_add_documento_verba e tabela_valores_unitarios_list ficam acessíveis a qualquer usuário logado.
 - **Referência na documentação:** docs/arquitetura/domain_knowledge.md §4; docs/governanca/matriz_permissoes.md
 - **Local provável no código:** apps/verbas_indenizatorias/views/**
-- **Testes que reproduzem:**
-    - `tests/integridade/test_integridade_rotas.py::test_view_declara_permission_required[verbas_indenizatorias:api_add_documento_verba]`
-    - `tests/integridade/test_integridade_rotas.py::test_view_declara_permission_required[verbas_indenizatorias:tabela_valores_unitarios_list]`
 
 ### BUG-033
 

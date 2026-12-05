@@ -1,5 +1,6 @@
 """Funções auxiliares privadas para o módulo de pré-pagamento."""
 
+import os
 from datetime import datetime
 from urllib.parse import urlsplit
 
@@ -14,6 +15,8 @@ from apps.pagamentos.validators import (
     STATUS_BLOQUEADOS_TOTAL,
     STATUS_SOMENTE_DOCUMENTOS,
 )
+
+TIPO_DOCUMENTO_ORCAMENTARIO = "DOCUMENTOS ORÇAMENTÁRIOS"
 
 
 def _salvar_processo_completo(processo_form, mutator_func=None, **formsets):
@@ -45,9 +48,14 @@ def _registrar_empenho_e_anexar_siscac(processo, n_empenho, data_empenho_str, si
     """Grava nota de empenho e data no processo e, opcionalmente, anexa o SISCAC.
 
     Quando `siscac_file` é fornecido, insere o arquivo como tipo
-    "DOCUMENTOS ORÇAMENTÁRIOS" na posição 1, incrementando as ordens dos demais
-    via expressão `F()` (1 query no banco). Encerra sempre com `.save()` nos
-    campos `n_nota_empenho` e `data_empenho`.
+    "DOCUMENTOS ORÇAMENTÁRIOS" na posição 1 (incrementando as ordens dos demais
+    via expressão `F()`) e cria o `DocumentoOrcamentario` com o mesmo PDF e os
+    metadados do empenho.
+
+    Sem `siscac_file`, os metadados são registrados sobre o documento
+    orçamentário já existente; se o processo só tiver o PDF orçamentário anexado
+    como documento comum, esse arquivo é usado como lastro. Sem nenhum documento
+    orçamentário, levanta `ValidationError` (a view converte em mensagem).
     """
     data_empenho = datetime.strptime(data_empenho_str, "%Y-%m-%d").date()  # noqa: DTZ007 — data sem horário, fuso irrelevante
     processo.registrar_documento_orcamentario(
@@ -57,14 +65,29 @@ def _registrar_empenho_e_anexar_siscac(processo, n_empenho, data_empenho_str, si
     )
 
     if siscac_file:
-        tipo_doc, _ = TiposDeDocumento.objects.get_or_create(
-            tipo_documento__iexact="DOCUMENTOS ORÇAMENTÁRIOS",
-            defaults={"tipo_documento": "DOCUMENTOS ORÇAMENTÁRIOS"},
-        )
         processo.documentos.all().update(ordem=F("ordem") + 1)
         DocumentoProcesso.objects.create(
             processo=processo, arquivo=siscac_file, tipo=tipo_doc, ordem=1
         )
+        _criar_documento_orcamentario(processo, siscac_file, tipo_doc, n_empenho, data_empenho, ano_exercicio)
+    elif _documento_orcamentario_completo(processo):
+        processo.registrar_documento_orcamentario(
+            numero_nota_empenho=n_empenho,
+            data_empenho=data_empenho,
+            ano_exercicio=ano_exercicio,
+        )
+    else:
+        anexo = (
+            processo.documentos.filter(tipo__tipo_documento__iexact=TIPO_DOCUMENTO_ORCAMENTARIO)
+            .exclude(arquivo="")
+            .order_by("-id")
+            .first()
+        )
+        if anexo is None:
+            raise ValidationError(
+                "Anexe o PDF do SISCAC (documento orçamentário) para registrar o empenho."
+            )
+        _criar_documento_orcamentario(processo, anexo.arquivo, anexo.tipo, n_empenho, data_empenho, ano_exercicio)
 
     processo.save()
 

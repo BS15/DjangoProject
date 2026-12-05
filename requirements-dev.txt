@@ -1,5 +1,9 @@
 # Development and testing dependencies
 
+# Test runner (pytest.ini usa DJANGO_SETTINGS_MODULE do pytest-django)
+pytest>=8.0.0
+pytest-django>=4.8.0
+
 # Faker is for generating test data only — not for production
 Faker>=20.0.0
 
