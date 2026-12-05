@@ -39,32 +39,5 @@ BUGS: dict[str, dict] = {
         "doc": "docs/fluxos/suprimento_fundos.md §3",
         "local": "apps/suprimentos/views/prestacao_contas/actions.py",
     },
-    "BUG-029": {
-        "titulo": "Painel fiscal (visão NF): filtro Emitente/Credor sempre responde 500",
-        "severidade": "S3-MÉDIA", "area": "retenções / listagens",
-        "esperado": "Busca parcial pelo nome do emitente filtra as notas fiscais.",
-        "observado": "RetencaoNotaFilter.emitente aplica icontains sobre a FK nome_emitente → FieldError "
-                  "(Unsupported lookup) para qualquer valor digitado.",
-        "doc": "tests/integridade/test_filtros_listagem.py",
-        "local": "apps/retencoes/filters.py (RetencaoNotaFilter.emitente)",
-    },
-    "BUG-030": {
-        "titulo": "Painel fiscal (visão individual): filtro Emitente/Credor responde 500 com nome",
-        "severidade": "S3-MÉDIA", "area": "retenções / listagens",
-        "esperado": "Busca pelo nome do emitente filtra as retenções.",
-        "observado": "RetencaoIndividualFilter.emitente compara texto exato com a FK "
-                  "nota_fiscal__nome_emitente → ValueError (Field 'id' expected a number).",
-        "doc": "tests/integridade/test_filtros_listagem.py",
-        "local": "apps/retencoes/filters.py (RetencaoIndividualFilter.emitente)",
-    },
-    "BUG-031": {
-        "titulo": "Painel fiscal: Nº do Processo não numérico responde 500",
-        "severidade": "S3-MÉDIA", "area": "retenções / listagens",
-        "esperado": "Valor não numérico vira erro de formulário (ou lista vazia).",
-        "observado": "Os filtros processo/processo_lancamento são CharFilter sobre campo inteiro → "
-                  "ValueError (Field 'id' expected a number) com entrada como '12a'.",
-        "doc": "tests/integridade/test_filtros_listagem.py",
-        "local": "apps/retencoes/filters.py (RetencaoNota/Processo/IndividualFilter)",
-    },
     # ------------------------------------------------------------------ S4
 }

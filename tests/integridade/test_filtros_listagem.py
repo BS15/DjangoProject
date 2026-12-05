@@ -65,24 +65,10 @@ def _entrada_tipica(nome, filtro) -> dict[str, str]:
     return {nome: "Fulano"}
 
 
-# Filtros de texto livre que hoje quebram com entrada típica (ver tests/known_bugs.py).
-FILTROS_COM_DEFEITO = {
-    ("RetencaoNotaFilter", "emitente"): "BUG-029",
-    ("RetencaoIndividualFilter", "emitente"): "BUG-030",
-    ("RetencaoNotaFilter", "processo"): "BUG-031",
-    ("RetencaoProcessoFilter", "processo"): "BUG-031",
-    ("RetencaoIndividualFilter", "processo_lancamento"): "BUG-031",
-}
-
-
 def _casos_por_filtro():
     for fs in FILTERSETS:
         for nome, filtro in fs.base_filters.items():
-            marks = []
-            bug = FILTROS_COM_DEFEITO.get((fs.__name__, nome))
-            if bug:
-                marks.append(pytest.mark.known_bug(bug))
-            yield pytest.param(fs, nome, filtro, id=f"{_id(fs)}.{nome}", marks=marks)
+            yield pytest.param(fs, nome, filtro, id=f"{_id(fs)}.{nome}")
 
 
 def test_descoberta_encontra_os_filtros_de_todos_os_apps():
@@ -128,18 +114,17 @@ def test_entrada_tipica_nao_levanta_excecao(filterset, nome, filtro):
 
 
 # ---------------------------------------------------------------------------
-# Efeito visível ao usuário: o painel fiscal responde 500 com esses filtros.
+# Efeito visível ao usuário: o painel fiscal responde com os filtros aplicados.
 # ---------------------------------------------------------------------------
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     "params",
     [
-        pytest.param({"visao": "nf", "emitente": "Fulano"}, id="nf-emitente",
-                     marks=pytest.mark.known_bug("BUG-029")),
-        pytest.param({"visao": "individual", "emitente": "Fulano"}, id="individual-emitente",
-                     marks=pytest.mark.known_bug("BUG-030")),
-        pytest.param({"visao": "processo", "processo": "12a"}, id="processo-numero-invalido",
-                     marks=pytest.mark.known_bug("BUG-031")),
+        pytest.param({"visao": "nf", "emitente": "Fulano"}, id="nf-emitente"),
+        pytest.param({"visao": "individual", "emitente": "Fulano"}, id="individual-emitente"),
+        pytest.param({"visao": "processo", "processo": "12a"}, id="processo-numero-invalido"),
+        pytest.param({"visao": "nf", "processo": "12a"}, id="nf-numero-invalido"),
+        pytest.param({"visao": "individual", "processo_lancamento": "12a"}, id="individual-numero-invalido"),
         pytest.param({"visao": "nf", "ano": "2026", "mes": "1"}, id="nf-competencia"),
         pytest.param({"visao": "processo", "processo": "1", "credor": "Fulano"}, id="processo-credor"),
         pytest.param({"visao": "individual", "nota_fiscal": "NF-1"}, id="individual-nota"),

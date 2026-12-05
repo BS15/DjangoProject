@@ -248,6 +248,7 @@ def test_retencao_nota_filter(cenario_fiscal):
     assert _filtrar(RetencaoNotaFilter, {"imposto": c["iss"].pk}, qs) == [c["nf_b"].pk]
     assert _filtrar(RetencaoNotaFilter, {"status": c["aberta"].pk}, qs) == [c["nf_a"].pk]
     assert _filtrar(RetencaoNotaFilter, {"beneficiario": c["emitente_a"].pk}, qs) == [c["nf_a"].pk]
+    assert _filtrar(RetencaoNotaFilter, {"emitente": "AURORA"}, qs) == [c["nf_a"].pk]
 
 
 def test_retencao_processo_filter(cenario_fiscal):
@@ -268,6 +269,23 @@ def test_retencao_individual_filter(cenario_fiscal):
     assert _filtrar(RetencaoIndividualFilter, {"processo_lancamento": str(c["proc_b"].pk)}, qs) == [c["ret_b"].pk]
     assert _filtrar(RetencaoIndividualFilter, {"imposto": c["ir"].pk}, qs) == [c["ret_a"].pk]
     assert _filtrar(RetencaoIndividualFilter, {"ano": "2026", "mes": "4"}, qs) == [c["ret_b"].pk]
+    assert _filtrar(RetencaoIndividualFilter, {"emitente": "boreal"}, qs) == [c["ret_b"].pk]
+
+
+@pytest.mark.parametrize(
+    "filterset, campo, model",
+    [
+        (RetencaoNotaFilter, "processo", DocumentoFiscal),
+        (RetencaoProcessoFilter, "processo", Processo),
+        (RetencaoIndividualFilter, "processo_lancamento", RetencaoImposto),
+    ],
+)
+def test_numero_do_processo_invalido_vira_erro_de_formulario(db, filterset, campo, model):
+    filtro = filterset({campo: "12a"}, queryset=model.objects.all())
+
+    assert not filtro.is_valid()
+    assert campo in filtro.errors
+    list(filtro.qs)  # não levanta exceção
 
 
 def test_filtros_fiscais_ocultam_codigos_e_status_inativos(cenario_fiscal):
