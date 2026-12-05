@@ -3,7 +3,11 @@
 from django.db import transaction
 from django.db.models import Q
 
-from apps.pagamentos.domain_models import Processo, StatusChoicesPendencias, TiposDeDocumento
+from apps.pagamentos.domain_models import (
+    Processo,
+    StatusChoicesPendencias,
+    TiposDeDocumento,
+)
 
 
 def obter_tipos_documento_para_processo(processo):

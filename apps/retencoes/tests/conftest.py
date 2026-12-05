@@ -2,26 +2,25 @@
 
 import uuid
 from decimal import Decimal
-from datetime import date, timedelta
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.utils import timezone
 
 from apps.cadastros.models import Credor
 from apps.pagamentos.domain_models import (
+    FormasDePagamento,
     Processo,
     ProcessoStatus,
     StatusChoicesProcesso,
-    FormasDePagamento,
     TiposDePagamento,
 )
 from apps.retencoes.models import (
-    DadosContribuinte,
     CodigosImposto,
-    StatusChoicesRetencoes,
+    DadosContribuinte,
     DocumentoFiscal,
-    LiquidacaoDocumentoFiscal,
     RetencaoImposto,
+    StatusChoicesRetencoes,
 )
 
 
@@ -139,7 +138,7 @@ def documento_fiscal_factory(db, processo_factory, credor_factory):
         nome_emitente=None,
     ):
         if data_emissao is None:
-            data_emissao = date.today()
+            data_emissao = timezone.localdate()
         if processo is None:
             processo = processo_factory()
         if nome_emitente is None:
@@ -176,7 +175,7 @@ def retencao_imposto_factory(db, documento_fiscal_factory, codigo_imposto_factor
         if codigo is None:
             codigo = codigo_imposto_factory()
         if data_pagamento is None:
-            data_pagamento = date.today()
+            data_pagamento = timezone.localdate()
 
         return RetencaoImposto.objects.create(
             nota_fiscal=nota_fiscal,

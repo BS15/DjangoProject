@@ -2,6 +2,8 @@
 
 import datetime
 
+from django.utils import timezone
+
 from apps.pagamentos.domain_models import FaturaMensal
 
 
@@ -14,7 +16,7 @@ def navbar_alerts(request):
     if not request.user.is_authenticated:
         return {}
 
-    hoje = datetime.date.today()
+    hoje = timezone.localdate()
     limite_alerta = hoje + datetime.timedelta(days=5)
 
     faturas_pendentes = FaturaMensal.objects.filter(

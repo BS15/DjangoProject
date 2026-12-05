@@ -4,16 +4,20 @@ from datetime import date, datetime
 from decimal import Decimal
 from io import BytesIO
 
-from commons.shared.csv_import_utils import build_csv_dict_reader
+from django.utils import timezone
 
 from apps.cadastros.models import Credor
-from apps.verbas_indenizatorias.constants import STATUS_VERBA_APROVADA, STATUS_VERBA_SOLICITADA
+from apps.verbas_indenizatorias.constants import (
+    STATUS_VERBA_APROVADA,
+    STATUS_VERBA_SOLICITADA,
+)
 from apps.verbas_indenizatorias.models import Diaria
 from apps.verbas_indenizatorias.services.documentos import gerar_e_anexar_pcd_diaria
+from commons.shared.csv_import_utils import build_csv_dict_reader
 
 try:
     from openpyxl import load_workbook
-except Exception:  # pragma: no cover - dependencia opcional em tempo de desenvolvimento
+except ImportError:  # pragma: no cover - dependencia opcional em tempo de desenvolvimento
     load_workbook = None
 
 
@@ -59,7 +63,7 @@ def _parse_data(raw_value, line_num, nome_coluna):
 
     for fmt in ("%d/%m/%Y", "%Y-%m-%d"):
         try:
-            return datetime.strptime(valor, fmt).date()
+            return datetime.strptime(valor, fmt).date()  # noqa: DTZ007 — data sem horário, fuso irrelevante
         except ValueError:
             continue
 
@@ -147,9 +151,9 @@ def _parse_diaria_row(row, line_num):
     if raw_solicitacao:
         data_solicitacao = _parse_data(raw_solicitacao, line_num, "DATA_SOLICITACAO")
         if not data_solicitacao:
-            data_solicitacao = datetime.today().date()
+            data_solicitacao = timezone.localdate()
     else:
-        data_solicitacao = datetime.today().date()
+        data_solicitacao = timezone.localdate()
 
     if data_retorno < data_saida:
         raise DiariaCsvValidationError(
@@ -187,7 +191,7 @@ def preview_diarias_lote(planilha_file):
                 preview.append(_parse_diaria_row(row, line_num))
             except DiariaCsvValidationError as exc:
                 erros.append(str(exc))
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — erro por linha/arquivo é reportado ao usuário sem abortar a importação
         erros.append(f"Erro ao ler arquivo: {exc}")
     return {"preview": preview, "erros": erros}
 
@@ -219,7 +223,7 @@ def confirmar_diarias_lote_com_modo(preview_items, usuario, solicitacao_assinada
             if solicitacao_assinada:
                 gerar_e_anexar_pcd_diaria(diaria, criador=usuario)
             resultados["sucessos"] += 1
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 — erro por linha/arquivo é reportado ao usuário sem abortar a importação
             resultados["erros"].append(f"{item.get('beneficiario_nome', '?')}: {exc}")
 
     return resultados
@@ -227,7 +231,7 @@ def confirmar_diarias_lote_com_modo(preview_items, usuario, solicitacao_assinada
 
 __all__ = [
     "DiariaCsvValidationError",
-    "preview_diarias_lote",
     "confirmar_diarias_lote",
     "confirmar_diarias_lote_com_modo",
+    "preview_diarias_lote",
 ]

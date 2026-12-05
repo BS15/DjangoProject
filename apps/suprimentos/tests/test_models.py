@@ -1,16 +1,17 @@
 """Testes para os modelos de domínio do módulo de suprimentos."""
 
-from decimal import Decimal
 from datetime import date, timedelta
+from decimal import Decimal
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.db.models import ProtectedError
+from django.utils import timezone
 
 from apps.suprimentos.models import (
-    SuprimentoDeFundos,
     DespesaSuprimento,
-    SealedMutationQuerySet,
     PrestacaoContasSuprimento,
+    SuprimentoDeFundos,
 )
 
 
@@ -42,8 +43,8 @@ class TestSuprimentoDeFundosModel:
 
     def test_validacao_fim_periodo_maior_que_inicio(self, suprimento_factory):
         """Deve validar que fim_periodo >= inicio_periodo."""
-        inicio = date.today()
-        fim = date.today() - timedelta(days=1)
+        inicio = timezone.localdate()
+        fim = timezone.localdate() - timedelta(days=1)
 
         with pytest.raises(ValidationError) as exc_info:
             suprimento_factory(inicio_periodo=inicio, fim_periodo=fim)
@@ -53,8 +54,8 @@ class TestSuprimentoDeFundosModel:
     def test_validacao_devolucao_maior_que_recibo(self, db, suprimento_factory):
         """Deve validar que data_devolucao >= data_recibo."""
         suprimento = suprimento_factory()
-        suprimento.data_recibo = date.today()
-        suprimento.data_devolucao_saldo = date.today() - timedelta(days=1)
+        suprimento.data_recibo = timezone.localdate()
+        suprimento.data_devolucao_saldo = timezone.localdate() - timedelta(days=1)
 
         with pytest.raises(ValidationError) as exc_info:
             suprimento.full_clean()
@@ -95,15 +96,15 @@ class TestSuprimentoDeFundosModel:
 
     def test_save_aplica_clean(self, suprimento_factory):
         """Save deve invocar full_clean()."""
-        inicio = date.today()
-        fim = date.today() - timedelta(days=1)
+        inicio = timezone.localdate()
+        fim = timezone.localdate() - timedelta(days=1)
 
         with pytest.raises(ValidationError):
-            suprimento = suprimento_factory(inicio_periodo=inicio, fim_periodo=fim)
+            suprimento_factory(inicio_periodo=inicio, fim_periodo=fim)
 
     def test_periodo_igual_permitido(self, suprimento_factory):
         """Deve permitir fim_periodo igual a inicio_periodo."""
-        data = date.today()
+        data = timezone.localdate()
         suprimento = suprimento_factory(inicio_periodo=data, fim_periodo=data)
         assert suprimento.pk is not None
 
@@ -120,7 +121,7 @@ class TestDespesaSuprimentoModel:
     def test_valor_nao_negativo(self, despesa_factory):
         """Despesa com valor negativo deve falhar na validação."""
         with pytest.raises(ValidationError) as exc_info:
-            despesa = despesa_factory(valor=Decimal("-50.00"))
+            despesa_factory(valor=Decimal("-50.00"))
 
         assert "valor" in str(exc_info.value).lower() or "negativo" in str(exc_info.value).lower()
 
@@ -154,7 +155,7 @@ class TestDespesaSuprimentoModel:
     def test_processo_referencia_retorna_none_sem_suprimento(self, db):
         """_processo_referencia() deve retornar None se suprimento não existe."""
         despesa = DespesaSuprimento(
-            data=date.today(),
+            data=timezone.localdate(),
             estabelecimento="Test",
             valor=Decimal("100.00")
         )
@@ -194,7 +195,7 @@ class TestPrestacaoContasSuprimentoModel:
         prestacao = prestacao_contas_factory()
         suprimento = prestacao.suprimento
 
-        with pytest.raises(Exception):  # ProtectedError esperado
+        with pytest.raises(ProtectedError):
             suprimento.delete()
 
 
@@ -207,15 +208,15 @@ class TestModelValidations:
             SuprimentoDeFundos(
                 suprimento_factory().suprido,
                 valor_liquido=Decimal("-100.00"),
-                inicio_periodo=date.today(),
-                fim_periodo=date.today() + timedelta(days=30),
+                inicio_periodo=timezone.localdate(),
+                fim_periodo=timezone.localdate() + timedelta(days=30),
                 status_id=1
             ).full_clean()
 
     def test_taxa_saque_nao_negativa(self, suprimento_factory):
         """Taxa de saque negativa deve falhar na validação."""
         with pytest.raises(ValidationError):
-            suprimento = suprimento_factory(taxa_saque=Decimal("-5.00"))
+            suprimento_factory(taxa_saque=Decimal("-5.00"))
 
 
 class TestModelHistory:

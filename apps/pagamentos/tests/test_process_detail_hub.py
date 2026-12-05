@@ -1,5 +1,6 @@
 """Regressões do Hub de detalhe do processo e dos redirecionamentos dos spokes de edição."""
 
+import re
 from datetime import date
 from decimal import Decimal
 
@@ -30,17 +31,128 @@ def operador(user_factory):
     return user
 
 
+def _spokes_exibidos(response):
+    return set(re.findall(r'data-spoke="([a-z]+)"', response.content.decode()))
+
+
+@pytest.fixture
+def leitor(user_factory):
+    user = user_factory("leitor")
+    _grant(user, "pode_visualizar_processos_pagamento")
+    return user
+
+
+@pytest.fixture
+def operador_completo(user_factory):
+    user = user_factory("opcompleto")
+    _grant(
+        user,
+        "pode_visualizar_processos_pagamento",
+        "pode_editar_processos_pagamento",
+        "operador_contas_a_pagar",
+    )
+    return user
+
+
 @pytest.mark.django_db
-def test_botao_editar_aponta_para_hub_de_edicao(client, operador, processo_factory):
+def test_rota_legada_do_hub_de_edicao_redireciona_para_hub_unico(client, operador, processo_factory):
+    processo = processo_factory()
+    client.force_login(operador)
+
+    response = client.get(reverse("pagamentos:processo_edit_detail", kwargs={"pk": processo.id}))
+
+    assert response.status_code == 302
+    assert response.url == reverse("pagamentos:process_detail", kwargs={"pk": processo.id})
+
+
+@pytest.mark.django_db
+def test_rota_legada_exige_permissao_de_edicao(client, leitor, processo_factory):
+    processo = processo_factory()
+    client.force_login(leitor)
+
+    response = client.get(reverse("pagamentos:processo_edit_detail", kwargs={"pk": processo.id}))
+
+    assert response.status_code == 403
+
+
+@pytest.mark.django_db
+def test_hub_sem_permissao_de_edicao_nao_exibe_spokes(client, leitor, processo_factory):
+    processo = processo_factory()
+    client.force_login(leitor)
+
+    response = client.get(reverse("pagamentos:process_detail", kwargs={"pk": processo.id}))
+
+    assert response.status_code == 200
+    assert _spokes_exibidos(response) == set()
+    assert "Gerenciar" not in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_hub_em_edicao_livre_exibe_todos_os_spokes(client, operador_completo, processo_factory):
+    processo = processo_factory(status=ProcessoStatus.AGUARDANDO_LIQUIDACAO)
+    client.force_login(operador_completo)
+
+    response = client.get(reverse("pagamentos:process_detail", kwargs={"pk": processo.id}))
+
+    assert _spokes_exibidos(response) == {
+        "capa", "documentos", "pendencias", "fiscais", "contingencia", "cancelar",
+    }
+
+
+@pytest.mark.django_db
+def test_hub_editor_sem_perfil_operador_nao_ve_contingencia_nem_cancelamento(client, operador, processo_factory):
     processo = processo_factory()
     client.force_login(operador)
 
     response = client.get(reverse("pagamentos:process_detail", kwargs={"pk": processo.id}))
 
-    assert response.status_code == 200
-    content = response.content.decode()
-    url_edicao = reverse("pagamentos:processo_edit_detail", kwargs={"pk": processo.id})
-    assert f'href="{url_edicao}"' in content
+    assert _spokes_exibidos(response) == {"capa", "documentos", "pendencias", "fiscais"}
+
+
+@pytest.mark.django_db
+def test_hub_em_status_somente_documentos_exibe_apenas_documentos(client, operador_completo, processo_factory):
+    processo = processo_factory(status=ProcessoStatus.PAGO_EM_CONFERENCIA)
+    client.force_login(operador_completo)
+
+    response = client.get(reverse("pagamentos:process_detail", kwargs={"pk": processo.id}))
+
+    assert _spokes_exibidos(response) == {"documentos", "contingencia", "cancelar"}
+    assert 'data-hub-aviso="somente-documentos"' in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_hub_em_status_bloqueado_nao_exibe_edicao(client, operador_completo, processo_factory):
+    processo = processo_factory(status=ProcessoStatus.ARQUIVADO)
+    client.force_login(operador_completo)
+
+    response = client.get(reverse("pagamentos:process_detail", kwargs={"pk": processo.id}))
+
+    assert _spokes_exibidos(response) == {"contingencia", "cancelar"}
+    assert 'data-hub-aviso="bloqueado"' in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_hub_de_processo_cancelado_nao_oferece_cancelamento(client, operador_completo, processo_factory):
+    processo = processo_factory(status=ProcessoStatus.CANCELADO_ANULADO)
+    client.force_login(operador_completo)
+
+    response = client.get(reverse("pagamentos:process_detail", kwargs={"pk": processo.id}))
+
+    assert _spokes_exibidos(response) == {"contingencia"}
+
+
+@pytest.mark.django_db
+def test_hub_de_verbas_aponta_para_editor_de_verbas(client, operador_completo, processo_factory):
+    processo = processo_factory(tipo_pagamento_nome="VERBAS")
+    processo.tipo_pagamento.tipo_pagamento = "VERBAS INDENIZATÓRIAS"
+    processo.tipo_pagamento.save()
+    client.force_login(operador_completo)
+
+    response = client.get(reverse("pagamentos:process_detail", kwargs={"pk": processo.id}))
+
+    assert _spokes_exibidos(response) == {"verbas", "contingencia", "cancelar"}
+    url_verbas = reverse("verbas_indenizatorias:processo_verbas_detail", kwargs={"pk": processo.id})
+    assert f'href="{url_verbas}"' in response.content.decode()
 
 
 @pytest.mark.django_db

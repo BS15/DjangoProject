@@ -1,4 +1,5 @@
-import os, re
+import os
+import re
 from collections import defaultdict
 
 # 1. Mapear URLs ativas (name -> app_name:name)
@@ -66,7 +67,7 @@ total_fixes = 0
 for root, dirs, files in os.walk("."):
     if ".venv" in root or ".git" in root or "migrations" in root: continue
     for file in files:
-        if file.endswith(".py") or file.endswith(".html"):
+        if file.endswith((".py", ".html")):
             path = os.path.join(root, file)
             with open(path, "r", encoding="utf-8") as f:
                 content = f.read()

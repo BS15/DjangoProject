@@ -33,9 +33,8 @@ def _usa_campo_antigo(call: ast.Call) -> bool:
     for kw in call.keywords:
         if kw.arg and kw.arg.split("__")[0] == "status_choice":
             return True
-        if kw.arg == "defaults" and isinstance(kw.value, ast.Dict):
-            if any(isinstance(k, ast.Constant) and k.value == "status_choice" for k in kw.value.keys):
-                return True
+        if kw.arg == "defaults" and isinstance(kw.value, ast.Dict) and any(isinstance(k, ast.Constant) and k.value == "status_choice" for k in kw.value.keys):
+            return True
     return False
 
 

@@ -5,7 +5,9 @@ from django.contrib.auth.decorators import permission_required
 from django.shortcuts import redirect
 from django.views.decorators.http import require_POST
 
-from apps.verbas_indenizatorias.services.diarias_sync import sincronizar_numero_siscac_csv
+from apps.verbas_indenizatorias.services.diarias_sync import (
+    sincronizar_numero_siscac_csv,
+)
 
 _SYNC_RESULTS_SESSION_KEY = "sincronizar_diarias_resultados"
 

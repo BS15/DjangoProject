@@ -2,7 +2,12 @@
 
 from django import template
 
-from commons.shared.text_tools import format_br_date, format_brl_amount, format_brl_currency, normalize_text
+from commons.shared.text_tools import (
+    format_br_date,
+    format_brl_amount,
+    format_brl_currency,
+    normalize_text,
+)
 
 register = template.Library()
 register.filter("br_date", format_br_date)

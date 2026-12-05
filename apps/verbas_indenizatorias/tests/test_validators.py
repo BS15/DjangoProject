@@ -4,7 +4,9 @@ import pytest
 from django.core.exceptions import ValidationError
 
 from apps.pagamentos.domain_models import ProcessoStatus
-from apps.verbas_indenizatorias.validators import validar_vinculo_inicial_em_processo_selado
+from apps.verbas_indenizatorias.validators import (
+    validar_vinculo_inicial_em_processo_selado,
+)
 
 
 @pytest.mark.django_db

@@ -1,8 +1,7 @@
 """Servicos canonicos de sincronizacao SISCAC para diarias."""
 
-from commons.shared.csv_import_utils import build_csv_dict_reader
-
 from apps.verbas_indenizatorias.models import Diaria
+from commons.shared.csv_import_utils import build_csv_dict_reader
 
 _COLUNAS_ID_DIARIA = ("DIARIA_ID", "ID_DIARIA", "ID", "PK")
 _COLUNAS_NUMERO_SISCAC = (
@@ -62,7 +61,7 @@ def sincronizar_numero_siscac_csv(csv_file):
             resultados["erros"].append(f"Linha {line_num}: ID de diaria invalido ('{diaria_id_raw}').")
         except Diaria.DoesNotExist:
             resultados["erros"].append(f"Linha {line_num}: diaria ID {diaria_id_raw} nao encontrada.")
-        except Exception as exc:  # pragma: no cover - seguranca para erro inesperado por linha
+        except Exception as exc:  # noqa: BLE001  # pragma: no cover - seguranca para erro inesperado por linha
             resultados["erros"].append(
                 f"Linha {line_num}: erro ao sincronizar diaria ID {diaria_id_raw}: {exc}"
             )

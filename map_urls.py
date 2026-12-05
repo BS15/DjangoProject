@@ -1,4 +1,5 @@
-import os, re
+import os
+import re
 from collections import defaultdict
 
 url_map = defaultdict(list)

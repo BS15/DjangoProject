@@ -5,14 +5,12 @@ from datetime import datetime
 from urllib.parse import urlsplit
 
 from django.contrib import messages
-from django.core.exceptions import ValidationError
-from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import F
 from django.shortcuts import redirect
 from django.utils.http import url_has_allowed_host_and_scheme
 
-from apps.pagamentos.domain_models import DocumentoOrcamentario, DocumentoProcesso, Processo, TiposDeDocumento
+from apps.pagamentos.domain_models import DocumentoProcesso, TiposDeDocumento
 from apps.pagamentos.validators import (
     STATUS_BLOQUEADOS_TOTAL,
     STATUS_SOMENTE_DOCUMENTOS,
@@ -59,11 +57,11 @@ def _registrar_empenho_e_anexar_siscac(processo, n_empenho, data_empenho_str, si
     como documento comum, esse arquivo é usado como lastro. Sem nenhum documento
     orçamentário, levanta `ValidationError` (a view converte em mensagem).
     """
-    data_empenho = datetime.strptime(data_empenho_str, "%Y-%m-%d").date()
-    ano_exercicio = ano_exercicio or data_empenho.year
-    tipo_doc, _ = TiposDeDocumento.objects.get_or_create(
-        tipo_documento__iexact=TIPO_DOCUMENTO_ORCAMENTARIO,
-        defaults={"tipo_documento": TIPO_DOCUMENTO_ORCAMENTARIO},
+    data_empenho = datetime.strptime(data_empenho_str, "%Y-%m-%d").date()  # noqa: DTZ007 — data sem horário, fuso irrelevante
+    processo.registrar_documento_orcamentario(
+        numero_nota_empenho=n_empenho,
+        data_empenho=data_empenho,
+        ano_exercicio=ano_exercicio or data_empenho.year,
     )
 
     if siscac_file:
@@ -94,31 +92,28 @@ def _registrar_empenho_e_anexar_siscac(processo, n_empenho, data_empenho_str, si
     processo.save()
 
 
-def _documento_orcamentario_completo(processo):
-    """Indica se o processo já tem documento orçamentário com arquivo e tipo."""
-    atual = processo.documento_orcamentario_principal
-    return bool(atual and atual.arquivo and atual.tipo_id)
-
-
-def _criar_documento_orcamentario(processo, arquivo, tipo, n_empenho, data_empenho, ano_exercicio):
-    """Cria o `DocumentoOrcamentario` com cópia própria do PDF.
-
-    A cópia evita que a exclusão do anexo comum (que remove o arquivo físico)
-    deixe o documento orçamentário sem arquivo.
-    """
-    arquivo.open("rb")
-    arquivo.seek(0)
-    conteudo = arquivo.read()
-    arquivo.seek(0)
-    nome = os.path.basename(arquivo.name or "siscac.pdf")
-    return DocumentoOrcamentario.objects.create(
-        processo=processo,
-        arquivo=ContentFile(conteudo, name=nome),
-        tipo=tipo,
-        numero_nota_empenho=n_empenho,
-        data_empenho=data_empenho,
-        ano_exercicio=ano_exercicio,
+def _eh_processo_de_verbas(processo):
+    """Indica se o processo é editado pelo módulo de Verbas Indenizatórias."""
+    return bool(
+        getattr(processo, "tipo_pagamento_id", None)
+        and processo.tipo_pagamento
+        and (processo.tipo_pagamento.tipo_pagamento or "").upper() == "VERBAS INDENIZATÓRIAS"
     )
+
+
+def regras_edicao_processo(processo):
+    """Regras de edição do processo, sem efeitos colaterais.
+
+    Retorna `{"bloqueado", "verbas", "somente_documentos"}`. Usado pelas guardas dos
+    spokes de edição e pelo Hub para decidir quais cartões exibir.
+    """
+    status = (processo.status.opcao_status or "").upper() if processo.status else ""
+    bloqueado = status in STATUS_BLOQUEADOS_TOTAL
+    return {
+        "bloqueado": bloqueado,
+        "verbas": not bloqueado and _eh_processo_de_verbas(processo),
+        "somente_documentos": status in STATUS_SOMENTE_DOCUMENTOS,
+    }
 
 
 def _validar_regras_edicao_processo(request, processo, status_inicial):
@@ -138,19 +133,16 @@ def _validar_regras_edicao_processo(request, processo, status_inicial):
         )
         return redirect("pagamentos:home_detail"), False
 
-    if (
-        getattr(processo, "tipo_pagamento_id", None)
-        and processo.tipo_pagamento
-        and (processo.tipo_pagamento.tipo_pagamento or "").upper() == "VERBAS INDENIZATÓRIAS"
-    ):
+    if _eh_processo_de_verbas(processo):
         return redirect("verbas_indenizatorias:processo_verbas_detail", pk=processo.id), False
 
     return None, status_inicial in STATUS_SOMENTE_DOCUMENTOS
+
+
 def _redirect_seguro_ou_fallback(request, next_url, fallback_name, pk):
     """Redireciona para `next` quando seguro; caso contrário usa rota fallback."""
     next_url = (next_url or "").strip()
-    if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
-        # Evita tratar nome de rota (ex.: "processo_edit_detail") como destino válido.
-        if urlsplit(next_url).path.startswith("/"):
-            return redirect(next_url)
+    # Evita tratar nome de rota (ex.: "processo_edit_detail") como destino válido.
+    if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}) and urlsplit(next_url).path.startswith("/"):
+        return redirect(next_url)
     return redirect(fallback_name, pk=pk)

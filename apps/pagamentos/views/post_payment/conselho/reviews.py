@@ -4,7 +4,11 @@ from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.shortcuts import get_object_or_404, redirect
 
-from apps.pagamentos.domain_models import Processo, ProcessoStatus, ReuniaoConselhoStatus
+from apps.pagamentos.domain_models import (
+    Processo,
+    ProcessoStatus,
+    ReuniaoConselhoStatus,
+)
 from apps.pagamentos.views.helpers import _processo_fila_detalhe_view
 
 

@@ -5,8 +5,15 @@ from django.contrib.auth.decorators import permission_required
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET
 
-from apps.pagamentos.domain_models import Processo, ProcessoStatus, StatusChoicesProcesso
-from apps.pagamentos.views.helpers import _build_detalhes_pagamento, _consolidar_totais_pagamento
+from apps.pagamentos.domain_models import (
+    Processo,
+    ProcessoStatus,
+    StatusChoicesProcesso,
+)
+from apps.pagamentos.views.helpers import (
+    _build_detalhes_pagamento,
+    _consolidar_totais_pagamento,
+)
 
 
 @require_GET

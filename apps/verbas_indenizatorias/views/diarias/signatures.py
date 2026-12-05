@@ -6,13 +6,13 @@ from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.shortcuts import get_object_or_404, redirect
 
-from commons.shared.logging_gradients import log_critical, log_recoverable
+from apps.pagamentos.domain_models import AssinaturaEletronica as AssinaturaAutentique
+from apps.verbas_indenizatorias.models import Diaria
 from commons.shared.integracoes.autentique import (
     enviar_documento_para_assinatura,
     verificar_e_baixar_documento,
 )
-from apps.pagamentos.domain_models import AssinaturaEletronica as AssinaturaAutentique
-from apps.verbas_indenizatorias.models import Diaria
+from commons.shared.logging_gradients import log_critical, log_recoverable
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +46,7 @@ def sincronizar_assinatura_view(request, assinatura_id):
             assinatura.status = "PENDENTE"
             assinatura.save(update_fields=["status"])
             messages.info(request, "Documento ainda pendente de assinatura na Autentique.")
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — falha da integração Autentique/storage é registrada e exibida ao usuário
         log_critical(
             logger,
             "falha_sincronizar_assinatura_autentique",
@@ -84,7 +84,7 @@ def reenviar_assinatura_view(request, diaria_id):
         assinatura.status = "PENDENTE"
         assinatura.save(update_fields=["autentique_id", "autentique_url", "dados_signatarios", "status"])
         messages.success(request, "Documento reenviado para assinatura com sucesso.")
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 — falha da integração Autentique/storage é registrada e exibida ao usuário
         log_critical(
             logger,
             "falha_reenviar_assinatura_autentique",
@@ -98,7 +98,7 @@ def reenviar_assinatura_view(request, diaria_id):
     finally:
         try:
             assinatura.arquivo.close()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 — falha da integração Autentique/storage é registrada e exibida ao usuário
             log_recoverable(
                 logger,
                 "erro_ao_fechar_arquivo_reenvio_assinatura",
@@ -109,4 +109,4 @@ def reenviar_assinatura_view(request, diaria_id):
     return redirect("verbas_indenizatorias:diaria_detail", pk=diaria.id)
 
 
-__all__ = ["sincronizar_assinatura_view", "reenviar_assinatura_view"]
+__all__ = ["reenviar_assinatura_view", "sincronizar_assinatura_view"]

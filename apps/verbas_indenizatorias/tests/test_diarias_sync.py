@@ -4,7 +4,9 @@ import io
 
 import pytest
 
-from apps.verbas_indenizatorias.services.diarias_sync import sincronizar_numero_siscac_csv
+from apps.verbas_indenizatorias.services.diarias_sync import (
+    sincronizar_numero_siscac_csv,
+)
 
 
 def _csv(content: str) -> io.BytesIO:

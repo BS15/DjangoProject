@@ -7,12 +7,15 @@ from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 from requests.exceptions import RequestException
 
+from apps.verbas_indenizatorias.constants import (
+    STATUS_VERBA_APROVADA,
+    STATUS_VERBA_REVISADA,
+)
+from apps.verbas_indenizatorias.services.documentos import gerar_e_anexar_pcd_diaria
 from commons.shared.integracoes.autentique import enviar_documento_para_assinatura
 from commons.shared.logging_gradients import log_audit, log_critical, log_recoverable
-from apps.verbas_indenizatorias.constants import STATUS_VERBA_APROVADA, STATUS_VERBA_REVISADA
-from apps.verbas_indenizatorias.services.documentos import gerar_e_anexar_pcd_diaria
-from ..shared.registry import _VERBA_CONFIG
 
+from ..shared.registry import _VERBA_CONFIG
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +35,7 @@ def _emitir_pcd_e_enviar_para_assinatura_beneficiario(diaria, criador):
         finally:
             try:
                 assinatura.arquivo.close()
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 — falha ao fechar arquivo do storage não deve interromper o fluxo
                 log_recoverable(
                     logger,
                     "erro_ao_fechar_arquivo_assinatura_diaria",
@@ -47,7 +50,7 @@ def _emitir_pcd_e_enviar_para_assinatura_beneficiario(diaria, criador):
         finally:
             try:
                 assinatura.arquivo.close()
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 — falha ao fechar arquivo do storage não deve interromper o fluxo
                 log_recoverable(
                     logger,
                     "erro_ao_fechar_arquivo_assinatura_diaria",

@@ -207,11 +207,11 @@
 - **Severidade:** S2-ALTA
 - **Área:** cadastros
 - **Comportamento documentado:** Todas as páginas GET abrem para o superusuário.
-- **Comportamento observado:** cadastros:template_csv_credores: NameError 'csv' não importado. (A parte do painel de desenvolvedor — nomes de URL sem namespace/inexistentes — foi corrigida; regressão coberta por tests/desenvolvedor/.)
+- **Comportamento observado:** Rotas do painel de desenvolvedor ainda mapeadas em tests/integridade/test_integridade_rotas.py (arquivo hoje não coletável por causa de BUG-002). (cadastros:template_csv_credores — NameError 'csv' — e a parte de nomes de URL do painel de desenvolvedor foram corrigidas; regressões cobertas por apps/cadastros/tests/test_imports.py e tests/desenvolvedor/.)
 - **Referência na documentação:** docs/arquitetura/manager_worker.md (contrato de páginas)
 - **Local provável no código:** apps/cadastros/views/**
 - **Testes que reproduzem:**
-    - `tests/integridade/test_smoke_paginas.py::test_pagina_abre_sem_erro[cadastros:template_csv_credores]`
+    - `tests/integridade/test_integridade_rotas.py` (rotas `desenvolvedor:*` mapeadas para BUG-022)
 
 ### BUG-023
 

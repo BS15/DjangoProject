@@ -7,7 +7,10 @@ from django.contrib.auth.decorators import permission_required
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 
-from apps.verbas_indenizatorias.models import Tabela_Valores_Unitarios_Verbas_Indenizatorias
+from apps.verbas_indenizatorias.models import (
+    Tabela_Valores_Unitarios_Verbas_Indenizatorias,
+)
+
 from .forms import TabelaValoresUnitariosForm
 
 logger = logging.getLogger(__name__)

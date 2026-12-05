@@ -2,7 +2,7 @@
 
 import json
 import logging
-from datetime import date, datetime
+from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
@@ -13,6 +13,7 @@ from django.db import DatabaseError, transaction
 from django.db.models import Sum
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 from pypdf.errors import PdfReadError
 
@@ -41,7 +42,6 @@ from ..helpers import (
 )
 from .forms import (
     DocumentoFormSet,
-    DocumentoOrcamentarioFormSet,
     PendenciaFormSet,
     ProcessoCapaEdicaoForm,
     ProcessoForm,
@@ -150,7 +150,7 @@ def _atualizar_campos_nota(nota, body):
         return _erro_fiscal("Data de emissão é obrigatória.")
 
     try:
-        nota.data_emissao = datetime.strptime(data_emissao, "%Y-%m-%d").date()
+        nota.data_emissao = datetime.strptime(data_emissao, "%Y-%m-%d").date()  # noqa: DTZ007 — data sem horário, fuso irrelevante
     except ValueError:
         return _erro_fiscal("Data de emissão inválida.")
 
@@ -218,7 +218,7 @@ def add_process_action(request: HttpRequest) -> HttpResponse:
             request,
             f"Processo #{processo.id} inserido com sucesso! Complete documentos, fiscais e pendências na etapa de edição.",
         )
-        return _redirect_seguro_ou_fallback(request, next_url, "pagamentos:processo_edit_detail", processo.id)
+        return _redirect_seguro_ou_fallback(request, next_url, "pagamentos:process_detail", processo.id)
     except (DatabaseError, TypeError, ValueError):
         logger.exception("Erro crítico ao salvar processo na criação")
         messages.error(request, "Ocorreu um erro interno ao salvar no banco de dados.")
@@ -229,7 +229,7 @@ def add_process_action(request: HttpRequest) -> HttpResponse:
 @permission_required("pagamentos.pode_editar_processos_pagamento", raise_exception=True)
 def editar_processo_capa_action(request: HttpRequest, pk: int) -> HttpResponse:
     """Persiste alterações da capa do processo."""
-    processo, status_inicial, redirecionamento, somente_documentos = obter_contexto_edicao(request, pk)
+    processo, _status_inicial, redirecionamento, somente_documentos = obter_contexto_edicao(request, pk)
     if redirecionamento:
         return redirecionamento
     if somente_documentos:
@@ -250,7 +250,7 @@ def editar_processo_capa_action(request: HttpRequest, pk: int) -> HttpResponse:
 
         processo_saved = _salvar_processo_completo(processo_form, mutator_func=_mutator)
         messages.success(request, f"Capa do Processo #{processo_saved.id} atualizada com sucesso!")
-        return _redirect_seguro_ou_fallback(request, next_url, "pagamentos:processo_edit_detail", processo_saved.id)
+        return _redirect_seguro_ou_fallback(request, next_url, "pagamentos:process_detail", processo_saved.id)
     except (DatabaseError, TypeError, ValueError):
         logger.exception("Erro ao atualizar capa do processo %s", pk)
         messages.error(request, "Erro interno ao salvar a capa do processo.")
@@ -291,7 +291,7 @@ def editar_processo_documentos_action(request: HttpRequest, pk: int) -> HttpResp
     try:
         _salvar_formsets_em_transacao(documento_formset)
         messages.success(request, f"Documentos do Processo #{pk} atualizados com sucesso!")
-        return _redirect_seguro_ou_fallback(request, next_url, "pagamentos:processo_edit_detail", pk)
+        return _redirect_seguro_ou_fallback(request, next_url, "pagamentos:process_detail", pk)
     except (DatabaseError, TypeError, ValueError, OSError):
         logger.exception("Erro ao atualizar documentos do processo %s", pk)
         messages.error(request, "Erro interno ao salvar os documentos.")
@@ -474,7 +474,7 @@ def editar_processo_pendencias_action(request: HttpRequest, pk: int) -> HttpResp
     try:
         _salvar_formsets_em_transacao(pendencia_formset)
         messages.success(request, f"Pendências do Processo #{pk} atualizadas com sucesso!")
-        return _redirect_seguro_ou_fallback(request, next_url, "pagamentos:processo_edit_detail", pk)
+        return _redirect_seguro_ou_fallback(request, next_url, "pagamentos:process_detail", pk)
     except (DatabaseError, TypeError, ValueError):
         logger.exception("Erro ao atualizar pendências do processo %s", pk)
         messages.error(request, "Erro interno ao salvar as pendências.")
@@ -544,7 +544,7 @@ def toggle_documento_fiscal_action(request, processo_pk, documento_pk):
         content_type=ContentType.objects.get_for_model(DocumentoProcesso),
         object_id=doc.id,
         numero_nota_fiscal=f"DOC-{doc.ordem}",
-        data_emissao=date.today(),
+        data_emissao=timezone.localdate(),
         valor_bruto=Decimal(0),
         valor_liquido=Decimal(0),
     )

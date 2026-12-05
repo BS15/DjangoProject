@@ -1,14 +1,15 @@
 """Debug views for testing connections and integrations."""
 
 import logging
+
+import requests
 from django.contrib.auth.decorators import permission_required
 from django.http import JsonResponse
 from django.views.decorators.http import require_http_methods
-import requests
 
 from commons.shared.integracoes.autentique import (
-    AUTENTIQUE_API_URL,
     AUTENTIQUE_API_TOKEN,
+    AUTENTIQUE_API_URL,
     _get_headers,
     _get_robust_session,
 )
@@ -53,7 +54,7 @@ def health_check_autentique(request):
         if response.status_code == 200:
             data = response.json()
             
-            if "errors" in data and data["errors"]:
+            if data.get("errors"):
                 error_msg = str(data["errors"])
                 results["autentique"]["errors"].append(f"API Error: {error_msg}")
                 
@@ -70,7 +71,7 @@ def health_check_autentique(request):
     except requests.exceptions.ConnectionError:
         results["autentique"]["errors"].append("Cannot connect to api.autentique.com.br - network/firewall issue")
         
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 — health check reporta qualquer falha como indisponível
         results["autentique"]["errors"].append(f"Unexpected error: {type(e).__name__}: {str(e)[:200]}")
     
     status_code = 200 if results["autentique"]["authenticated"] else 503
@@ -93,7 +94,7 @@ def connection_status_dashboard(request):
         with db_connection.cursor() as cursor:
             cursor.execute("SELECT 1")
         status["database"]["connected"] = True
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 — health check reporta qualquer falha como indisponível
         status["database"]["error"] = str(e)
     
     # Autentique check
@@ -111,7 +112,7 @@ def connection_status_dashboard(request):
             )
             status["autentique"]["connected"] = response.status_code == 200
             status["autentique"]["authenticated"] = response.status_code == 200 and "errors" not in response.json()
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 — health check reporta qualquer falha como indisponível
             status["autentique"]["error"] = str(e)[:100]
     
     all_ok = status["database"]["connected"] and status["autentique"]["authenticated"]

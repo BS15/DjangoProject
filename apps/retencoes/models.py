@@ -1,13 +1,14 @@
 """Modelos fiscais: notas, retenções e comprovantes de pagamento."""
 
 import logging
-from django.db import models
 from datetime import date
+
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
+from django.db import models
 from django.db.models.signals import post_delete, pre_save
 from django.dispatch import receiver
 from simple_history.models import HistoricalRecords
@@ -15,7 +16,6 @@ from simple_history.models import HistoricalRecords
 from commons.shared.field_validators import validar_cpf_cnpj
 from commons.shared.file_validators import validar_arquivo_seguro
 from commons.shared.storage_utils import _delete_file
-
 
 logger = logging.getLogger(__name__)
 
@@ -172,9 +172,8 @@ class DocumentoFiscal(models.Model):
         """Valida integridade dos dados da nota antes de salvar."""
         from django.core.exceptions import ValidationError as DjangoValidationError
         errors = {}
-        if self.valor_liquido and self.valor_bruto:
-            if self.valor_liquido > self.valor_bruto:
-                errors['valor_liquido'] = 'Valor líquido não pode ser maior que o valor bruto.'
+        if self.valor_liquido and self.valor_bruto and self.valor_liquido > self.valor_bruto:
+            errors['valor_liquido'] = 'Valor líquido não pode ser maior que o valor bruto.'
         
         if errors:
             raise DjangoValidationError(errors)
@@ -337,11 +336,10 @@ class DocumentoPagamentoImposto(models.Model):
     def clean(self):
         """Valida correspondência entre código de imposto e competência da retenção vinculada."""
         errors = {}
-        if self.retencao_id and self.codigo_imposto_id:
-            if self.retencao.codigo_id != self.codigo_imposto_id:
-                errors['codigo_imposto'] = ValidationError(
-                    "O código de imposto deve corresponder ao código da retenção vinculada."
-                )
+        if self.retencao_id and self.codigo_imposto_id and self.retencao.codigo_id != self.codigo_imposto_id:
+            errors['codigo_imposto'] = ValidationError(
+                "O código de imposto deve corresponder ao código da retenção vinculada."
+            )
         if self.retencao_id and self.competencia:
             retencao_competencia = getattr(self.retencao, 'competencia', None)
             if retencao_competencia and retencao_competencia != date(self.competencia.year, self.competencia.month, 1):

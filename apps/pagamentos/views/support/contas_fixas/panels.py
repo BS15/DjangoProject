@@ -4,6 +4,7 @@ from datetime import date
 
 from django.contrib.auth.decorators import permission_required
 from django.shortcuts import get_object_or_404, render
+from django.utils import timezone
 from django.views.decorators.http import require_GET
 
 from apps.pagamentos.domain_models import ContaFixa, FaturaMensal, gerar_faturas_do_mes
@@ -12,7 +13,7 @@ from apps.pagamentos.forms import ContaFixaForm
 
 def _mes_ano(request):
     """Extrai e valida mês e ano da query string, com fallback para a data atual."""
-    hoje = date.today()
+    hoje = timezone.localdate()
     try:
         mes = int(request.GET.get("mes", hoje.month))
     except (TypeError, ValueError):
@@ -62,4 +63,4 @@ def edit_conta_fixa_view(request, pk):
     )
 
 
-__all__ = ["painel_contas_fixas_view", "add_conta_fixa_view", "edit_conta_fixa_view"]
+__all__ = ["add_conta_fixa_view", "edit_conta_fixa_view", "painel_contas_fixas_view"]

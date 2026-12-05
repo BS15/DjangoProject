@@ -109,9 +109,11 @@ BUGS: dict[str, dict] = {
         "titulo": "Templates/telas quebradas fora da esteira (500)",
         "severidade": "S2-ALTA", "area": "cadastros",
         "esperado": "Todas as páginas GET abrem para o superusuário.",
-        "observado": "cadastros:template_csv_credores: NameError 'csv' não importado. "
-                  "(A parte do painel de desenvolvedor — nomes de URL sem namespace/inexistentes — foi corrigida; "
-                  "regressão coberta por tests/desenvolvedor/.)",
+        "observado": "Rotas do painel de desenvolvedor ainda mapeadas em tests/integridade/test_integridade_rotas.py "
+                  "(arquivo hoje não coletável por causa de BUG-002). "
+                  "(cadastros:template_csv_credores — NameError 'csv' — e a parte de nomes de URL do painel de "
+                  "desenvolvedor foram corrigidas; regressões cobertas por apps/cadastros/tests/test_imports.py "
+                  "e tests/desenvolvedor/.)",
         "doc": "docs/arquitetura/manager_worker.md (contrato de páginas)",
         "local": "apps/cadastros/views/**",
     },

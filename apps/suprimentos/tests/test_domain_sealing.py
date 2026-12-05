@@ -1,13 +1,14 @@
 """Testes para o domínio de sealing (bloqueio de mutações pós-pagamento)."""
 
+from datetime import timedelta
 from decimal import Decimal
-from datetime import date, timedelta
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 
-from apps.suprimentos.models import SuprimentoDeFundos, DespesaSuprimento
+from apps.suprimentos.models import DespesaSuprimento, SuprimentoDeFundos
 
 
 class TestSuprimentoDomainSealing:
@@ -33,12 +34,12 @@ class TestSuprimentoDomainSealing:
         mock_is_sealed.return_value = True
         processo = processo_factory()
 
-        with pytest.raises(ValidationError) as exc_info:
+        with pytest.raises(ValidationError):
             SuprimentoDeFundos.objects.create(
                 suprido=processo.credor,
                 valor_liquido=Decimal("500.00"),
-                inicio_periodo=date.today(),
-                fim_periodo=date.today() + timedelta(days=30),
+                inicio_periodo=timezone.localdate(),
+                fim_periodo=timezone.localdate() + timedelta(days=30),
                 process=processo,
                 status_id=1,
             )
@@ -114,7 +115,6 @@ class TestDespesaDomainSealing:
         despesa.delete()
 
         # Verificar que foi deletado
-        from apps.suprimentos.models import DespesaSuprimento
         assert not DespesaSuprimento.objects.filter(pk=despesa_id).exists()
 
 
