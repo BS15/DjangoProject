@@ -87,7 +87,7 @@ _STATUS_VERBAS_CANONICOS = [
     STATUS_VERBA_CANCELADA,
 ]
 # Estágios que uma diária fictícia pode ocupar sem passar pelo pagamento (docs/fluxos/diarias.md §2).
-_STATUS_DIARIA_FAKE = [STATUS_VERBA_RASCUNHO, STATUS_VERBA_SOLICITADA, STATUS_VERBA_APROVADA]
+_STATUS_DIARIA_FAKE = [STATUS_VERBA_RASCUNHO, STATUS_VERBA_SOLICITADA, STATUS_VERBA_APROVADA, STATUS_VERBA_REVISADA]
 _FAKE_PDF_BYTES = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 144] >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n"
 
 _GRUPOS_PERMISSOES_FAKE = {
@@ -563,10 +563,10 @@ def _processos_verbas_vinculaveis():
 def _create_fake_diarias(n, credores_pf):
     """Cria ``n`` diárias fictícias coerentes com o fluxo documentado (docs/fluxos/diarias.md).
 
-    Cada diária nasce em RASCUNHO, SOLICITADA ou APROVADA, com ``autorizada`` coerente com o
-    status. Só diárias APROVADAS são vinculadas, e apenas a processos de verbas em
+    Cada diária nasce em RASCUNHO, SOLICITADA, APROVADA ou REVISADA, com ``autorizada`` coerente
+    com o status. Só diárias REVISADAS são vinculadas, e apenas a processos de verbas em
     pré-autorização, pelo serviço canônico ``vincular_diaria_em_processo_existente`` (que
-    recalcula os totais do processo). Retorna ``{"criadas", "vinculadas", "falhas"}``.
+    recalcula os totais do processo e leva a diária a ENVIADA PARA PAGAMENTO). Retorna ``{"criadas", "vinculadas", "falhas"}``.
     """
     status_por_nome = {
         s.status_choice.upper(): s
@@ -622,7 +622,7 @@ def _create_fake_diarias(n, credores_pf):
                 quantidade_diarias=quantidade,
                 meio_de_transporte=random.choice(transportes) if transportes else None,
                 status=status_por_nome.get(status_nome),
-                autorizada=status_nome == STATUS_VERBA_APROVADA,
+                autorizada=status_nome in (STATUS_VERBA_APROVADA, STATUS_VERBA_REVISADA),
             )
         except (DjangoValidationError, IntegrityError) as exc:
             resultado["falhas"] += 1
@@ -635,7 +635,7 @@ def _create_fake_diarias(n, credores_pf):
             continue
         resultado["criadas"] += 1
 
-        if status_nome == STATUS_VERBA_APROVADA and processos_vinculaveis and random.random() < 0.5:
+        if status_nome == STATUS_VERBA_REVISADA and processos_vinculaveis and random.random() < 0.5:
             processo = random.choice(processos_vinculaveis)
             try:
                 vincular_diaria_em_processo_existente(diaria, processo)

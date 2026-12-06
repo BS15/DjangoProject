@@ -13,6 +13,7 @@ from apps.pagamentos.domain_models import STATUS_PROCESSO_PRE_AUTORIZACAO
 from apps.verbas_indenizatorias.constants import (
     STATUS_VERBA_APROVADA,
     STATUS_VERBA_RASCUNHO,
+    STATUS_VERBA_REVISADA,
     STATUS_VERBA_SOLICITADA,
 )
 from apps.verbas_indenizatorias.models import Diaria
@@ -68,9 +69,14 @@ def test_gerador_cria_diarias_coerentes_com_o_fluxo(admin_client):
     pre_autorizacao = {s.value for s in STATUS_PROCESSO_PRE_AUTORIZACAO}
     for d in diarias:
         status = d.status.status_choice
-        assert status in {STATUS_VERBA_RASCUNHO, STATUS_VERBA_SOLICITADA, STATUS_VERBA_APROVADA}
-        assert d.autorizada == (status == STATUS_VERBA_APROVADA)
         if d.processo_id:
-            assert status == STATUS_VERBA_APROVADA
+            # Vinculada a partir de REVISADA: o vínculo leva a diária a ENVIADA PARA PAGAMENTO.
+            assert status == "ENVIADA PARA PAGAMENTO"
+            assert d.autorizada is True
             assert d.processo.status.opcao_status in pre_autorizacao
             assert d.processo.tipo_pagamento.tipo_pagamento == "VERBAS INDENIZATÓRIAS"
+        else:
+            assert status in {
+                STATUS_VERBA_RASCUNHO, STATUS_VERBA_SOLICITADA, STATUS_VERBA_APROVADA, STATUS_VERBA_REVISADA,
+            }
+            assert d.autorizada == (status in {STATUS_VERBA_APROVADA, STATUS_VERBA_REVISADA})

@@ -108,6 +108,84 @@ def registrar_cancelamento_processo(processo, justificativa: str, usuario, dados
         )
 
 
+def _processo_sem_itens_de_verba(processo) -> bool:
+    """True quando nenhuma verba (de qualquer tipo) continua vinculada ao processo."""
+    return not (
+        processo.diarias.exists()
+        or processo.reembolsos_combustivel.exists()
+        or processo.jetons.exists()
+        or processo.auxilios_representacao.exists()
+    )
+
+
+def diaria_esta_paga(diaria) -> bool:
+    """Diária paga = marcada como PAGA ou contida em processo já baixado (pago ou posterior)."""
+    status = ((getattr(getattr(diaria, "status", None), "status_choice", "") or "").upper())
+    processo = getattr(diaria, "processo", None)
+    return status == "PAGA" or (processo is not None and _processo_pago_ou_posterior(processo))
+
+
+def _cancelar_diaria(diaria, justificativa: str, usuario, dados_devolucao: dict | None = None):
+    """Cancela uma diária sem anular o processo que a agrupa (docs/fluxos/diarias.md §9).
+
+    - Não paga: a diária é desvinculada do processo, cujos totais são recalculados. O processo
+      só é cancelado se ficar sem nenhuma verba.
+    - Paga: a diária permanece no processo (o valor debitado continua compondo o total) e a
+      devolução é registrada no processo. O processo segue seu fluxo normal.
+
+    Em ambos os casos o ``CancelamentoProcessual`` aponta para o processo, para que o
+    cancelamento apareça no histórico do processo.
+    """
+    from apps.verbas_indenizatorias.constants import STATUS_VERBA_CANCELADA
+    from apps.verbas_indenizatorias.services.vinculos_diaria import (
+        recalcular_totais_processo_verbas,
+    )
+    from apps.verbas_indenizatorias.validators import verificar_turnpike_diaria
+
+    status_diaria = ((getattr(getattr(diaria, "status", None), "status_choice", "") or "").upper())
+    if status_diaria == STATUS_VERBA_CANCELADA:
+        raise ValidationError("A verba já está cancelada.")
+    erros = verificar_turnpike_diaria(diaria, status_diaria, STATUS_VERBA_CANCELADA)
+    if erros:
+        raise ValidationError(erros)
+
+    processo = diaria.processo
+    diaria_paga = diaria_esta_paga(diaria)
+    if diaria_paga and not processo:
+        raise ValidationError("Verba paga sem processo vinculado não pode ser cancelada: a devolução exige o processo.")
+    _validar_dados_devolucao(dados_devolucao, diaria_paga, "Diária")
+
+    identificador = diaria.numero_siscac or diaria.pk
+    with transaction.atomic():
+        if diaria_paga:
+            _criar_devolucao(
+                processo,
+                dados_devolucao,
+                motivo_padrao=f"Devolução referente ao cancelamento da diária {identificador} após o pagamento.",
+            )
+            # Vínculo e ``autorizada`` são preservados: o pagamento aconteceu e segue no total do processo.
+            diaria.avancar_status(STATUS_VERBA_CANCELADA)
+        else:
+            if processo:
+                diaria.processo = None
+                diaria.save(update_fields=["processo"])
+                recalcular_totais_processo_verbas(processo)
+                if _processo_sem_itens_de_verba(processo) and _status_processo(processo) not in (
+                    StatusProcesso.CANCELADO_ANULADO,
+                    StatusProcesso.ARQUIVADO,
+                ):
+                    _set_processo_cancelado(processo)
+            diaria.avancar_status(STATUS_VERBA_CANCELADA, autorizada=False)
+
+        CancelamentoProcessual.objects.create(
+            processo=processo,
+            tipo=CancelamentoProcessual.TIPO_DIARIA,
+            justificativa=justificativa.strip(),
+            registrado_por=usuario,
+            diaria=diaria,
+        )
+
+
 def cancelar_verba(verba, justificativa: str, usuario, dados_devolucao: dict | None = None):
     """Cancela verba indenizatória e registra devolução se já estava paga."""
     from apps.verbas_indenizatorias.models import (
@@ -118,6 +196,9 @@ def cancelar_verba(verba, justificativa: str, usuario, dados_devolucao: dict | N
     )
 
     _validar_justificativa(justificativa)
+    if isinstance(verba, Diaria):
+        _cancelar_diaria(verba, justificativa, usuario, dados_devolucao)
+        return
     processo = getattr(verba, "processo", None)
     if not processo and hasattr(verba, "diaria") and verba.diaria:
         processo = verba.diaria.processo
@@ -133,10 +214,7 @@ def cancelar_verba(verba, justificativa: str, usuario, dados_devolucao: dict | N
     tipo_cancelamento = None
     kwargs_cancelamento = {}
 
-    if isinstance(verba, Diaria):
-        tipo_cancelamento = CancelamentoProcessual.TIPO_DIARIA
-        kwargs_cancelamento["diaria"] = verba
-    elif isinstance(verba, ReembolsoCombustivel):
+    if isinstance(verba, ReembolsoCombustivel):
         tipo_cancelamento = CancelamentoProcessual.TIPO_REEMBOLSO
         kwargs_cancelamento["reembolso"] = verba
     elif isinstance(verba, Jeton):

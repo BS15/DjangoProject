@@ -18,6 +18,7 @@ from apps.verbas_indenizatorias.constants import (
     STATUS_VERBA_CANCELADA,
     STATUS_VERBA_PAGA,
     STATUS_VERBA_RASCUNHO,
+    STATUS_VERBA_REVISADA,
     STATUS_VERBA_SOLICITADA,
 )
 from apps.verbas_indenizatorias.models import (
@@ -29,6 +30,8 @@ from apps.verbas_indenizatorias.models import (
 from tests.conftest import status_de, submeter_formulario
 
 pytestmark = pytest.mark.django_db
+
+STATUS_DIARIA_ENVIADA = "ENVIADA PARA PAGAMENTO"
 
 PERMS_GESTOR_DIARIAS = [
     "verbas_indenizatorias.pode_criar_diarias",
@@ -51,7 +54,7 @@ def proponente(persona_factory):
 def nova_diaria(builder, proponente):
     seq = {"n": 0}
 
-    def criar(status=STATUS_VERBA_RASCUNHO, processo=None, valor_total=Decimal("450.00")):
+    def criar(status=STATUS_VERBA_RASCUNHO, processo=None, valor_total=Decimal("450.00"), autorizada=False):
         seq["n"] += 1
         status_obj, _ = StatusChoicesVerbasIndenizatorias.objects.get_or_create(
             status_choice__iexact=status, defaults={"status_choice": status}
@@ -63,7 +66,7 @@ def nova_diaria(builder, proponente):
             criado_por=proponente.user, tipo_solicitacao="INICIAL", data_saida=saida,
             data_retorno=saida + timedelta(days=1), cidade_origem="FLORIANOPOLIS", cidade_destino="BRASILIA",
             objetivo=f"Reunião {uuid.uuid4().hex[:4]}", quantidade_diarias=Decimal("1.5"),
-            meio_de_transporte=meio, status=status_obj, valor_total=valor_total,
+            meio_de_transporte=meio, status=status_obj, valor_total=valor_total, autorizada=autorizada,
         )
         diaria._bypass_domain_seal = True
         diaria.save()
@@ -105,7 +108,7 @@ class TestFluxoFelizDiaria:
     def test_vinculo_a_processo_pre_autorizacao_sincroniza_processo(self, nova_diaria, gestor, builder):
         """diarias.md §4: recalcula totais, força tipo VERBAS INDENIZATÓRIAS e zera extraorçamentário."""
         processo = builder.criar(ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO, extraorcamentario=True)
-        diaria = nova_diaria(STATUS_VERBA_APROVADA)
+        diaria = nova_diaria(STATUS_VERBA_REVISADA)
         resposta = gestor.post(
             reverse("verbas_indenizatorias:vincular_diaria_processo_action", args=[diaria.pk]), {"processo_id": processo.pk}
         )
@@ -113,6 +116,7 @@ class TestFluxoFelizDiaria:
         diaria.refresh_from_db()
         processo.refresh_from_db()
         assert diaria.processo_id == processo.pk
+        assert _status(diaria) == STATUS_DIARIA_ENVIADA
         assert processo.tipo_pagamento.tipo_pagamento.upper() == "VERBAS INDENIZATÓRIAS"
         assert processo.extraorcamentario is False
         assert processo.valor_bruto == diaria.valor_total
@@ -190,15 +194,18 @@ class TestCancelamentoDiaria:
     def _cancelar(self, gestor, diaria, **dados):
         return gestor.post(reverse("verbas_indenizatorias:cancelar_diaria_action", args=[diaria.pk]), dados)
 
-    def test_cancelamento_de_diaria_vinculada_nao_paga(self, nova_diaria, gestor, builder):
+    def test_cancelamento_da_unica_diaria_nao_paga_cancela_o_processo_vazio(self, nova_diaria, gestor, builder):
         processo = builder.criar(ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO, tipo="VERBAS INDENIZATÓRIAS")
-        diaria = nova_diaria(STATUS_VERBA_APROVADA, processo=processo)
+        diaria = nova_diaria(STATUS_DIARIA_ENVIADA, processo=processo)
         self._cancelar(gestor, diaria, justificativa="Viagem cancelada")
         assert _status(diaria) == STATUS_VERBA_CANCELADA
         diaria.refresh_from_db()
         assert diaria.autorizada is False
+        assert diaria.processo_id is None
         assert status_de(processo) == ProcessoStatus.CANCELADO_ANULADO
-        assert CancelamentoProcessual.objects.get(diaria=diaria).tipo == CancelamentoProcessual.TIPO_DIARIA
+        registro = CancelamentoProcessual.objects.get(diaria=diaria)
+        assert registro.tipo == CancelamentoProcessual.TIPO_DIARIA
+        assert registro.processo_id == processo.pk
 
     def test_cancelamento_exige_justificativa(self, nova_diaria, gestor, builder):
         processo = builder.criar(ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO)
@@ -445,3 +452,175 @@ class TestDevolucoesAcumuladas:
         self._devolver(gestor, diaria, "60.00")
         self._devolver(gestor, diaria, "40.00")
         assert DevolucaoDiaria.objects.filter(diaria=diaria).count() == 2
+
+
+
+# --------------------------------------------------------------------------------------------
+# Vínculo só de diárias REVISADAS, PAGA pelo turnpike e cancelamento sem anular o processo
+# --------------------------------------------------------------------------------------------
+
+
+def _processo_com_diarias(nova_diaria, builder, valores, status_diaria=STATUS_DIARIA_ENVIADA, status_processo=None):
+    from apps.pagamentos.domain_models import StatusChoicesProcesso
+    from apps.verbas_indenizatorias.services.vinculos_diaria import (
+        recalcular_totais_processo_verbas,
+    )
+
+    processo = builder.criar(ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO, tipo="VERBAS INDENIZATÓRIAS")
+    # Diária em processo já passou pela autorização do proponente.
+    diarias = [
+        nova_diaria(status_diaria, processo=processo, valor_total=Decimal(v), autorizada=True) for v in valores
+    ]
+    recalcular_totais_processo_verbas(processo)
+    if status_processo:
+        # Como no fixture de jeton pago: o processo é baixado depois do vínculo.
+        processo.status = StatusChoicesProcesso.objects.get_or_create(opcao_status=status_processo)[0]
+        processo.save(update_fields=["status"])
+    processo.refresh_from_db()
+    return processo, diarias
+
+
+@pytest.mark.excecao
+class TestVinculoSoDeDiariaRevisada:
+    @pytest.mark.parametrize("origem", [STATUS_VERBA_RASCUNHO, STATUS_VERBA_SOLICITADA, STATUS_VERBA_APROVADA])
+    def test_diaria_nao_revisada_nao_e_vinculada(self, nova_diaria, gestor, builder, origem):
+        processo = builder.criar(ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO)
+        diaria = nova_diaria(origem)
+        resposta = gestor.post(
+            reverse("verbas_indenizatorias:vincular_diaria_processo_action", args=[diaria.pk]), {"processo_id": processo.pk}
+        )
+        assert resposta.status_code == 302
+        diaria.refresh_from_db()
+        assert diaria.processo_id is None
+        assert _status(diaria) == origem
+
+    def test_desvincular_devolve_a_diaria_para_revisada(self, nova_diaria, gestor, builder):
+        _, (diaria,) = _processo_com_diarias(nova_diaria, builder, ["450.00"])
+        gestor.post(reverse("verbas_indenizatorias:desvincular_diaria_processo_action", args=[diaria.pk]))
+        diaria.refresh_from_db()
+        assert diaria.processo_id is None
+        assert _status(diaria) == STATUS_VERBA_REVISADA
+
+
+class TestPagamentoDoProcessoMarcaDiariaPaga:
+    def test_diaria_enviada_vira_paga(self, nova_diaria, builder):
+        from apps.verbas_indenizatorias.services.processo_integration import (
+            sincronizar_relacoes_apos_transicao,
+        )
+
+        processo, (diaria,) = _processo_com_diarias(nova_diaria, builder, ["450.00"])
+        sincronizar_relacoes_apos_transicao(processo, "LANÇADO", ProcessoStatus.PAGO_EM_CONFERENCIA)
+        assert _status(diaria) == STATUS_VERBA_PAGA
+
+    def test_diaria_cancelada_apos_pagamento_nao_volta_a_paga(self, nova_diaria, builder):
+        from apps.verbas_indenizatorias.services.processo_integration import (
+            sincronizar_relacoes_apos_transicao,
+        )
+
+        processo, (diaria,) = _processo_com_diarias(nova_diaria, builder, ["450.00"], status_diaria=STATUS_VERBA_CANCELADA)
+        sincronizar_relacoes_apos_transicao(processo, "PAGO - EM CONFERÊNCIA", "PAGO - CONFERIDO")
+        assert _status(diaria) == STATUS_VERBA_CANCELADA
+
+    def test_diaria_fora_do_fluxo_bloqueia_a_baixa_com_mensagem_clara(self, nova_diaria, builder):
+        """Diária legada (APROVADA dentro de processo) é recusada; a baixa atômica é desfeita."""
+        from django.core.exceptions import ValidationError
+
+        from apps.verbas_indenizatorias.services.processo_integration import (
+            sincronizar_relacoes_apos_transicao,
+        )
+
+        processo, (diaria,) = _processo_com_diarias(nova_diaria, builder, ["450.00"], status_diaria=STATUS_VERBA_APROVADA)
+        with pytest.raises(ValidationError, match=rf"Diária #{diaria.numero_siscac or diaria.id}"):
+            sincronizar_relacoes_apos_transicao(processo, "LANÇADO", ProcessoStatus.PAGO_EM_CONFERENCIA)
+
+
+@pytest.mark.excecao
+class TestCancelamentoSemAnularProcesso:
+    def _cancelar(self, gestor, diaria, **dados):
+        return gestor.post(
+            reverse("verbas_indenizatorias:cancelar_diaria_action", args=[diaria.pk]),
+            {"justificativa": "Viagem cancelada", **dados},
+        )
+
+    def test_diaria_rejeitada_nao_pode_ser_cancelada(self, nova_diaria, gestor):
+        diaria = nova_diaria("REJEITADA")
+        resposta = self._cancelar(gestor, diaria)
+        assert resposta.status_code == 302
+        assert _status(diaria) == "REJEITADA"
+        assert not CancelamentoProcessual.objects.filter(diaria=diaria).exists()
+
+    def test_nao_paga_e_desvinculada_e_o_processo_segue(self, nova_diaria, gestor, builder):
+        processo, (cancelada, mantida) = _processo_com_diarias(nova_diaria, builder, ["450.00", "300.00"])
+        assert processo.valor_bruto == Decimal("750.00")
+
+        self._cancelar(gestor, cancelada)
+
+        cancelada.refresh_from_db()
+        processo.refresh_from_db()
+        assert _status(cancelada) == STATUS_VERBA_CANCELADA
+        assert cancelada.processo_id is None
+        assert cancelada.autorizada is False
+        assert status_de(processo) == ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO
+        assert processo.valor_bruto == processo.valor_liquido == Decimal("300.00")
+        assert _status(mantida) == STATUS_DIARIA_ENVIADA
+        assert CancelamentoProcessual.objects.get(diaria=cancelada).processo_id == processo.pk
+
+    def test_paga_exige_devolucao(self, nova_diaria, gestor, builder):
+        _, (diaria, _outra) = _processo_com_diarias(
+            nova_diaria, builder, ["450.00", "300.00"], status_diaria=STATUS_VERBA_PAGA,
+            status_processo=ProcessoStatus.PAGO_EM_CONFERENCIA,
+        )
+        self._cancelar(gestor, diaria)
+        assert _status(diaria) == STATUS_VERBA_PAGA
+        assert not CancelamentoProcessual.objects.filter(diaria=diaria).exists()
+
+    def test_paga_fica_no_processo_com_devolucao_e_total_preservado(self, nova_diaria, gestor, builder):
+        from apps.pagamentos.domain_models import DevolucaoProcessual
+        from tests.conftest import pdf_upload
+
+        processo, (diaria, outra) = _processo_com_diarias(
+            nova_diaria, builder, ["450.00", "300.00"], status_diaria=STATUS_VERBA_PAGA,
+            status_processo=ProcessoStatus.PAGO_EM_CONFERENCIA,
+        )
+
+        resposta = self._cancelar(
+            gestor, diaria, valor_devolvido="450,00", data_devolucao="2026-05-10",
+            motivo_devolucao="Viagem não realizada", comprovante_devolucao=pdf_upload("gru.pdf"),
+        )
+
+        assert resposta.status_code == 302
+        diaria.refresh_from_db()
+        processo.refresh_from_db()
+        assert _status(diaria) == STATUS_VERBA_CANCELADA
+        assert diaria.processo_id == processo.pk, "Diária paga permanece no processo."
+        assert diaria.autorizada is True, "O pagamento autorizado continua registrado."
+        assert status_de(processo) == ProcessoStatus.PAGO_EM_CONFERENCIA, "O processo não é anulado."
+        assert processo.valor_bruto == processo.valor_liquido == Decimal("750.00"), "Total = valor debitado."
+        assert _status(outra) == STATUS_VERBA_PAGA
+        devolucao = DevolucaoProcessual.objects.get(processo=processo)
+        assert devolucao.valor_devolvido == Decimal("450.00")
+        assert CancelamentoProcessual.objects.get(diaria=diaria).processo_id == processo.pk
+
+    def test_hub_do_processo_mostra_cancelamentos_e_devolucoes(self, nova_diaria, gestor, builder, persona_factory):
+        from tests.conftest import pdf_upload
+
+        processo, (paga, _) = _processo_com_diarias(
+            nova_diaria, builder, ["450.00", "300.00"], status_diaria=STATUS_VERBA_PAGA,
+            status_processo=ProcessoStatus.PAGO_EM_CONFERENCIA,
+        )
+        self._cancelar(
+            gestor, paga, valor_devolvido="450,00", data_devolucao="2026-05-10",
+            motivo_devolucao="Viagem não realizada", comprovante_devolucao=pdf_upload("gru.pdf"),
+        )
+        operador = persona_factory("operador_verbas", perms=[
+            "verbas_indenizatorias.pode_gerenciar_processos_verbas", "pagamentos.operador_contas_a_pagar",
+        ])
+
+        pagina = operador.get(reverse("verbas_indenizatorias:processo_verbas_detail", args=[processo.pk]))
+
+        assert pagina.status_code == 200
+        html = pagina.content.decode()
+        assert "Cancelamentos e Devoluções" in html
+        assert "Cancelada após pagamento - mantida no total, com devolução" in html
+        assert "Viagem não realizada" in html
+        assert "Devolvido ao caixa" in html

@@ -9,6 +9,7 @@ from apps.pagamentos.domain_models import (
     STATUS_PROCESSO_PRE_AUTORIZACAO,
     TiposDePagamento,
 )
+from apps.verbas_indenizatorias.constants import STATUS_VERBA_REVISADA
 from apps.verbas_indenizatorias.models import (
     AuxilioRepresentacao,
     Diaria,
@@ -17,6 +18,15 @@ from apps.verbas_indenizatorias.models import (
 )
 
 _PROCESSO_STATUS_PRE_AUTORIZACAO_VALUES = {status.value for status in STATUS_PROCESSO_PRE_AUTORIZACAO}
+
+STATUS_DIARIA_ENVIADA_PAGAMENTO = "ENVIADA PARA PAGAMENTO"
+# Diária só entra em processo depois da revisão operacional (que emite o PCD para assinatura).
+# ENVIADA PARA PAGAMENTO cobre o remanejamento entre processos ainda em pré-autorização.
+_STATUS_DIARIA_VINCULAVEIS = {STATUS_VERBA_REVISADA, STATUS_DIARIA_ENVIADA_PAGAMENTO}
+
+
+def _status_diaria(diaria):
+    return (getattr(getattr(diaria, "status", None), "status_choice", "") or "").strip().upper()
 
 
 def _agregar_total(queryset, field_name):
@@ -42,7 +52,7 @@ def _obter_tipo_pagamento_verbas():
     return tipo_pagamento_verbas
 
 
-def _recalcular_totais_processo_verbas(processo):
+def recalcular_totais_processo_verbas(processo):
     """Recalcula e persiste os totais financeiros do processo de verbas."""
     if not processo:
         return
@@ -82,13 +92,20 @@ def vincular_diaria_em_processo_existente(diaria, processo):
         raise ValidationError("Vinculação permitida apenas até a autorização do processo.")
     if processo_anterior and not processo_em_pre_autorizacao(processo_anterior):
         raise ValidationError("A diária já está em processo após autorização e não pode ser remanejada.")
+    status_atual = _status_diaria(diaria)
+    if processo and status_atual not in _STATUS_DIARIA_VINCULAVEIS:
+        raise ValidationError(
+            f"Só diárias REVISADAS podem ser vinculadas a processo (status atual: {status_atual or 'sem status'})."
+        )
 
     diaria.processo = processo
     diaria.save(update_fields=["processo"])
+    if processo and status_atual == STATUS_VERBA_REVISADA:
+        diaria.avancar_status(STATUS_DIARIA_ENVIADA_PAGAMENTO)
 
-    _recalcular_totais_processo_verbas(processo)
+    recalcular_totais_processo_verbas(processo)
     if processo_anterior and processo_anterior != processo:
-        _recalcular_totais_processo_verbas(processo_anterior)
+        recalcular_totais_processo_verbas(processo_anterior)
 
     return diaria
 
@@ -104,5 +121,7 @@ def desvincular_diaria_do_processo(diaria):
 
     diaria.processo = None
     diaria.save(update_fields=["processo"])
-    _recalcular_totais_processo_verbas(processo_anterior)
+    if _status_diaria(diaria) == STATUS_DIARIA_ENVIADA_PAGAMENTO:
+        diaria.avancar_status(STATUS_VERBA_REVISADA)
+    recalcular_totais_processo_verbas(processo_anterior)
     return diaria

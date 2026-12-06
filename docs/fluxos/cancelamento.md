@@ -87,7 +87,12 @@ Passos:
 | Jeton | `cancelar_jeton_spoke_view` | `cancelar_jeton_action` | `verbas_indenizatorias.pode_gerenciar_jetons` |
 | Auxílio | `cancelar_auxilio_spoke_view` | `cancelar_auxilio_action` | `verbas_indenizatorias.pode_gerenciar_auxilios` |
 
-Passos comuns:
+> **Diária tem regra própria** (`_cancelar_diaria`, detalhada em [Fluxo: Diárias §9](diarias.md#9-cancelamento)):
+> o processo **não** é anulado. Diária não paga é desvinculada (o processo só é cancelado se ficar sem
+> nenhuma verba); diária paga permanece no processo — o total segue mostrando o valor debitado — e a
+> devolução é registrada no processo. Os passos abaixo valem para reembolso, jeton e auxílio.
+
+Passos comuns (reembolso, jeton, auxílio):
 
 1. Spoke renderiza o formulário; se `status_choice == "PAGA"`, passa `entidade_paga=True` ao template.
 2. Template inclui o partial `_cancelamento_devolucao.html` com campos de devolução quando `entidade_paga`.

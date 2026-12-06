@@ -1,6 +1,7 @@
 """Helpers de leitura e consolidacao de contexto para processos de verbas."""
 
 import logging
+from decimal import Decimal
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -242,9 +243,22 @@ def _montar_contexto_processo_verbas(processo, *, processo_form=None, pendencia_
     )
     total_docs_verbas = _contar_docs_verbas(diarias, reembolsos, jetons, auxilios)
 
+    cancelamentos_diarias = list(
+        processo.cancelamentos.filter(diaria__isnull=False)
+        .select_related("diaria__beneficiario", "registrado_por")
+        .order_by("-criado_em")
+    )
+    for cancelamento in cancelamentos_diarias:
+        # Diária ainda no processo = cancelada após o pagamento (valor segue no total, com devolução).
+        cancelamento.apos_pagamento = cancelamento.diaria.processo_id == processo.id
+    devolucoes_processo = list(processo.devolucoes.all())
+
     return {
         "processo": processo,
         "processo_form": processo_form,
+        "cancelamentos_diarias": cancelamentos_diarias,
+        "devolucoes_processo": devolucoes_processo,
+        "total_devolvido": sum((d.valor_devolvido for d in devolucoes_processo), Decimal(0)),
         "pendencia_formset": pendencia_formset,
         "diarias": diarias,
         "reembolsos": reembolsos,
