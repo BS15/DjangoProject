@@ -40,6 +40,11 @@ jobs:
           DJANGO_SETTINGS_MODULE: DjangoProject.settings
         run: python manage.py check --deploy
 
+      - name: 3b. Workflow Definitions Check
+        env:
+          DJANGO_SETTINGS_MODULE: DjangoProject.settings
+        run: python manage.py workflow_validar
+
       - name: 4. Business Logic & Action Tests (with Coverage)
         env:
           DJANGO_SETTINGS_MODULE: DjangoProject.settings
