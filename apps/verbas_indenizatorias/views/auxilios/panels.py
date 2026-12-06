@@ -3,6 +3,7 @@
 from django.contrib.auth.decorators import permission_required
 from django.shortcuts import get_object_or_404, render
 
+from apps.pagamentos.services.cancelamentos import verba_esta_paga
 from apps.pagamentos.views.shared import render_filtered_list
 from apps.verbas_indenizatorias.filters import AuxilioFilter
 from apps.verbas_indenizatorias.forms import AuxilioForm
@@ -54,9 +55,8 @@ def gerenciar_auxilio_view(request, pk):
 @permission_required("verbas_indenizatorias.pode_gerenciar_auxilios", raise_exception=True)
 def cancelar_auxilio_spoke_view(request, pk):
     """Renderiza spoke de confirmação de cancelamento de auxílio."""
-    auxilio = get_object_or_404(AuxilioRepresentacao.objects.select_related("beneficiario", "status", "processo"), id=pk)
-    status_choice = (getattr(getattr(auxilio, "status", None), "status_choice", "") or "").upper()
+    auxilio = get_object_or_404(AuxilioRepresentacao.objects.select_related("beneficiario", "status", "processo__status"), id=pk)
     return render(request, "verbas/cancelar_auxilio_spoke.html", {
         "auxilio": auxilio,
-        "entidade_paga": status_choice == "PAGA",
+        "entidade_paga": verba_esta_paga(auxilio),
     })

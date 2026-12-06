@@ -3,6 +3,7 @@
 from django.contrib.auth.decorators import permission_required
 from django.shortcuts import get_object_or_404, render
 
+from apps.pagamentos.services.cancelamentos import verba_esta_paga
 from apps.pagamentos.views.shared import render_filtered_list
 from apps.verbas_indenizatorias.filters import ReembolsoFilter
 from apps.verbas_indenizatorias.forms import ReembolsoForm
@@ -59,9 +60,8 @@ def gerenciar_reembolso_view(request, pk):
 @permission_required("verbas_indenizatorias.pode_gerenciar_reembolsos", raise_exception=True)
 def cancelar_reembolso_spoke_view(request, pk):
     """Renderiza spoke de confirmação de cancelamento de reembolso."""
-    reembolso = get_object_or_404(ReembolsoCombustivel.objects.select_related("beneficiario", "status", "processo"), id=pk)
-    status_choice = (getattr(getattr(reembolso, "status", None), "status_choice", "") or "").upper()
+    reembolso = get_object_or_404(ReembolsoCombustivel.objects.select_related("beneficiario", "status", "processo__status"), id=pk)
     return render(request, "verbas/cancelar_reembolso_spoke.html", {
         "reembolso": reembolso,
-        "entidade_paga": status_choice == "PAGA",
+        "entidade_paga": verba_esta_paga(reembolso),
     })

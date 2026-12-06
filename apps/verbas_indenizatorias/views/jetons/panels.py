@@ -3,6 +3,7 @@
 from django.contrib.auth.decorators import permission_required
 from django.shortcuts import get_object_or_404, render
 
+from apps.pagamentos.services.cancelamentos import verba_esta_paga
 from apps.pagamentos.views.shared import render_filtered_list
 from apps.verbas_indenizatorias.filters import JetonFilter
 from apps.verbas_indenizatorias.forms import JetonForm
@@ -55,9 +56,8 @@ def gerenciar_jeton_view(request, pk):
 @permission_required("verbas_indenizatorias.pode_gerenciar_jetons", raise_exception=True)
 def cancelar_jeton_spoke_view(request, pk):
     """Renderiza spoke de confirmação de cancelamento de jeton."""
-    jeton = get_object_or_404(Jeton.objects.select_related("beneficiario", "status", "processo"), id=pk)
-    status_choice = (getattr(getattr(jeton, "status", None), "status_choice", "") or "").upper()
+    jeton = get_object_or_404(Jeton.objects.select_related("beneficiario", "status", "processo__status"), id=pk)
     return render(request, "verbas/cancelar_jeton_spoke.html", {
         "jeton": jeton,
-        "entidade_paga": status_choice == "PAGA",
+        "entidade_paga": verba_esta_paga(jeton),
     })

@@ -150,10 +150,10 @@ def apostila_diaria_spoke_view(request, pk):
 @require_GET
 @permission_required("verbas_indenizatorias.pode_gerenciar_diarias", raise_exception=True)
 def cancelar_diaria_spoke_view(request, pk):
-    from apps.pagamentos.services.cancelamentos import diaria_esta_paga
+    from apps.pagamentos.services.cancelamentos import verba_esta_paga
 
     diaria = get_object_or_404(Diaria.objects.select_related('beneficiario', 'status', 'processo__status'), id=pk)
-    context = {'diaria': diaria, 'entidade_paga': diaria_esta_paga(diaria)}
+    context = {'diaria': diaria, 'entidade_paga': verba_esta_paga(diaria)}
     return render(request, 'verbas/cancelar_diaria_spoke.html', context)
 
 

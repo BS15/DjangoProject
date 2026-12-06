@@ -260,13 +260,15 @@ Ao aprovar, `_aplicar_contingencia_diaria` usa `_bypass_domain_seal = True` para
 
 - Justificativa é sempre obrigatória.
 - O cancelamento passa pelo turnpike: diária `REJEITADA` (ou já cancelada) não pode ser cancelada.
+- A mesma regra vale para reembolsos, jetons e auxílios ([Fluxo de Cancelamento §2](cancelamento.md)).
 - **O processo não é anulado.** O destino da diária depende de ela já ter sido paga — `PAGA` ou dentro
-  de processo já baixado (`diaria_esta_paga`):
+  de processo já baixado (`verba_esta_paga`):
 
 | Situação | Diária | Processo | Devolução |
 |---|---|---|---|
 | Sem processo (RASCUNHO, SOLICITADA, APROVADA, REVISADA) | `CANCELADO / ANULADO`, `autorizada=False` | — | — |
-| Em processo, **não paga** | `CANCELADO / ANULADO`, `autorizada=False`, **desvinculada** | Totais recalculados sem a diária; segue o fluxo. Só é cancelado se ficar sem nenhuma verba. | — |
+| Em processo **pré-autorização**, não paga | `CANCELADO / ANULADO`, `autorizada=False`, **desvinculada** | Totais recalculados sem a diária; segue o fluxo. Só é cancelado se ficar sem nenhuma verba. | — |
+| Em processo **autorizado e ainda não pago** | **Recusado**: não é possível desvincular de processo autorizado. Cancele após o pagamento, com devolução. | Inalterado | — |
 | Em processo, **paga** | `CANCELADO / ANULADO`, **permanece vinculada** (`autorizada` preservado) | Status inalterado. **Totais mantêm o valor debitado** no pagamento. | Obrigatória (valor, data, comprovante) → `DevolucaoProcessual` no processo |
 
 - Em todos os casos com processo, o `CancelamentoProcessual` (tipo `DIARIA`) aponta para o processo.

@@ -156,8 +156,12 @@ def sincronizar_relacoes_apos_transicao(processo, status_anterior, novo_status, 
         processo.jetons.all(),
         processo.auxilios_representacao.all(),
     )
+    # Verba cancelada após o pagamento continua no processo; não volta a PAGA nas transições PAGO*.
     for queryset in conjuntos:
-        for item in queryset:
+        for item in queryset.select_related("status"):
+            status_item = ((item.status.status_choice if item.status else "") or "").upper()
+            if status_item in {STATUS_VERBA_PAGA, STATUS_VERBA_CANCELADA}:
+                continue
             if usuario:
                 item._history_user = usuario
-            item.definir_status("PAGA")
+            item.definir_status(STATUS_VERBA_PAGA)

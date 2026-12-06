@@ -565,6 +565,19 @@ class TestCancelamentoSemAnularProcesso:
         assert _status(mantida) == STATUS_DIARIA_ENVIADA
         assert CancelamentoProcessual.objects.get(diaria=cancelada).processo_id == processo.pk
 
+    @pytest.mark.parametrize(
+        "status_processo", [ProcessoStatus.A_PAGAR_AUTORIZADO, ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE]
+    )
+    def test_processo_autorizado_e_nao_pago_bloqueia_o_cancelamento(self, nova_diaria, gestor, builder, status_processo):
+        processo, (diaria,) = _processo_com_diarias(nova_diaria, builder, ["450.00"], status_processo=status_processo)
+        resposta = self._cancelar(gestor, diaria)
+        assert resposta.status_code == 302
+        diaria.refresh_from_db()
+        assert diaria.processo_id == processo.pk
+        assert _status(diaria) == STATUS_DIARIA_ENVIADA
+        assert status_de(processo) == status_processo
+        assert not CancelamentoProcessual.objects.filter(diaria=diaria).exists()
+
     def test_paga_exige_devolucao(self, nova_diaria, gestor, builder):
         _, (diaria, _outra) = _processo_com_diarias(
             nova_diaria, builder, ["450.00", "300.00"], status_diaria=STATUS_VERBA_PAGA,
