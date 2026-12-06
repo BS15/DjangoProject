@@ -57,18 +57,99 @@ O GeCap adota dois padrões arquiteturais centrais:
 
 Documentação completa na [wiki do projeto](docs/arquitetura/manager_worker.md).
 
+### Motor de Workflow Configurável (`commons.workflow`)
+
+Em construção: os fluxos de estado (estados, transições, papéis e guardas) passam a ser declarados em YAML (`workflows/*.yaml`), com ajustes por instalação via overlays (`$WORKFLOW_OVERLAY_DIR`). Toda mudança de estado de um modelo governado passa pelo motor.
+
+- **Fase 1 (concluída):** motor implementado e testado. Nenhuma entidade de domínio o usa ainda.
+- **Fase 2 (próxima):** migração de `Processo` para o motor.
+
+```bash
+python manage.py workflow_validar    # valida as definições (também roda na CI)
+python manage.py workflow_diagrama <workflow>  # gera o diagrama de um fluxo
+```
+
+Veja o [Guia do Motor de Workflow](docs/desenvolvedor/motor_workflow.md), o [Plano de Reestruturação](docs/arquitetura/plano_reestruturacao_workflow.md), os [ADRs](docs/arquitetura/adr/index.md) e o [Glossário](docs/arquitetura/glossario_workflow.md).
+
+---
+
+## Estrutura do Repositório
+
+```
+apps/
+  pagamentos/              # esteira de processos de pagamento
+  verbas_indenizatorias/   # diárias, reembolsos, auxílios, jetons
+  suprimentos/             # suprimentos de fundos
+  retencoes/               # retenções e EFD-Reinf
+  cadastros/               # credores e dados bancários
+  desenvolvedor/           # ferramentas de desenvolvimento e health checks
+commons/
+  shared/                  # serviços transversais (PDF, documentos, assinatura, validadores)
+  workflow/                # motor de workflow configurável
+  templates/               # layouts base (list, detail, form, review, batch)
+DjangoProject/             # settings e URLs do projeto
+tests/                     # testes transversais: fluxos, RBAC, integridade, listagens, e2e
+docs/                      # wiki MkDocs
+```
+
 ---
 
 ## Stack
 
 | Componente | Tecnologia |
 |---|---|
-| Framework web | Django |
+| Linguagem | Python 3.12 |
+| Framework web | Django 6.0 |
 | Banco de dados | PostgreSQL 15 |
 | Trilha de auditoria | django-simple-history |
 | Documentação | MkDocs Material |
 | Servidor de aplicação | Gunicorn |
 | Proxy reverso | Nginx |
+| Testes | pytest + pytest-django, Playwright (e2e) |
+| Lint | Ruff |
+
+---
+
+## Testes
+
+```bash
+pip install -r requirements-dev.txt
+pytest                      # suíte completa
+pytest -m fluxo_feliz       # só etapas do fluxo feliz documentado
+pytest -m excecao           # desvios previstos (recusa, cancelamento, RBAC)
+pytest -m integridade       # verificações estruturais (URLs, decorators)
+```
+
+Testes de navegador (Playwright):
+
+```bash
+pip install -r requirements-e2e.txt
+python -m playwright install --with-deps chromium
+pytest tests/e2e -m e2e
+```
+
+**Defeitos conhecidos:** cada defeito aberto é registrado em [`tests/known_bugs.py`](tests/known_bugs.py) e referenciado por testes com `@pytest.mark.known_bug("BUG-XXX")`. Quando o defeito é corrigido, o teste passa a dar XPASS e a suíte falha até o marcador ser removido. O relatório [`docs/qualidade/bugs_conhecidos.md`](docs/qualidade/bugs_conhecidos.md) é regenerado com:
+
+```bash
+pytest --known-bugs-report=docs/qualidade/bugs_conhecidos.md
+```
+
+Detalhes em [Estratégia de Testes](docs/qualidade/estrategia_testes.md).
+
+---
+
+## CI/CD
+
+O pipeline ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)) roda em todo push e PR para `main`:
+
+1. Ruff (`ruff check .`)
+2. Checagem de migrações pendentes (`makemigrations --check`)
+3. `manage.py check --deploy`
+4. Validação das definições de workflow (`workflow_validar`)
+5. Suíte pytest com cobertura
+6. Testes de navegador (Playwright)
+
+Com tudo verde em `main`, o deploy segue automaticamente para o PythonAnywhere.
 
 ---
 
@@ -80,8 +161,7 @@ mkdocs serve
 
 Acesse em `http://127.0.0.1:8000` para navegar pela wiki completa (arquitetura, fluxos, RBAC, referência de API, operações).
 
-A versão HTML estática publicada via GitHub Pages está disponível em https://BS15.github.io/DjangoProject/.
-Ao atualizar arquivos em `docs/`, mantenha também o espelho correspondente em `site/` sincronizado.
+A versão HTML estática publicada via GitHub Pages está disponível em https://BS15.github.io/DjangoProject/. O diretório `site/` gerado por `mkdocs build` é ignorado pelo Git.
 
 ---
 
@@ -94,6 +174,8 @@ Ao atualizar arquivos em `docs/`, mantenha também o espelho correspondente em `
 - [Wiki — Setup do Ambiente](docs/desenvolvedor/setup_ambiente.md)
 - [Wiki — Padrões de Código](docs/desenvolvedor/padroes_codigo.md)
 - [Wiki — Matriz de Permissões](docs/governanca/matriz_permissoes.md)
+- [Wiki — Motor de Workflow](docs/desenvolvedor/motor_workflow.md)
+- [Wiki — Bugs Conhecidos](docs/qualidade/bugs_conhecidos.md)
 
 ---
 
