@@ -469,7 +469,7 @@ Sequências que outros órgãos tendem a pedir e como o catálogo atual (após r
 | Alçada por valor (acima de R$ X exige diretoria) | **Sim, após o motor** | `quando: {campo: valor_liquido, maior_que: X}` em transições paralelas |
 | Ateste feito na própria autorização (órgão pequeno) | **Parcial** | Guarda `todos_verdadeiros` + `marco: liquidado` em outro estado; a tela de liquidação deixa de aparecer, mas o ateste nota a nota exige a tela registrada ou campo no `formulario:` |
 | Assinatura eletrônica como etapa (aguardar assinaturas) | **Não** | Hoje `AssinaturaEletronica` é lateral e o painel está "em construção". Requer efeito `solicitar_assinatura` + transição automática por webhook. Candidata a bloco novo |
-| Prazos/SLA por etapa e alertas | **Não** | Fora de escopo (seção 8); o esquema reserva `prazo_dias` |
+| Prazos/SLA por etapa e alertas | **Não** | Fora de escopo (seção 9); o esquema reserva `prazo_dias` |
 | Rateio por centro de custo | **Não** | Exige tela de trabalho nova (bloco novo, uma vez, reutilizável) |
 | Etapas anteriores ao empenho (requisição, licitação) | **Não, por desenho** | Pertencem ao SEI/SGPe; integração por NUP |
 
@@ -579,6 +579,8 @@ Cada fase termina com a suíte inteira verde e pode ser mesclada isoladamente.
 8. Remover o substring `'SUPRIMENTO'`: `exceto_se` passa a usar um atributo explícito do
    `TiposPagamento` (ex.: `dispensa_conferencia_comprovantes`).
 
+9. Console de configuração somente leitura (seção 8.1).
+
 **Critério de aceite:** matriz de caracterização idêntica; fluxos feliz/exceções verdes;
 `grep` não encontra mais `StatusOpcoesProcesso`, `STATUS_PROCESSO_`, `opcao_status` fora de migrações.
 
@@ -630,6 +632,7 @@ renderizados a partir de `fila`.
 - Registro de telas com contrato (4.10.3) e refit das telas de trabalho conforme a tabela 4.11.2.
 - Sidebar gerada (4.10.4) e teste de CI anti-acoplamento (4.10.5).
 - Reduzir os ~213 `permission_required`: transições pelo motor, painéis por permissões derivadas.
+- Parâmetros da instalação editáveis pela interface, com aprovação de dois usuários (seção 8.2).
 - Atualizar [Matriz de Permissões](../governanca/matriz_permissoes.md) e
   [Catálogo de Permissões e Grupos](../governanca/catalogo_permissoes_grupos.md).
 
@@ -669,16 +672,100 @@ no PR do motivo (bug corrigido, documentado em [Bugs Conhecidos](../qualidade/bu
 | Risco | Prob. | Impacto | Mitigação |
 |---|---|---|---|
 | Regressão silenciosa em regra de transição | Média | Alto | Matriz de caracterização; fases pequenas; testes de fluxo inalterados |
-| Motor virar "plataforma" e nunca terminar | Média | Alto | Escopo fechado (seção 4); sem editor visual, sem DSL; Fase 2 até ~4 semanas |
+| Motor virar "plataforma" e nunca terminar | Média | Alto | Escopo fechado (seção 4); sem editor estrutural nem DSL (seção 8.3); Fase 2 até ~5 semanas |
 | Overlays enfraquecerem controles | Baixa | Alto | Guardas obrigatórias em código; validação de merge |
 | YAML difícil de manter | Média | Médio | Schema validado, diagrama gerado, mensagens de erro com caminho do campo |
 | Desempenho de `transicoes_disponiveis` em listagens | Média | Baixo | Não rodar guardas em listagem (só `de` + papel); prefetch de grupos do usuário |
 | V1 atrasar | Média | Médio | Fases 0–3 são o mínimo antes da V1; 4–7 podem seguir em Production Mode com migrações |
 | Mantenedor único | Alta | Alto | ADRs, documentação gerada, revisão humana obrigatória dos PRs das Fases 2 e 5 |
 
-## 8. Fora de escopo
+## 8. Interface de configuração
 
-- Editor visual de workflow ou edição de definições pelo admin.
+A configuração do motor fica dividida em três níveis, conforme o risco de cada tipo de mudança.
+O critério é: **o que altera a forma do fluxo passa por código, revisão e CI; o que só parametriza
+a instalação pode ser editado na interface.**
+
+### 8.1 Nível 1: console somente leitura (após a Fase 2)
+
+Tela no app `desenvolvedor`, restrita a administradores, que mostra a configuração em vigor:
+
+- Cada workflow com estados, transições, guardas e efeitos, e o diagrama Mermaid gerado
+  (mesma saída do `workflow_diagrama`).
+- Mapeamento papel → grupo e os papéis efetivos de um usuário escolhido.
+- Diferença entre a definição base e o overlay da instalação (o que foi removido, adicionado ou
+  alterado), com indicação das guardas obrigatórias.
+- Diagnóstico "por que não avança?": dado um objeto, executa `wf.verificar()` para cada transição
+  disponível e lista as guardas que bloqueiam, sem executar nada.
+
+Não introduz regra nova: apenas consome a API do motor (seção 4.5). Esforço estimado: ~1 semana.
+
+### 8.2 Nível 2: parâmetros da instalação editáveis (junto da Fase 6)
+
+Itens editáveis pela interface, porque **não alteram o grafo de estados**:
+
+| Item | Exemplo |
+|---|---|
+| Mapeamento papel → grupos | `ordenador_despesa` → `["ORDENADOR(A) DE DESPESA"]` |
+| `cargo_assinatura` do papel | "Presidente", "Diretor-Geral" |
+| Rótulos, cores e nome de fila dos estados | "Pago - Aguardando Contabilização" |
+| Texto de confirmação das transições | modal de "Autorizar pagamento" |
+| Ativação e parâmetros de guardas **opcionais** | `campo_preenchido: {campo: observacao}` em `liquidar` |
+
+Modelo de armazenamento:
+
+```python
+class ParametroWorkflow(models.Model):
+    """Camada de overlay em banco, aplicada por último no merge."""
+    workflow = models.CharField(max_length=50)          # ou "*" para papéis
+    chave = models.CharField(max_length=200)            # caminho, ex. "estados.pago.rotulo"
+    valor = models.JSONField()
+    proposto_por = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    aprovado_por = models.ForeignKey(User, on_delete=models.PROTECT, null=True, related_name="+")
+    vigente = models.BooleanField(default=False)
+    history = HistoricalRecords()
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["workflow", "chave"],
+                                               condition=models.Q(vigente=True),
+                                               name="parametro_workflow_unico_vigente")]
+```
+
+Regras:
+
+- Ordem do merge: base YAML → overlay YAML de `deploy/<orgao>/` → `ParametroWorkflow` vigentes.
+- Só chaves de uma **lista branca** em código (`CHAVES_EDITAVEIS`) são aceitas; qualquer outra é
+  rejeitada no `clean()`. Estados, transições, `de`/`para`, `papel` da transição e guardas
+  obrigatórias nunca estão na lista.
+- Cada alteração passa pela mesma validação do `workflow_validar` antes de entrar em vigor.
+- Vigência exige aprovação por um segundo usuário (quatro olhos); o proponente não aprova a
+  própria proposta.
+- O cache de definições é invalidado na aprovação; `TransicaoRegistro.workflow_versao` passa a
+  incluir o identificador da camada de banco (ex. `"1+orgao.1+db.7"`).
+- O console do Nível 1 mostra a origem de cada valor (base, overlay ou banco).
+
+Esforço estimado: ~1–2 semanas.
+
+### 8.3 Nível 3: edição estrutural pela interface (fora de escopo antes da V1)
+
+Adicionar ou remover estados, transições e guardas continua sendo feito em YAML, por PR. Motivos:
+
+- **Auditabilidade:** mudança estrutural em produção não passa por CI, pela suíte de fluxos
+  parametrizada (Fase 7) nem por revisão, que são o diferencial do GeCap.
+- **Versionamento:** objetos em andamento ficam na versão antiga; o editor teria de lidar com
+  migração entre versões, a parte mais difícil de qualquer motor de workflow.
+- **Invariantes legais:** é possível impedir a remoção de guardas obrigatórias, mas
+  adicionar ou remover estados pode contorná-las de formas difíceis de validar.
+- **Custo:** um editor de grafo utilizável custa 4–6 semanas e materializa o risco
+  "motor virar plataforma" (seção 7), com mantenedor único.
+- **Público:** mudança estrutural acontece na implantação de um órgão, feita por perfil técnico,
+  para quem YAML validado com diagrama gerado é suficiente.
+
+Alternativa intermediária, para depois da V1: editor por formulário que **gera o overlay YAML e
+abre um PR**, em vez de gravar em banco, preservando revisão e CI.
+
+## 9. Fora de escopo
+
+- Editor visual de workflow ou edição estrutural de definições pela interface (ver seção 8.3).
+  Parâmetros da instalação são editáveis (seção 8.2).
 - Etapa de assinatura eletrônica como bloco do catálogo (lacuna identificada em 4.11.3): plano próprio, depois do motor.
 - Multi-tenancy (vários órgãos no mesmo banco). Continua uma instalação por órgão.
 - Tramitação entre unidades organizacionais (papel do SEI/SGPe); integração por NUP é tema à
@@ -688,7 +775,7 @@ no PR do motivo (bug corrigido, documentado em [Bugs Conhecidos](../qualidade/bu
 - Prazos/SLAs por estado: o esquema reserva espaço (`prazo_dias`), mas a implementação fica para
   depois da V1.
 
-## 9. Estimativa
+## 10. Estimativa
 
 Para um desenvolvedor com apoio de agentes, em dedicação parcial:
 
@@ -696,15 +783,15 @@ Para um desenvolvedor com apoio de agentes, em dedicação parcial:
 |---|---|
 | 0 Preparação | 1 semana |
 | 1 Motor | 2 semanas |
-| 2 Processo | 3–4 semanas |
+| 2 Processo (inclui console, seção 8.1) | 4–5 semanas |
 | 3 Verbas | 2 semanas |
 | 4 Suprimentos e retenções | 2 semanas |
 | 5 Contingências, pendências, cancelamentos | 2 semanas |
-| 6 Papéis, permissões, UI (catálogo de blocos) | 3 semanas |
+| 6 Papéis, permissões, UI (catálogo de blocos e parâmetros, seção 8.2) | 4–5 semanas |
 | 7 Segundo órgão e docs | 1 semana |
-| **Total** | **~16–17 semanas** |
+| **Total** | **~18–20 semanas** |
 
-## 10. Indicadores de sucesso
+## 11. Indicadores de sucesso
 
 - 1 mecanismo de status (hoje 9).
 - 0 strings de estado literais fora de `workflows/*.yaml` e testes.
@@ -713,7 +800,7 @@ Para um desenvolvedor com apoio de agentes, em dedicação parcial:
 - Toda transição registrada em `TransicaoRegistro`, com papel e versão do workflow.
 - Diagramas de fluxo da documentação gerados a partir das definições reais.
 
-## 11. Decisões em aberto
+## 12. Decisões em aberto
 
 1. Motor próprio (recomendado) ou biblioteca: avaliar django-viewflow (incluindo licença) na Fase 0.
 2. Formato das definições: YAML (recomendado) ou módulos Python declarativos (mais tipagem, menos
@@ -722,3 +809,5 @@ Para um desenvolvedor com apoio de agentes, em dedicação parcial:
 4. `TransicaoRegistro` substitui ou complementa o django-simple-history para estados (proposta:
    complementa; o histórico de campos continua no simple-history).
 5. Identificador e localização do diretório `deploy/` da instalação atual.
+6. Conteúdo inicial de `CHAVES_EDITAVEIS` (seção 8.2) e se a aprovação por dois usuários vale
+   para todas as chaves ou só para mapeamento de papéis e guardas opcionais.
