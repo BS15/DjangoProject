@@ -25,6 +25,7 @@
 <div class="col-md-3">
     <label class="form-label text-muted small">{{ field.label }}</label>
     {{ field }}
+    {% for erro in field.errors %}<div class="invalid-feedback d-block small">{{ erro }}</div>{% endfor %}
 </div>
 {% endfor %}
 {% endblock %}
