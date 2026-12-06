@@ -360,13 +360,17 @@ Layout em duas colunas, a lista à esquerda e o visualizador fixo (`position: st
   Arquivos ainda não enviados são exibidos via `URL.createObjectURL` (já implementado).
 - **Miniatura**: primeira página renderizada no navegador com pdf.js (sem custo no servidor);
   imagens usam o próprio arquivo.
-- **PDF consolidado**: botão que abre `processo_pdf_detail` na ordem atual. Com a ordem salva
-  por endpoint (abaixo), o consolidado reflete o que está na tela.
-- **Gravar a ordem**: endpoint comum `POST <dono>/<pk>/documentos/ordem/` com a lista de ids,
-  chamando um serviço `reordenar_documentos(manager, ids)` em `commons/shared/document_services.py`
-  (que já tem `obter_proxima_ordem_documento`). A reordenação passa a ser gravada na hora, com
-  indicação "ordem salva" e reversão em caso de erro. Upload, tipo e exclusão continuam no submit
-  do formset. Enquanto houver alterações não enviadas, a página avisa antes de sair.
+- **PDF consolidado**: botão que abre `processo_pdf_detail` na **ordem salva**. Enquanto houver
+  alterações não salvas, o botão mostra o aviso "salve para atualizar o consolidado".
+- **Gravar a ordem (decidido: só no submit)**: nada é gravado ao arrastar. Ordem, uploads, tipos
+  e exclusões vão juntos no submit do formset, como hoje. Ao salvar, um modal de confirmação
+  resume as alterações ("3 documentos reordenados, 1 adicionado, 1 removido, 2 com tipo
+  alterado"), com a nova ordem listada, e só então envia. Enquanto houver alterações não salvas,
+  o cabeçalho do editor mostra "alterações não salvas", há um botão "Desfazer alterações" que
+  restaura a ordem carregada, e a página avisa antes de sair (`beforeunload`). No servidor, a
+  normalização da ordem (1..n sem buracos, desempate por `id`) fica num serviço
+  `reordenar_documentos(manager, ids)` em `commons/shared/document_services.py`, chamado pelo
+  action de salvar de cada dono.
 - **Específicos por dono** (extrair código de barras do boleto, que hoje está dentro do partial
   genérico) entram como `acoes_extra` declaradas na `FonteDocumentos` do processo.
 - **Sem jQuery**: `documentos_editor.js` reescrito em JS puro, para o componente funcionar em
@@ -387,27 +391,32 @@ chegar, só a fonte dos parâmetros muda.
 |---|---|---|---|
 | 0 | Corrigir os 3 defeitos da seção 4 | `process_detail`, 33 títulos, `base_list` | — |
 | 1 | `FonteDocumentos` + `{% documentos %}` modos `hub` e `revisao`; visualizador único | 10 listas de documentos à mão | — |
-| 2 | Editor de documentos em duas colunas, SortableJS, endpoint de ordem, miniaturas, sem jQuery | 3 telas atuais + suprimentos, reembolsos, jetons, auxílios | — |
+| 2 | Editor de documentos em duas colunas, SortableJS, confirmação de alterações no submit, miniaturas (pdf.js), sem jQuery | 3 telas atuais + suprimentos, reembolsos, jetons, auxílios | — |
 | 3 | `ListaSpec`, `{% lista %}`, `{% status_badge %}`, `selecao_lote.js` | Conferência, contabilização, autorização, arquivamento, listas de verbas | Fase 2 (badge passa a ler `Estado.cor`) |
 | 4 | Componentes de revisão + `revisao_etapa.html` | 3 revisões pós-pagamento, depois verbas e suprimentos | Fase 6 (`{% acoes_transicao %}` lê o motor) |
 | 5 | `base_painel.html`, abas por estado, refatorar telas sob medida para compor componentes | Contas a pagar, lançamento, home, documentos fiscais, comprovantes | Fase 6 (`paineis:` e telas registradas) |
 | 6 | Fila genérica `/fluxo/<workflow>/<estado>/` e remoção dos templates substituídos | Telas do passo 3 e 4 | Fase 6 |
 
 Os passos 1 e 2 entregam o ganho de uso mais visível (documentos) e são os de menor risco: não
-mexem em regras de negócio, só em apresentação e na gravação da ordem.
+mexem em regras de negócio, só em apresentação.
 
 Atualizar [Template Tiers](template_tiers.md) ao fim do passo 3: o documento descreve quatro
 camadas e blocos (`filters`, `table`, `sections`) que não correspondem aos layouts reais
 (`filter_form`, `table_headers`/`table_rows`, `detail_body`) nem ao `base_batch`.
 
-## 7. Decisões em aberto
+## 7. Decisões
 
-1. **SortableJS ou drag-and-drop nativo melhorado.** A recomendação é SortableJS pelo toque e pela
-   acessibilidade; o nativo evita uma dependência a mais.
-2. **Ordem gravada na hora ou no submit.** A recomendação é na hora, para o PDF consolidado e a
-   revisão verem a mesma ordem; a alternativa mantém tudo num único submit com aviso de alterações.
-3. **Miniaturas no navegador (pdf.js) ou no servidor.** No navegador não exige processamento nem
-   armazenamento; no servidor fica mais rápido em listas grandes.
-4. **HTMX para paginação, filtros e trocas de aba sem recarregar.** Combina bem com partials
+Tomadas:
+
+- **Ordem gravada só no submit**, com modal de confirmação que resume as alterações (seção 5.7).
+  Nada é persistido ao arrastar.
+- **Miniaturas renderizadas no navegador** com pdf.js: sem processamento nem armazenamento no
+  servidor.
+
+Em aberto:
+
+1. **SortableJS ou drag-and-drop nativo melhorado.** A recomendação é SortableJS pelo toque, pela
+   animação e pelo indicador de posição; o nativo evita uma dependência a mais.
+2. **HTMX para paginação, filtros e trocas de aba sem recarregar.** Combina bem com partials
    (cada componente já é um fragmento renderizável), mas é uma dependência nova e fora do
    escopo mínimo.
