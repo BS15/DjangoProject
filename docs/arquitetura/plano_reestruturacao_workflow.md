@@ -2,6 +2,7 @@
 
 > **Status:** rascunho para discussão (dezembro/2026, fase Pré-V1).
 > **Documento de origem:** [Avaliação de Escopo e Versatilidade](avaliacao_escopo_versatilidade.md).
+> **Termos:** [Glossário do Workflow Configurável](glossario_workflow.md).
 > **Objetivo em uma frase:** tirar estados, transições, guardas (*turnpikes*), bloqueios e papéis
 > do código Python espalhado e colocá-los em definições declarativas validadas, executadas por um
 > motor único, sem abrir mão do controle e da auditabilidade que hoje são o diferencial do GeCap.

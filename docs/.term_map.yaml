@@ -63,6 +63,35 @@ arquitetura_termos:
   "RBAC": "arquitetura/controle_acesso_contextual.md"
   "Controle de Acesso": "arquitetura/controle_acesso_contextual.md"
 
+# Workflow configurável
+workflow_termos:
+  "Workflow Configurável": "arquitetura/glossario_workflow.md"
+  "Motor de Workflow": "desenvolvedor/motor_workflow.md"
+  "Definição Base": "arquitetura/glossario_workflow.md#definicao-base"
+  "Versão do Workflow": "arquitetura/glossario_workflow.md#versao-do-workflow"
+  "Estado": "arquitetura/glossario_workflow.md#estado"
+  "Transição": "arquitetura/glossario_workflow.md#transicao"
+  "Papel": "arquitetura/glossario_workflow.md#papel"
+  "Mapeamento de Papéis": "arquitetura/glossario_workflow.md#mapeamento-de-papeis"
+  "Marco": "arquitetura/glossario_workflow.md#marco"
+  "Marcos": "arquitetura/glossario_workflow.md#marco"
+  "Precedência de Marcos": "arquitetura/glossario_workflow.md#precedencia-de-marcos"
+  "Bloqueio": "arquitetura/glossario_workflow.md#bloqueio"
+  "Selado": "arquitetura/glossario_workflow.md#selado"
+  "Fila": "arquitetura/glossario_workflow.md#fila"
+  "Catálogo de Blocos": "arquitetura/glossario_workflow.md#catalogo-de-blocos"
+  "Guarda": "arquitetura/glossario_workflow.md#guarda"
+  "Guarda Obrigatória": "arquitetura/glossario_workflow.md#guarda-obrigatoria"
+  "Condição": "arquitetura/glossario_workflow.md#condicao"
+  "Efeito": "arquitetura/glossario_workflow.md#efeito"
+  "Overlay": "arquitetura/glossario_workflow.md#overlay"
+  "TransicaoRegistro": "arquitetura/glossario_workflow.md#transicaoregistro"
+  "Fila Genérica": "arquitetura/glossario_workflow.md#fila-generica"
+  "Tela Registrada": "arquitetura/glossario_workflow.md#tela-registrada"
+  "Contrato de Tela": "arquitetura/glossario_workflow.md#contrato-de-tela"
+  "Regra Anti-acoplamento": "arquitetura/glossario_workflow.md#regra-anti-acoplamento"
+  "Parâmetro da Instalação": "arquitetura/glossario_workflow.md#parametro-da-instalacao"
+
 # Fluxos
 fluxos_termos:
   "Fluxo de Pagamentos": "fluxos/pagamentos.md"
