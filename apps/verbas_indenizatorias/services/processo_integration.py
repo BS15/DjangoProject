@@ -126,14 +126,42 @@ def sincronizar_relacoes_apos_transicao(processo, status_anterior, novo_status, 
     if not novo_status.startswith("PAGO"):
         return
 
+    from django.core.exceptions import ValidationError
+
+    from apps.verbas_indenizatorias.constants import (
+        STATUS_VERBA_CANCELADA,
+        STATUS_VERBA_PAGA,
+    )
+
+    # Diárias passam pelo turnpike: dentro de processo elas estão sempre em ENVIADA PARA PAGAMENTO
+    # (agrupamento e vínculo garantem isso). Já pagas ou canceladas (cancelamento pós-pagamento
+    # mantém a diária no processo) não mudam.
+    for diaria in processo.diarias.select_related("status"):
+        status_diaria = ((diaria.status.status_choice if diaria.status else "") or "").upper()
+        if status_diaria in {STATUS_VERBA_PAGA, STATUS_VERBA_CANCELADA}:
+            continue
+        if usuario:
+            diaria._history_user = usuario
+        try:
+            diaria.avancar_status(STATUS_VERBA_PAGA)
+        except ValidationError as exc:
+            # A baixa do processo é atômica: recusar aqui desfaz o pagamento inteiro.
+            raise ValidationError(
+                f"Diária #{diaria.numero_siscac or diaria.id} não pode ser marcada como PAGA "
+                f"({' '.join(exc.messages)}) Revise a diária e vincule-a novamente ao processo."
+            ) from exc
+
     conjuntos = (
-        processo.diarias.all(),
         processo.reembolsos_combustivel.all(),
         processo.jetons.all(),
         processo.auxilios_representacao.all(),
     )
+    # Verba cancelada após o pagamento continua no processo; não volta a PAGA nas transições PAGO*.
     for queryset in conjuntos:
-        for item in queryset:
+        for item in queryset.select_related("status"):
+            status_item = ((item.status.status_choice if item.status else "") or "").upper()
+            if status_item in {STATUS_VERBA_PAGA, STATUS_VERBA_CANCELADA}:
+                continue
             if usuario:
                 item._history_user = usuario
-            item.definir_status("PAGA")
+            item.definir_status(STATUS_VERBA_PAGA)

@@ -1,6 +1,7 @@
 """Helpers de leitura e consolidacao de contexto para processos de verbas."""
 
 import logging
+from decimal import Decimal
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -10,7 +11,7 @@ from django.db.models.functions import Coalesce
 from django.urls import reverse
 
 from apps.pagamentos.forms import PendenciaFormSet, ProcessoForm
-from apps.pagamentos.models import TiposDePagamento
+from apps.pagamentos.models import CancelamentoProcessual, TiposDePagamento
 from apps.verbas_indenizatorias.models import (
     AuxilioRepresentacao,
     Diaria,
@@ -19,6 +20,14 @@ from apps.verbas_indenizatorias.models import (
 )
 
 from ..shared.registry import _get_tipos_documento_verbas
+
+# (FK em CancelamentoProcessual, rótulo, rota do hub da verba)
+_VERBAS_CANCELAVEIS = (
+    ("diaria", "Diária", "diaria_detail"),
+    ("reembolso", "Reembolso", "reembolso_detail"),
+    ("jeton", "Jeton", "jeton_detail"),
+    ("auxilio", "Auxílio", "auxilio_detail"),
+)
 
 logger = logging.getLogger(__name__)
 
@@ -242,9 +251,33 @@ def _montar_contexto_processo_verbas(processo, *, processo_form=None, pendencia_
     )
     total_docs_verbas = _contar_docs_verbas(diarias, reembolsos, jetons, auxilios)
 
+    cancelamentos_verbas = []
+    for cancelamento in (
+        processo.cancelamentos.exclude(tipo=CancelamentoProcessual.TIPO_PROCESSO)
+        .select_related(
+            "registrado_por", "diaria__beneficiario", "reembolso__beneficiario",
+            "jeton__beneficiario", "auxilio__beneficiario",
+        )
+        .order_by("-criado_em")
+    ):
+        for campo, rotulo, rota in _VERBAS_CANCELAVEIS:
+            item = getattr(cancelamento, campo)
+            if item is not None:
+                cancelamento.item = item
+                cancelamento.item_rotulo = rotulo
+                cancelamento.item_url = reverse(f"verbas_indenizatorias:{rota}", args=[item.pk])
+                # Verba ainda no processo = cancelada após o pagamento (valor segue no total, com devolução).
+                cancelamento.apos_pagamento = item.processo_id == processo.id
+                cancelamentos_verbas.append(cancelamento)
+                break
+    devolucoes_processo = list(processo.devolucoes.all())
+
     return {
         "processo": processo,
         "processo_form": processo_form,
+        "cancelamentos_verbas": cancelamentos_verbas,
+        "devolucoes_processo": devolucoes_processo,
+        "total_devolvido": sum((d.valor_devolvido for d in devolucoes_processo), Decimal(0)),
         "pendencia_formset": pendencia_formset,
         "diarias": diarias,
         "reembolsos": reembolsos,

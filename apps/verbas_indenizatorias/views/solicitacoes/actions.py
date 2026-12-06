@@ -20,7 +20,21 @@ from ..shared.registry import _VERBA_CONFIG
 logger = logging.getLogger(__name__)
 
 
+def _email_do_beneficiario(diaria):
+    """E-mail do beneficiário: o do cadastro do credor ou, na falta, o do usuário vinculado."""
+    credor = diaria.beneficiario
+    email = (getattr(credor, "email", "") or "").strip()
+    if not email and getattr(credor, "usuario", None):
+        email = (credor.usuario.email or "").strip()
+    return email
+
+
 def _emitir_pcd_e_enviar_para_assinatura_beneficiario(diaria, criador):
+    """Emite (ou reaproveita) o PCD e o envia à Autentique para assinatura do beneficiário.
+
+    O PCD funciona como recibo da diária: quem assina é o beneficiário. Retorna
+    (assinatura, enviado); enviado=False quando o beneficiário não tem e-mail.
+    """
     assinatura = (
         diaria.assinaturas_autentique.select_for_update()
         .filter(tipo_documento="PCD")
@@ -58,14 +72,14 @@ def _emitir_pcd_e_enviar_para_assinatura_beneficiario(diaria, criador):
                     assinatura_id=assinatura.id,
                 )
 
-    proponente_email = (getattr(diaria.proponente, "email", "") or "").strip()
-    if not proponente_email:
+    beneficiario_email = _email_do_beneficiario(diaria)
+    if not beneficiario_email:
         return assinatura, False
 
     payload = enviar_documento_para_assinatura(
         pdf_bytes,
         f"PCD_Diaria_{diaria.id}",
-        signatarios=[{"email": proponente_email, "action": "SIGN"}],
+        signatarios=[{"email": beneficiario_email, "action": "SIGN"}],
     )
     autentique_id = payload.get("id")
     if not autentique_id:
@@ -144,7 +158,10 @@ def aprovar_revisao_solicitacao_action(request, tipo_verba, pk):
                 messages.error(request, str(exc))
                 return redirect("verbas_indenizatorias:revisar_solicitacao_verba_detail", tipo_verba=tipo_verba, pk=pk)
 
-        solicitacao.definir_status(STATUS_VERBA_REVISADA)
+        if tipo_verba == "diaria":
+            solicitacao.avancar_status(STATUS_VERBA_REVISADA)
+        else:
+            solicitacao.definir_status(STATUS_VERBA_REVISADA)
         log_audit(
             logger,
             "aprovar_revisao_solicitacao",
@@ -158,7 +175,7 @@ def aprovar_revisao_solicitacao_action(request, tipo_verba, pk):
             else:
                 messages.warning(
                     request,
-                    "Solicitação revisada. O PCD foi emitido, mas não foi enviado ao Autentique porque o proponente não possui e-mail.",
+                    "Solicitação revisada. O PCD foi emitido, mas não foi enviado ao Autentique porque o beneficiário não possui e-mail cadastrado.",
                 )
         else:
             messages.success(request, "Solicitação revisada e liberada para agrupamento.")

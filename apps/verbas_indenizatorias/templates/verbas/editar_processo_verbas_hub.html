@@ -31,6 +31,10 @@
     <div class="col-md-6"><strong>Total Auxílios:</strong> R$ {{ totais.total_auxilios|floatformat:2 }}</div>
     {% endif %}
     <div class="col-md-3"><strong>Valor Líquido:</strong> R$ {{ processo.valor_liquido|floatformat:2 }}</div>
+    {% if devolucoes_processo %}
+    <div class="col-md-12 text-danger"><strong>Devolvido ao caixa:</strong> R$ {{ total_devolvido|floatformat:2 }}
+        <span class="text-muted">(os totais acima mantêm o valor efetivamente debitado no pagamento)</span></div>
+    {% endif %}
 </div>
 <div class="mt-2 small text-muted">
     Regras canônicas aplicadas automaticamente: Extraorçamentário = Não, Tipo de Pagamento = VERBAS INDENIZATÓRIAS, Valor Bruto = Valor Líquido = soma das verbas.
@@ -61,28 +65,28 @@
         <h6 class="text-primary">Diárias</h6>
         <ul class="small mb-0">
             {% for diaria in diarias|slice:":5" %}
-            <li>#{{ diaria.id }} - {{ diaria.beneficiario.nome|default:"-" }} (R$ {{ diaria.valor_total|floatformat:2 }})</li>
+            <li>#{{ diaria.id }} - {{ diaria.beneficiario.nome|default:"-" }} (R$ {{ diaria.valor_total|floatformat:2 }}){% if diaria.status.status_choice == "CANCELADO / ANULADO" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</li>
             {% endfor %}
         </ul>
         {% elif tipo_verba_ativo == "reembolsos" %}
         <h6 class="text-success">Reembolsos de Combustível</h6>
         <ul class="small mb-0">
             {% for reembolso in reembolsos|slice:":5" %}
-            <li>#{{ reembolso.id }} - {{ reembolso.beneficiario.nome|default:"-" }} (R$ {{ reembolso.valor_total|floatformat:2 }})</li>
+            <li>#{{ reembolso.id }} - {{ reembolso.beneficiario.nome|default:"-" }} (R$ {{ reembolso.valor_total|floatformat:2 }}){% if reembolso.status.status_choice == "CANCELADO / ANULADO" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</li>
             {% endfor %}
         </ul>
         {% elif tipo_verba_ativo == "jetons" %}
         <h6 class="text-warning">Jetons</h6>
         <ul class="small mb-0">
             {% for jeton in jetons|slice:":5" %}
-            <li>#{{ jeton.id }} - {{ jeton.beneficiario.nome|default:"-" }} (R$ {{ jeton.valor_total|floatformat:2 }})</li>
+            <li>#{{ jeton.id }} - {{ jeton.beneficiario.nome|default:"-" }} (R$ {{ jeton.valor_total|floatformat:2 }}){% if jeton.status.status_choice == "CANCELADO / ANULADO" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</li>
             {% endfor %}
         </ul>
         {% elif tipo_verba_ativo == "auxilios" %}
         <h6 class="text-info">Auxílios de Representação</h6>
         <ul class="small mb-0">
             {% for auxilio in auxilios|slice:":5" %}
-            <li>#{{ auxilio.id }} - {{ auxilio.beneficiario.nome|default:"-" }} (R$ {{ auxilio.valor_total|floatformat:2 }})</li>
+            <li>#{{ auxilio.id }} - {{ auxilio.beneficiario.nome|default:"-" }} (R$ {{ auxilio.valor_total|floatformat:2 }}){% if auxilio.status.status_choice == "CANCELADO / ANULADO" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</li>
             {% endfor %}
         </ul>
         {% else %}
@@ -95,4 +99,39 @@
         {% endif %}
     </div>
 </div>
+
+{% if cancelamentos_verbas or devolucoes_processo %}
+<div class="card shadow-sm mb-4 border-danger" id="cancelamentos-devolucoes">
+    <div class="card-header bg-light fw-bold text-danger"><i class="bi bi-x-octagon"></i> Cancelamentos e Devoluções</div>
+    <div class="card-body small">
+        {% if cancelamentos_verbas %}
+        <h6>Verbas canceladas</h6>
+        <ul class="mb-3">
+            {% for cancelamento in cancelamentos_verbas %}
+            <li>
+                <a href="{{ cancelamento.item_url }}">{{ cancelamento.item_rotulo }} #{{ cancelamento.item.pk }}</a>
+                - {{ cancelamento.item.beneficiario.nome|default:"-" }}
+                (R$ {{ cancelamento.item.valor_total|floatformat:2 }}) em {{ cancelamento.criado_em|date:"d/m/Y H:i" }}
+                por {{ cancelamento.registrado_por }}:
+                {% if cancelamento.apos_pagamento %}
+                <span class="badge bg-danger">Cancelada após pagamento - mantida no total, com devolução</span>
+                {% else %}
+                <span class="badge bg-secondary">Cancelada antes do pagamento - desvinculada do processo</span>
+                {% endif %}
+                <div class="text-muted">Justificativa: {{ cancelamento.justificativa }}</div>
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+        {% if devolucoes_processo %}
+        <h6>Devoluções registradas</h6>
+        <ul class="mb-0">
+            {% for devolucao in devolucoes_processo %}
+            <li>R$ {{ devolucao.valor_devolvido|floatformat:2 }} em {{ devolucao.data_devolucao|date:"d/m/Y" }} - {{ devolucao.motivo }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
 {% endblock %}

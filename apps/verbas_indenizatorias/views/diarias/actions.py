@@ -108,12 +108,12 @@ def sair_revisao_prestacoes_action(request):
 
 def _preparar_nova_diaria(diaria):
     """Cria diária em rascunho para seguir fluxo de solicitação/autorização."""
-    diaria.definir_status(STATUS_VERBA_RASCUNHO, autorizada=False)
+    diaria.avancar_status(STATUS_VERBA_RASCUNHO, autorizada=False)
 
 
 def _preparar_diaria_com_solicitacao_assinada(diaria):
     """Cria diária em trilha direta: já aprovada e pronta para fluxo operacional."""
-    diaria.definir_status(STATUS_VERBA_APROVADA, autorizada=True)
+    diaria.avancar_status(STATUS_VERBA_APROVADA, autorizada=True)
 
 
 def _salvar_diaria_base(form, criador=None, solicitacao_assinada=False):
@@ -183,7 +183,7 @@ def solicitar_autorizacao_diaria_action(request, pk):
         if status_atual != STATUS_VERBA_RASCUNHO:
             messages.error(request, 'Só é possível solicitar autorização de diária em RASCUNHO.')
             return redirect('verbas_indenizatorias:diaria_detail', pk=diaria.id)
-        diaria.definir_status(STATUS_VERBA_SOLICITADA, autorizada=False)
+        diaria.avancar_status(STATUS_VERBA_SOLICITADA, autorizada=False)
     logger.info("mutation=solicitar_autorizacao_diaria diaria_id=%s user_id=%s", diaria.id, request.user.pk)
     messages.success(request, 'Solicitação de diária enviada para autorização.')
     return redirect('verbas_indenizatorias:diaria_detail', pk=diaria.id)
@@ -202,7 +202,7 @@ def autorizar_diaria_action(request, pk):
         messages.error(request, 'A diária precisa estar no status SOLICITADA para autorização.')
         return redirect('verbas_indenizatorias:painel_autorizacao_diarias')
 
-    diaria.definir_status(STATUS_VERBA_APROVADA, autorizada=True)
+    diaria.avancar_status(STATUS_VERBA_APROVADA, autorizada=True)
     logger.info("mutation=autorizar_diaria diaria_id=%s user_id=%s", diaria.id, request.user.pk)
     messages.success(request, 'Diária autorizada com sucesso.')
     return redirect('verbas_indenizatorias:diaria_detail', pk=diaria.id)

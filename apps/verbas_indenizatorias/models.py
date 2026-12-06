@@ -15,6 +15,10 @@ from django.dispatch import receiver
 from django.utils import timezone
 from simple_history.models import HistoricalRecords
 
+from apps.verbas_indenizatorias.constants import (
+    STATUS_VERBA_CANCELADA,
+    STATUS_VERBA_REJEITADA,
+)
 from apps.verbas_indenizatorias.validators import (
     validar_vinculo_inicial_em_processo_selado as _validar_vinculo_inicial_em_processo_selado,
 )
@@ -259,10 +263,14 @@ class Diaria(StatusVerbaDomainMixin, models.Model):
             if self.data_retorno < self.data_saida:
                 errors['data_retorno'] = 'Data de retorno não pode ser anterior à data de saída.'
             elif self.beneficiario_id:
+                # Diárias canceladas/anuladas ou rejeitadas não ocupam mais o período.
                 qs = Diaria.objects.filter(
                     beneficiario_id=self.beneficiario_id,
                     data_saida__lte=self.data_retorno,
                     data_retorno__gte=self.data_saida,
+                ).exclude(
+                    models.Q(status__status_choice__iexact=STATUS_VERBA_CANCELADA)
+                    | models.Q(status__status_choice__iexact=STATUS_VERBA_REJEITADA)
                 )
                 if self.pk:
                     qs = qs.exclude(pk=self.pk)
@@ -408,7 +416,7 @@ class Diaria(StatusVerbaDomainMixin, models.Model):
         self._enforce_domain_seal()
         return super().delete(*args, **kwargs)
 
-    def avancar_status(self, novo_status_str):
+    def avancar_status(self, novo_status_str, autorizada=None):
         """Avança status da diária com validação de turnpike específico."""
         from django.core.exceptions import ValidationError
 
@@ -419,7 +427,7 @@ class Diaria(StatusVerbaDomainMixin, models.Model):
 
         if erros:
             raise ValidationError(' '.join(erros))
-        self.definir_status(novo_status_str)
+        self.definir_status(novo_status_str, autorizada=autorizada)
 
     def __str__(self):
         """Retorna identificação textual da diária."""
@@ -494,10 +502,35 @@ class DevolucaoDiaria(models.Model):
     history = HistoricalRecords()
 
     def clean(self):
-        """Valida que o valor devolvido não excede o total da diária."""
-        if self.diaria_id and self.valor_devolvido and self.valor_devolvido > self.diaria.valor_total:
+        """Valida que a soma das devoluções da diária não excede o seu valor total."""
+        if not (self.diaria_id and self.valor_devolvido):
+            return
+
+        valor_total = self.diaria.valor_total
+        if valor_total is None:
+            raise DjangoValidationError(
+                {'valor_devolvido': 'A diária não possui valor total calculado; não é possível registrar devolução.'}
+            )
+
+        ja_devolvido = (
+            DevolucaoDiaria.objects.filter(diaria_id=self.diaria_id)
+            .exclude(pk=self.pk)
+            .aggregate(total=models.Sum('valor_devolvido'))['total']
+        ) or Decimal(0)
+
+        if self.valor_devolvido > valor_total:
             raise DjangoValidationError(
                 {'valor_devolvido': 'Valor devolvido não pode exceder o valor total da diária.'}
+            )
+        if ja_devolvido + self.valor_devolvido > valor_total:
+            saldo = valor_total - ja_devolvido
+            raise DjangoValidationError(
+                {
+                    'valor_devolvido': (
+                        f'A soma das devoluções excederia o valor total da diária. '
+                        f'Já devolvido: R$ {ja_devolvido:.2f}; saldo disponível: R$ {max(saldo, Decimal(0)):.2f}.'
+                    )
+                }
             )
 
 

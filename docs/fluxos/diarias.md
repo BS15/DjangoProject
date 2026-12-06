@@ -10,20 +10,36 @@ Para o padrão arquitetural aplicado nas views deste fluxo, consulte [Padrão Ma
 
 ```mermaid
 stateDiagram-v2
-    [*] --> RASCUNHO : add_diaria_action (_preparar_nova_diaria)
+    [*] --> RASCUNHO : add_diaria_action
+    [*] --> SOLICITADA : importação em lote (modo padrão)
+    [*] --> APROVADA : add_diaria_assinada_action / importação (modo já assinada)
     RASCUNHO --> SOLICITADA : solicitar_autorizacao_diaria_action
-    SOLICITADA --> APROVADA : autorizar_diaria_action
-    APROVADA --> VINCULADA_A_PROCESSO : vincular_diaria_processo_action
-    RASCUNHO --> CANCELADA_ANULADA : cancelar_diaria_action
-    SOLICITADA --> CANCELADA_ANULADA : cancelar_diaria_action
-    APROVADA --> CANCELADA_ANULADA : cancelar_diaria_action
-    VINCULADA_A_PROCESSO --> PRESTACAO_ABERTA : obter_ou_criar_prestacao
-    PRESTACAO_ABERTA --> PRESTACAO_ENCERRADA : encerrar_prestacao_action
-    PRESTACAO_ENCERRADA --> PRESTACAO_ACEITA : aceitar_prestacao_action
-    PRESTACAO_ACEITA --> PROCESSO_PAGO_ESTEIRA_POSTERIOR : segue esteira de pagamentos
-    PROCESSO_PAGO_ESTEIRA_POSTERIOR --> [*]
-    CANCELADA_ANULADA --> [*]
+    SOLICITADA --> APROVADA : autorizar_diaria_action (proponente)
+    APROVADA --> REVISADA : aprovar_revisao_solicitacao_action (emite PCD → assinatura do beneficiário)
+    REVISADA --> ENVIADA_PARA_PAGAMENTO : agrupar_verbas_view (cria processo) / vincular_diaria_processo_action
+    ENVIADA_PARA_PAGAMENTO --> REVISADA : desvincular_diaria_processo_action
+    ENVIADA_PARA_PAGAMENTO --> PAGA : processo entra em PAGO*
+    RASCUNHO --> CANCELADO_ANULADO : cancelar_diaria_action
+    SOLICITADA --> CANCELADO_ANULADO : cancelar_diaria_action
+    APROVADA --> CANCELADO_ANULADO : cancelar_diaria_action
+    REVISADA --> CANCELADO_ANULADO : cancelar_diaria_action
+    ENVIADA_PARA_PAGAMENTO --> CANCELADO_ANULADO : cancelar_diaria_action (desvincula do processo)
+    PAGA --> CANCELADO_ANULADO : cancelar_diaria_action (com devolução; segue no processo)
+    PAGA --> [*]
+    CANCELADO_ANULADO --> [*]
 ```
+
+O grafo acima é o canônico e está codificado em `TRANSICOES_DIARIA`
+(`apps/verbas_indenizatorias/validators.py`). Todas as transições
+da diária passam por `Diaria.avancar_status`, que recusa saltos (ex.: `APROVADA → ENVIADA PARA PAGAMENTO`
+sem revisão) e status de origem desconhecidos — inclusive `PAGA`, propagada pelo processo em
+`sincronizar_relacoes_apos_transicao`, e `CANCELADO / ANULADO` (§9). Como agrupamento e vínculo só aceitam
+diárias `REVISADA` e as levam a `ENVIADA PARA PAGAMENTO`, toda diária dentro de processo está nesse status
+quando o processo é pago. Uma diária fora do fluxo (dado legado) faz a baixa do processo ser recusada com
+mensagem que identifica a diária; a baixa é atômica, nada é gravado.
+
+Vínculo a processo **não é um status**: é o campo `Diaria.processo` (§4). A prestação de contas
+também corre em paralelo, com status próprio (§5).
 
 ---
 
@@ -34,6 +50,8 @@ stateDiagram-v2
 - Recalcula `quantidade_diarias` automaticamente pelo intervalo de datas e tipo.
 - Recalcula `valor_total` com base na tabela `Tabela_Valores_Unitarios_Verbas_Indenizatorias` para o cargo/função do beneficiário.
 - Chama `full_clean()` antes de persistir, verificando conflitos de período e regras de complementação.
+  O conflito de período considera apenas diárias ativas do mesmo beneficiário: diárias
+  `CANCELADO / ANULADO` ou `REJEITADA` liberam o período para nova solicitação.
 
 ### Domain Seal (pós-pagamento)
 
@@ -94,6 +112,11 @@ Na tela de importação em lote existe o switch **"Entrada com solicitação já
 - **Switch desligado (modo padrão):** cria diária para trilha de autorização (`status=SOLICITADA`, `autorizada=False`).
 - **Switch ligado (modo já assinada):** cria diária como pré-aprovada (`status=APROVADA`, `autorizada=True`) e gera **PCD** automaticamente na confirmação.
 
+No modo padrão o lote entra direto em `SOLICITADA` (não passa por `RASCUNHO`) e o **proponente
+de cada diária é o usuário que fez a importação** — é ele quem verá as diárias no
+`painel_autorizacao_diarias` e poderá autorizá-las. Para outro proponente, cadastre a diária
+individualmente ou ajuste o proponente via contingência.
+
 Importante: no lote, o switch altera o modo de criação da diária, mas não anexa PDF de solicitação assinada por linha. Para anexar o PDF da solicitação assinada na própria criação, use a entrada individual `add_diaria_assinada`.
 
 ---
@@ -137,6 +160,9 @@ Verbas `REVISADA` e ainda sem processo são agrupadas num novo processo de pagam
 **Action:** `vincular_diaria_processo_action` / `desvincular_diaria_processo_action`
 
 Regras:
+- Só diárias **REVISADAS** podem ser vinculadas (a revisão é o passo que emite o PCD para assinatura do
+  beneficiário). O vínculo leva a diária a `ENVIADA PARA PAGAMENTO`; o desvínculo a devolve a `REVISADA`.
+  Remanejar entre processos ainda em pré-autorização é permitido para diárias `ENVIADA PARA PAGAMENTO`.
 - Vínculo e desvínculo permitidos **somente** enquanto o processo estiver em status pré-autorização (`STATUS_PROCESSO_PRE_AUTORIZACAO`).
 - Após vínculo, `_recalcular_totais_processo_verbas` sincroniza os valores bruto/líquido do processo somando diárias + reembolsos + jetons + auxílios.
 - O tipo de pagamento do processo é forçado para **VERBAS INDENIZATÓRIAS**.
@@ -147,6 +173,10 @@ Regras:
 ## 5. Prestação de contas
 
 ### Ciclo do beneficiário
+
+A prestação não depende do status da diária nem do vínculo com processo: o beneficiário pode
+reunir comprovantes e encerrá-la a qualquer momento. O vínculo com processo só é exigido no
+**aceite** pela equipe interna (abaixo), porque é ali que os comprovantes são copiados para o processo.
 
 1. `PrestacaoContasDiaria` é criada automaticamente ao primeiro acesso (`obter_ou_criar_prestacao`), com status `ABERTA`.
 2. Beneficiário (ou operador com permissão `operar_prestacao_contas`) registra comprovantes via `registrar_comprovante_action`.
@@ -174,7 +204,10 @@ Requisitos de trilha e evidência de mudança: [Trilha de Auditoria](../governan
 **Permissão:** `pagamentos.operador_contas_a_pagar`
 
 1. Na aprovação da revisão operacional da diária (`APROVADA -> REVISADA`), o sistema emite/recupera o PCD.
-2. Envia o PDF para a Autentique via `enviar_documento_para_assinatura`.
+2. Envia o PDF para a Autentique via `enviar_documento_para_assinatura`, tendo como signatário o
+   **beneficiário** da diária: o PCD funciona como recibo e é assinado por quem recebe.
+   O e-mail usado é o do cadastro do credor (`Credor.email`) ou, na falta, o do usuário vinculado ao credor.
+   Se nenhum existir, o PCD é emitido mas não enviado, e a revisão segue com aviso.
 3. Grava `autentique_id`, `autentique_url` e status `PENDENTE` na assinatura.
 4. O fluxo não é mais disparado no hub `gerenciar_diaria`.
 
@@ -189,7 +222,9 @@ Requisitos de trilha e evidência de mudança: [Trilha de Auditoria](../governan
 **Action:** `registrar_devolucao_diaria_action`
 
 - Cria um registro `DevolucaoDiaria` vinculado à diária, com data, valor e motivo.
-- `clean()` valida que `valor_devolvido` não exceda `diaria.valor_total`.
+- `clean()` valida que a **soma** de todas as devoluções da diária (incluindo a nova) não exceda
+  `diaria.valor_total`; a mensagem informa o valor já devolvido e o saldo disponível. Diária sem
+  `valor_total` calculado não aceita devolução.
 - **Não altera** o valor total da diária diretamente; a devolução é um registro paralelo para rastreabilidade auditável.
 
 ---
@@ -224,15 +259,24 @@ Ao aprovar, `_aplicar_contingencia_diaria` usa `_bypass_domain_seal = True` para
 **Serviço:** `cancelar_verba` (`apps/pagamentos/services/cancelamentos.py`)
 
 - Justificativa é sempre obrigatória.
-- **Quando a diária está com `status_choice == "PAGA"`**, o formulário exige os dados de devolução correspondente (valor, data e comprovante). A `DevolucaoProcessual` é criada atomicamente na mesma transação.
-- A transação atômica:
-  1. Cria `DevolucaoProcessual` no processo vinculado (se paga).
-  2. Define status do processo como `CANCELADO / ANULADO`.
-  3. Define status da diária como `CANCELADO / ANULADO` e `autorizada=False`.
-  4. Grava `CancelamentoProcessual` (tipo `DIARIA`).
-- Diária ainda **sem processo vinculado** (RASCUNHO, SOLICITADA ou APROVADA) é cancelada sozinha: não há
-  processo a anular e o `CancelamentoProcessual` é gravado com `processo` vazio. Diária PAGA sem processo
-  é recusada (a devolução exige o processo). Diária já cancelada não aceita novo cancelamento.
+- O cancelamento passa pelo turnpike: diária `REJEITADA` (ou já cancelada) não pode ser cancelada.
+- A mesma regra vale para reembolsos, jetons e auxílios ([Fluxo de Cancelamento §2](cancelamento.md)).
+- **O processo não é anulado.** O destino da diária depende de ela já ter sido paga — `PAGA` ou dentro
+  de processo já baixado (`verba_esta_paga`):
+
+| Situação | Diária | Processo | Devolução |
+|---|---|---|---|
+| Sem processo (RASCUNHO, SOLICITADA, APROVADA, REVISADA) | `CANCELADO / ANULADO`, `autorizada=False` | — | — |
+| Em processo **pré-autorização**, não paga | `CANCELADO / ANULADO`, `autorizada=False`, **desvinculada** | Totais recalculados sem a diária; segue o fluxo. Só é cancelado se ficar sem nenhuma verba. | — |
+| Em processo **autorizado e ainda não pago** | **Recusado**: não é possível desvincular de processo autorizado. Cancele após o pagamento, com devolução. | Inalterado | — |
+| Em processo, **paga** | `CANCELADO / ANULADO`, **permanece vinculada** (`autorizada` preservado) | Status inalterado. **Totais mantêm o valor debitado** no pagamento. | Obrigatória (valor, data, comprovante) → `DevolucaoProcessual` no processo |
+
+- Em todos os casos com processo, o `CancelamentoProcessual` (tipo `DIARIA`) aponta para o processo.
+- O hub do processo de verbas (`processo_verbas_detail`) mostra o card **Cancelamentos e Devoluções**:
+  cada diária cancelada (antes do pagamento → desvinculada; após o pagamento → mantida no total, com
+  devolução), a justificativa e as devoluções registradas, além do total devolvido ao caixa ao lado dos
+  totais do processo. Diárias canceladas após o pagamento aparecem com selo na lista de itens.
+- Diária `PAGA` sem processo é recusada (a devolução exige o processo).
 
 Consulte o [Fluxo de Cancelamento](cancelamento.md) para a especificação completa, incluindo o partial compartilhado de devolução.
 

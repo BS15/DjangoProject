@@ -87,18 +87,26 @@ Passos:
 | Jeton | `cancelar_jeton_spoke_view` | `cancelar_jeton_action` | `verbas_indenizatorias.pode_gerenciar_jetons` |
 | Auxílio | `cancelar_auxilio_spoke_view` | `cancelar_auxilio_action` | `verbas_indenizatorias.pode_gerenciar_auxilios` |
 
-Passos comuns:
+**O processo não é anulado** ao cancelar uma verba — a regra é a mesma para os quatro tipos
+(detalhes e tabela em [Fluxo: Diárias §9](diarias.md#9-cancelamento)). "Paga" significa verba `PAGA`
+ou contida em processo já baixado (`verba_esta_paga`).
 
-1. Spoke renderiza o formulário; se `status_choice == "PAGA"`, passa `entidade_paga=True` ao template.
-2. Template inclui o partial `_cancelamento_devolucao.html` com campos de devolução quando `entidade_paga`.
-3. Na ação POST:
-   - Localiza o `Processo` vinculado à verba.
-   - Valida justificativa e dados de devolução (se verba paga).
-   - Em transação atômica:
-     - Cria `DevolucaoProcessual` no processo vinculado (se verba paga).
-     - Define status do processo como `CANCELADO / ANULADO`.
-     - Define status da verba como `CANCELADO / ANULADO`; se aplicável, marca `autorizada=False`.
-     - Cria `CancelamentoProcessual` com tipo correspondente à verba e FK para o objeto.
+| Situação | Verba | Processo | Devolução |
+|---|---|---|---|
+| Sem processo | `CANCELADO / ANULADO`, `autorizada=False` (quando houver) | — | — |
+| Em processo **pré-autorização** | Cancelada e **desvinculada** | Totais recalculados; segue o fluxo. Cancelado só se ficar sem verbas. | — |
+| Em processo **autorizado e não pago** | **Recusado** — a verba não sai do processo nessa etapa | Inalterado | — |
+| **Paga** | Cancelada, **permanece no processo** | Status e totais inalterados (o total mostra o valor debitado) | Obrigatória → `DevolucaoProcessual` no processo |
+
+Regras comuns:
+
+1. Spoke renderiza o formulário; quando `verba_esta_paga`, passa `entidade_paga=True` e o template inclui
+   o partial `_cancelamento_devolucao.html` com os campos de devolução.
+2. Verba já cancelada ou `REJEITADA` não pode ser cancelada (diária: turnpike completo).
+3. Em transação atômica, `cancelar_verba` aplica a linha da tabela e grava `CancelamentoProcessual`
+   (tipo da verba, FK para o objeto e, quando houver, para o processo — o cancelamento consta no processo).
+4. Nas transições `PAGO*` seguintes do processo, verbas canceladas após o pagamento não voltam a `PAGA`.
+5. O hub do processo de verbas exibe o card **Cancelamentos e Devoluções** e o total devolvido ao caixa.
 
 ---
 
