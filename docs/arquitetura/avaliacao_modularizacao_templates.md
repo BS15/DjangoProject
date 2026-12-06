@@ -94,7 +94,7 @@ O modelo é único: `DocumentoBase` (`commons/shared/models.py`) com `arquivo`, 
 por uma chave de tipo (`processo`, `verba_diaria_doc`, `suprimento`…).
 
 Edição (`_documento_formset_generic.html` + `documento_formset_manager.js` +
-`sortable_rows_manager.js`):
+`sortable_rows_manager.js`, este substituído pelo SortableJS no passo 2):
 
 - Upload por arrastar para uma área de drop, e por seleção múltipla.
 - Reordenação por arrastar pela alça, com HTML5 drag-and-drop nativo, sincronizando o campo
@@ -400,23 +400,49 @@ chegar, só a fonte dos parâmetros muda.
 Os passos 1 e 2 entregam o ganho de uso mais visível (documentos) e são os de menor risco: não
 mexem em regras de negócio, só em apresentação.
 
+### 6.1 Estado da implementação
+
+**Passo 0: concluído.** Hub do processo exibe os links dos documentos via `arquivo_seguro_detail`
+(regressão em `commons/tests/test_ui_documentos.py`); os 33 templates usam `page_title`;
+`base_list.html` não injeta mais checkboxes.
+
+**Passo 1: concluído, com uma simplificação.** O componente existe como
+`{% load ui_documentos %}{% documentos itens chave modo=... %}`
+(`commons/templatetags/ui_documentos.py`, partials em `commons/templates/ui/documentos/`). Em vez
+da `FonteDocumentos` com registro por modelo, a view (ou o template) passa os itens e a chave de
+download segura explicitamente; o componente aplica a ordem canônica (`ordem`, `id`). A
+`FonteDocumentos` continua sendo o passo natural quando o modo `edicao` também passar pelo
+componente. Em uso: hub do processo (modo `hub`, paginação por HTMX), conferência,
+contabilização, conselho, revisão de prestação e de solicitação de verba (modo `revisao`),
+gestão de diária, edição de reembolso e cartões de verbas no processo (modo `lista`). O
+visualizador ficou idempotente e ganhou clique na linha e navegação por ↑/↓.
+
+Ficaram de fora por não serem listas de `DocumentoBase`: `documentos_fiscais.html` (visualizador
+próprio), despesas e prestação de suprimentos (um arquivo por registro), devoluções e
+assinaturas. O `preview_modal.html` de `pagamentos` ainda não usa o visualizador único.
+
+**Passo 2: concluído em parte.** Feito: layout em duas colunas com visualizador fixo
+(`{% block form_max_width %}` em `base_form.html`), SortableJS pela alça, Alt+↑/↓, soltar
+arquivos sobre a lista na posição, campo `ordem` oculto com posição exibida, aviso de alterações
+não salvas com "Descartar alterações", aviso ao sair da página e modal de confirmação no submit
+(testes de navegador em `tests/e2e/test_editor_documentos.py`). Pendente: miniaturas com pdf.js,
+remoção do jQuery do editor, serviço `reordenar_documentos` no servidor e adoção do editor em
+suprimentos, reembolsos, jetons e auxílios (que hoje usam formulários de upload próprios).
+
 Atualizar [Template Tiers](template_tiers.md) ao fim do passo 3: o documento descreve quatro
 camadas e blocos (`filters`, `table`, `sections`) que não correspondem aos layouts reais
 (`filter_form`, `table_headers`/`table_rows`, `detail_body`) nem ao `base_batch`.
 
 ## 7. Decisões
 
-Tomadas:
-
 - **Ordem gravada só no submit**, com modal de confirmação que resume as alterações (seção 5.7).
   Nada é persistido ao arrastar.
 - **Miniaturas renderizadas no navegador** com pdf.js: sem processamento nem armazenamento no
   servidor.
-
-Em aberto:
-
-1. **SortableJS ou drag-and-drop nativo melhorado.** A recomendação é SortableJS pelo toque, pela
-   animação e pelo indicador de posição; o nativo evita uma dependência a mais.
-2. **HTMX para paginação, filtros e trocas de aba sem recarregar.** Combina bem com partials
-   (cada componente já é um fragmento renderizável), mas é uma dependência nova e fora do
-   escopo mínimo.
+- **SortableJS** para reordenar (toque, animação, indicador de posição), servido de
+  `commons/static/vendor/sortablejs/` (ver `commons/static/vendor/README.md`).
+- **HTMX** para trocas parciais de HTML (paginação, filtros, abas), servido de
+  `commons/static/vendor/htmx/` e carregado em `base.html` com o cabeçalho `X-CSRFToken`. Padrão
+  adotado: o link mantém `href` (funciona sem JS) e acrescenta `hx-get` + `hx-select` +
+  `hx-target` apontando para o próprio componente, de modo que a view não precisa de um endpoint
+  de fragmento. Primeiro uso: paginação dos documentos no hub.

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div class="container mt-4 mb-5" style="max-width: 900px;">
+<div class="container mt-4 mb-5" style="max-width: {% block form_max_width %}900px{% endblock %};">
 
     {% include "layouts/_messages.html" %}
 

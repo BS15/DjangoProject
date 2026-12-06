@@ -3,6 +3,7 @@
 
 {% block page_heading %}Documentos do Processo #{{ processo.id }}{% endblock %}
 {% block page_subtitle %}Gerencie anexos com listagem, upload e pré-visualização padronizados.{% endblock %}
+{% block form_max_width %}1400px{% endblock %}
 {% block form_enctype %}multipart/form-data{% endblock %}
 
 {% block page_actions %}
@@ -49,7 +50,7 @@
 
 {% block extra_js %}
 {{ block.super }}
-<script src="{% static 'js/sortable_rows_manager.js' %}"></script>
+<script src="{% static 'vendor/sortablejs/Sortable.min.js' %}"></script>
 <script src="{% static 'js/documento_formset_manager.js' %}"></script>
 <script src="{% static 'js/documento_preview_widget.js' %}"></script>
 <script>

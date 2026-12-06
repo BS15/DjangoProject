@@ -3,6 +3,15 @@
    
    Reusable manager for document formset add/remove/reorder across all modules.
    Works with the _documento_formset_generic.html template.
+
+   Reordenação: SortableJS (commons/static/vendor/sortablejs), pela alça, com
+   toque e animação; Alt+↑/↓ move a linha focada. Arquivos soltos sobre a lista
+   entram na posição de soltura.
+
+   Gravação: nada é persistido antes do submit. Toda alteração (ordem, inclusão,
+   remoção, tipo) acende o aviso de "alterações não salvas"; o submit principal
+   abre um modal que resume as alterações e só envia após confirmação. Botões com
+   `formaction` próprio (ex.: extrair código de barras) não passam pelo modal.
    
    Usage:
      new DocumentoFormsetManager('documentos');  // Initialize for prefix 'documentos'
@@ -25,8 +34,15 @@ class DocumentoFormsetManager {
     this.batchSelectAllSelector = `.batch-select-all-docs-btn[data-doc-prefix="${prefix}"]`;
     this.batchClearSelectionSelector = `.batch-clear-docs-btn[data-doc-prefix="${prefix}"]`;
     this.typeFieldSelector = 'select[name$="-tipo"]';
-    this.sortableRowsManager = null;
-    
+    this.sortable = null;
+    this.unsavedSelector = `#doc-unsaved-${prefix}`;
+    this.initialState = null;
+    this.dirty = false;
+    this.allowLeave = false;
+    this.confirmed = false;
+    this.form = null;
+    this.modal = null;
+
     this.init();
   }
 
@@ -36,10 +52,14 @@ class DocumentoFormsetManager {
     }
     this.attachEventHandlers();
     this.bindDropzone();
+    this.bindListDrop();
     this.bindBatchTypeControls();
+    this.bindKeyboardReorder();
     this.makeFormsetDraggable();
     this.syncOrderFields();
     this.updateDocumentCount();
+    this.initialState = this.captureState();
+    this.bindUnsavedGuard();
   }
 
   attachEventHandlers() {
@@ -55,6 +75,8 @@ class DocumentoFormsetManager {
       this.ensureTipoSelection(row, file ? file.name : '');
       this.updateLocalPreviewButton(row, file);
     });
+
+    $(this.containerSelector).on('change', 'select[name$="-tipo"]', () => this.refreshDirtyState());
 
     $(document).on('click', this.addDocRowBtnSelector, (e) => {
       e.preventDefault();
@@ -149,14 +171,14 @@ class DocumentoFormsetManager {
     });
   }
 
-  addFiles(fileList) {
+  addFiles(fileList, beforeRow = null) {
     if (!fileList || !fileList.length) {
       return;
     }
-    Array.from(fileList).forEach((file) => this.addDocument({ file }));
+    Array.from(fileList).forEach((file) => this.addDocument({ file, beforeRow }));
   }
 
-  addDocument({ file = null } = {}) {
+  addDocument({ file = null, beforeRow = null } = {}) {
     const container = $(this.containerSelector);
     const emptyForm = $(this.emptyFormSelector);
     const totalForms = parseInt($(this.managementForm).val(), 10);
@@ -182,7 +204,11 @@ class DocumentoFormsetManager {
 
     newForm.attr('data-form-index', nextFormIndex);
     newForm.show();
-    container.append(newForm);
+    if (beforeRow && beforeRow.length && beforeRow.parent().is(container)) {
+      newForm.insertBefore(beforeRow);
+    } else {
+      container.append(newForm);
+    }
 
     $(this.managementForm).val(Math.max(totalForms, nextFormIndex + 1));
     this.ensureTipoSelection(newForm, file ? file.name : '');
@@ -213,9 +239,9 @@ class DocumentoFormsetManager {
         this.updateLocalPreviewButton(newForm, file);
       }
     }
-    this.makeFormsetDraggable();
     this.syncOrderFields();
     this.updateDocumentCount();
+    this.refreshDirtyState();
   }
 
   getNextFormIndex(preferredIndex = 0) {
@@ -254,26 +280,319 @@ class DocumentoFormsetManager {
 
     this.syncOrderFields();
     this.updateDocumentCount();
+    this.refreshDirtyState();
   }
 
   makeFormsetDraggable() {
-    if (typeof SortableRowsManager === 'undefined') {
-      console.warn('SortableRowsManager não encontrado. Ordenação por arrastar foi desabilitada.');
+    if (this.sortable) {
       return;
     }
+    if (typeof Sortable === 'undefined') {
+      console.warn('SortableJS não carregado (vendor/sortablejs/Sortable.min.js). Use Alt+↑/↓ para reordenar.');
+      return;
+    }
+    const container = $(this.containerSelector)[0];
+    if (!container || !container.querySelector('.drag-handle-btn') && !$(this.emptyFormSelector).find('.drag-handle-btn').length) {
+      return;
+    }
+    this.sortable = Sortable.create(container, {
+      handle: '.drag-handle-btn',
+      draggable: '.document-row',
+      animation: 150,
+      ghostClass: 'doc-sortable-ghost',
+      chosenClass: 'doc-sortable-chosen',
+      onEnd: () => {
+        this.syncOrderFields();
+        this.refreshDirtyState();
+      },
+    });
+  }
 
-    if (!this.sortableRowsManager) {
-      this.sortableRowsManager = new SortableRowsManager({
-        containerSelector: this.containerSelector,
-        rowSelector: '.document-row',
-        handleSelector: '.drag-handle',
-        midpointDivisor: DOC_DRAG_MIDPOINT_DIVISOR,
-        onReorder: () => this.syncOrderFields(),
+  bindKeyboardReorder() {
+    $(this.containerSelector).on('keydown', '.document-row', (e) => {
+      if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) {
+        return;
+      }
+      e.preventDefault();
+      const row = $(e.currentTarget);
+      const rows = this.getVisibleRows();
+      const index = rows.index(row);
+      const target = e.key === 'ArrowUp' ? rows.eq(index - 1) : rows.eq(index + 1);
+      if (index < 0 || !target.length || (e.key === 'ArrowUp' && index === 0)) {
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        row.insertBefore(target);
+      } else {
+        row.insertAfter(target);
+      }
+      row.find('.drag-handle-btn').first().trigger('focus');
+      this.syncOrderFields();
+      this.refreshDirtyState();
+    });
+  }
+
+  bindListDrop() {
+    const container = $(this.containerSelector);
+    const hasFiles = (e) => {
+      const dt = e.originalEvent && e.originalEvent.dataTransfer;
+      return !!(dt && Array.from(dt.types || []).includes('Files'));
+    };
+    const clearMarks = () => {
+      container.removeClass('doc-list-drop-target');
+      container.find('.doc-drop-before').removeClass('doc-drop-before');
+    };
+    const rowBelowPointer = (clientY) => this.getVisibleRows().filter((_, rowEl) => {
+      const rect = rowEl.getBoundingClientRect();
+      return clientY < rect.top + rect.height / 2;
+    }).first();
+
+    container.on('dragover', (e) => {
+      if (!hasFiles(e) || !$(this.dropzoneSelector).length) {
+        return;
+      }
+      e.preventDefault();
+      clearMarks();
+      container.addClass('doc-list-drop-target');
+      rowBelowPointer(e.originalEvent.clientY).addClass('doc-drop-before');
+    });
+    container.on('dragleave', (e) => {
+      if (!container[0].contains(e.originalEvent.relatedTarget)) {
+        clearMarks();
+      }
+    });
+    container.on('drop', (e) => {
+      if (!hasFiles(e) || !$(this.dropzoneSelector).length) {
+        return;
+      }
+      e.preventDefault();
+      const beforeRow = rowBelowPointer(e.originalEvent.clientY);
+      clearMarks();
+      this.addFiles(e.originalEvent.dataTransfer.files, beforeRow.length ? beforeRow : null);
+    });
+  }
+
+  /* ── Estado, alterações não salvas e confirmação ─────────────────────── */
+
+  rowId(rowEl) {
+    const id = (rowEl.getAttribute('data-doc-id') || '').trim();
+    return /^\d+$/.test(id) ? id : null;
+  }
+
+  rowTipo(row) {
+    const select = row.find('select[name$="-tipo"]').first();
+    return {
+      value: select.val() || '',
+      label: select.length ? (select.find('option:selected').text() || '').trim() : '',
+    };
+  }
+
+  rowFileName(row) {
+    const input = row.find('input[type="file"][name$="-arquivo"]')[0];
+    if (input && input.files && input.files[0]) {
+      return input.files[0].name;
+    }
+    const existing = row.find('[title]').filter((_, el) => el.classList.contains('text-success')).first();
+    return existing.length ? existing.attr('title').split('/').pop() : '';
+  }
+
+  captureState() {
+    const rows = [];
+    this.getVisibleRows().each((_, rowEl) => {
+      const row = $(rowEl);
+      rows.push({ id: this.rowId(rowEl), tipo: this.rowTipo(row).value, hasFile: !!this.rowFileName(row) });
+    });
+    return rows;
+  }
+
+  computeChanges() {
+    const initial = this.initialState || [];
+    const initialIds = initial.filter((r) => r.id).map((r) => r.id);
+    const initialTipo = Object.fromEntries(initial.filter((r) => r.id).map((r) => [r.id, r.tipo]));
+
+    const finalRows = [];
+    this.getVisibleRows().each((index, rowEl) => {
+      const row = $(rowEl);
+      const id = this.rowId(rowEl);
+      const tipo = this.rowTipo(row);
+      finalRows.push({
+        row,
+        id,
+        position: index + 1,
+        tipoLabel: tipo.label || 'Sem tipo',
+        fileName: this.rowFileName(row),
+        isNew: !id,
+        retyped: !!id && initialTipo[id] !== undefined && initialTipo[id] !== tipo.value,
       });
+    });
+
+    const remainingIds = finalRows.filter((r) => r.id).map((r) => r.id);
+    const initialRemaining = initialIds.filter((id) => remainingIds.includes(id));
+    finalRows.forEach((r) => {
+      r.moved = !!r.id && initialRemaining.indexOf(r.id) !== remainingIds.indexOf(r.id);
+    });
+
+    const removed = initialIds.filter((id) => !remainingIds.includes(id)).length;
+    const added = finalRows.filter((r) => r.isNew && r.fileName).length;
+    const blankNew = finalRows.filter((r) => r.isNew && !r.fileName).length;
+    const moved = finalRows.filter((r) => r.moved).length;
+    const retyped = finalRows.filter((r) => r.retyped).length;
+    return {
+      finalRows, removed, added, blankNew, moved, retyped,
+      any: removed + added + blankNew + moved + retyped > 0,
+    };
+  }
+
+  refreshDirtyState() {
+    if (!this.initialState) {
+      return;
+    }
+    const changes = this.computeChanges();
+    this.dirty = changes.any;
+    changes.finalRows.forEach((r) => r.row.toggleClass('doc-moved', r.moved));
+    const banner = $(this.unsavedSelector);
+    banner.toggleClass('d-none', !this.dirty);
+  }
+
+  bindUnsavedGuard() {
+    const container = $(this.containerSelector);
+    this.form = container.closest('form')[0] || null;
+
+    $(document).on('click', `.doc-discard-btn[data-doc-prefix="${this.prefix}"]`, (e) => {
+      e.preventDefault();
+      this.allowLeave = true;
+      window.location.reload();
+    });
+
+    window.addEventListener('beforeunload', (e) => {
+      if (this.dirty && !this.allowLeave) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+
+    if (!this.form) {
+      return;
+    }
+    // Fase de captura: roda antes dos demais handlers de submit do formulário.
+    this.form.addEventListener('submit', (e) => {
+      const submitter = e.submitter || null;
+      const ownAction = submitter && submitter.hasAttribute('formaction');
+      if (ownAction || this.confirmed || !this.dirty) {
+        this.allowLeave = true;
+        return;
+      }
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      this.openConfirmModal(submitter);
+    }, true);
+  }
+
+  describeChanges(changes) {
+    const parts = [];
+    const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+    if (changes.moved) parts.push(plural(changes.moved, 'documento reordenado', 'documentos reordenados'));
+    if (changes.added) parts.push(plural(changes.added, 'documento adicionado', 'documentos adicionados'));
+    if (changes.removed) parts.push(plural(changes.removed, 'documento removido', 'documentos removidos'));
+    if (changes.retyped) parts.push(plural(changes.retyped, 'com tipo alterado', 'com tipo alterado'));
+    if (changes.blankNew) parts.push(plural(changes.blankNew, 'linha nova sem arquivo (será ignorada)', 'linhas novas sem arquivo (serão ignoradas)'));
+    return parts;
+  }
+
+  ensureModal() {
+    if (this.modal) {
+      return this.modal;
+    }
+    const id = `doc-confirm-modal-${this.prefix}`;
+    const wrapper = document.createElement('div');
+    wrapper.innerHTML = `
+      <div class="modal fade" id="${id}" tabindex="-1" aria-labelledby="${id}-title" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+          <div class="modal-content">
+            <div class="modal-header">
+              <h5 class="modal-title" id="${id}-title"><i class="bi bi-clipboard-check me-1"></i> Confirmar alterações nos documentos</h5>
+              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+            </div>
+            <div class="modal-body">
+              <ul class="mb-3" data-role="resumo"></ul>
+              <h6 class="small text-secondary fw-bold">Ordem final</h6>
+              <ol class="list-group list-group-numbered small" data-role="ordem"></ol>
+            </div>
+            <div class="modal-footer">
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Voltar e revisar</button>
+              <button type="button" class="btn btn-success fw-bold" data-role="confirmar"><i class="bi bi-check-lg"></i> Confirmar e salvar</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    document.body.appendChild(wrapper.firstElementChild);
+    const el = document.getElementById(id);
+    this.modal = { el, instance: window.bootstrap ? new window.bootstrap.Modal(el) : null };
+    return this.modal;
+  }
+
+  openConfirmModal(submitter) {
+    const changes = this.computeChanges();
+    const summary = this.describeChanges(changes);
+    const modal = this.ensureModal();
+
+    if (!modal.instance) {
+      // Sem Bootstrap JS: confirmação nativa como último recurso.
+      if (window.confirm(`Confirmar alterações?\n\n${summary.join('\n')}`)) {
+        this.submitConfirmed(submitter);
+      }
       return;
     }
 
-    this.sortableRowsManager.ensureRowsDraggable();
+    const resumo = modal.el.querySelector('[data-role="resumo"]');
+    resumo.replaceChildren(...summary.map((texto) => {
+      const li = document.createElement('li');
+      li.textContent = texto;
+      return li;
+    }));
+
+    const ordem = modal.el.querySelector('[data-role="ordem"]');
+    ordem.replaceChildren(...changes.finalRows.map((r) => {
+      const li = document.createElement('li');
+      li.className = 'list-group-item d-flex justify-content-between align-items-start gap-2';
+      const texto = document.createElement('div');
+      texto.className = 'ms-2 me-auto text-truncate';
+      const tipo = document.createElement('strong');
+      tipo.textContent = r.tipoLabel;
+      const nome = document.createElement('div');
+      nome.className = 'text-muted text-truncate';
+      nome.textContent = r.fileName || '(sem arquivo)';
+      texto.append(tipo, nome);
+      li.appendChild(texto);
+      const tags = [];
+      if (r.isNew) tags.push(['novo', 'bg-success']);
+      if (r.moved) tags.push(['movido', 'bg-warning text-dark']);
+      if (r.retyped) tags.push(['tipo alterado', 'bg-info text-dark']);
+      tags.forEach(([rotulo, classe]) => {
+        const badge = document.createElement('span');
+        badge.className = `badge ${classe}`;
+        badge.textContent = rotulo;
+        li.appendChild(badge);
+      });
+      return li;
+    }));
+
+    const confirmar = modal.el.querySelector('[data-role="confirmar"]');
+    confirmar.onclick = () => {
+      modal.instance.hide();
+      this.submitConfirmed(submitter);
+    };
+    modal.instance.show();
+  }
+
+  submitConfirmed(submitter) {
+    this.confirmed = true;
+    this.allowLeave = true;
+    if (typeof this.form.requestSubmit === 'function') {
+      this.form.requestSubmit(submitter && submitter.form === this.form ? submitter : undefined);
+    } else {
+      this.form.submit();
+    }
   }
 
   getVisibleRows() {
@@ -289,10 +608,12 @@ class DocumentoFormsetManager {
 
   syncOrderFields() {
     this.getVisibleRows().each((index, rowEl) => {
-      const orderInput = $(rowEl).find('input[name$="-ordem"]').first();
+      const row = $(rowEl);
+      const orderInput = row.find('input[name$="-ordem"]').first();
       if (orderInput.length) {
         orderInput.val(index + 1);
       }
+      row.find('.doc-position-badge').first().text(index + 1);
     });
   }
 
@@ -379,7 +700,6 @@ class DocumentoFormsetManager {
   }
 }
 
-const DOC_DRAG_MIDPOINT_DIVISOR = 2;
 const DOC_ORCAMENTO_FILENAME_HINTS = ['empenho', 'orcament'];
 const DOC_ORCAMENTO_LABEL_HINT = 'orcament';
 const DOC_DEFAULT_LABEL_HINT = 'outro';
