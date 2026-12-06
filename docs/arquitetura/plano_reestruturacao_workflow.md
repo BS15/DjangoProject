@@ -1,0 +1,461 @@
+# Plano de Reestruturação: Motor de Workflow Configurável
+
+> **Status:** rascunho para discussão (dezembro/2026, fase Pré-V1).
+> **Documento de origem:** [Avaliação de Escopo e Versatilidade](avaliacao_escopo_versatilidade.md).
+> **Objetivo em uma frase:** tirar estados, transições, guardas (*turnpikes*), bloqueios e papéis
+> do código Python espalhado e colocá-los em definições declarativas validadas, executadas por um
+> motor único, sem abrir mão do controle e da auditabilidade que hoje são o diferencial do GeCap.
+
+---
+
+## 1. Motivação
+
+O GeCap impõe controle forte (transições validadas, selagem pós-pagamento, vínculo com Reinf),
+mas esse controle está **codificado**, não **configurado**. A consequência é que qualquer órgão
+com fluxo diferente do CRECI precisaria de *fork*, e mesmo o próprio CRECI depende de um
+desenvolvedor para mudar uma etapa ou um papel.
+
+O momento é favorável: o projeto está em **Pré-V1 com Clean Slate Protocol**
+([Estado de Desenvolvimento](development_state.md)). A troca de `status` (FK) por `estado`
+(código) não exige migração de dados agora; depois da V1, exigiria. **Este plano deve ser
+concluído, ou ao menos ter as Fases 0–3 entregues, antes da V1.**
+
+## 2. Princípios
+
+1. **Mecanismo em código, política em dados.** Guardas e efeitos são funções Python nomeadas,
+   tipadas e testadas. *Quais* guardas valem em *qual* transição, para *qual* papel, ficam na
+   definição do workflow.
+2. **Sem linguagem de regras.** Nada de expressões livres editadas no admin. Regra nova = guarda
+   nova no catálogo, com teste, disponível para todos.
+3. **Invariantes legais não são configuráveis.** Selagem pós-pagamento, conferência de
+   comprovantes x valor líquido, completude de recolhimentos: são *guardas obrigatórias* ligadas
+   em código e não removíveis por *overlay*.
+4. **Falhar cedo.** Definição inválida (guarda inexistente, parâmetro errado, estado inalcançável,
+   papel não mapeado) impede a aplicação de subir.
+5. **Um caminho só.** Toda mudança de estado passa por `workflow.executar(...)`. Nenhum
+   `obj.status = ...` fora do motor.
+6. **Equivalência comportamental primeiro, flexibilidade depois.** Cada fase porta o
+   comportamento atual exatamente; os testes existentes são a régua.
+
+## 3. Inventário do estado atual
+
+Levantamento feito sobre o código atual (números aproximados, excluindo migrações):
+
+### 3.1 Entidades com ciclo de vida
+
+| Entidade | Mecanismo atual | Onde estão as regras |
+|---|---|---|
+| `Processo` | FK `StatusOpcoesProcesso` + `StatusProcesso` (TextChoices, 12 estados) | `verificar_turnpike` (`apps/pagamentos/validators.py`), `avancar_status`, `_enforce_domain_seal`, tuplas `STATUS_PROCESSO_*` |
+| `Diaria`, `ReembolsoCombustivel`, `Jeton`, `AuxilioRepresentacao` | FK `StatusChoicesVerbasIndenizatorias` + `StatusVerbaDomainMixin.definir_status` | `verificar_turnpike_diaria` (dict), chamadas literais `definir_status("APROVADA")` |
+| `SuprimentoDeFundos` | FK `StatusChoicesSuprimentoDeFundos` | `apps/suprimentos/services/` |
+| `PrestacaoContasSuprimento`, `PrestacaoContasDiaria` | `CharField` com `STATUS_CHOICES` (ABERTA/ENVIADA/ENCERRADA) | atribuição direta em `services/prestacao.py` |
+| `RetencaoImposto` | FK `StatusChoicesRetencoes` | `get_or_create(status_choice__iexact="A RETER")` etc. |
+| `ContingenciaProcessual`, `ContingenciaDiaria` | `CharField` `STATUS_CONTINGENCIA` + booleanos `exige_aprovacao_*` + colunas fixas por aprovador | `apps/pagamentos/views/helpers/contingencias.py` |
+| `PendenciaProcessual` | FK `StatusOpcoesPendencia` | `get_or_create("A RESOLVER")` |
+| `ReuniaoConselhoFiscal` | `StatusReuniaoConselho` (TextChoices) | views de conselho |
+| `AssinaturaEletronica` | `CharField` `STATUS_CHOICES` | integração Autentique |
+
+**Resultado: 9 mecanismos distintos de status para ~14 entidades.**
+
+### 3.2 Pontos de contato
+
+| Item | Quantidade |
+|---|---|
+| Arquivos (não-teste) que usam `StatusProcesso.` / `ProcessoStatus.` | ~32 |
+| Arquivos (não-teste) que usam tuplas `STATUS_PROCESSO_*` | ~14 |
+| Chamadas `get_or_create` / `__iexact` de status por string | ~85 |
+| Chamadas `.avancar_status(` / `.definir_status(` | ~24 |
+| Decorators `permission_required(` em views | ~213 |
+| Templates que leem `opcao_status` / `status_choice` | ~25 |
+| Arquivos de teste que referenciam status | ~31 |
+| Grupos fixos em `setup_headstart` | 8 (Funcionário CAP, Supervisor CAP, Ordenador, Contador, Conselheiro Fiscal, Operador Retenções, 2x Suprimentos) |
+
+### 3.3 Acoplamentos específicos a remover
+
+- Strings de estado com semântica institucional (`"CONTABILIZADO - PARA APRECIAÇÃO DE CONSELHO FISCAL"`).
+- "Presidente" literal nos PDFs de verbas (`apps/verbas_indenizatorias/pdf_generators.py`).
+- Colunas fixas por aprovador em `ContingenciaProcessual` (supervisor, ordenador, conselho, contadora).
+- Uma FK por tipo de verba em `CancelamentoProcessual`.
+- Propagação por lista fixa de querysets em `sincronizar_relacoes_apos_transicao`.
+- Detecção de suprimento por substring (`'SUPRIMENTO' in tipo_pagamento_nome`) dentro do turnpike.
+- Geração de termos por `if novo_status == ...` em `gerar_documentos_automaticos_processo`.
+
+## 4. Arquitetura-alvo
+
+### 4.1 Pacote
+
+```
+commons/workflow/
+├── __init__.py          # API pública: get_workflow, executar, transicoes_disponiveis
+├── engine.py            # Workflow, Transicao, Estado; execução transacional
+├── definicao.py         # loader YAML, merge de overlays, validação (pydantic/dataclasses)
+├── registro.py          # @guarda, @efeito, @condicao: registries por nome
+├── guardas/             # catálogo de guardas genéricas
+│   ├── documentos.py    # exige_documento, exige_relacao
+│   ├── valores.py       # valor_positivo, valores_positivos, soma_confere
+│   └── campos.py        # campo_preenchido, todos_verdadeiros
+├── efeitos/             # gerar_documento, propagar_status, selar_documentos, criar_pendencia, notificar
+├── papeis.py            # resolução papel → grupo/permissão/cargo
+├── models.py            # TransicaoRegistro, ObjetoComWorkflow (mixin abstrato)
+├── mixins.py            # WorkflowQuerySet (substitui SealedMutationQuerySet), integração save/clean
+├── views.py             # view genérica de transição (POST) + partial de botões
+├── templatetags/        # {% transicoes_disponiveis obj %}, {% rotulo_estado obj %}
+├── checks.py            # Django system checks: valida todas as definições no startup
+└── management/commands/
+    ├── workflow_validar.py   # valida definições + overlays (CI)
+    └── workflow_diagrama.py  # gera Mermaid de cada workflow para a documentação
+
+workflows/                         # definições base, versionadas no repo
+├── processo_pagamento.yaml
+├── verba_indenizatoria.yaml       # compartilhado por diária, reembolso, jeton, auxílio
+├── suprimento_fundos.yaml
+├── prestacao_contas.yaml
+├── retencao_imposto.yaml
+├── contingencia.yaml
+└── pendencia.yaml
+
+deploy/<orgao>/workflows/*.override.yaml   # overlays por instalação (via settings.WORKFLOW_OVERLAY_DIR)
+```
+
+Guardas e efeitos **específicos de domínio** (ex.: `recolhimentos_completos`, que conhece
+`RetencaoImposto`) ficam no app do domínio (`apps/retencoes/workflow_guardas.py`) e se registram
+no mesmo registry. O motor não importa apps de domínio.
+
+### 4.2 Esquema da definição
+
+```yaml
+workflow: processo_pagamento        # identificador
+versao: 1                           # inteiro; incrementa a cada mudança de estados/transições
+modelo: pagamentos.Processo         # app_label.Model
+
+estados:
+  <codigo>:
+    rotulo: str                     # exibido na UI
+    inicial: bool                   # exatamente um por workflow
+    final: bool
+    bloqueio: nenhum | formulario | somente_documentos | total
+    selado: bool                    # campos sensíveis imutáveis
+    fila: str | null                # agrupa em painel de fila
+    cor: str | null                 # badge
+
+transicoes:
+  <codigo>:
+    de: <estado> | [<estado>, ...] | "*"
+    para: <estado>
+    rotulo: str
+    papel: <papel>                  # obrigatório
+    quando: <condicao> | null       # filtra disponibilidade (não gera erro, apenas oculta)
+    guardas: [ {<nome>: {params}} ] # geram mensagens de bloqueio
+    efeitos: [ {<nome>: {params}} ] # executados após a transição, na mesma transação
+    exige_justificativa: bool
+    em_lote: bool                   # permitido em ações de lote
+    confirmacao: str | null         # texto do modal de confirmação
+
+papeis:                             # papéis usados neste workflow, com descrição
+  <papel>: {descricao: str}
+```
+
+Mapeamento de papéis por instalação (fora dos workflows, um arquivo por órgão):
+
+```yaml
+# deploy/<orgao>/papeis.yaml
+ordenador_despesa: {grupos: ["ORDENADOR(A) DE DESPESA"], cargo_assinatura: "Presidente"}
+operador_contas_a_pagar: {grupos: ["FUNCIONARIO(A) CONTAS A PAGAR", "SUPERVISOR(A) CONTAS A PAGAR"]}
+```
+
+### 4.3 Overlays
+
+```yaml
+base: processo_pagamento@1
+versao: 1                            # versão do overlay (o objeto grava "1+orgao.1")
+remover_estados: [conselho_fiscal]
+adicionar_estados: { ... }
+alterar_estados: { pago_contabilizar: {rotulo: "Pago - Aguardando Contabilização"} }
+remover_transicoes: [apreciar_conselho]
+adicionar_transicoes: { ... }
+alterar_transicoes: { contabilizar: {para: pendente_arquivamento} }
+adicionar_guardas: { liquidar: [ {campo_preenchido: {campo: observacao}} ] }
+```
+
+Regras do merge: não é possível remover guardas obrigatórias; não é possível remover o estado
+inicial; o resultado passa pela mesma validação da definição base.
+
+### 4.4 Modelos
+
+```python
+class ObjetoComWorkflow(models.Model):            # mixin abstrato
+    estado = models.CharField(max_length=50, db_index=True)
+    workflow_versao = models.CharField(max_length=30)
+    WORKFLOW: str                                 # nome do workflow, definido na subclasse
+    class Meta:
+        abstract = True
+
+class TransicaoRegistro(models.Model):            # trilha única de transições
+    content_type = models.ForeignKey(ContentType, on_delete=models.PROTECT)
+    object_id = models.PositiveIntegerField()
+    workflow = models.CharField(max_length=50)
+    workflow_versao = models.CharField(max_length=30)
+    transicao = models.CharField(max_length=50)
+    estado_origem = models.CharField(max_length=50)
+    estado_destino = models.CharField(max_length=50)
+    usuario = models.ForeignKey(User, on_delete=models.PROTECT, null=True)  # null = sistema
+    papel = models.CharField(max_length=50)
+    justificativa = models.TextField(blank=True)
+    dados = models.JSONField(default=dict)        # parâmetros relevantes, ex. valores conferidos
+    criado_em = models.DateTimeField(auto_now_add=True, db_index=True)
+    class Meta:
+        indexes = [models.Index(fields=["content_type", "object_id", "criado_em"])]
+```
+
+Modelos **removidos** ao final: `StatusOpcoesProcesso`, `StatusChoicesVerbasIndenizatorias`,
+`StatusChoicesSuprimentoDeFundos`, `StatusChoicesRetencoes`, `StatusOpcoesPendencia`, as colunas
+`aprovado_por_*`/`parecer_*`/`data_*` das contingências e as FKs por verba de
+`CancelamentoProcessual` (substituída por `GenericForeignKey` ou por um `TransicaoRegistro` do tipo
+cancelamento).
+
+### 4.5 API do motor
+
+```python
+wf = get_workflow(obj)                                   # resolve pela classe + versão gravada
+wf.estado(obj) -> Estado                                 # rotulo, bloqueio, selado, fila
+wf.transicoes_disponiveis(obj, usuario) -> list[Transicao]   # de + papel + quando
+wf.verificar(obj, "autorizar") -> list[str]              # roda guardas sem executar (pré-visualização)
+wf.executar(obj, "autorizar", usuario, justificativa=None, dados=None) -> obj
+wf.executar_lote(qs, "autorizar", usuario) -> ResultadoLote   # por item, com relatório de falhas
+wf.iniciar(obj, usuario)                                 # define estado inicial + registro
+```
+
+`executar` é transacional: `select_for_update`, valida origem/papel/`quando`, roda guardas
+obrigatórias e configuradas, grava estado e `TransicaoRegistro`, roda efeitos. Erro de guarda
+levanta `TransicaoBloqueada(erros)`; falha em efeito faz rollback de tudo.
+
+Efeitos com I/O externo (notificação, envio para Autentique) são enfileirados com
+`transaction.on_commit`, nunca executados dentro da transação.
+
+### 4.6 Bloqueios e selagem
+
+- `Estado.bloqueio` substitui `STATUS_PROCESSO_BLOQUEADOS_TOTAL`, `..._SOMENTE_DOCUMENTOS`,
+  `..._BLOQUEADOS_FORM`. Formulários e views de edição consultam
+  `wf.estado(obj).bloqueio`.
+- `Estado.selado` substitui a checagem em `_enforce_domain_seal`. A lista de campos sensíveis
+  continua no modelo (`CAMPOS_SELADOS`), porque é uma propriedade do dado, não do fluxo.
+- Exceções de selagem (hoje `_CAMPOS_LIBERADOS_SYNC_SISCAC`) viram `CAMPOS_LIBERADOS_SELO` no
+  modelo.
+- `WorkflowQuerySet` bloqueia `update(estado=...)`, `bulk_update` em `estado` e similares,
+  generalizando o `SealedMutationQuerySet` hoje duplicado em verbas e suprimentos.
+
+### 4.7 Permissões
+
+- Transições de estado: autorização **somente** pelo papel declarado na transição. Os decorators
+  `permission_required` das *actions* de transição são removidos e a view genérica de transição
+  consulta o motor.
+- Painéis e telas de leitura: continuam com permissões Django, mas os códigos passam a ser
+  derivados dos papéis (`papel.permissao_painel`), mantendo a
+  [Matriz de Permissões](../governanca/matriz_permissoes.md) como fonte de verdade.
+- `setup_headstart` passa a criar grupos a partir de `deploy/<orgao>/papeis.yaml`.
+
+### 4.8 UI
+
+- Partial `{% transicoes_disponiveis obj %}` desenha os botões: habilitados quando
+  `verificar()` é vazio, desabilitados com tooltip listando os bloqueios quando não.
+- Filas (`fila:` no estado) geram os painéis de fila genéricos, aproveitando
+  `_iniciar_fila_sessao` / `_handle_queue_navigation` já existentes.
+- Badges e filtros de status leem rótulos e cores da definição.
+- `workflow_diagrama` gera um Mermaid por workflow, publicado em `docs/fluxos/`, sempre em
+  sincronia com a definição real.
+
+### 4.9 Guardas obrigatórias (não configuráveis)
+
+| Workflow | Estado/transição | Guarda | Fundamento |
+|---|---|---|---|
+| processo_pagamento | qualquer transição para estado `selado` | `recolhimentos_completos` | Reinf / responsabilidade tributária |
+| processo_pagamento | entrada em estado pago | `soma_confere` (comprovantes x líquido) | Integridade financeira |
+| processo_pagamento | entrada em `aguardando_liquidacao` | `exige_documento` orçamentário com validade material | Lei 4.320/64, art. 60 (vedação de despesa sem empenho) |
+| todos | estado `selado` | imutabilidade de `CAMPOS_SELADOS` | Trilha de auditoria |
+
+Declaradas em código (`OBRIGATORIAS = {...}` no app de domínio), aplicadas pelo motor
+independentemente da definição e listadas pelo `workflow_validar`.
+
+## 5. Fases
+
+Cada fase termina com a suíte inteira verde e pode ser mesclada isoladamente.
+
+### Fase 0: Preparação e decisões (curta)
+
+- ADRs: (a) motor próprio vs. biblioteca; (b) YAML no repo vs. definição em banco;
+  (c) granularidade de versão; (d) guardas obrigatórias (lista acima).
+- Congelar o comportamento atual: revisar `tests/fluxos/test_pagamentos_fluxo_feliz.py`,
+  `test_pagamentos_excecoes.py`, `test_diarias.py`, `test_suprimentos.py`, `test_retencoes.py` e
+  `tests/rbac/test_matriz_permissoes.py`; completar casos faltantes de transição inválida e de
+  bloqueio por estado.
+- Teste de caracterização gerado: para cada par (estado origem, estado destino) do `Processo`,
+  registrar se hoje é aceito e com quais mensagens. Vira a régua da Fase 2.
+- Limpeza preliminar: remover `fix_all.py`, `map_urls.py`, `fix_namespaces.py`, arquivos `=X.Y.Z` na
+  raiz e os aliases legados `PROCESSO_STATUS_*`.
+
+**Critério de aceite:** ADRs aprovados; matriz de caracterização gerada e versionada.
+
+### Fase 1: Motor (sem domínio)
+
+- Implementar `commons/workflow` (engine, definição, registro, modelos, checks, comandos).
+- Guardas e efeitos genéricos com testes unitários isolados.
+- Workflow de exemplo apenas em testes (modelo de teste), cobrindo: transição válida, origem
+  inválida, papel ausente, `quando` falso, guarda bloqueando, efeito com rollback, lote parcial,
+  overlay (adicionar/remover/alterar), overlay tentando remover guarda obrigatória, definição
+  inválida derrubando o system check, versionamento (objeto antigo resolvido na versão antiga).
+
+**Critério de aceite:** cobertura ≥ 95% em `commons/workflow`; nenhum app de domínio alterado.
+
+### Fase 2: `Processo` (o caso mais difícil primeiro)
+
+1. Escrever `workflows/processo_pagamento.yaml` reproduzindo os 12 estados e as transições hoje
+   aceitas (inclusive as de devolução usadas por `registrar_recusa_processo`).
+2. Portar cada bloco de `verificar_turnpike` para guardas registradas
+   (`exige_documento`, `exige_relacao`, `todos_verdadeiros`, `valores_positivos`,
+   `valor_positivo`, `recolhimentos_completos`, `soma_confere`).
+3. Portar `gerar_documentos_automaticos_processo` para efeitos `gerar_documento` e
+   `SINCRONIZADORES_POR_TRANSICAO` para efeitos `propagar_status`.
+4. `Processo` herda `ObjetoComWorkflow`; remover FK `status`; resetar banco (Clean Slate).
+5. Substituir `avancar_status`, `_atribuir_status_manual`, `definir_status_inicial`,
+   `exigir_status_origem`, `aprovar_processo_por_id`, `registrar_recusa_processo` por chamadas ao
+   motor. `converter_para_extraorcamentario` vira transição própria.
+6. Substituir tuplas `STATUS_PROCESSO_*` por consultas a `bloqueio`/`selado`/`fila`
+   (~14 arquivos) e `StatusProcesso.X` por códigos de estado (~32 arquivos).
+7. Templates (~25) passam a usar `rotulo_estado`.
+8. Remover o substring `'SUPRIMENTO'`: `exceto_se` passa a usar um atributo explícito do
+   `TiposPagamento` (ex.: `dispensa_conferencia_comprovantes`).
+
+**Critério de aceite:** matriz de caracterização idêntica; fluxos feliz/exceções verdes;
+`grep` não encontra mais `StatusOpcoesProcesso`, `STATUS_PROCESSO_`, `opcao_status` fora de migrações.
+
+### Fase 3: Verbas indenizatórias
+
+- `workflows/verba_indenizatoria.yaml` compartilhado por `Diaria`, `ReembolsoCombustivel`,
+  `Jeton`, `AuxilioRepresentacao` (mesmo dict de transições hoje).
+- Diferenças por tipo via overlay interno ou `quando` (ex.: diária com prestação de contas).
+- Remover `StatusVerbaDomainMixin`, `StatusChoicesVerbasIndenizatorias`,
+  `verificar_turnpike_diaria` e as chamadas literais `definir_status("APROVADA")`.
+- `PrestacaoContasDiaria` → `workflows/prestacao_contas.yaml`.
+- "Presidente" nos PDFs → `papel("ordenador_despesa").cargo_assinatura`.
+
+**Critério de aceite:** `tests/fluxos/test_diarias.py`, `test_cancelamento_verbas.py` verdes;
+propagação de "PAGA" coberta via efeito.
+
+### Fase 4: Suprimentos e retenções
+
+- `suprimento_fundos.yaml`, `prestacao_contas.yaml` (reuso), `retencao_imposto.yaml`.
+- Remover `StatusChoicesSuprimentoDeFundos`, `StatusChoicesRetencoes` e os `get_or_create` por
+  string (~85 ocorrências somando todas as fases).
+- Unificar `SealedMutationQuerySet` (duplicado em verbas e suprimentos) em `WorkflowQuerySet`.
+
+**Critério de aceite:** `test_suprimentos.py`, `test_retencoes.py`, `test_reinf.py`,
+`test_notas_fiscais_retencoes.py` verdes.
+
+### Fase 5: Contingências, pendências e cancelamentos
+
+- `contingencia.yaml` com transições condicionais (`quando: exige_aprovacao_ordenador`) no lugar
+  das colunas fixas por aprovador; pareceres e aprovadores passam a ser `TransicaoRegistro`.
+- Unificar `ContingenciaProcessual` e `ContingenciaDiaria` num modelo genérico
+  (`GenericForeignKey` para o objeto contingenciado), se a análise da fase confirmar que os campos
+  coincidem.
+- `pendencia.yaml` (A RESOLVER → RESOLVIDA / DISPENSADA).
+- `CancelamentoProcessual`: FKs por verba → `GenericForeignKey`.
+
+**Critério de aceite:** fluxos de contingência e cancelamento verdes; painéis de contingência
+renderizados a partir de `fila`.
+
+### Fase 6: Papéis, permissões e UI genérica
+
+- `deploy/crecisc/papeis.yaml` (ou o identificador da instalação atual) como mapeamento padrão.
+- `setup_headstart` gera grupos a partir do mapeamento.
+- View genérica de transição + partial de botões; remover *actions* de transição duplicadas.
+- Reduzir os ~213 `permission_required`: transições pelo motor, painéis por permissões derivadas.
+- Atualizar [Matriz de Permissões](../governanca/matriz_permissoes.md) e
+  [Catálogo de Permissões e Grupos](../governanca/catalogo_permissoes_grupos.md).
+
+**Critério de aceite:** `tests/rbac/` verdes com a matriz atualizada; nenhuma view de transição
+com regra de permissão própria.
+
+### Fase 7: Teste do segundo órgão e documentação
+
+- Criar `deploy/exemplo-crc/` com overlay realista (sem conselho fiscal, papéis diferentes, uma
+  guarda extra) e executar a suíte de fluxos parametrizada com esse overlay.
+- Gerar diagramas Mermaid em `docs/fluxos/` via `workflow_diagrama`.
+- Guia "Como adaptar o GeCap a outro órgão" em `docs/operacoes/`.
+- Atualizar [Manager-Worker](manager_worker.md), [Hub-and-Spoke](hub_spoke.md) e
+  [Integração de Processos](integracao_processos.md).
+
+**Critério de aceite:** o overlay de exemplo roda **sem nenhuma alteração em Python**.
+
+## 6. Estratégia de testes
+
+| Camada | O que testar | Onde |
+|---|---|---|
+| Motor | Execução, rollback, lote, papéis, `quando`, versionamento, overlays, validação | `commons/workflow/tests/` |
+| Guardas/efeitos | Cada guarda isolada, com parâmetros válidos e inválidos | junto ao catálogo |
+| Definições | Toda definição base + overlays de `deploy/` passam em `workflow_validar` | CI |
+| Caracterização | Matriz origem x destino do `Processo` idêntica à pré-migração | `tests/integridade/` |
+| Fluxos | Suítes existentes em `tests/fluxos/`, sem alteração de expectativas | `tests/fluxos/` |
+| Portabilidade | Fluxos parametrizados com o overlay de exemplo | `tests/fluxos/` (Fase 7) |
+| RBAC | Matriz de permissões derivada dos papéis | `tests/rbac/` |
+
+Regra: **nenhuma fase altera a expectativa de um teste de fluxo existente** sem registro explícito
+no PR do motivo (bug corrigido, documentado em [Bugs Conhecidos](../qualidade/bugs_conhecidos.md)).
+
+## 7. Riscos e mitigação
+
+| Risco | Prob. | Impacto | Mitigação |
+|---|---|---|---|
+| Regressão silenciosa em regra de transição | Média | Alto | Matriz de caracterização; fases pequenas; testes de fluxo inalterados |
+| Motor virar "plataforma" e nunca terminar | Média | Alto | Escopo fechado (seção 4); sem editor visual, sem DSL; Fase 2 até ~4 semanas |
+| Overlays enfraquecerem controles | Baixa | Alto | Guardas obrigatórias em código; validação de merge |
+| YAML difícil de manter | Média | Médio | Schema validado, diagrama gerado, mensagens de erro com caminho do campo |
+| Desempenho de `transicoes_disponiveis` em listagens | Média | Baixo | Não rodar guardas em listagem (só `de` + papel); prefetch de grupos do usuário |
+| V1 atrasar | Média | Médio | Fases 0–3 são o mínimo antes da V1; 4–7 podem seguir em Production Mode com migrações |
+| Mantenedor único | Alta | Alto | ADRs, documentação gerada, revisão humana obrigatória dos PRs das Fases 2 e 5 |
+
+## 8. Fora de escopo
+
+- Editor visual de workflow ou edição de definições pelo admin.
+- Multi-tenancy (vários órgãos no mesmo banco). Continua uma instalação por órgão.
+- Tramitação entre unidades organizacionais (papel do SEI/SGPe); integração por NUP é tema à
+  parte.
+- Adaptadores de integração (SISCAC, Autentique): recomendados na avaliação, tratados em plano
+  próprio.
+- Prazos/SLAs por estado: o esquema reserva espaço (`prazo_dias`), mas a implementação fica para
+  depois da V1.
+
+## 9. Estimativa
+
+Para um desenvolvedor com apoio de agentes, em dedicação parcial:
+
+| Fase | Esforço |
+|---|---|
+| 0 Preparação | 1 semana |
+| 1 Motor | 2 semanas |
+| 2 Processo | 3–4 semanas |
+| 3 Verbas | 2 semanas |
+| 4 Suprimentos e retenções | 2 semanas |
+| 5 Contingências, pendências, cancelamentos | 2 semanas |
+| 6 Papéis, permissões, UI | 2 semanas |
+| 7 Segundo órgão e docs | 1 semana |
+| **Total** | **~15–16 semanas** |
+
+## 10. Indicadores de sucesso
+
+- 1 mecanismo de status (hoje 9).
+- 0 strings de estado literais fora de `workflows/*.yaml` e testes.
+- 0 `get_or_create` de status.
+- Adaptar o fluxo a outro órgão: **0 linhas de Python** (verificado na Fase 7).
+- Toda transição registrada em `TransicaoRegistro`, com papel e versão do workflow.
+- Diagramas de fluxo da documentação gerados a partir das definições reais.
+
+## 11. Decisões em aberto
+
+1. Motor próprio (recomendado) ou biblioteca: avaliar django-viewflow (incluindo licença) na Fase 0.
+2. Formato das definições: YAML (recomendado) ou módulos Python declarativos (mais tipagem, menos
+   acessível a não desenvolvedores).
+3. Unificar `ContingenciaProcessual` e `ContingenciaDiaria` num só modelo (decidir na Fase 5).
+4. `TransicaoRegistro` substitui ou complementa o django-simple-history para estados (proposta:
+   complementa; o histórico de campos continua no simple-history).
+5. Identificador e localização do diretório `deploy/` da instalação atual.
