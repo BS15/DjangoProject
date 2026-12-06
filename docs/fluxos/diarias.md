@@ -10,20 +10,35 @@ Para o padrão arquitetural aplicado nas views deste fluxo, consulte [Padrão Ma
 
 ```mermaid
 stateDiagram-v2
-    [*] --> RASCUNHO : add_diaria_action (_preparar_nova_diaria)
+    [*] --> RASCUNHO : add_diaria_action
+    [*] --> SOLICITADA : importação em lote (modo padrão)
+    [*] --> APROVADA : add_diaria_assinada_action / importação (modo já assinada)
     RASCUNHO --> SOLICITADA : solicitar_autorizacao_diaria_action
-    SOLICITADA --> APROVADA : autorizar_diaria_action
-    APROVADA --> VINCULADA_A_PROCESSO : vincular_diaria_processo_action
-    RASCUNHO --> CANCELADA_ANULADA : cancelar_diaria_action
-    SOLICITADA --> CANCELADA_ANULADA : cancelar_diaria_action
-    APROVADA --> CANCELADA_ANULADA : cancelar_diaria_action
-    VINCULADA_A_PROCESSO --> PRESTACAO_ABERTA : obter_ou_criar_prestacao
-    PRESTACAO_ABERTA --> PRESTACAO_ENCERRADA : encerrar_prestacao_action
-    PRESTACAO_ENCERRADA --> PRESTACAO_ACEITA : aceitar_prestacao_action
-    PRESTACAO_ACEITA --> PROCESSO_PAGO_ESTEIRA_POSTERIOR : segue esteira de pagamentos
-    PROCESSO_PAGO_ESTEIRA_POSTERIOR --> [*]
-    CANCELADA_ANULADA --> [*]
+    SOLICITADA --> APROVADA : autorizar_diaria_action (proponente)
+    APROVADA --> REVISADA : aprovar_revisao_solicitacao_action (emite PCD → Autentique)
+    REVISADA --> ENVIADA_PARA_PAGAMENTO : agrupar_verbas_view (cria processo)
+    ENVIADA_PARA_PAGAMENTO --> PAGA : processo entra em PAGO*
+    RASCUNHO --> CANCELADO_ANULADO : cancelar_diaria_action
+    SOLICITADA --> CANCELADO_ANULADO : cancelar_diaria_action
+    APROVADA --> CANCELADO_ANULADO : cancelar_diaria_action
+    REVISADA --> CANCELADO_ANULADO : cancelar_diaria_action
+    ENVIADA_PARA_PAGAMENTO --> CANCELADO_ANULADO : cancelar_diaria_action
+    PAGA --> CANCELADO_ANULADO : cancelar_diaria_action (com devolução)
+    PAGA --> [*]
+    CANCELADO_ANULADO --> [*]
 ```
+
+O grafo acima é o canônico e está codificado em `TRANSICOES_DIARIA`
+(`apps/verbas_indenizatorias/validators.py`). Todas as transições próprias da diária
+(criação, solicitação, autorização, revisão, agrupamento e importação) passam por
+`Diaria.avancar_status`, que recusa saltos (ex.: `APROVADA → ENVIADA PARA PAGAMENTO` sem revisão)
+e status de origem desconhecidos. Duas transições são dirigidas por serviços transversais e usam
+`definir_status` diretamente: `PAGA` (propagada pelo processo em `sincronizar_relacoes_apos_transicao`,
+inclusive para diárias vinculadas a processo existente pela §4.2) e `CANCELADO / ANULADO`
+(`cancelar_verba`, com guardas próprias — ver §9).
+
+Vínculo a processo **não é um status**: é o campo `Diaria.processo` (§4). A prestação de contas
+também corre em paralelo, com status próprio (§5).
 
 ---
 
@@ -34,6 +49,8 @@ stateDiagram-v2
 - Recalcula `quantidade_diarias` automaticamente pelo intervalo de datas e tipo.
 - Recalcula `valor_total` com base na tabela `Tabela_Valores_Unitarios_Verbas_Indenizatorias` para o cargo/função do beneficiário.
 - Chama `full_clean()` antes de persistir, verificando conflitos de período e regras de complementação.
+  O conflito de período considera apenas diárias ativas do mesmo beneficiário: diárias
+  `CANCELADO / ANULADO` ou `REJEITADA` liberam o período para nova solicitação.
 
 ### Domain Seal (pós-pagamento)
 
@@ -94,6 +111,11 @@ Na tela de importação em lote existe o switch **"Entrada com solicitação já
 - **Switch desligado (modo padrão):** cria diária para trilha de autorização (`status=SOLICITADA`, `autorizada=False`).
 - **Switch ligado (modo já assinada):** cria diária como pré-aprovada (`status=APROVADA`, `autorizada=True`) e gera **PCD** automaticamente na confirmação.
 
+No modo padrão o lote entra direto em `SOLICITADA` (não passa por `RASCUNHO`) e o **proponente
+de cada diária é o usuário que fez a importação** — é ele quem verá as diárias no
+`painel_autorizacao_diarias` e poderá autorizá-las. Para outro proponente, cadastre a diária
+individualmente ou ajuste o proponente via contingência.
+
 Importante: no lote, o switch altera o modo de criação da diária, mas não anexa PDF de solicitação assinada por linha. Para anexar o PDF da solicitação assinada na própria criação, use a entrada individual `add_diaria_assinada`.
 
 ---
@@ -148,6 +170,10 @@ Regras:
 
 ### Ciclo do beneficiário
 
+A prestação não depende do status da diária nem do vínculo com processo: o beneficiário pode
+reunir comprovantes e encerrá-la a qualquer momento. O vínculo com processo só é exigido no
+**aceite** pela equipe interna (abaixo), porque é ali que os comprovantes são copiados para o processo.
+
 1. `PrestacaoContasDiaria` é criada automaticamente ao primeiro acesso (`obter_ou_criar_prestacao`), com status `ABERTA`.
 2. Beneficiário (ou operador com permissão `operar_prestacao_contas`) registra comprovantes via `registrar_comprovante_action`.
 3. Ao encerrar (`encerrar_prestacao_action`): status muda para `ENCERRADA`, metadados de encerramento são gravados, e o **Termo de Prestação** é gerado e anexado automaticamente.
@@ -174,7 +200,9 @@ Requisitos de trilha e evidência de mudança: [Trilha de Auditoria](../governan
 **Permissão:** `pagamentos.operador_contas_a_pagar`
 
 1. Na aprovação da revisão operacional da diária (`APROVADA -> REVISADA`), o sistema emite/recupera o PCD.
-2. Envia o PDF para a Autentique via `enviar_documento_para_assinatura`.
+2. Envia o PDF para a Autentique via `enviar_documento_para_assinatura`, tendo como signatário o
+   **proponente** da diária (o PCD é a proposta de concessão; o beneficiário não assina).
+   Se o proponente não tiver e-mail cadastrado, o PCD é emitido mas não enviado, e a revisão segue com aviso.
 3. Grava `autentique_id`, `autentique_url` e status `PENDENTE` na assinatura.
 4. O fluxo não é mais disparado no hub `gerenciar_diaria`.
 
@@ -189,7 +217,9 @@ Requisitos de trilha e evidência de mudança: [Trilha de Auditoria](../governan
 **Action:** `registrar_devolucao_diaria_action`
 
 - Cria um registro `DevolucaoDiaria` vinculado à diária, com data, valor e motivo.
-- `clean()` valida que `valor_devolvido` não exceda `diaria.valor_total`.
+- `clean()` valida que a **soma** de todas as devoluções da diária (incluindo a nova) não exceda
+  `diaria.valor_total`; a mensagem informa o valor já devolvido e o saldo disponível. Diária sem
+  `valor_total` calculado não aceita devolução.
 - **Não altera** o valor total da diária diretamente; a devolução é um registro paralelo para rastreabilidade auditável.
 
 ---

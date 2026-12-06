@@ -320,3 +320,106 @@ def test_revisao_de_prestacao_aponta_para_a_prestacao_da_diaria(nova_diaria, per
     pagina = resposta.content.decode()
     assert reverse("verbas_indenizatorias:prestacao_diaria_detail", args=[diaria.pk]) in pagina
     assert reverse("verbas_indenizatorias:revisar_prestacoes_list") in pagina
+
+
+# --------------------------------------------------------------------------------------------
+# Correções do fluxo de diárias (turnpike completo, sobreposição, devoluções, assinatura do PCD)
+# --------------------------------------------------------------------------------------------
+
+
+@pytest.mark.excecao
+class TestTurnpikeDiaria:
+    """diarias.md §1: toda transição própria da diária passa pelo grafo ``TRANSICOES_DIARIA``."""
+
+    def test_avancar_status_recusa_pular_revisao(self, nova_diaria):
+        from django.core.exceptions import ValidationError
+
+        diaria = nova_diaria(STATUS_VERBA_APROVADA)
+        with pytest.raises(ValidationError, match="Transição inválida"):
+            diaria.avancar_status("ENVIADA PARA PAGAMENTO")
+        assert _status(diaria) == STATUS_VERBA_APROVADA
+
+    def test_avancar_status_recusa_status_de_origem_desconhecido(self, nova_diaria):
+        from django.core.exceptions import ValidationError
+
+        diaria = nova_diaria("STATUS LEGADO")
+        with pytest.raises(ValidationError, match="desconhecido"):
+            diaria.avancar_status(STATUS_VERBA_SOLICITADA)
+
+    def test_avancar_status_sincroniza_autorizada(self, nova_diaria):
+        diaria = nova_diaria(STATUS_VERBA_SOLICITADA)
+        diaria.avancar_status(STATUS_VERBA_APROVADA, autorizada=True)
+        diaria.refresh_from_db()
+        assert diaria.autorizada is True
+
+    def test_revisao_operacional_leva_diaria_a_revisada(self, nova_diaria, gestor, monkeypatch):
+        """APROVADA → REVISADA; o PCD é enviado ao proponente (quem assina a proposta)."""
+        from apps.verbas_indenizatorias.constants import STATUS_VERBA_REVISADA
+        from apps.verbas_indenizatorias.views.solicitacoes import (
+            actions as revisao_actions,
+        )
+
+        enviados = []
+
+        def _fake_enviar(pdf_bytes, nome, signatarios):
+            enviados.append(signatarios)
+            return {"id": "doc-123", "url": "https://autentique.test/doc-123"}
+
+        monkeypatch.setattr(revisao_actions, "enviar_documento_para_assinatura", _fake_enviar)
+        diaria = nova_diaria(STATUS_VERBA_APROVADA)
+
+        resposta = gestor.post(
+            reverse("verbas_indenizatorias:aprovar_revisao_solicitacao_action", args=["diaria", diaria.pk])
+        )
+
+        assert resposta.status_code == 302
+        assert _status(diaria) == STATUS_VERBA_REVISADA
+        assert enviados == [[{"email": diaria.proponente.email, "action": "SIGN"}]]
+
+
+@pytest.mark.excecao
+class TestSobreposicaoDePeriodo:
+    def _nova_no_mesmo_periodo(self, base):
+        return Diaria(
+            beneficiario=base.beneficiario, proponente=base.proponente, tipo_solicitacao="INICIAL",
+            data_saida=base.data_saida, data_retorno=base.data_retorno, cidade_origem="FLORIANOPOLIS",
+            cidade_destino="BRASILIA", objetivo="Nova viagem", quantidade_diarias=Decimal("1.5"),
+        )
+
+    def test_diaria_ativa_bloqueia_o_periodo(self, nova_diaria):
+        from django.core.exceptions import ValidationError
+
+        base = nova_diaria(STATUS_VERBA_APROVADA)
+        with pytest.raises(ValidationError, match="Conflito de datas"):
+            self._nova_no_mesmo_periodo(base).full_clean()
+
+    @pytest.mark.parametrize("status_liberador", [STATUS_VERBA_CANCELADA, "REJEITADA"])
+    def test_diaria_cancelada_ou_rejeitada_libera_o_periodo(self, nova_diaria, status_liberador):
+        base = nova_diaria(status_liberador)
+        nova = self._nova_no_mesmo_periodo(base)
+        nova.save()
+        assert nova.pk
+
+
+@pytest.mark.excecao
+class TestDevolucoesAcumuladas:
+    def _devolver(self, gestor, diaria, valor):
+        return gestor.post(
+            reverse("verbas_indenizatorias:registrar_devolucao_diaria_action", args=[diaria.pk]),
+            {"valor_devolvido": valor, "data_devolucao": "2026-05-10", "motivo": "Retorno antecipado"},
+        )
+
+    def test_soma_das_devolucoes_nao_pode_exceder_o_total(self, nova_diaria, gestor):
+        diaria = nova_diaria(STATUS_VERBA_APROVADA, valor_total=Decimal("100.00"))
+        self._devolver(gestor, diaria, "60.00")
+        resposta = self._devolver(gestor, diaria, "60.00")
+        assert resposta.status_code < 500
+        assert list(DevolucaoDiaria.objects.filter(diaria=diaria).values_list("valor_devolvido", flat=True)) == [
+            Decimal("60.00")
+        ]
+
+    def test_devolucoes_ate_o_saldo_sao_aceitas(self, nova_diaria, gestor):
+        diaria = nova_diaria(STATUS_VERBA_APROVADA, valor_total=Decimal("100.00"))
+        self._devolver(gestor, diaria, "60.00")
+        self._devolver(gestor, diaria, "40.00")
+        assert DevolucaoDiaria.objects.filter(diaria=diaria).count() == 2

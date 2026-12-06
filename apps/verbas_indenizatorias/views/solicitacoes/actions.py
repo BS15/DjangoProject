@@ -20,7 +20,13 @@ from ..shared.registry import _VERBA_CONFIG
 logger = logging.getLogger(__name__)
 
 
-def _emitir_pcd_e_enviar_para_assinatura_beneficiario(diaria, criador):
+def _emitir_pcd_e_enviar_para_assinatura_proponente(diaria, criador):
+    """Emite (ou reaproveita) o PCD e o envia à Autentique para assinatura do proponente.
+
+    O PCD é a proposta de concessão: quem assina é o proponente da diária, não o
+    beneficiário. Retorna (assinatura, enviado); enviado=False quando o proponente
+    não tem e-mail cadastrado.
+    """
     assinatura = (
         diaria.assinaturas_autentique.select_for_update()
         .filter(tipo_documento="PCD")
@@ -105,7 +111,7 @@ def aprovar_revisao_solicitacao_action(request, tipo_verba, pk):
         if tipo_verba == "diaria":
             pcd_enviado_para_assinatura = False
             try:
-                assinatura, pcd_enviado_para_assinatura = _emitir_pcd_e_enviar_para_assinatura_beneficiario(
+                assinatura, pcd_enviado_para_assinatura = _emitir_pcd_e_enviar_para_assinatura_proponente(
                     solicitacao,
                     criador=request.user,
                 )
@@ -144,7 +150,10 @@ def aprovar_revisao_solicitacao_action(request, tipo_verba, pk):
                 messages.error(request, str(exc))
                 return redirect("verbas_indenizatorias:revisar_solicitacao_verba_detail", tipo_verba=tipo_verba, pk=pk)
 
-        solicitacao.definir_status(STATUS_VERBA_REVISADA)
+        if tipo_verba == "diaria":
+            solicitacao.avancar_status(STATUS_VERBA_REVISADA)
+        else:
+            solicitacao.definir_status(STATUS_VERBA_REVISADA)
         log_audit(
             logger,
             "aprovar_revisao_solicitacao",
@@ -154,7 +163,7 @@ def aprovar_revisao_solicitacao_action(request, tipo_verba, pk):
         )
         if tipo_verba == "diaria":
             if pcd_enviado_para_assinatura:
-                messages.success(request, "Solicitação revisada. PCD emitido e enviado para assinatura do beneficiário.")
+                messages.success(request, "Solicitação revisada. PCD emitido e enviado para assinatura do proponente.")
             else:
                 messages.warning(
                     request,

@@ -219,7 +219,7 @@ def confirmar_diarias_lote_com_modo(preview_items, usuario, solicitacao_assinada
                 objetivo=item.get("objetivo", ""),
                 tipo_solicitacao=item.get("tipo_solicitacao", "INICIAL"),
             )
-            diaria.definir_status(status_destino, autorizada=bool(solicitacao_assinada))
+            diaria.avancar_status(status_destino, autorizada=bool(solicitacao_assinada))
             if solicitacao_assinada:
                 gerar_e_anexar_pcd_diaria(diaria, criador=usuario)
             resultados["sucessos"] += 1

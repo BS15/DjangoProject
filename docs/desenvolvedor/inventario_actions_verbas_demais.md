@@ -69,15 +69,15 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    aprovar_revisao_solicitacao_action --> _emitir_pcd_e_enviar_para_assinatura_beneficiario
-    _emitir_pcd_e_enviar_para_assinatura_beneficiario --> gerar_e_anexar_pcd_diaria
-    _emitir_pcd_e_enviar_para_assinatura_beneficiario --> enviar_documento_para_assinatura
+    aprovar_revisao_solicitacao_action --> _emitir_pcd_e_enviar_para_assinatura_proponente
+    _emitir_pcd_e_enviar_para_assinatura_proponente --> gerar_e_anexar_pcd_diaria
+    _emitir_pcd_e_enviar_para_assinatura_proponente --> enviar_documento_para_assinatura
     aprovar_revisao_solicitacao_action -. mutacao de status .-> definir_status_revisada[solicitacao.definir_status REVISADA]
 ```
 
 | Action | Worker/helper/service acionado | Efeito principal |
 |---|---|---|
-| `aprovar_revisao_solicitacao_action` | `_emitir_pcd_e_enviar_para_assinatura_beneficiario`, `gerar_e_anexar_pcd_diaria`, `enviar_documento_para_assinatura` | revisa a solicitação, emite PCD e, no caso de diária, dispara assinatura eletrônica |
+| `aprovar_revisao_solicitacao_action` | `_emitir_pcd_e_enviar_para_assinatura_proponente`, `gerar_e_anexar_pcd_diaria`, `enviar_documento_para_assinatura` | revisa a solicitação, emite PCD e, no caso de diária, dispara assinatura eletrônica |
 
 ## Leitura prática
 
