@@ -2,7 +2,8 @@
 
 Guia de uso do motor configurável de estados. Desenho e decisões:
 [Plano de Reestruturação](../arquitetura/plano_reestruturacao_workflow.md) e
-[ADRs 0001–0004](../arquitetura/adr/index.md).
+[ADRs 0001–0004](../arquitetura/adr/index.md). Termos (marco, guarda, overlay, papel...):
+[Glossário do Workflow Configurável](../arquitetura/glossario_workflow.md).
 
 !!! info "Estado atual"
     Fase 1 concluída: o motor existe e está testado, mas **nenhuma entidade de domínio usa o

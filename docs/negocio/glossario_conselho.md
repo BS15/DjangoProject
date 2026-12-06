@@ -11,10 +11,10 @@ Unidade administrativa e financeira central do GeCap que consolida credor, docum
 Pessoa física ou jurídica beneficiária do pagamento, identificada por CPF ou CNPJ, com dados bancários e de representação registrados no sistema.
 
 ### Status do Processo
-Estado formal da máquina de estados do processo em cada etapa da esteira. Toda mudança de status depende de validações e permissões específicas.
+Estado formal da máquina de estados do processo em cada etapa da esteira. Toda mudança de status depende de validações e permissões específicas. No motor de workflow configurável, passa a se chamar [estado](../arquitetura/glossario_workflow.md#estado); estados com significado legal fixo carregam um [marco](../arquitetura/glossario_workflow.md#marco).
 
 ### Turnpike
-Controle de pré-requisito que bloqueia o avanço de um processo para a próxima etapa enquanto obrigações da etapa atual (documentos, validações fiscais, autorizações) não estiverem satisfeitas.
+Controle de pré-requisito que bloqueia o avanço de um processo para a próxima etapa enquanto obrigações da etapa atual (documentos, validações fiscais, autorizações) não estiverem satisfeitas. No motor de workflow configurável, cada turnpike vira uma [guarda](../arquitetura/glossario_workflow.md#guarda).
 
 ### Pendência
 Registro operacional de inconsistência, ausência documental ou ação obrigatória não concluída. Enquanto aberta, pode bloquear avanço de etapa e orientar atuação da fila responsável.
@@ -90,7 +90,7 @@ Encerramento definitivo de processo, verba indenizatória ou suprimento com just
 Ato formal de reprovação em etapa de aprovação (como autorização, contabilização ou conselho), com retorno controlado para status anterior e registro de motivo.
 
 ### Selagem de Domínio
-Regra de imutabilidade que bloqueia alterações sensíveis em entidades já vinculadas a processos em estágios pagos ou posteriores, exceto por fluxo formal autorizado (como contingência aprovada).
+Regra de imutabilidade que bloqueia alterações sensíveis em entidades já vinculadas a processos em estágios pagos ou posteriores, exceto por fluxo formal autorizado (como contingência aprovada). No motor de workflow configurável, é declarada pela propriedade [selado](../arquitetura/glossario_workflow.md#selado) do estado.
 
 ## 7. Entidades indenizatórias e adiantamentos
 
