@@ -75,6 +75,7 @@ nav:
       - Gestão de Documentos e Armazenamento: arquitetura/gestao_documentos_armazenamento.md
       - Integração de Processos: arquitetura/integracao_processos.md
       - Inversão de Controle com Signals (histórico): arquitetura/inversao_controle_signals.md
+      - Avaliação de Escopo e Versatilidade: arquitetura/avaliacao_escopo_versatilidade.md
   - Manual de Módulos:
       - Pagamentos Core: modulos/pagamentos_core.md
       - Verbas Indenizatórias: modulos/verbas_indenizatorias.md
