@@ -515,6 +515,24 @@ Cada fase termina com a suíte inteira verde e pode ser mesclada isoladamente.
 
 **Critério de aceite:** ADRs aprovados; matriz de caracterização gerada e versionada.
 
+**Achados da execução (2026-12-06):**
+
+- ADRs 0001–0004 registrados em [`adr/`](adr/index.md) (status: Proposto).
+- Caracterização em `tests/integridade/test_caracterizacao_workflow_processo.py`, com snapshots em
+  `tests/integridade/snapshots/`:
+    - `turnpike_processo.json`: o modelo só bloqueia **4 pares** de status
+      (A EMPENHAR → AGUARDANDO LIQUIDAÇÃO, AGUARDANDO LIQUIDAÇÃO → A PAGAR - PENDENTE,
+      PENDENTE → ENVIADO, LANÇADO → PAGO - EM CONFERÊNCIA). Qualquer outro par passa por
+      `avancar_status` sem objeção; a origem é conferida apenas nas views.
+    - `transicoes_processo_acoes.json`: grafo de 15 transições extraído das views/serviços.
+      Quatro delas (empenho, liquidação, comprovantes, arquivamento) conferem a origem por `if`
+      manual ou não conferem; cancelamento e status inicial gravam o status diretamente, fora de
+      `avancar_status`.
+- **BUG-058 (S1-CRÍTICA)** registrado: `registrar_empenho_action` não confere a origem e devolve
+  processo autorizado, pago ou **arquivado** para AGUARDANDO LIQUIDAÇÃO.
+- Limpeza feita: scripts avulsos e arquivos `=X.Y.Z` da raiz, aliases `PROCESSO_STATUS_*`. O alias
+  `ProcessoStatus` (337 usos) permanece até a Fase 2, que o elimina junto com o enum.
+
 ### Fase 1: Motor (sem domínio)
 
 - Implementar `commons/workflow` (engine, definição, registro, modelos, checks, comandos).

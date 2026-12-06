@@ -77,6 +77,12 @@ nav:
       - Inversão de Controle com Signals (histórico): arquitetura/inversao_controle_signals.md
       - Avaliação de Escopo e Versatilidade: arquitetura/avaliacao_escopo_versatilidade.md
       - Plano de Reestruturação do Workflow: arquitetura/plano_reestruturacao_workflow.md
+      - Decisões Arquiteturais (ADR):
+          - Índice: arquitetura/adr/index.md
+          - ADR-0001 Motor próprio: arquitetura/adr/0001-motor-workflow-proprio.md
+          - ADR-0002 Definições em YAML: arquitetura/adr/0002-definicoes-yaml-no-repositorio.md
+          - ADR-0003 Estado como código: arquitetura/adr/0003-estado-como-codigo-e-versionamento.md
+          - ADR-0004 Marcos e guardas obrigatórias: arquitetura/adr/0004-marcos-e-guardas-obrigatorias.md
   - Manual de Módulos:
       - Pagamentos Core: modulos/pagamentos_core.md
       - Verbas Indenizatórias: modulos/verbas_indenizatorias.md
