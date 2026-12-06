@@ -353,7 +353,7 @@ class TestTurnpikeDiaria:
         assert diaria.autorizada is True
 
     def test_revisao_operacional_leva_diaria_a_revisada(self, nova_diaria, gestor, monkeypatch):
-        """APROVADA → REVISADA; o PCD é enviado ao proponente (quem assina a proposta)."""
+        """APROVADA → REVISADA; o PCD (recibo) é enviado para assinatura do beneficiário."""
         from apps.verbas_indenizatorias.constants import STATUS_VERBA_REVISADA
         from apps.verbas_indenizatorias.views.solicitacoes import (
             actions as revisao_actions,
@@ -367,6 +367,8 @@ class TestTurnpikeDiaria:
 
         monkeypatch.setattr(revisao_actions, "enviar_documento_para_assinatura", _fake_enviar)
         diaria = nova_diaria(STATUS_VERBA_APROVADA)
+        diaria.beneficiario.email = "beneficiario@ex.com"
+        diaria.beneficiario.save(update_fields=["email"])
 
         resposta = gestor.post(
             reverse("verbas_indenizatorias:aprovar_revisao_solicitacao_action", args=["diaria", diaria.pk])
@@ -374,7 +376,27 @@ class TestTurnpikeDiaria:
 
         assert resposta.status_code == 302
         assert _status(diaria) == STATUS_VERBA_REVISADA
-        assert enviados == [[{"email": diaria.proponente.email, "action": "SIGN"}]]
+        assert enviados == [[{"email": "beneficiario@ex.com", "action": "SIGN"}]]
+
+    def test_revisao_sem_email_do_beneficiario_emite_pcd_sem_enviar(self, nova_diaria, gestor, monkeypatch):
+        from apps.verbas_indenizatorias.constants import STATUS_VERBA_REVISADA
+        from apps.verbas_indenizatorias.views.solicitacoes import (
+            actions as revisao_actions,
+        )
+
+        def _nao_deveria_enviar(*args, **kwargs):
+            raise AssertionError("Sem e-mail do beneficiário o PCD não deve ir para a Autentique.")
+
+        monkeypatch.setattr(revisao_actions, "enviar_documento_para_assinatura", _nao_deveria_enviar)
+        diaria = nova_diaria(STATUS_VERBA_APROVADA)
+        diaria.beneficiario.email = ""
+        diaria.beneficiario.usuario = None
+        diaria.beneficiario.save(update_fields=["email", "usuario"])
+
+        gestor.post(reverse("verbas_indenizatorias:aprovar_revisao_solicitacao_action", args=["diaria", diaria.pk]))
+
+        assert _status(diaria) == STATUS_VERBA_REVISADA
+        assert diaria.assinaturas_autentique.filter(tipo_documento="PCD").exists()
 
 
 @pytest.mark.excecao

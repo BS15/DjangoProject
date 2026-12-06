@@ -15,7 +15,7 @@ stateDiagram-v2
     [*] --> APROVADA : add_diaria_assinada_action / importação (modo já assinada)
     RASCUNHO --> SOLICITADA : solicitar_autorizacao_diaria_action
     SOLICITADA --> APROVADA : autorizar_diaria_action (proponente)
-    APROVADA --> REVISADA : aprovar_revisao_solicitacao_action (emite PCD → Autentique)
+    APROVADA --> REVISADA : aprovar_revisao_solicitacao_action (emite PCD → assinatura do beneficiário)
     REVISADA --> ENVIADA_PARA_PAGAMENTO : agrupar_verbas_view (cria processo)
     ENVIADA_PARA_PAGAMENTO --> PAGA : processo entra em PAGO*
     RASCUNHO --> CANCELADO_ANULADO : cancelar_diaria_action
@@ -201,8 +201,9 @@ Requisitos de trilha e evidência de mudança: [Trilha de Auditoria](../governan
 
 1. Na aprovação da revisão operacional da diária (`APROVADA -> REVISADA`), o sistema emite/recupera o PCD.
 2. Envia o PDF para a Autentique via `enviar_documento_para_assinatura`, tendo como signatário o
-   **proponente** da diária (o PCD é a proposta de concessão; o beneficiário não assina).
-   Se o proponente não tiver e-mail cadastrado, o PCD é emitido mas não enviado, e a revisão segue com aviso.
+   **beneficiário** da diária: o PCD funciona como recibo e é assinado por quem recebe.
+   O e-mail usado é o do cadastro do credor (`Credor.email`) ou, na falta, o do usuário vinculado ao credor.
+   Se nenhum existir, o PCD é emitido mas não enviado, e a revisão segue com aviso.
 3. Grava `autentique_id`, `autentique_url` e status `PENDENTE` na assinatura.
 4. O fluxo não é mais disparado no hub `gerenciar_diaria`.
 
