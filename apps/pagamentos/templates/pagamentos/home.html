@@ -89,7 +89,7 @@
 						</td>
 						<td>{{ processo.tipo_pagamento|default:"-" }}</td>
 						<td class="text-end pe-4 fw-bold text-dark">
-							{{ processo.valor_liquido|br_currency }}
+							{{ processo.valor_liquido|br_currency_pendente }}
 						</td>
 						<td class="text-center">
 							<button class="btn btn-sm btn-primary fw-bold shadow-sm btn-preview"

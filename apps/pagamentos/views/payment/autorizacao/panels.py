@@ -32,7 +32,7 @@ def painel_autorizacao_view(request):
 
     processos_autorizados = Processo.objects.filter(
         status__opcao_status__iexact=ProcessoStatus.A_PAGAR_AUTORIZADO
-    ).order_by("data_pagamento", "id")
+    ).order_by("data_vencimento", "id")
 
     context = {
         "processos": processos,

@@ -25,6 +25,7 @@ from django.urls import reverse
 
 from apps.pagamentos.domain_models import Processo, ProcessoStatus
 from apps.pagamentos.services.arquivamento import executar_arquivamento_definitivo
+from apps.retencoes.models import DocumentoFiscal
 from tests.conftest import (
     ESTEIRA_FELIZ,
     pdf_bytes,
@@ -83,10 +84,7 @@ class TestEsteiraDominio:
 def _dados_capa(builder, **extra):
     dados = {
         "processo-credor": builder.credor().pk,
-        "processo-valor_bruto": "1500.00",
-        "processo-valor_liquido": "1500.00",
         "processo-data_vencimento": "2026-03-10",
-        "processo-data_pagamento": "2026-03-05",
         "processo-tipo_pagamento": builder.tipo_pagamento("CONTAS FIXAS").pk,
         "processo-forma_pagamento": builder.forma_pagamento("PIX").pk,
     }
@@ -106,6 +104,23 @@ class TestEtapasHTTP:
         assert resposta.status_code == 302
         processo = Processo.objects.latest("id")
         assert status_de(processo) == ProcessoStatus.A_EMPENHAR
+
+    def test_criacao_nao_aceita_valores_nem_data_de_pagamento(self, builder, persona_factory):
+        """Valores derivam da gestão fiscal e a data de pagamento do comprovante: a capa os ignora."""
+        editor = persona_factory("editor", perms=["pagamentos.pode_editar_processos_pagamento"])
+        assert editor.get(reverse("pagamentos:processo_create")).status_code == 200
+        dados = _dados_capa(builder, **{
+            "processo-valor_bruto": "1500.00",
+            "processo-valor_liquido": "1500.00",
+            "processo-data_pagamento": "2026-03-05",
+        })
+        assert editor.post(reverse("pagamentos:add_process_action"), dados).status_code == 302
+
+        processo = Processo.objects.latest("id")
+        assert processo.valor_bruto == processo.valor_liquido == Decimal(0)
+        assert processo.data_pagamento is None
+        detalhe = editor.get(reverse("pagamentos:process_detail", args=[processo.pk])).content.decode()
+        assert "R$ 0,00" not in detalhe
 
     def test_criacao_sem_trigger_inicia_pendente_autorizacao(self, builder, persona_factory):
         editor = persona_factory("editor", perms=["pagamentos.pode_editar_processos_pagamento"])
@@ -528,7 +543,23 @@ def test_esteira_completa_via_http(builder, personas, persona_factory):
     }), "empenho")
     assert status_de(processo) == ProcessoStatus.AGUARDANDO_LIQUIDACAO
 
-    nota = builder.nota_fiscal(processo, atestada=False)
+    # Valores do processo nascem da gestão fiscal: marca o documento como nota e informa a nota.
+    documento = builder.anexar(processo, "NOTA FISCAL (NF)")
+    resposta = ok(editor.post(reverse("pagamentos:toggle_documento_fiscal_action",
+                                      kwargs={"processo_pk": processo.pk, "documento_pk": documento.pk})), "nota")
+    nota = DocumentoFiscal.objects.get(pk=resposta.json()["nota_id"])
+    emitente = builder.credor()
+    ok(editor.post(
+        reverse("pagamentos:salvar_nota_fiscal_action", kwargs={"processo_pk": processo.pk, "nota_pk": nota.pk}),
+        data=json.dumps({
+            "nome_emitente": str(emitente.pk), "serie_nota_fiscal": "A1", "numero_nota_fiscal": "123",
+            "data_emissao": "2026-01-20", "valor_bruto": "1500.00", "atestada": False,
+            "imposto_codes": [], "imposto_rendimentos": [], "imposto_values": [], "imposto_beneficiarios": [],
+        }),
+        content_type="application/json",
+    ), "salvar nota")
+    processo.refresh_from_db()
+    assert processo.valor_bruto == processo.valor_liquido == Decimal("1500.00")
     rota_ateste = rota_por_view("alternar_ateste_nota_action")
     assert rota_ateste, "ateste sem rota"
     ok(operador.post(rota_ateste.url_exemplo({"pk": nota.pk}), {"estado_alvo": "true"}), "ateste")

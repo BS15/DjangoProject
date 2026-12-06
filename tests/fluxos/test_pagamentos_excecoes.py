@@ -279,6 +279,18 @@ class TestTurnpikes:
         assert status_de(processo) == S.A_EMPENHAR
         _sem_erro_servidor(resposta)
 
+    def test_processo_sem_valor_apurado_nao_vai_para_autorizacao(self, builder, personas):
+        """Sem documento fiscal com valor (capa não informa valores) o processo não segue à autorização."""
+        processo = builder.em_status(S.A_PAGAR_PENDENTE_AUTORIZACAO, valor=Decimal(0))
+        with pytest.raises(ValidationError, match="valor apurado"):
+            processo.avancar_status(S.A_PAGAR_ENVIADO_PARA_AUTORIZACAO)
+
+        resposta = personas["operador"].post(
+            reverse("pagamentos:enviar_para_autorizacao_action"), {"processos_selecionados": [processo.pk]}
+        )
+        _sem_erro_servidor(resposta)
+        assert status_de(processo) == S.A_PAGAR_PENDENTE_AUTORIZACAO
+
     def test_documento_orcamentario_vazio_nao_e_lastro_valido(self, builder):
         processo = builder.em_status(S.A_EMPENHAR, com_lastro=False)
         builder.anexar(processo, "DOCUMENTOS ORÇAMENTÁRIOS", conteudo=b"")

@@ -112,12 +112,11 @@ def _montar_post_capa_com_campos_canonicos(request, processo):
         tipo_pagamento__iexact="VERBAS INDENIZATÓRIAS",
         defaults={"tipo_pagamento": "VERBAS INDENIZATÓRIAS"},
     )
-    totais = _forcar_campos_canonicos_processo_verbas(processo)
+    # Valores do processo de verbas são forçados pelos totais das verbas vinculadas.
+    _forcar_campos_canonicos_processo_verbas(processo)
 
     data["processo-tipo_pagamento"] = str(tipo_pagamento_verbas.id)
     data["processo-extraorcamentario"] = ""
-    data["processo-valor_bruto"] = str(totais["total_geral"])
-    data["processo-valor_liquido"] = str(totais["total_geral"])
 
     return data
 

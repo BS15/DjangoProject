@@ -38,17 +38,17 @@ class ProcessoForm(forms.ModelForm):
 
     class Meta:
         model = Processo
-        exclude = ['status', 'reuniao_conselho']
+        # Valores bruto/líquido derivam dos documentos fiscais e retenções (ou do domínio de origem:
+        # verbas, suprimento, recolhimento de impostos); a data de pagamento é definida ao vincular
+        # o comprovante. Nenhum dos três é informado na capa do processo.
+        exclude = ['status', 'reuniao_conselho', 'valor_bruto', 'valor_liquido', 'data_pagamento']
         widgets = {
             'extraorcamentario': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'credor': forms.Select(attrs={'class': 'form-select'}),
             'conta': forms.Select(attrs={'class': 'form-select'}),
             'tipo_pagamento': forms.Select(attrs={'class': 'form-select'}),
             'forma_pagamento': forms.Select(attrs={'class': 'form-select'}),
-            'data_pagamento': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date', 'class': 'form-control'}),
             'data_vencimento': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date', 'class': 'form-control'}),
-            'valor_bruto': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
-            'valor_liquido': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
             'detalhamento': forms.TextInput(attrs={'class': 'form-control'}),
             'observacao': forms.TextInput(attrs={'class': 'form-control'}),
             'tag': forms.Select(attrs={'class': 'form-select'})
@@ -59,8 +59,7 @@ class ProcessoForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
 
         campos_obrigatorios = [
-            'credor', 'valor_bruto', 'valor_liquido',
-            'data_vencimento', 'data_pagamento',
+            'credor', 'data_vencimento',
             'tipo_pagamento', 'forma_pagamento'
         ]
 
@@ -80,17 +79,10 @@ class ProcessoForm(forms.ModelForm):
         if self.instance and self.instance.pk and self.instance.status:
             status_atual = self.instance.status.opcao_status.upper()
 
-            if status_atual in self.status_bloqueados:
-
-                for campo in ['valor_liquido', 'valor_bruto']:
-                    if campo in self.fields:
-                        self.fields[campo].widget.attrs['readonly'] = True
-                        self.fields[campo].widget.attrs['class'] = self.fields[campo].widget.attrs.get('class', '') + ' bg-light'
-
-                if 'credor' in self.fields:
-                    self.fields['credor'].widget.attrs['disabled'] = 'disabled'
-                    self.fields['credor'].widget.attrs['class'] = self.fields['credor'].widget.attrs.get('class', '') + ' bg-light'
-                    self.fields['credor'].required = False
+            if status_atual in self.status_bloqueados and 'credor' in self.fields:
+                self.fields['credor'].widget.attrs['disabled'] = 'disabled'
+                self.fields['credor'].widget.attrs['class'] = self.fields['credor'].widget.attrs.get('class', '') + ' bg-light'
+                self.fields['credor'].required = False
 
         qs = TiposDePagamento.objects.exclude(tipo_pagamento__iexact=SUPRIMENTO_DE_FUNDOS)
         if self.instance and self.instance.pk and self.instance.tipo_pagamento and self.instance.tipo_pagamento.tipo_pagamento.upper() == SUPRIMENTO_DE_FUNDOS:
@@ -111,20 +103,6 @@ class ProcessoForm(forms.ModelForm):
         if self.instance and self.instance.pk and self.instance.status and self.instance.status.opcao_status.upper() in getattr(self, 'status_bloqueados', []):
             return self.instance.credor
         return credor_enviado
-
-    def clean_valor_liquido(self):
-        """Evita alteração de valor líquido em estágios bloqueados."""
-        valor_enviado = self.cleaned_data.get('valor_liquido')
-        if self.instance and self.instance.pk and self.instance.status and self.instance.status.opcao_status.upper() in getattr(self, 'status_bloqueados', []):
-            return self.instance.valor_liquido
-        return valor_enviado
-
-    def clean_valor_bruto(self):
-        """Evita alteração de valor bruto em estágios bloqueados."""
-        valor_enviado = self.cleaned_data.get('valor_bruto')
-        if self.instance and self.instance.pk and self.instance.status and self.instance.status.opcao_status.upper() in getattr(self, 'status_bloqueados', []):
-            return self.instance.valor_bruto
-        return valor_enviado
 
     def clean(self):
         """Aplica validações de negócio do processo e agrega erros no formulário."""
