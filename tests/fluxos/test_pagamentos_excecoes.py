@@ -223,6 +223,17 @@ class TestMaquinaDeEstados:
         assert processo.reuniao_conselho_id == reuniao.pk
         _sem_erro_servidor(resposta)
 
+    @pytest.mark.known_bug("BUG-058")
+    @pytest.mark.parametrize("origem", [S.A_PAGAR_AUTORIZADO, S.PAGO_A_CONTABILIZAR, S.ARQUIVADO])
+    def test_registro_de_empenho_ignora_processo_fora_da_etapa(self, builder, personas, origem):
+        processo = builder.em_status(origem)
+        personas["operador"].post(
+            reverse("pagamentos:registrar_empenho_action"),
+            {"processo_id": processo.pk, "n_nota_empenho": "2026NE000999",
+             "data_empenho": "2026-01-10", "ano_exercicio": "2026"},
+        )
+        assert status_de(processo) == origem
+
     def test_conferencia_ignora_processo_fora_da_etapa(self, builder, personas):
         processo = builder.em_status(S.A_PAGAR_AUTORIZADO)
         resposta = personas["operador"].post(reverse("pagamentos:iniciar_conferencia_action"), {"processo_ids": [processo.pk]})

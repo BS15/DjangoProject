@@ -1,0 +1,57 @@
+{
+  "lastro_completo": {
+    "A EMPENHAR": {},
+    "A PAGAR - AUTORIZADO": {},
+    "A PAGAR - ENVIADO PARA AUTORIZAÇÃO": {},
+    "A PAGAR - PENDENTE AUTORIZAÇÃO": {},
+    "AGUARDANDO LIQUIDAÇÃO": {},
+    "APROVADO - PENDENTE ARQUIVAMENTO": {},
+    "ARQUIVADO": {},
+    "CANCELADO / ANULADO": {},
+    "CONTABILIZADO - PARA APRECIAÇÃO DE CONSELHO FISCAL": {},
+    "LANÇADO - AGUARDANDO COMPROVANTE": {},
+    "PAGO - A CONTABILIZAR": {},
+    "PAGO - EM CONFERÊNCIA": {}
+  },
+  "lastro_da_etapa": {
+    "A EMPENHAR": {},
+    "A PAGAR - AUTORIZADO": {},
+    "A PAGAR - ENVIADO PARA AUTORIZAÇÃO": {},
+    "A PAGAR - PENDENTE AUTORIZAÇÃO": {},
+    "AGUARDANDO LIQUIDAÇÃO": {},
+    "APROVADO - PENDENTE ARQUIVAMENTO": {},
+    "ARQUIVADO": {},
+    "CANCELADO / ANULADO": {},
+    "CONTABILIZADO - PARA APRECIAÇÃO DE CONSELHO FISCAL": {},
+    "LANÇADO - AGUARDANDO COMPROVANTE": {},
+    "PAGO - A CONTABILIZAR": {},
+    "PAGO - EM CONFERÊNCIA": {}
+  },
+  "sem_lastro": {
+    "A EMPENHAR": {
+      "AGUARDANDO LIQUIDAÇÃO": [
+        "Para avançar para \"Aguardando Liquidação\" é necessário anexar ao menos um documento do tipo \"DOCUMENTOS ORÇAMENTÁRIOS\"."
+      ]
+    },
+    "A PAGAR - AUTORIZADO": {},
+    "A PAGAR - ENVIADO PARA AUTORIZAÇÃO": {},
+    "A PAGAR - PENDENTE AUTORIZAÇÃO": {},
+    "AGUARDANDO LIQUIDAÇÃO": {
+      "A PAGAR - PENDENTE AUTORIZAÇÃO": [
+        "Para avançar para \"A Pagar - Pendente Autorização\" é necessário que haja ao menos um documento fiscal vinculado ao processo."
+      ]
+    },
+    "APROVADO - PENDENTE ARQUIVAMENTO": {},
+    "ARQUIVADO": {},
+    "CANCELADO / ANULADO": {},
+    "CONTABILIZADO - PARA APRECIAÇÃO DE CONSELHO FISCAL": {},
+    "LANÇADO - AGUARDANDO COMPROVANTE": {
+      "PAGO - EM CONFERÊNCIA": [
+        "Para avançar para \"Pago - Em Conferência\" é necessário anexar ao menos um documento do tipo \"COMPROVANTE DE PAGAMENTO\".",
+        "Soma dos comprovantes de pagamento (R$ 0,00) é diferente do valor líquido do processo (R$ 1.000,00). Diferença: R$ 1.000,00."
+      ]
+    },
+    "PAGO - A CONTABILIZAR": {},
+    "PAGO - EM CONFERÊNCIA": {}
+  }
+}
