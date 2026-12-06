@@ -19,15 +19,6 @@ SEVERIDADES = {
 
 BUGS: dict[str, dict] = {
     # ------------------------------------------------------------------ S1
-    "BUG-058": {
-        "titulo": "Registro de empenho reabre processo em qualquer status",
-        "severidade": "S1-CRÍTICA", "area": "pagamentos / máquina de estados",
-        "esperado": "registrar_empenho só atua sobre processo em A EMPENHAR; fora da etapa a ação é recusada.",
-        "observado": "A view não confere o status de origem e o turnpike só valida o par A EMPENHAR → AGUARDANDO "
-                  "LIQUIDAÇÃO; processo autorizado, pago ou ARQUIVADO volta para AGUARDANDO LIQUIDAÇÃO.",
-        "doc": "docs/fluxos/pagamentos.md; docs/arquitetura/plano_reestruturacao_workflow.md (Fase 0)",
-        "local": "apps/pagamentos/views/pre_payment/empenho/actions.py (registrar_empenho_action)",
-    },
     # ------------------------------------------------------------------ S2
     # ------------------------------------------------------------------ S3
     "BUG-027": {
