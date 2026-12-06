@@ -26,7 +26,13 @@ from apps.pagamentos.domain_models import (
     ReuniaoConselhoStatus,
     TiposDePendencias,
 )
-from tests.conftest import mensagens, pdf_bytes, pdf_upload, status_de, submeter_formulario
+from tests.conftest import (
+    mensagens,
+    pdf_bytes,
+    pdf_upload,
+    status_de,
+    submeter_formulario,
+)
 
 pytestmark = [pytest.mark.excecao, pytest.mark.django_db]
 
