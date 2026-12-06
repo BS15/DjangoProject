@@ -2,7 +2,7 @@
 
 > **Status:** Pré-V1 — desenvolvimento ativo, base de dados em Clean Slate Protocol.
 
-GeCap é um ERP de backoffice financeiro e administrativo desenvolvido para entidades de administração pública brasileira (Conselhos). Centraliza a esteira completa de pagamentos, verbas indenizatórias, suprimentos de fundos, retenção de impostos e gestão de credores, com rastreabilidade e conformidade como requisitos de primeira classe.
+GeCap é um ERP de backoffice financeiro e administrativo desenvolvido para entidades de administração pública brasileira. Centraliza a esteira completa de pagamentos, verbas indenizatórias, suprimentos de fundos, retenção de impostos e gestão de credores, com rastreabilidade e conformidade como requisitos de primeira classe.
 
 ---
 
