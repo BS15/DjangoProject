@@ -544,6 +544,22 @@ Cada fase termina com a suíte inteira verde e pode ser mesclada isoladamente.
 
 **Critério de aceite:** cobertura ≥ 95% em `commons/workflow`; nenhum app de domínio alterado.
 
+**Achados da execução (2026-12-06):**
+
+- Motor implementado em `commons/workflow` (app `workflow`): definição + overlays + papéis da
+  instalação (`definicao.py`, `carregador.py`), catálogo de blocos (`registro.py`, guardas e
+  condições nativas em `guardas/`), motor transacional (`engine.py`), `TransicaoRegistro` e mixin
+  `ObjetoComWorkflow` (`models.py`), system check `workflow.E001`, comandos `workflow_validar` e
+  `workflow_diagrama`. Guia: [Motor de Workflow](../desenvolvedor/motor_workflow.md).
+- 94 testes em `commons/workflow/tests/` com modelos próprios; cobertura do pacote ≈ 99%.
+- `workflow_validar` adicionado ao CI (`deploy.yml`, passo 3b). `PyYAML` em `requirements.txt`.
+- Ajuste no teste de integridade de permissões: strings iguais ao módulo de um app instalado
+  (`"commons.workflow"`) não são mais tomadas por permissão.
+- Decisões de implementação a revisar: superusuário tem todos os papéis (coerente com
+  `has_perm`); `executar_lote` é item a item (falha de um não desfaz os demais, diferente do
+  `atualizar_status_em_lote` atual, que é tudo-ou-nada; a escolha por transição fica para a
+  Fase 2); `quando:` e `exceto_se:` aceitam listas de condições (todas precisam valer).
+
 ### Fase 2: `Processo` (o caso mais difícil primeiro)
 
 1. Escrever `workflows/processo_pagamento.yaml` reproduzindo os 12 estados e as transições hoje

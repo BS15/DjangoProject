@@ -107,6 +107,7 @@ nav:
   - Guia do Desenvolvedor:
       - Setup do Ambiente: desenvolvedor/setup_ambiente.md
       - Padrões de Código: desenvolvedor/padroes_codigo.md
+      - Motor de Workflow: desenvolvedor/motor_workflow.md
       - Dicionários Operacionais: desenvolvedor/dicionarios_operacionais.md
       - Inventário de Actions: desenvolvedor/inventario_actions.md
       - Inventário de Actions — Pagamentos / Pré-pagamento: desenvolvedor/inventario_actions_pagamentos_pre_payment.md

@@ -148,7 +148,10 @@ def _permissoes_existentes() -> set[str]:
     return existentes
 
 
-_PERMISSOES_CITADAS = referencias_de_permissao({cfg.label for cfg in django_apps.get_app_configs()})
+_PERMISSOES_CITADAS = referencias_de_permissao(
+    {cfg.label for cfg in django_apps.get_app_configs()},
+    ignorar={cfg.name for cfg in django_apps.get_app_configs()},
+)
 
 
 @pytest.mark.parametrize(
