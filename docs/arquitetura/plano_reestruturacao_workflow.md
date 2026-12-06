@@ -276,6 +276,226 @@ Efeitos com I/O externo (notificação, envio para Autentique) são enfileirados
 Declaradas em código (`OBRIGATORIAS = {...}` no app de domínio), aplicadas pelo motor
 independentemente da definição e listadas pelo `workflow_validar`.
 
+### 4.10 Interface: catálogo de blocos montado por configuração
+
+O motor só entrega versatilidade real se a **interface** também for montada a partir da definição.
+O modelo é o dos ERPs parametrizáveis: um **catálogo de blocos prontos** (telas, guardas, efeitos)
+que a configuração de cada órgão **monta** no seu fluxo. Uma etapa que existe na configuração
+aparece na interface; uma etapa removida desaparece; nenhum órgão "configura um painel".
+
+#### 4.10.1 Três camadas de reuso
+
+| Camada | O que é | Como se adapta por órgão | Exemplos |
+|---|---|---|---|
+| **Genérica** | Uma única tela atende qualquer etapa de decisão | Totalmente por configuração: título, campos, botões, papel | Autorização, parecer jurídico, contabilização, controle interno, vistos |
+| **Parametrizável** | Tela especializada com contrato declarado | Posição no fluxo, papel, rótulo, guardas extras | Empenho, liquidação/ateste, lançamento bancário, comprovantes, conselho fiscal |
+| **Fixa de domínio** | Regras que nenhum órgão deve alterar | Não configurável | Reinf, cálculo de retenções, selagem pós-pagamento |
+
+#### 4.10.2 Etapas de decisão: fila e tela genéricas
+
+Todo estado com `fila:` ganha automaticamente:
+
+- **Painel de fila**: processos naquele(s) estado(s), filtros, seleção em lote (sobre
+  `render_filtered_list` e `layouts/base_list.html`);
+- **Link na sidebar**, visível só para quem tem o papel de alguma transição que sai do estado,
+  com contador;
+- **Tela de decisão**: o hub de detalhe do processo (somente leitura, Hub-and-Spoke) + navegação
+  de fila (`FilaRevisao`, `_revisao_fila_nav.html`) + botões das transições disponíveis + campos
+  declarados em `formulario:` (sobre `layouts/base_review.html`).
+
+```yaml
+estados:
+  em_analise_juridica:
+    rotulo: "Em Análise Jurídica"
+    fila: {titulo: "Pareceres Jurídicos", icone: bi-bank}
+transicoes:
+  emitir_parecer:
+    de: em_analise_juridica
+    para: enviado_autorizacao
+    papel: assessor_juridico
+    formulario:
+      - {campo: parecer, tipo: texto_longo, obrigatorio: true}
+      - {anexo: "PARECER JURÍDICO", obrigatorio: false}
+  devolver_juridico:
+    de: em_analise_juridica
+    para: a_pagar_pendente
+    papel: assessor_juridico
+    exige_justificativa: true
+```
+
+Campos de `formulario:` são gravados em `TransicaoRegistro.dados` (JSON); anexos viram
+documentos comuns do processo. **Nenhuma coluna nova, nenhuma migração** para criar uma etapa de
+decisão. Tipos de campo suportados (catálogo fechado): `texto`, `texto_longo`, `data`, `valor`,
+`escolha` (lista fixa), `booleano`, `anexo`.
+
+**Painéis que agrupam vários estados.** Hoje alguns painéis mostram mais de um estado (Contas a
+Pagar: 4; Autorização: enviado + autorizado; Lançamento: autorizado + lançado). A definição
+admite painéis explícitos que agrupam estados em abas:
+
+```yaml
+paineis:
+  contas_a_pagar:
+    titulo: "Contas a Pagar"
+    estados: [a_pagar_pendente, enviado_autorizacao, autorizado, lancado]
+    tela: contas_a_pagar          # opcional: tela registrada; sem ela, usa a fila genérica com abas
+```
+
+#### 4.10.3 Etapas de trabalho: telas registradas com contrato
+
+Telas que fazem trabalho específico (lançar notas, atestar, registrar comprovante, montar pauta)
+continuam em código, mas **deixam de conhecer seus vizinhos**. Registram-se por nome, declaram o
+que exigem e o que produzem, e recebem do motor a etapa que estão servindo:
+
+```python
+@tela_registrada(
+    "liquidacao",
+    requer_marcos=["empenhado"],     # só faz sentido depois do empenho
+    produz_marco="liquidado",         # após concluída, o processo conta como liquidado
+)
+def painel_liquidacoes_view(request, etapa):
+    qs = DocumentoFiscal.objects.filter(processo__estado__in=etapa.estados)
+    if not etapa.usuario_e_supervisor(request.user):          # papel vem da configuração
+        qs = qs.filter(liquidacao__fiscal_contrato=request.user)
+    ...
+    # o botão "Concluir ateste" chama a transição que a configuração define a partir deste
+    # estado, seja qual for o destino nesta instalação
+```
+
+No YAML, o estado aponta a tela: `aguardando_liquidacao: {tela: liquidacao, marco: liquidado}`.
+Se nenhum estado de uma instalação referenciar `tela: liquidacao`, o link some da sidebar e a URL
+responde "não disponível nesta instalação". O código permanece instalado e dormente.
+
+**Validação de contratos no startup:** para cada tela usada, todo caminho do estado inicial até
+ela precisa passar pelos marcos em `requer_marcos`. Uma configuração que coloque "registrar
+comprovante" antes de "lançamento" não sobe.
+
+#### 4.10.4 Sidebar gerada
+
+`commons/templates/partials/sidebar.html` divide-se em duas partes:
+
+- **Fixa:** módulos que não são etapas (Credores, Pendências, Devoluções, Contingências,
+  Retenções, Reinf, Verbas, Suprimentos, SISCAC, Relatórios, Auditoria).
+- **Gerada:** `{% etapas_do_usuario "processo_pagamento" %}` percorre estados/painéis em ordem de
+  fluxo e mostra os que o usuário pode operar, com contador, apontando para a fila genérica
+  (`/fluxo/<workflow>/<estado>/`) ou para a URL da tela registrada.
+
+#### 4.10.5 Regra anti-acoplamento
+
+O catálogo só permanece reutilizável enquanto cada bloco ignora os outros.
+
+- Telas e guardas falam **apenas** com o motor e com **marcos**, nunca com nomes de estado.
+- Teste de CI falha se um código de estado aparecer como string fora de `workflows/*.yaml`,
+  overlays e testes.
+- Correção de caso de borda que exija "se estiver no estado X" vira guarda, condição `quando:` ou
+  parâmetro da tela, nunca `if` dentro da view.
+
+### 4.11 Avaliação de adequação das telas atuais
+
+Levantamento sobre `apps/*/views/` (linhas de código, referências a status fixos, checagens de
+permissão fixas):
+
+| Módulo de views | LOC | Ref. status fixos | Permissões fixas | Templates |
+|---|---|---|---|---|
+| pagamentos/pre_payment/cadastro | 1150 | 11 | 19 | 5 |
+| pagamentos/pre_payment/empenho | 248 | 2 | 6 | 1 |
+| pagamentos/pre_payment/liquidacoes | 138 | 3 | 4 | 1 |
+| pagamentos/payment/contas_a_pagar | 141 | 4 | 6 | 1 |
+| pagamentos/payment/autorizacao | 91 | 6 | 6 | 1 |
+| pagamentos/payment/lancamento | 130 | 6 | 6 | 1 |
+| pagamentos/payment/comprovantes | 495 | 4 | 7 | 1 |
+| pagamentos/post_payment/conferencia | 157 | 5 | 8 | 2 |
+| pagamentos/post_payment/contabilizacao | 151 | 6 | 9 | 2 |
+| pagamentos/post_payment/conselho + reunioes | 358 | 9 | 18 | 5 |
+| pagamentos/post_payment/arquivamento | 137 | 4 | 8 | 2 |
+| pagamentos/support/contingencia | 254 | 2 | 10 | 2 |
+| pagamentos/views/helpers | 1249 | 9 | 3 | — |
+| verbas/diarias | 1460 | 9 | 60 | 18 |
+| verbas/reembolsos, jetons, auxilios | 447 | 9 | 34 | 12 |
+| suprimentos | 547 | 1 | 19 | 7 |
+| retencoes | 510 | 0 | 12 | 3 |
+
+#### 4.11.1 Achado principal: a camada genérica já existe pela metade
+
+Os helpers de `apps/pagamentos/views/helpers/` já são **proto-genéricos**: recebem status de
+origem, destino, permissão, mensagens e redirecionamento como parâmetros.
+
+| Helper existente | Papel no desenho-alvo |
+|---|---|
+| `_processar_acao_lote` (`payment_builders.py`) | Núcleo de `executar_em_lote` |
+| `_aprovar_processo_view`, `_recusar_processo_view` (`workflows.py`) | Botões da tela de decisão genérica |
+| `_processo_fila_detalhe_view`, `FilaRevisao`, `_iniciar_fila_sessao`, `_handle_queue_navigation` | Tela de decisão + navegação de fila |
+| `render_filtered_list` (`commons/shared/views.py`) | Painel de fila genérico |
+| `layouts/base_review.html`, `base_list.html`, `base_batch.html` | Templates da fila e da decisão genéricas |
+| `_revisao_fila_nav.html`, `_documento_preview_widget.html` | Partials reaproveitados como estão |
+
+O problema não é falta de genericidade, é que **cada view passa os parâmetros fixos** em vez de
+lê-los da definição. Exemplo: `conferencia/` e `contabilizacao/` têm estrutura idêntica (panels,
+reviews, actions); seus templates de painel diferem em ~35 linhas após normalizar nomes, e os de
+revisão em ~34. Estimativa: **70–80% da tela de decisão genérica já está escrita**; falta trocar a
+fonte dos parâmetros.
+
+#### 4.11.2 Classificação por tela
+
+| Tela atual | Camada-alvo | Prontidão | Acoplamentos a remover | Ação |
+|---|---|---|---|---|
+| Autorização | Genérica (painel com 2 abas) | **Alta** | status origem/destino, permissão | Substituir por fila genérica; apagar view e template |
+| Conferência | Genérica + efeito `selar_documentos` | **Alta** | idem; não tem transição de recusa | Fila genérica; **adicionar** devolução (lacuna atual) |
+| Contabilização | Genérica | **Alta** | idem | Fila genérica; apagar view e template |
+| Arquivamento | Genérica + efeito `consolidar_arquivo` | **Alta** | status fixo, tratamento de erro próprio | Fila genérica; erro do efeito vira mensagem padrão |
+| Contas a Pagar | Registrada (painel multi-estado, 4 abas) | Média | `STATUS_PROCESSO_CONTAS_A_PAGAR`, template de 412 linhas | `tela: contas_a_pagar` lendo estados do painel |
+| Lançamento bancário | Registrada | Média | 2 status fixos, fila em sessão própria | Contrato `requer_marcos: [autorizado_pagamento]` |
+| Comprovantes | Registrada | Média | 4 status fixos | Contrato `produz_marco: pago` |
+| A Empenhar / Empenho | Registrada | Média | status fixo, avanço fixo para liquidação | Contrato `produz_marco: empenhado` |
+| Liquidações/Atestes | Registrada | Média | permissão de backoffice fixa | Contrato `requer_marcos: [empenhado]`, `produz_marco: liquidado` |
+| Conselho Fiscal + Reuniões | Registrada | Média | 9 status fixos, pauta específica | Manter como tela registrada (específica de conselhos) |
+| Cadastro de processo | Registrada (criação) | Média | status inicial fixo (`definir_status_inicial`) | `wf.iniciar(obj)`; estado inicial vem da definição |
+| Contingências (processo e diária) | Workflow próprio + fila genérica | Baixa | colunas fixas por aprovador, duplicação processo x diária | Fase 5: workflow `contingencia` condicional, tela única |
+| Diárias (autorização, prestação) | Registradas + genérica | Baixa | 60 checagens de permissão, 18 templates, status literais | Fase 3: autorização vira fila genérica; prestação unificada |
+| Prestação de contas (diária x suprimento) | Registrada única | Baixa | duas implementações paralelas | Unificar sobre workflow `prestacao_contas` |
+| Reembolsos, Jetons, Auxílios | Genérica | Média | estrutura repetida 3x | Fila genérica parametrizada por modelo |
+| Painel geral (home) | Transversal | Alta | lê `status__opcao_status` | Filtro e badge por `estado`/rótulo |
+| Retenções, Reinf, Credores, SISCAC, Devoluções | Fora do workflow | — | — | Sem mudança estrutural (apenas leitura de marcos onde filtram por status) |
+
+#### 4.11.3 Cobertura de sequências prováveis
+
+Sequências que outros órgãos tendem a pedir e como o catálogo atual (após refit) as atende:
+
+| Necessidade | Coberta? | Como |
+|---|---|---|
+| Inserir parecer jurídico / controle interno / visto do gestor | **Sim** | Etapa de decisão genérica com `formulario:` |
+| Remover etapa de envio para autorização | **Sim** | Overlay; `autorizar` parte de `a_pagar_pendente` |
+| Remover apreciação do conselho fiscal | **Sim** | Overlay; contabilização segue direto para arquivamento |
+| Dupla autorização (ordenador + tesoureiro) | **Sim** | Duas etapas de decisão em sequência |
+| Alçada por valor (acima de R$ X exige diretoria) | **Sim, após o motor** | `quando: {campo: valor_liquido, maior_que: X}` em transições paralelas |
+| Ateste feito na própria autorização (órgão pequeno) | **Parcial** | Guarda `todos_verdadeiros` + `marco: liquidado` em outro estado; a tela de liquidação deixa de aparecer, mas o ateste nota a nota exige a tela registrada ou campo no `formulario:` |
+| Assinatura eletrônica como etapa (aguardar assinaturas) | **Não** | Hoje `AssinaturaEletronica` é lateral e o painel está "em construção". Requer efeito `solicitar_assinatura` + transição automática por webhook. Candidata a bloco novo |
+| Prazos/SLA por etapa e alertas | **Não** | Fora de escopo (seção 9); o esquema reserva `prazo_dias` |
+| Rateio por centro de custo | **Não** | Exige tela de trabalho nova (bloco novo, uma vez, reutilizável) |
+| Etapas anteriores ao empenho (requisição, licitação) | **Não, por desenho** | Pertencem ao SEI/SGPe; integração por NUP |
+
+#### 4.11.4 Lacunas e assimetrias encontradas
+
+- **Conferência não tem devolução**: só aprova. Na fila genérica, toda etapa de decisão deve ter
+  ao menos uma transição de retorno declarada (validação pode exigir).
+- **Contingências duplicadas** (`ContingenciaProcessual` x `ContingenciaDiaria`, views
+  `support/contingencia` x `diarias/.../contingencia`).
+- **Prestação de contas duplicada** (diárias x suprimentos), com filas de revisão em sessão
+  implementadas duas vezes.
+- **Três módulos de verbas quase idênticos** (reembolsos, jetons, auxílios: ~140 LOC e 4
+  templates cada).
+- **Permissões espalhadas**: 60 checagens só em `verbas/diarias`. Após o motor, transições usam
+  papel; restam permissões de leitura de painel.
+
+#### 4.11.5 Conclusão da avaliação
+
+As telas atuais **cobrem o esqueleto legal inteiro** (empenho → liquidação → autorização →
+pagamento → conferência → contabilização → apreciação → arquivo) e quatro delas (autorização,
+conferência, contabilização, arquivamento) **colapsam na fila genérica**, reduzindo código. O
+trabalho é de **refit, não de reescrita**: remover status, permissões e próximos passos fixos de
+cada tela e ler esses parâmetros da definição. Os blocos novos realmente necessários são três: a
+tela de decisão genérica com `formulario:` (que já existe a 70–80% nos helpers), a etapa de
+assinatura eletrônica e o registro de telas com contrato.
+
 ## 5. Fases
 
 Cada fase termina com a suíte inteira verde e pode ser mesclada isoladamente.
@@ -295,6 +515,24 @@ Cada fase termina com a suíte inteira verde e pode ser mesclada isoladamente.
 
 **Critério de aceite:** ADRs aprovados; matriz de caracterização gerada e versionada.
 
+**Achados da execução (2026-12-06):**
+
+- ADRs 0001–0004 registrados em [`adr/`](adr/index.md) (status: Proposto).
+- Caracterização em `tests/integridade/test_caracterizacao_workflow_processo.py`, com snapshots em
+  `tests/integridade/snapshots/`:
+    - `turnpike_processo.json`: o modelo só bloqueia **4 pares** de status
+      (A EMPENHAR → AGUARDANDO LIQUIDAÇÃO, AGUARDANDO LIQUIDAÇÃO → A PAGAR - PENDENTE,
+      PENDENTE → ENVIADO, LANÇADO → PAGO - EM CONFERÊNCIA). Qualquer outro par passa por
+      `avancar_status` sem objeção; a origem é conferida apenas nas views.
+    - `transicoes_processo_acoes.json`: grafo de 15 transições extraído das views/serviços.
+      Quatro delas (empenho, liquidação, comprovantes, arquivamento) conferem a origem por `if`
+      manual ou não conferem; cancelamento e status inicial gravam o status diretamente, fora de
+      `avancar_status`.
+- **BUG-058 (S1-CRÍTICA)** registrado: `registrar_empenho_action` não confere a origem e devolve
+  processo autorizado, pago ou **arquivado** para AGUARDANDO LIQUIDAÇÃO.
+- Limpeza feita: scripts avulsos e arquivos `=X.Y.Z` da raiz, aliases `PROCESSO_STATUS_*`. O alias
+  `ProcessoStatus` (337 usos) permanece até a Fase 2, que o elimina junto com o enum.
+
 ### Fase 1: Motor (sem domínio)
 
 - Implementar `commons/workflow` (engine, definição, registro, modelos, checks, comandos).
@@ -305,6 +543,22 @@ Cada fase termina com a suíte inteira verde e pode ser mesclada isoladamente.
   inválida derrubando o system check, versionamento (objeto antigo resolvido na versão antiga).
 
 **Critério de aceite:** cobertura ≥ 95% em `commons/workflow`; nenhum app de domínio alterado.
+
+**Achados da execução (2026-12-06):**
+
+- Motor implementado em `commons/workflow` (app `workflow`): definição + overlays + papéis da
+  instalação (`definicao.py`, `carregador.py`), catálogo de blocos (`registro.py`, guardas e
+  condições nativas em `guardas/`), motor transacional (`engine.py`), `TransicaoRegistro` e mixin
+  `ObjetoComWorkflow` (`models.py`), system check `workflow.E001`, comandos `workflow_validar` e
+  `workflow_diagrama`. Guia: [Motor de Workflow](../desenvolvedor/motor_workflow.md).
+- 94 testes em `commons/workflow/tests/` com modelos próprios; cobertura do pacote ≈ 99%.
+- `workflow_validar` adicionado ao CI (`deploy.yml`, passo 3b). `PyYAML` em `requirements.txt`.
+- Ajuste no teste de integridade de permissões: strings iguais ao módulo de um app instalado
+  (`"commons.workflow"`) não são mais tomadas por permissão.
+- Decisões de implementação a revisar: superusuário tem todos os papéis (coerente com
+  `has_perm`); `executar_lote` é item a item (falha de um não desfaz os demais, diferente do
+  `atualizar_status_em_lote` atual, que é tudo-ou-nada; a escolha por transição fica para a
+  Fase 2); `quando:` e `exceto_se:` aceitam listas de condições (todas precisam valer).
 
 ### Fase 2: `Processo` (o caso mais difícil primeiro)
 
@@ -366,18 +620,26 @@ propagação de "PAGA" coberta via efeito.
 **Critério de aceite:** fluxos de contingência e cancelamento verdes; painéis de contingência
 renderizados a partir de `fila`.
 
-### Fase 6: Papéis, permissões e UI genérica
+### Fase 6: Papéis, permissões e UI genérica (ver 4.10 e 4.11)
 
 - `deploy/crecisc/papeis.yaml` (ou o identificador da instalação atual) como mapeamento padrão.
 - `setup_headstart` gera grupos a partir do mapeamento.
-- View genérica de transição + partial de botões; remover *actions* de transição duplicadas.
+- Fila e tela de decisão genéricas (4.10.2), promovendo os helpers existentes
+  (`_processar_acao_lote`, `_aprovar_processo_view`, `_recusar_processo_view`,
+  `_processo_fila_detalhe_view`, `FilaRevisao`) a componentes guiados pela definição.
+- Migrar Autorização, Conferência, Contabilização e Arquivamento para a fila genérica e apagar
+  suas views e templates próprios.
+- Registro de telas com contrato (4.10.3) e refit das telas de trabalho conforme a tabela 4.11.2.
+- Sidebar gerada (4.10.4) e teste de CI anti-acoplamento (4.10.5).
 - Reduzir os ~213 `permission_required`: transições pelo motor, painéis por permissões derivadas.
 - Parâmetros da instalação editáveis pela interface, com aprovação de dois usuários (seção 8.2).
 - Atualizar [Matriz de Permissões](../governanca/matriz_permissoes.md) e
   [Catálogo de Permissões e Grupos](../governanca/catalogo_permissoes_grupos.md).
 
 **Critério de aceite:** `tests/rbac/` verdes com a matriz atualizada; nenhuma view de transição
-com regra de permissão própria.
+com regra de permissão própria; uma etapa de decisão nova (ex.: parecer jurídico) criada apenas
+por configuração aparece na sidebar, na fila e na tela de decisão sem nenhum arquivo Python ou
+template novo.
 
 ### Fase 7: Teste do segundo órgão e documentação
 
@@ -504,6 +766,7 @@ abre um PR**, em vez de gravar em banco, preservando revisão e CI.
 
 - Editor visual de workflow ou edição estrutural de definições pela interface (ver seção 8.3).
   Parâmetros da instalação são editáveis (seção 8.2).
+- Etapa de assinatura eletrônica como bloco do catálogo (lacuna identificada em 4.11.3): plano próprio, depois do motor.
 - Multi-tenancy (vários órgãos no mesmo banco). Continua uma instalação por órgão.
 - Tramitação entre unidades organizacionais (papel do SEI/SGPe); integração por NUP é tema à
   parte.
@@ -524,9 +787,9 @@ Para um desenvolvedor com apoio de agentes, em dedicação parcial:
 | 3 Verbas | 2 semanas |
 | 4 Suprimentos e retenções | 2 semanas |
 | 5 Contingências, pendências, cancelamentos | 2 semanas |
-| 6 Papéis, permissões, UI (inclui parâmetros, seção 8.2) | 3–4 semanas |
+| 6 Papéis, permissões, UI (catálogo de blocos e parâmetros, seção 8.2) | 4–5 semanas |
 | 7 Segundo órgão e docs | 1 semana |
-| **Total** | **~17–19 semanas** |
+| **Total** | **~18–20 semanas** |
 
 ## 11. Indicadores de sucesso
 

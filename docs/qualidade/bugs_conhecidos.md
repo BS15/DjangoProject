@@ -4,7 +4,7 @@
     Gerado por `pytest --known-bugs-report=docs/qualidade/bugs_conhecidos.md`.
     A fonte da verdade é `tests/known_bugs.py`; não edite este arquivo à mão.
 
-Última geração: 2026-12-05 · Total de defeitos: 2
+Última geração: 2026-12-06 · Total de defeitos: 2
 
 ## Resumo por severidade
 

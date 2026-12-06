@@ -26,7 +26,13 @@ from apps.pagamentos.domain_models import (
     ReuniaoConselhoStatus,
     TiposDePendencias,
 )
-from tests.conftest import pdf_bytes, pdf_upload, status_de, submeter_formulario
+from tests.conftest import (
+    mensagens,
+    pdf_bytes,
+    pdf_upload,
+    status_de,
+    submeter_formulario,
+)
 
 pytestmark = [pytest.mark.excecao, pytest.mark.django_db]
 
@@ -222,6 +228,20 @@ class TestMaquinaDeEstados:
         processo.refresh_from_db()
         assert processo.reuniao_conselho_id == reuniao.pk
         _sem_erro_servidor(resposta)
+
+    @pytest.mark.parametrize("origem", [S.A_PAGAR_AUTORIZADO, S.PAGO_A_CONTABILIZAR, S.ARQUIVADO])
+    def test_registro_de_empenho_ignora_processo_fora_da_etapa(self, builder, personas, origem):
+        processo = builder.em_status(origem)
+        empenhos_antes = processo.documentos_orcamentarios.count()
+        resposta = personas["operador"].post(
+            reverse("pagamentos:registrar_empenho_action"),
+            {"processo_id": processo.pk, "n_nota_empenho": "2026NE000999",
+             "data_empenho": "2026-01-10", "ano_exercicio": "2026"},
+            follow=True,
+        )
+        assert status_de(processo) == origem
+        assert processo.documentos_orcamentarios.count() == empenhos_antes
+        assert any("não permitida" in m for m in mensagens(resposta))
 
     def test_conferencia_ignora_processo_fora_da_etapa(self, builder, personas):
         processo = builder.em_status(S.A_PAGAR_AUTORIZADO)

@@ -63,6 +63,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'debug_toolbar',
     'commons.apps.CommonsConfig',
+    'commons.workflow.apps.WorkflowConfig',
     'apps.cadastros.apps.CadastrosConfig',
     'apps.pagamentos.apps.PagamentosConfig',
     'apps.suprimentos.apps.SuprimentosConfig',
@@ -181,6 +182,11 @@ STATIC_ROOT = os.getenv('STATIC_ROOT', str(BASE_DIR / 'staticfiles'))
 # Defaults to None so that PDF generators can skip the watermark gracefully
 # when no letterhead has been configured.
 LETTERHEAD_PATH = os.getenv('LETTERHEAD_PATH') or os.getenv('CRECI_LETTERHEAD_PATH') or None
+
+# Motor de workflow (docs/arquitetura/plano_reestruturacao_workflow.md)
+# Definições base versionadas no repositório; overlays e papéis da instalação em WORKFLOW_OVERLAY_DIR.
+WORKFLOW_DEFINICOES_DIRS = [BASE_DIR / 'workflows']
+WORKFLOW_OVERLAY_DIR = os.getenv('WORKFLOW_OVERLAY_DIR') or None
 
 # ---------------------------------------------------------------------------
 # Institutional identity settings

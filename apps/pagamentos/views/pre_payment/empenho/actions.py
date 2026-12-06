@@ -11,6 +11,7 @@ from django.shortcuts import redirect
 from django.views.decorators.http import require_POST
 
 from apps.pagamentos.domain_models import Processo, ProcessoStatus
+from apps.pagamentos.services.revisao_fluxo import exigir_status_origem
 
 from ..helpers import _registrar_empenho_e_anexar_siscac
 
@@ -33,7 +34,9 @@ def registrar_empenho_action(request: HttpRequest) -> HttpResponse:
 
     try:
         with transaction.atomic():
-            processo = Processo.objects.get(id=processo_id)
+            processo = Processo.objects.select_for_update().select_related("status").get(id=processo_id)
+            # Só processos em A EMPENHAR recebem empenho (BUG-058): fora da etapa, nada é gravado.
+            exigir_status_origem(processo, ProcessoStatus.A_EMPENHAR)
             ano_exercicio_int = int(ano_exercicio) if ano_exercicio and ano_exercicio.isdigit() else None
             _registrar_empenho_e_anexar_siscac(
                 processo,
