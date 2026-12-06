@@ -1,7 +1,7 @@
 {% extends "layouts/base_form.html" %}
 {% load static %}
 
-{% block title %}Prestação da Diária #{{ diaria.id }}{% endblock %}
+{% block page_title %}Prestação da Diária #{{ diaria.id }}{% endblock %}
 {% block page_heading %}<i class="bi bi-receipt-cutoff text-primary"></i> Prestação da Diária #{{ diaria.id }}{% endblock %}
 {% block page_subtitle %}
 Beneficiário: <strong>{{ diaria.beneficiario.nome|upper }}</strong> ·

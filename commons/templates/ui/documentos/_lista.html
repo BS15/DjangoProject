@@ -1,0 +1,31 @@
+{% load ui_documentos %}
+{# Lista de documentos compartilhada pelos modos "revisao" (interativo) e "lista". #}
+<ul class="list-group list-group-flush" {% if interativo %}data-doc-lista="{{ prefixo }}" aria-label="{{ titulo }}"{% endif %}>
+    {% for doc in docs %}
+    {% url 'pagamentos:arquivo_seguro_detail' chave doc.id as doc_url %}
+    <li class="list-group-item d-flex justify-content-between align-items-center gap-2{% if interativo %} doc-row-interativa{% endif %}"
+        {% if interativo %}data-doc-row data-doc-prefix="{{ prefixo }}" tabindex="0"{% endif %}>
+        <div class="d-flex align-items-center gap-2 text-truncate">
+            <span class="badge bg-light text-secondary border">{{ forloop.counter }}</span>
+            <div class="small text-truncate">
+                <strong>{{ doc.tipo|default:"Sem tipo" }}</strong><br>
+                <a href="{{ doc_url }}" target="_blank" rel="noopener" class="text-muted text-decoration-none" title="{{ doc.arquivo.name }}">{{ doc.arquivo.name|nome_arquivo|default:"-" }}</a>
+            </div>
+        </div>
+        <div class="d-flex gap-1 flex-shrink-0">
+            {% if interativo %}
+            <button type="button" class="btn btn-sm btn-outline-secondary doc-preview-btn"
+                    data-doc-prefix="{{ prefixo }}" data-doc-url="{{ doc_url }}"
+                    data-doc-name="{{ doc.arquivo.name|default:'' }}" title="Pré-visualizar arquivo">
+                <i class="bi bi-eye"></i>
+            </button>
+            {% endif %}
+            <a href="{{ doc_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary" title="Abrir em nova aba">
+                <i class="bi bi-box-arrow-up-right"></i>
+            </a>
+        </div>
+    </li>
+    {% empty %}
+    <li class="list-group-item text-center text-muted">{{ vazio }}</li>
+    {% endfor %}
+</ul>

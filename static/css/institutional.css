@@ -575,3 +575,9 @@ a:hover {
 .sidebar-section-title.module-verbas { color: #6d28d9; }
 .sidebar-section-title.module-suprimentos { color: #047857; }
 .sidebar-section-title.module-dev { color: #475569; }
+
+/* ── Componente de documentos (commons/templates/ui/documentos) ─────────── */
+.doc-row-interativa { cursor: pointer; }
+.doc-row-interativa:hover { background-color: var(--bs-tertiary-bg); }
+.doc-row-interativa:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: -2px; }
+.doc-row-interativa.active-doc { background-color: var(--bs-primary-bg-subtle); }

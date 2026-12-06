@@ -1,6 +1,6 @@
 {% extends "layouts/base_form.html" %}
 
-{% load static %}
+{% load static ui_documentos %}
 
 {% block page_heading %}Documentos do Processo #{{ processo.id }}{% endblock %}
 {% block page_subtitle %}Gerencie documentos gerais do processo e acesse os comprovantes de cada verba vinculada.{% endblock %}
@@ -45,19 +45,7 @@
         </a>
     </div>
     <div class="card-body py-2 px-3">
-        {% if card.documentos %}
-        <ul class="list-group list-group-flush">
-            {% for doc in card.documentos %}
-            <li class="list-group-item px-0 py-1 d-flex align-items-center gap-2 small border-0">
-                <i class="bi bi-file-earmark-pdf text-danger flex-shrink-0"></i>
-                <span class="text-truncate fw-semibold">{{ doc.tipo|default:"Sem tipo" }}</span>
-                <span class="text-muted ms-auto text-truncate" style="max-width:240px;">{{ doc.arquivo.name|default:"-" }}</span>
-            </li>
-            {% endfor %}
-        </ul>
-        {% else %}
-        <span class="text-muted small fst-italic">Nenhum comprovante anexado ainda.</span>
-        {% endif %}
+        {% documentos card.documentos card.chave_download modo="lista" vazio="Nenhum comprovante anexado ainda." %}
     </div>
 </div>
 {% empty %}

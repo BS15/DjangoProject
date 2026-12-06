@@ -1,6 +1,7 @@
 {% extends "layouts/base_detail.html" %}
+{% load ui_documentos %}
 
-{% block title %}Gerenciar Diária #{{ diaria.id }}{% endblock %}
+{% block page_title %}Gerenciar Diária #{{ diaria.id }}{% endblock %}
 
 {% block detail_header %}
 <div class="d-flex justify-content-between align-items-center">
@@ -50,21 +51,7 @@
             Upload e encerramento são feitos no painel do beneficiário. Este painel exibe os comprovantes para auditoria operacional.
         </p>
 
-        <ul class="list-group list-group-flush">
-            {% for doc in comprovantes %}
-            <li class="list-group-item d-flex justify-content-between align-items-center">
-                <div>
-                    <i class="bi bi-file-earmark-pdf text-danger"></i>
-                    <a href="{% url 'pagamentos:arquivo_seguro_detail' 'verba_diaria_comprov' doc.id %}" target="_blank" class="text-decoration-none">
-                        {{ doc.arquivo.name }}
-                    </a>
-                    <br><small class="text-muted">Tipo: {{ doc.tipo }}</small>
-                </div>
-            </li>
-            {% empty %}
-            <li class="list-group-item text-center text-muted">Nenhum comprovante anexado.</li>
-            {% endfor %}
-        </ul>
+        {% documentos comprovantes "verba_diaria_comprov" modo="lista" vazio="Nenhum comprovante anexado." %}
     </div>
 </div>
 
