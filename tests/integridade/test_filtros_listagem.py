@@ -136,3 +136,33 @@ def test_painel_impostos_com_filtros_responde_200(persona_factory, params):
     resposta = persona.get(reverse("retencoes:impostos_list"), params)
 
     assert resposta.status_code == 200
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "params, campo",
+    [
+        ({"visao": "nf", "processo": "12a"}, "notas_fiscais"),
+        ({"visao": "processo", "processo": "12a"}, "processos"),
+        ({"visao": "individual", "processo_lancamento": "12a"}, "retencoes"),
+    ],
+    ids=["nf", "processo", "individual"],
+)
+def test_painel_impostos_numero_invalido_mostra_lista_vazia_e_erro(persona_factory, builder, params, campo):
+    from decimal import Decimal
+
+    from apps.retencoes.models import CodigosImposto, RetencaoImposto
+
+    nota = builder.nota_fiscal(builder.criar())
+    codigo = CodigosImposto.objects.create(codigo="FLT-X", is_active=True)
+    RetencaoImposto.objects.create(nota_fiscal=nota, codigo=codigo, valor=Decimal("10.00"))
+    persona = persona_factory("fiscal", perms=["retencoes.pode_visualizar_retencoes"])
+
+    sem_filtro = persona.get(reverse("retencoes:impostos_list"), {"visao": params["visao"]})
+    assert list(sem_filtro.context[campo]), "cenário precisa de registros visíveis sem filtro"
+
+    resposta = persona.get(reverse("retencoes:impostos_list"), params)
+
+    assert resposta.status_code == 200
+    assert list(resposta.context[campo]) == []
+    assert "invalid-feedback" in resposta.content.decode()

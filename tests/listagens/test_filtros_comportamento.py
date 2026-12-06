@@ -280,12 +280,21 @@ def test_retencao_individual_filter(cenario_fiscal):
         (RetencaoIndividualFilter, "processo_lancamento", RetencaoImposto),
     ],
 )
-def test_numero_do_processo_invalido_vira_erro_de_formulario(db, filterset, campo, model):
+def test_numero_do_processo_invalido_devolve_lista_vazia(cenario_fiscal, filterset, campo, model):
     filtro = filterset({campo: "12a"}, queryset=model.objects.all())
 
+    assert model.objects.exists()
     assert not filtro.is_valid()
     assert campo in filtro.errors
-    list(filtro.qs)  # não levanta exceção
+    assert list(filtro.qs) == []
+
+
+def test_erro_em_outro_campo_nao_esvazia_a_lista(cenario_fiscal):
+    """Só o nº do processo é estrito; os demais campos inválidos seguem ignorados."""
+    filtro = RetencaoIndividualFilter({"mes": "abril"}, queryset=RetencaoImposto.objects.all())
+
+    assert "mes" in filtro.errors
+    assert filtro.qs.count() == 2
 
 
 def test_filtros_fiscais_ocultam_codigos_e_status_inativos(cenario_fiscal):

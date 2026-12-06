@@ -19,8 +19,27 @@ from commons.shared.filters import (
 )
 
 
-class RetencaoNotaFilter(BaseStyledFilterSet):
+class NumeroInvalidoEsvaziaMixin:
+    """Número de processo inválido devolve lista vazia, em vez de ignorar o filtro.
+
+    Por padrão o django-filters descarta campos inválidos e lista tudo; aqui,
+    se algum campo de ``campos_numericos_estritos`` foi informado com valor
+    inválido, nenhum registro corresponde à busca.
+    """
+
+    campos_numericos_estritos: tuple[str, ...] = ()
+
+    def filter_queryset(self, queryset):
+        erros = self.form.errors
+        if any(campo in erros for campo in self.campos_numericos_estritos):
+            return queryset.none()
+        return super().filter_queryset(queryset)
+
+
+class RetencaoNotaFilter(NumeroInvalidoEsvaziaMixin, BaseStyledFilterSet):
     """Filtro de retenções na visão agrupada por documento fiscal."""
+
+    campos_numericos_estritos = ('processo',)
 
     mes = month_filter('data_emissao', label='Mês da Emissão')
     ano = year_filter('data_emissao', label='Ano da Emissão')
@@ -47,8 +66,10 @@ class RetencaoNotaFilter(BaseStyledFilterSet):
         fields = ['mes', 'ano', 'processo', 'emitente', 'beneficiario', 'imposto', 'status']
 
 
-class RetencaoProcessoFilter(BaseStyledFilterSet):
+class RetencaoProcessoFilter(NumeroInvalidoEsvaziaMixin, BaseStyledFilterSet):
     """Filtro de retenções na visão agrupada por processo."""
+
+    campos_numericos_estritos = ('processo',)
 
     mes = month_filter('notas_fiscais__data_emissao', label='Mês da Emissão')
     ano = year_filter('notas_fiscais__data_emissao', label='Ano da Emissão')
@@ -70,8 +91,10 @@ class RetencaoProcessoFilter(BaseStyledFilterSet):
         fields = ['mes', 'ano', 'processo', 'credor', 'imposto', 'status']
 
 
-class RetencaoIndividualFilter(BaseStyledFilterSet):
+class RetencaoIndividualFilter(NumeroInvalidoEsvaziaMixin, BaseStyledFilterSet):
     """Filtro granular para listagem individual de impostos retidos."""
+
+    campos_numericos_estritos = ('processo_lancamento',)
 
     mes = month_filter('nota_fiscal__data_emissao', label='Mês (Emissão NF)')
     ano = year_filter('nota_fiscal__data_emissao', label='Ano (Emissão NF)')
