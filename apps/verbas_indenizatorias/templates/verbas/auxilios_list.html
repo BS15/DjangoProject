@@ -1,12 +1,15 @@
 {% extends "layouts/base_list.html" %}
+{% load ui_listas %}
 
 {% block page_title %}Lista de Auxilios{% endblock %}
 {% block page_heading %}Gestao de Auxilios Representacao{% endblock %}
 {% block page_subtitle %}Acompanhe, filtre e organize solicitacoes de auxilio.{% endblock %}
 
 {% block page_actions %}
-<button type="submit" form="form-agrupar" class="btn btn-warning btn-sm fw-bold" onclick="return confirm('Gerar um novo processo com os auxilios selecionados?');">
+<button type="submit" form="form-agrupar" class="btn btn-warning btn-sm fw-bold" data-lote-acao="auxilios"
+        data-lote-confirmar="Gerar um novo processo com os auxilios selecionados?" disabled>
     <i class="bi bi-boxes"></i> Agrupar para Pagamento
+    <span class="badge bg-light text-dark ms-1" data-lote-contador="auxilios">0</span>
 </button>
 <a href="{% url 'verbas_indenizatorias:add_auxilio_action' %}" class="btn btn-success btn-sm fw-bold"><i class="bi bi-plus-circle"></i> Novo Auxilio</a>
 <a href="{% url 'verbas_indenizatorias:verbas_list' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Voltar</a>
@@ -32,69 +35,10 @@
     {% csrf_token %}
 {% endblock %}
 
-{% block table_headers %}
-<th class="text-center no-sort" style="width: 40px;"><input class="form-check-input" type="checkbox" id="checkAll"></th>
-<th data-campo="numero_sequencial">N Seq.</th>
-<th data-campo="status">Status</th>
-<th data-campo="beneficiario">Beneficiario</th>
-<th data-campo="objetivo">Motivo / Evento</th>
-<th data-campo="valor_total">Valor Total</th>
-<th class="text-center" data-campo="processo">Processo</th>
-<th class="text-center no-sort">Gerenciar</th>
-{% endblock %}
+{% block table_headers %}{% lista_cabecalho spec lote="auxilios" %}{% endblock %}
 
-{% block table_rows %}
-{% for reg in auxilios %}
-<tr>
-    <td class="text-center">
-        {% if not reg.processo and reg.status and reg.status.status_choice|upper == 'REVISADA' %}
-            <input class="form-check-input check-item" type="checkbox" name="verbas_selecionadas" value="{{ reg.id }}">
-        {% elif not reg.processo %}
-            <i class="bi bi-hourglass-split text-muted small" title="Aguardando revisao de contas a pagar"></i>
-        {% else %}
-            <i class="bi bi-lock text-muted small" title="Ja agrupado"></i>
-        {% endif %}
-    </td>
-    <td class="fw-bold">{{ reg.numero_sequencial }}</td>
-    <td><span class="badge bg-secondary">{{ reg.status|default:"Em Aberto" }}</span></td>
-    <td>{{ reg.beneficiario.nome|default:"---" }}</td>
-    <td>{{ reg.objetivo|default:"Nao informado" }}</td>
-    <td class="text-success fw-bold">R$ {{ reg.valor_total }}</td>
-    <td class="text-center">
-        {% if reg.processo %}
-            <a href="{% url 'verbas_indenizatorias:processo_verbas_detail' pk=reg.processo.id %}" class="btn btn-sm btn-outline-info"><i class="bi bi-folder2-open"></i> #{{ reg.processo.id }}</a>
-        {% else %}
-            <span class="text-warning small"><i class="bi bi-exclamation-triangle"></i> S/ Proc.</span>
-        {% endif %}
-    </td>
-    <td class="text-center">
-        <a href="{% url 'verbas_indenizatorias:auxilio_edit' pk=reg.id %}" class="btn btn-sm btn-outline-primary py-0" title="Editar">
-            <i class="bi bi-gear"></i>
-        </a>
-    </td>
-</tr>
-{% empty %}
-<tr><td colspan="8" class="text-center text-muted py-4">Nenhum auxilio encontrado.</td></tr>
-{% endfor %}
-{% endblock %}
+{% block table_rows %}{% lista_linhas spec auxilios lote="auxilios" %}{% endblock %}
 
 {% block batch_form_close %}
 </form>
-{% endblock %}
-
-{% block extra_js %}
-{{ block.super }}
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    var checkAll = document.getElementById('checkAll');
-    if (!checkAll) {
-        return;
-    }
-    checkAll.addEventListener('change', function() {
-        document.querySelectorAll('.check-item').forEach(function (checkbox) {
-            checkbox.checked = checkAll.checked;
-        });
-    });
-});
-</script>
 {% endblock %}

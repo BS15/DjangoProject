@@ -8,6 +8,7 @@ from apps.pagamentos.views.shared import render_filtered_list
 from apps.verbas_indenizatorias.filters import JetonFilter
 from apps.verbas_indenizatorias.forms import JetonForm
 from apps.verbas_indenizatorias.models import Jeton
+from apps.verbas_indenizatorias.ui import JETONS
 
 
 @permission_required("verbas_indenizatorias.pode_visualizar_verbas", raise_exception=True)
@@ -21,14 +22,8 @@ def jetons_list_view(request):
         template_name="verbas/jetons_list.html",
         items_key="jetons",
         filter_key="filter",
-        sort_fields={
-            "numero_sequencial": "numero_sequencial",
-            "status": "status__status_choice",
-            "beneficiario": "beneficiario__nome",
-            "reuniao": "reuniao",
-            "valor_total": "valor_total",
-            "processo": "processo__id",
-        },
+        sort_fields=JETONS.campos_ordenacao,
+        extra_context={"spec": JETONS},
         default_ordem="numero_sequencial",
         default_direcao="desc",
         tie_breaker="-id",

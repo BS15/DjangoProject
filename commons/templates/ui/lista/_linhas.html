@@ -1,0 +1,32 @@
+{# Linhas do componente de listagem; renderizado por {% lista_linhas %}. #}
+{% for linha in linhas %}
+<tr data-id="{{ linha.item.pk }}">
+    {% if lote %}
+    <td class="text-center">
+        {% if linha.bloqueio %}
+        <i class="bi {{ linha.bloqueio.icone }} text-muted small" title="{{ linha.bloqueio.titulo }}" aria-label="{{ linha.bloqueio.titulo }}"></i>
+        {% else %}
+        <input type="checkbox" class="form-check-input" name="{{ spec.nome_lote }}" value="{{ linha.item.pk }}"
+               data-lote-item="{{ lote }}" aria-label="Selecionar #{{ linha.item.pk }}">
+        {% endif %}
+    </td>
+    {% endif %}
+    {% for celula in linha.celulas %}{% include "ui/lista/_celula.html" %}{% endfor %}
+    {% if spec.tem_acoes %}
+    <td class="text-center text-nowrap">
+        <div class="d-inline-flex gap-1">
+        {% for acao in spec.acoes %}
+            {% if pode_interagir or not acao.so_com_permissao %}
+            <a href="{% url acao.url_name linha.item.pk %}" class="btn btn-sm {{ acao.classe }} fw-bold">
+                {% if acao.icone %}<i class="bi {{ acao.icone }}"></i> {% endif %}{{ acao.rotulo }}
+            </a>
+            {% endif %}
+        {% endfor %}
+        {% if spec.acoes_template %}{% include spec.acoes_template with item=linha.item %}{% endif %}
+        </div>
+    </td>
+    {% endif %}
+</tr>
+{% empty %}
+<tr><td colspan="{{ total_colunas }}" class="text-center py-4 text-muted">{{ spec.vazio }}</td></tr>
+{% endfor %}

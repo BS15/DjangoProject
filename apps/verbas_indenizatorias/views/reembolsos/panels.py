@@ -8,6 +8,7 @@ from apps.pagamentos.views.shared import render_filtered_list
 from apps.verbas_indenizatorias.filters import ReembolsoFilter
 from apps.verbas_indenizatorias.forms import ReembolsoForm
 from apps.verbas_indenizatorias.models import ReembolsoCombustivel
+from apps.verbas_indenizatorias.ui import REEMBOLSOS
 
 from ..shared.registry import _get_tipos_documento_verbas
 
@@ -23,14 +24,8 @@ def reembolsos_list_view(request):
         template_name="verbas/reembolsos_list.html",
         items_key="reembolsos",
         filter_key="filter",
-        sort_fields={
-            "numero_sequencial": "numero_sequencial",
-            "status": "status__status_choice",
-            "beneficiario": "beneficiario__nome",
-            "data_saida": "data_saida",
-            "valor_total": "valor_total",
-            "processo": "processo__id",
-        },
+        sort_fields=REEMBOLSOS.campos_ordenacao,
+        extra_context={"spec": REEMBOLSOS},
         default_ordem="numero_sequencial",
         default_direcao="desc",
         tie_breaker="-id",

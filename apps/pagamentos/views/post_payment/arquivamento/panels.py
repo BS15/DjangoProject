@@ -6,6 +6,7 @@ from django.views.decorators.http import require_GET
 
 from apps.pagamentos.domain_models import Processo, ProcessoStatus
 from apps.pagamentos.filters import ArquivamentoFilter
+from apps.pagamentos.ui import ARQUIVADOS
 from apps.pagamentos.views.shared import apply_filterset
 from commons.shared.query_tools import resolver_parametros_ordenacao
 
@@ -23,13 +24,7 @@ def painel_arquivamento_view(request):
     arquivamento_filtro = apply_filterset(request, ArquivamentoFilter, arquivados_qs)
     ordem, direcao, order_field = resolver_parametros_ordenacao(
         request,
-        campos_permitidos={
-            "id": "id",
-            "empenho": "n_nota_empenho",
-            "credor": "credor__nome",
-            "data_pagamento": "data_pagamento",
-            "valor_liquido": "valor_liquido",
-        },
+        campos_permitidos=ARQUIVADOS.campos_ordenacao,
         default_ordem="id",
         default_direcao="desc",
     )
@@ -39,6 +34,7 @@ def painel_arquivamento_view(request):
         request,
         "pagamentos/arquivamento.html",
         {
+            "spec": ARQUIVADOS,
             "processos_pendentes": processos_pendentes,
             "processos_arquivados": processos_arquivados,
             "processos_arquivados_count": processos_arquivados.count(),

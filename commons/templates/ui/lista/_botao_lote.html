@@ -1,0 +1,10 @@
+{# Formulário que envia os itens selecionados no grupo; renderizado por {% botao_lote %}. #}
+<form method="post" action="{{ url }}" class="d-flex align-items-center gap-2" data-lote-form="{{ grupo }}" data-lote-nome="{{ nome }}"
+      {% if confirmar %}data-lote-confirmar="{{ confirmar }}"{% endif %}>
+    <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+    <div data-lote-espelho></div>
+    <button type="submit" class="btn {{ classe }} btn-sm fw-bold" data-lote-acao="{{ grupo }}" disabled>
+        <i class="bi {{ icone }}"></i> {{ rotulo }}
+    </button>
+    <span class="badge bg-secondary" data-lote-contador="{{ grupo }}" aria-live="polite">0</span>
+</form>

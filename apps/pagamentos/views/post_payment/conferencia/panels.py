@@ -6,6 +6,7 @@ from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
 from apps.pagamentos.domain_models import Contingencia, Processo, ProcessoStatus
+from apps.pagamentos.ui import CONFERENCIA
 from apps.retencoes.models import RetencaoImposto
 from commons.shared.query_tools import (
     aplicar_filtro_por_opcao,
@@ -44,19 +45,14 @@ def painel_conferencia_view(request):
 
     ordem, direcao, order_field = resolver_parametros_ordenacao(
         request,
-        campos_permitidos={
-            "id": "id",
-            "credor": "credor__nome",
-            "empenho": "n_nota_empenho",
-            "data_pagamento": "data_pagamento",
-            "valor_liquido": "valor_liquido",
-        },
+        campos_permitidos=CONFERENCIA.campos_ordenacao,
         default_ordem="data_pagamento",
         default_direcao="asc",
     )
     processos_pagos = processos_pagos.order_by(order_field, "id")
 
     context = {
+        "spec": CONFERENCIA,
         "processos": processos_pagos,
         "ordem": ordem,
         "direcao": direcao,

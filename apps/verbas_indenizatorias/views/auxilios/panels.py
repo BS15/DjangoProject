@@ -8,6 +8,7 @@ from apps.pagamentos.views.shared import render_filtered_list
 from apps.verbas_indenizatorias.filters import AuxilioFilter
 from apps.verbas_indenizatorias.forms import AuxilioForm
 from apps.verbas_indenizatorias.models import AuxilioRepresentacao
+from apps.verbas_indenizatorias.ui import AUXILIOS
 
 
 @permission_required("verbas_indenizatorias.pode_visualizar_verbas", raise_exception=True)
@@ -21,14 +22,8 @@ def auxilios_list_view(request):
         template_name="verbas/auxilios_list.html",
         items_key="auxilios",
         filter_key="filter",
-        sort_fields={
-            "numero_sequencial": "numero_sequencial",
-            "status": "status__status_choice",
-            "beneficiario": "beneficiario__nome",
-            "objetivo": "objetivo",
-            "valor_total": "valor_total",
-            "processo": "processo__id",
-        },
+        sort_fields=AUXILIOS.campos_ordenacao,
+        extra_context={"spec": AUXILIOS},
         default_ordem="numero_sequencial",
         default_direcao="desc",
         tie_breaker="-id",

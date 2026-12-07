@@ -431,9 +431,23 @@ não salvas com "Descartar alterações", aviso ao sair da página e modal de co
 remoção do jQuery do editor, serviço `reordenar_documentos` no servidor e adoção do editor em
 suprimentos, reembolsos, jetons e auxílios (que hoje usam formulários de upload próprios).
 
-Atualizar [Template Tiers](template_tiers.md) ao fim do passo 3: o documento descreve quatro
-camadas e blocos (`filters`, `table`, `sections`) que não correspondem aos layouts reais
-(`filter_form`, `table_headers`/`table_rows`, `detail_body`) nem ao `base_batch`.
+**Passo 3: concluído.** Componente de listagem declarativo: `ListaSpec`/`Coluna`/`AcaoLinha`/
+`FiltroRapido`/`Bloqueio` (`commons/ui/listas.py`), tags `lista_cabecalho`, `lista_linhas`,
+`filtros_rapidos`, `status_badge` e `botao_lote` (`commons/templatetags/ui_listas.py`) e seleção
+em lote única (`commons/static/js/ui/selecao_lote.js`, por grupo, com contador, botões
+habilitados só com seleção e confirmação). As cores de status vêm de `commons/ui/status.py` até o
+motor de workflow fornecer `Estado.cor`. Specs em `apps/pagamentos/ui.py` (conferência,
+contabilização, autorização, arquivados) e `apps/verbas_indenizatorias/ui.py` (jetons,
+reembolsos, auxílios, com a regra "só verbas revisadas sem processo podem ser agrupadas"); as
+views usam `spec.campos_ordenacao`, então cabeçalho e ordenação no servidor não divergem mais. O
+JavaScript `checkAll` copiado em cada template foi removido. [Template Tiers](template_tiers.md)
+foi reescrito com os layouts e blocos reais. Testes: `commons/tests/test_ui_listas.py` e
+`tests/e2e/test_selecao_lote.py`.
+
+Ficaram para depois: a tabela de pendências do arquivamento, as listas de diárias e suprimentos
+e as filas de `base_batch` (contas a pagar, lançamento), que têm células e ações mais
+específicas; o link direto para `arquivo_final.url` no arquivamento, que deveria passar pelo
+download seguro.
 
 ## 7. Decisões
 
