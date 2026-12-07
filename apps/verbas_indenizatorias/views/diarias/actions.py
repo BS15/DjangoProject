@@ -391,7 +391,7 @@ def aceitar_prestacao_action(request, pk):
 
 
 @require_POST
-@permission_required('verbas_indenizatorias.pode_gerenciar_diarias', raise_exception=True)
+@permission_required('pagamentos.operador_contas_a_pagar', raise_exception=True)
 def cancelar_diaria_action(request, pk):
     justificativa = (request.POST.get("justificativa") or "").strip()
     if not justificativa:

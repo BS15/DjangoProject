@@ -140,7 +140,7 @@ def trechos_diaria_spoke_view(request, pk):
 
 
 @require_GET
-@permission_required("verbas_indenizatorias.pode_gerenciar_diarias", raise_exception=True)
+@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
 def vinculo_diaria_spoke_view(request, pk):
     diaria = get_object_or_404(
         Diaria.objects.select_related('beneficiario', 'processo', 'prestacao_contas'),
@@ -157,7 +157,7 @@ def vinculo_diaria_spoke_view(request, pk):
 
 
 @require_GET
-@permission_required("verbas_indenizatorias.pode_gerenciar_diarias", raise_exception=True)
+@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
 def devolucao_diaria_spoke_view(request, pk):
     diaria = get_object_or_404(Diaria.objects.select_related('beneficiario'), id=pk)
     context = {'diaria': diaria}
@@ -165,7 +165,7 @@ def devolucao_diaria_spoke_view(request, pk):
 
 
 @require_GET
-@permission_required("verbas_indenizatorias.pode_gerenciar_diarias", raise_exception=True)
+@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
 def apostila_diaria_spoke_view(request, pk):
     diaria = get_object_or_404(Diaria.objects.select_related('beneficiario'), id=pk)
     context = {'diaria': diaria}
@@ -173,7 +173,7 @@ def apostila_diaria_spoke_view(request, pk):
 
 
 @require_GET
-@permission_required("verbas_indenizatorias.pode_gerenciar_diarias", raise_exception=True)
+@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
 def cancelar_diaria_spoke_view(request, pk):
     from apps.pagamentos.services.cancelamentos import verba_esta_paga
 

@@ -179,6 +179,12 @@ GRUPOS_PERMISSOES = {
         "suprimentos.pode_gerenciar_concessao_suprimento",
         "suprimentos.pode_gerir_prestacao_contas_suprimento",
         "verbas_indenizatorias.pode_agrupar_verbas",
+        "verbas_indenizatorias.pode_gerenciar_diarias",
+        "verbas_indenizatorias.pode_importar_diarias",
+        "verbas_indenizatorias.pode_sincronizar_diarias_siscac",
+        "verbas_indenizatorias.pode_gerenciar_reembolsos",
+        "verbas_indenizatorias.pode_gerenciar_jetons",
+        "verbas_indenizatorias.pode_gerenciar_auxilios",
         "verbas_indenizatorias.analisar_prestacao_contas",
         "verbas_indenizatorias.pode_visualizar_verbas",
         "verbas_indenizatorias.visualizar_prestacao_contas",
@@ -193,21 +199,24 @@ GRUPOS_PERMISSOES = {
         "suprimentos.pode_gerenciar_concessao_suprimento",
         "suprimentos.pode_gerir_prestacao_contas_suprimento",
         "verbas_indenizatorias.pode_agrupar_verbas",
-        "verbas_indenizatorias.analisar_prestacao_contas",
-        "verbas_indenizatorias.pode_visualizar_verbas",
-        "verbas_indenizatorias.visualizar_prestacao_contas",
-        "retencoes.pode_visualizar_retencoes",
-    ],
-    # Setor que cadastra e acompanha as verbas indenizatórias (secretaria/RH).
-    "GESTOR(A) DE DIÁRIAS": [
-        "verbas_indenizatorias.pode_visualizar_verbas",
-        "verbas_indenizatorias.pode_criar_diarias",
         "verbas_indenizatorias.pode_gerenciar_diarias",
         "verbas_indenizatorias.pode_importar_diarias",
         "verbas_indenizatorias.pode_sincronizar_diarias_siscac",
         "verbas_indenizatorias.pode_gerenciar_reembolsos",
         "verbas_indenizatorias.pode_gerenciar_jetons",
         "verbas_indenizatorias.pode_gerenciar_auxilios",
+        "verbas_indenizatorias.analisar_prestacao_contas",
+        "verbas_indenizatorias.pode_visualizar_verbas",
+        "verbas_indenizatorias.visualizar_prestacao_contas",
+        "retencoes.pode_visualizar_retencoes",
+    ],
+    # Atendimento aos setores que pedem diárias: cadastra a solicitação, ajusta o roteiro e envia ao
+    # proponente. Importação, sincronização, reembolsos, jetons, auxílios, cancelamento, contingência e
+    # devolução são backoffice (contas a pagar).
+    "SOLICITANTE DE DIÁRIAS": [
+        "verbas_indenizatorias.pode_visualizar_verbas",
+        "verbas_indenizatorias.pode_criar_diarias",
+        "verbas_indenizatorias.pode_gerenciar_diarias",
     ],
     "ORDENADOR(A) DE DESPESA": [
         "pagamentos.pode_visualizar_processos_pagamento",

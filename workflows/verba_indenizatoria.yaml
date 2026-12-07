@@ -19,8 +19,8 @@ modelo:
 papeis:
   gestor_verbas:
     descricao: >-
-      Gestão das verbas (solicitar, rejeitar, cancelar). As telas ainda exigem a
-      permissão do tipo de verba; o papel reúne as quatro.
+      Gestão das verbas (solicitar, rejeitar). Diária: o setor solicitante; demais verbas: contas a
+      pagar. As telas ainda exigem a permissão do tipo de verba; o papel reúne as quatro.
     permissoes: [verbas_indenizatorias.pode_gerenciar_diarias, verbas_indenizatorias.pode_gerenciar_reembolsos,
                  verbas_indenizatorias.pode_gerenciar_jetons, verbas_indenizatorias.pode_gerenciar_auxilios]
   autorizador_verbas:
@@ -29,6 +29,9 @@ papeis:
       que é o proponente). Demais verbas: a gestão do tipo de verba.
     permissoes: [verbas_indenizatorias.pode_autorizar_diarias, verbas_indenizatorias.pode_gerenciar_reembolsos,
                  verbas_indenizatorias.pode_gerenciar_jetons, verbas_indenizatorias.pode_gerenciar_auxilios]
+  backoffice_verbas:
+    descricao: Cancelamento da verba, em qualquer estado (contas a pagar).
+    permissoes: [pagamentos.operador_contas_a_pagar]
   revisor_verbas:
     descricao: Revisão operacional da solicitação aprovada (contas a pagar).
     permissoes: [pagamentos.operador_contas_a_pagar]
@@ -128,6 +131,6 @@ transicoes:
   cancelar:
     de: [rascunho, solicitada, aprovada, revisada, enviada_pagamento, paga]
     para: cancelado
-    papel: gestor_verbas
+    papel: backoffice_verbas
     rotulo: Cancelar
     exige_justificativa: true

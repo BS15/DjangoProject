@@ -5,7 +5,7 @@ e cada uma confere que quem não tem o papel é barrado.
 
 | Etapa                           | Quem                                    | Permissão / guarda                          |
 |---------------------------------|-----------------------------------------|---------------------------------------------|
-| Cadastro e solicitação          | GESTOR(A) DE DIÁRIAS                    | pode_criar_diarias, pode_gerenciar_diarias  |
+| Cadastro e solicitação          | SOLICITANTE DE DIÁRIAS                  | pode_criar_diarias, pode_gerenciar_diarias  |
 | Autorizar                       | proponente (ORDENADOR(A) DE DESPESA)    | pode_autorizar_diarias + ser o proponente   |
 | Revisão operacional (emite PCD) | FUNCIONARIO(A) CONTAS A PAGAR           | operador_contas_a_pagar                     |
 | Agrupar em processo             | FUNCIONARIO(A) CONTAS A PAGAR           | pode_agrupar_verbas                         |
@@ -13,6 +13,8 @@ e cada uma confere que quem não tem o papel é barrado.
 | Autorizar pagamento             | ORDENADOR(A) DE DESPESA                 | pode_autorizar_pagamento                    |
 | Prestação (comprovar, encerrar) | beneficiário, sem grupo                 | ser o usuário do credor da diária           |
 | Aceitar prestação               | FUNCIONARIO(A) CONTAS A PAGAR           | analisar_prestacao_contas                   |
+| Importar, sincronizar SISCAC    | FUNCIONARIO(A) CONTAS A PAGAR           | pode_importar_diarias, pode_sincronizar_... |
+| Cancelar, contingência, devolução | FUNCIONARIO(A) CONTAS A PAGAR         | operador_contas_a_pagar                     |
 """
 
 import json
@@ -69,7 +71,7 @@ def atores(personas, persona_factory, builder):
     )
     credor = builder.credor(tipo="PF", nome="Conselheira Viajante", usuario=beneficiario.user, cargo_funcao=cargo)
     return {
-        "secretaria": personas["gestor_diarias"],
+        "secretaria": personas["solicitante_diarias"],
         # O proponente é a presidência, no grupo do ordenador de despesa (pode_autorizar_diarias).
         "proponente": personas["ordenador"],
         "outro_proponente": persona_factory("outro_ordenador", grupos=["ORDENADOR(A) DE DESPESA"]),
@@ -245,10 +247,33 @@ class TestQuemNaoTemOPapelEBarrado:
             assert atores[papel].get(reverse("verbas_indenizatorias:diaria_create")).status_code == 403, papel
 
     def test_solicitar_exige_gestao_de_diarias(self, atores, diaria):
-        for papel in ("operador", "beneficiario"):
+        for papel in ("ordenador", "beneficiario"):
             r = atores[papel].post(reverse("verbas_indenizatorias:solicitar_autorizacao_diaria_action", args=[diaria.pk]))
             assert r.status_code == 403, papel
         assert _estado(diaria) == EstadoVerba.RASCUNHO
+
+    def test_funcoes_de_backoffice_sao_negadas_ao_solicitante(self, atores, diaria):
+        """Importação, sincronização SISCAC, demais verbas, cancelamento, contingência e devolução:
+        contas a pagar. O setor solicitante só cadastra e solicita."""
+        rotas = [
+            ("get", "importar_diarias_detail", []), ("post", "importar_diarias_action", []),
+            ("get", "sincronizar_diarias_list", []), ("post", "sincronizar_diarias_action", []),
+            ("get", "reembolso_create", []), ("get", "jeton_create", []), ("get", "auxilio_create", []),
+            ("get", "cancelar_diaria_spoke", [diaria.pk]), ("post", "cancelar_diaria_action", [diaria.pk]),
+            ("get", "contingencias_diarias_list", []), ("get", "contingencia_diaria_create", [diaria.pk]),
+            ("get", "devolucoes_diarias_list", []), ("get", "devolucao_diaria_create", [diaria.pk]),
+        ]
+        for metodo, nome, args in rotas:
+            url = reverse(f"verbas_indenizatorias:{nome}", args=args)
+            assert getattr(atores["secretaria"], metodo)(url).status_code == 403, nome
+            assert getattr(atores["operador"], metodo)(url).status_code != 403, nome
+        assert _estado(diaria) == EstadoVerba.RASCUNHO
+
+    def test_hub_do_solicitante_nao_oferece_cancelar(self, atores, diaria):
+        url = reverse("verbas_indenizatorias:diaria_detail", args=[diaria.pk])
+        cancelar = reverse("verbas_indenizatorias:cancelar_diaria_spoke", args=[diaria.pk])
+        assert cancelar not in atores["secretaria"].get(url).content.decode()
+        assert cancelar in atores["operador"].get(url).content.decode()
 
     def test_autorizar_so_pelo_proponente(self, atores, diaria):
         from commons.workflow.carga import posicionar
@@ -350,11 +375,26 @@ class TestGruposCanonicosCobremOFluxo:
     def test_ordenador_autoriza_o_pagamento(self, headstart):
         assert "pagamentos.pode_autorizar_pagamento" in self._perms_do_grupo("ORDENADOR(A) DE DESPESA")
 
-    def test_gestor_de_diarias_cadastra_e_gere_as_verbas(self, headstart):
-        perms = self._perms_do_grupo("GESTOR(A) DE DIÁRIAS")
-        assert {"verbas_indenizatorias.pode_criar_diarias", "verbas_indenizatorias.pode_gerenciar_diarias",
-                "verbas_indenizatorias.pode_gerenciar_reembolsos"} <= perms
-        assert "verbas_indenizatorias.pode_autorizar_diarias" not in perms
+    def test_solicitante_so_cadastra_e_solicita(self, headstart):
+        """Setor de atendimento às solicitações de outros setores: sem funções de backoffice."""
+        perms = self._perms_do_grupo("SOLICITANTE DE DIÁRIAS")
+        assert perms == {"verbas_indenizatorias.pode_visualizar_verbas", "verbas_indenizatorias.pode_criar_diarias",
+                         "verbas_indenizatorias.pode_gerenciar_diarias"}
+
+    def test_importacao_sincronizacao_e_demais_verbas_sao_do_contas_a_pagar(self, headstart):
+        backoffice = {
+            "verbas_indenizatorias.pode_importar_diarias", "verbas_indenizatorias.pode_sincronizar_diarias_siscac",
+            "verbas_indenizatorias.pode_gerenciar_reembolsos", "verbas_indenizatorias.pode_gerenciar_jetons",
+            "verbas_indenizatorias.pode_gerenciar_auxilios", "verbas_indenizatorias.pode_gerenciar_diarias",
+        }
+        for grupo in ("FUNCIONARIO(A) CONTAS A PAGAR", "SUPERVISOR(A) CONTAS A PAGAR"):
+            assert backoffice <= self._perms_do_grupo(grupo)
+        donos = {
+            g.name for g in Group.objects.filter(
+                permissions__codename__in=["pode_importar_diarias", "pode_sincronizar_diarias_siscac"]
+            )
+        }
+        assert donos == {"FUNCIONARIO(A) CONTAS A PAGAR", "SUPERVISOR(A) CONTAS A PAGAR"}
 
     def test_contas_a_pagar_agrupa(self, headstart):
         for grupo in ("FUNCIONARIO(A) CONTAS A PAGAR", "SUPERVISOR(A) CONTAS A PAGAR"):
@@ -364,7 +404,7 @@ class TestGruposCanonicosCobremOFluxo:
         from apps.verbas_indenizatorias.forms import DiariaForm
         opcoes = set(DiariaForm().fields["proponente"].queryset)
         assert personas["ordenador"].user in opcoes and personas["admin"].user in opcoes
-        assert personas["gestor_diarias"].user not in opcoes and personas["operador"].user not in opcoes
+        assert personas["solicitante_diarias"].user not in opcoes and personas["operador"].user not in opcoes
 
     def test_beneficiario_sem_grupo_presta_contas_da_propria_diaria(self, persona_factory, builder):
         from commons.workflow.carga import posicionar

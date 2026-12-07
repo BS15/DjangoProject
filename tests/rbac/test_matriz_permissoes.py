@@ -66,8 +66,8 @@ MATRIZ = [
     # Contingência: cada aprovador canônico precisa alcançar a ação de análise da sua etapa.
     ("pagamentos:analisar_contingencia_action", "post", {"pk": 1},
      # operador passa pelo RBAC; a guarda de etapa (mensagem + redirect) é testada em test_pagamentos_excecoes.
-     TODOS - {"operador_retencoes", "gestor_diarias"}, "pagamentos.md §5 (tabela de permissões por etapa)"),
-    ("pagamentos:contingencias_list", "get", {}, TODOS - {"operador_retencoes", "gestor_diarias"},
+     TODOS - {"operador_retencoes", "solicitante_diarias"}, "pagamentos.md §5 (tabela de permissões por etapa)"),
+    ("pagamentos:contingencias_list", "get", {}, TODOS - {"operador_retencoes", "solicitante_diarias"},
      "pagamentos.md §5 (aprovadores acessam o painel onde analisam)"),
     ("cadastros:credores_list", "get", {}, BACKOFFICE, "matriz: domínio credores"),
     # Domínio de retenções: permissões por ação (catalogo_permissoes_grupos.md, seção Fiscal).
