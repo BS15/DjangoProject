@@ -20,22 +20,100 @@ FORMAS_PAGAMENTO_CANONICAS = [
     "CARTÃO PRÉ-PAGO",
 ]
 
+# Tipos de pagamento canônicos. Os cinco primeiros são buscados por nome no código
+# (ex.: "VERBAS INDENIZATÓRIAS", "IMPOSTOS", "SUPRIMENTO DE FUNDOS") e não podem ser renomeados.
+# Os demais seguem o Plano de Classificação Documental de Contas a Pagar de um conselho
+# profissional e ainda não têm regra própria no código.
+# Atenção: nomes novos não podem conter "IMPOSTO" nem "SUPRIMENTO", porque validators.py
+# aplica regras específicas a qualquer tipo cujo nome contenha esses termos.
 TIPOS_PAGAMENTO_CANONICOS = [
     "CONTAS FIXAS",
     "IMPOSTOS",
     "VERBAS INDENIZATÓRIAS",
     "REMUNERAÇÃO",
     "SUPRIMENTO DE FUNDOS",
+    "COMPRAS EVENTUAIS",
+    "ENCARGOS DA FOLHA",
+    "REPASSES",
+    "RESTITUIÇÕES",
+    "CONSIGNAÇÕES",
+    "CAUÇÕES E GARANTIAS",
+    "SENTENÇAS JUDICIAIS",
+    "CUSTAS E TARIFAS",
 ]
 
-DOCUMENTOS_CONTAS_FIXAS_CANONICOS = [
-    "BOLETO BANCÁRIO",
-    "NOTA FISCAL (NF)",
+# Documentos gerais (sem tipo), oferecidos a qualquer processo. O código os busca pelo nome
+# sem filtrar o tipo (empenho, comprovante de pagamento, NF), então cada nome deve existir
+# uma única vez no catálogo. "DOCUMENTOS ORÇAMENTÁRIOS" reúne Nota de Empenho e de Liquidação.
+DOCUMENTOS_GERAIS_CANONICOS = [
     "DOCUMENTOS ORÇAMENTÁRIOS",
-    "FATURA",
-    "RELATÓRIO",
-    "ORDEM DE COMPRA (OC)",
+    "NOTA FISCAL (NF)",
+    "COMPROVANTE DE PAGAMENTO",
 ]
+
+# Documentos semeados por tipo. IMPOSTOS, VERBAS INDENIZATÓRIAS e SUPRIMENTO DE FUNDOS
+# ficam de fora: seus documentos são criados pelos próprios módulos (retencoes, verbas,
+# suprimentos) com nomes fixos no código.
+DOCUMENTOS_POR_TIPO_CANONICOS = {
+    "CONTAS FIXAS": [
+        "BOLETO BANCÁRIO",
+        "FATURA",
+        "RELATÓRIO",
+        "ORDEM DE COMPRA (OC)",
+    ],
+    "COMPRAS EVENTUAIS": [
+        "ORDEM DE COMPRA (OC)",
+        "BOLETO BANCÁRIO",
+        "CONSULTA DE ADESÃO AO SIMPLES NACIONAL E MEI",
+    ],
+    "REMUNERAÇÃO": [
+        "RELAÇÃO DE FUNCIONÁRIOS (RH)",
+        "RECIBO DE FÉRIAS (RH)",
+        "RELATÓRIO DE 13º SALÁRIO (RH)",
+        "TERMO DE RESCISÃO (TRCT)",
+        "RECIBO",
+        "COMPROVANTE DE PAGAMENTO (REMESSA)",
+    ],
+    "ENCARGOS DA FOLHA": [
+        "GUIA DE PAGAMENTO",
+        "RELAÇÃO DA FOLHA (RH)",
+    ],
+    "REPASSES": [
+        "SOLICITAÇÃO DE REPASSE DA PROCURADORIA JURÍDICA",
+        "RELATÓRIO DE RECEBIMENTOS",
+        "RELATÓRIO DE COMPARTILHAMENTO",
+        "RECIBO",
+    ],
+    "RESTITUIÇÕES": [
+        "PROTOCOLO DO REQUERIMENTO",
+        "FICHA CADASTRAL",
+        "REQUERIMENTO",
+        "PARECER JURÍDICO",
+        "DESPACHO DO TESOUREIRO",
+    ],
+    "CONSIGNAÇÕES": [
+        "RELAÇÃO DE DESCONTOS EM FOLHA (RH)",
+        "GUIA OU BOLETO DA CONSIGNATÁRIA",
+        "DECISÃO JUDICIAL (PENSÃO ALIMENTÍCIA)",
+    ],
+    "CAUÇÕES E GARANTIAS": [
+        "COMPROVANTE DE DEPÓSITO DA CAUÇÃO",
+        "TERMO DE RECEBIMENTO DEFINITIVO DO CONTRATO",
+        "REQUERIMENTO DE DEVOLUÇÃO",
+        "DESPACHO DE AUTORIZAÇÃO",
+    ],
+    "SENTENÇAS JUDICIAIS": [
+        "OFÍCIO REQUISITÓRIO (PRECATÓRIO/RPV)",
+        "DECISÃO JUDICIAL",
+        "PARECER JURÍDICO",
+        "GUIA DE DEPÓSITO JUDICIAL",
+    ],
+    "CUSTAS E TARIFAS": [
+        "GUIA DE CUSTAS OU EMOLUMENTOS",
+        "EXTRATO BANCÁRIO",
+        "DEMONSTRATIVO DE TARIFAS",
+    ],
+}
 
 GRUPOS_PERMISSOES = {
     "FUNCIONARIO(A) CONTAS A PAGAR": [
@@ -172,57 +250,91 @@ class Command(BaseCommand):
                 tipos_atualizados += 1
                 self.stdout.write(f"Tipo de pagamento atualizado: {nome}")
 
-        contas_fixas = TiposDePagamento.objects.get(tipo_pagamento="CONTAS FIXAS")
         docs_existentes = list(TiposDeDocumento.objects.select_related("tipo_pagamento"))
-        for nome_doc in DOCUMENTOS_CONTAS_FIXAS_CANONICOS:
-            doc_vinculado = next(
-                (
-                    d
-                    for d in docs_existentes
-                    if d.tipo_pagamento_id == contas_fixas.id
-                    and _normalizar_rotulo(d.tipo_documento) == _normalizar_rotulo(nome_doc)
-                ),
-                None,
-            )
-            if doc_vinculado:
-                mudou = False
-                if doc_vinculado.tipo_documento != nome_doc:
-                    doc_vinculado.tipo_documento = nome_doc
-                    mudou = True
-                if not doc_vinculado.ativo:
-                    doc_vinculado.ativo = True
-                    mudou = True
-                if mudou:
-                    doc_vinculado.save(update_fields=["tipo_documento", "ativo"])
+        for nome_doc in DOCUMENTOS_GERAIS_CANONICOS:
+            mesmos = [
+                d for d in docs_existentes
+                if _normalizar_rotulo(d.tipo_documento) == _normalizar_rotulo(nome_doc)
+            ]
+            if not mesmos:
+                TiposDeDocumento.objects.create(tipo_pagamento=None, tipo_documento=nome_doc, ativo=True)
+                docs_criados += 1
+                self.stdout.write(f"Documento criado (geral): {nome_doc}")
+                continue
+            # Mantém um só registro, geral; duplicatas ligadas a tipos (seed antigo) são removidas,
+            # pois a busca por nome sem tipo falharia com mais de um resultado.
+            principal = next((d for d in mesmos if d.tipo_pagamento_id is None), mesmos[0])
+            if (principal.tipo_pagamento_id, principal.tipo_documento, principal.ativo) != (None, nome_doc, True):
+                principal.tipo_pagamento = None
+                principal.tipo_documento = nome_doc
+                principal.ativo = True
+                principal.save(update_fields=["tipo_pagamento", "tipo_documento", "ativo"])
+                docs_atualizados += 1
+                self.stdout.write(f"Documento atualizado (geral): {nome_doc}")
+            for duplicata in mesmos:
+                if duplicata.pk != principal.pk:
+                    self.stdout.write(self.style.WARNING(f"Documento duplicado removido: {duplicata}"))
+                    duplicata.delete()
+                    docs_existentes.remove(duplicata)
                     docs_atualizados += 1
-                    self.stdout.write(f"Documento atualizado (CONTAS FIXAS): {nome_doc}")
-                continue
 
-            doc_geral = next(
-                (
-                    d
-                    for d in docs_existentes
-                    if d.tipo_pagamento_id is None
-                    and _normalizar_rotulo(d.tipo_documento) == _normalizar_rotulo(nome_doc)
-                ),
-                None,
-            )
-            if doc_geral:
-                doc_geral.tipo_pagamento = contas_fixas
-                doc_geral.tipo_documento = nome_doc
-                doc_geral.ativo = True
-                doc_geral.save(update_fields=["tipo_pagamento", "tipo_documento", "ativo"])
-                docs_reatribuidos += 1
-                self.stdout.write(f"Documento reatribuído para CONTAS FIXAS: {nome_doc}")
-                continue
+        tipos_por_nome = {t.tipo_pagamento: t for t in TiposDePagamento.objects.filter(
+            tipo_pagamento__in=list(DOCUMENTOS_POR_TIPO_CANONICOS)
+        )}
+        docs_existentes = list(TiposDeDocumento.objects.select_related("tipo_pagamento"))
+        for nome_tipo, documentos in DOCUMENTOS_POR_TIPO_CANONICOS.items():
+            tipo = tipos_por_nome[nome_tipo]
+            for nome_doc in documentos:
+                doc_vinculado = next(
+                    (
+                        d
+                        for d in docs_existentes
+                        if d.tipo_pagamento_id == tipo.id
+                        and _normalizar_rotulo(d.tipo_documento) == _normalizar_rotulo(nome_doc)
+                    ),
+                    None,
+                )
+                if doc_vinculado:
+                    mudou = False
+                    if doc_vinculado.tipo_documento != nome_doc:
+                        doc_vinculado.tipo_documento = nome_doc
+                        mudou = True
+                    if not doc_vinculado.ativo:
+                        doc_vinculado.ativo = True
+                        mudou = True
+                    if mudou:
+                        doc_vinculado.save(update_fields=["tipo_documento", "ativo"])
+                        docs_atualizados += 1
+                        self.stdout.write(f"Documento atualizado ({nome_tipo}): {nome_doc}")
+                    continue
 
-            TiposDeDocumento.objects.create(
-                tipo_pagamento=contas_fixas,
-                tipo_documento=nome_doc,
-                ativo=True,
-            )
-            docs_criados += 1
-            self.stdout.write(f"Documento criado (CONTAS FIXAS): {nome_doc}")
+                # Documento "geral" (sem tipo) de mesmo nome: vincula ao primeiro tipo que o declara.
+                doc_geral = next(
+                    (
+                        d
+                        for d in docs_existentes
+                        if d.tipo_pagamento_id is None
+                        and _normalizar_rotulo(d.tipo_documento) == _normalizar_rotulo(nome_doc)
+                    ),
+                    None,
+                )
+                if doc_geral:
+                    doc_geral.tipo_pagamento = tipo
+                    doc_geral.tipo_documento = nome_doc
+                    doc_geral.ativo = True
+                    doc_geral.save(update_fields=["tipo_pagamento", "tipo_documento", "ativo"])
+                    docs_reatribuidos += 1
+                    self.stdout.write(f"Documento reatribuído para {nome_tipo}: {nome_doc}")
+                    continue
+
+                novo = TiposDeDocumento.objects.create(
+                    tipo_pagamento=tipo,
+                    tipo_documento=nome_doc,
+                    ativo=True,
+                )
+                docs_existentes.append(novo)
+                docs_criados += 1
+                self.stdout.write(f"Documento criado ({nome_tipo}): {nome_doc}")
 
         for nome_grupo, permissoes in GRUPOS_PERMISSOES.items():
             grupo, created = Group.objects.get_or_create(name=nome_grupo)
@@ -269,7 +381,7 @@ class Command(BaseCommand):
                 "Headstart concluído. "
                 f"Formas (criadas={formas_criadas}, atualizadas={formas_atualizadas}) | "
                 f"Tipos (criadas={tipos_criados}, atualizadas={tipos_atualizados}) | "
-                f"Docs CONTAS FIXAS (criadas={docs_criados}, atualizadas={docs_atualizados}, reatribuidas={docs_reatribuidos}) | "
+                f"Docs por tipo (criadas={docs_criados}, atualizadas={docs_atualizados}, reatribuidas={docs_reatribuidos}) | "
                 f"Grupos (criados={grupos_criados}, atualizados={grupos_atualizados}, legados_removidos={grupos_legados_removidos}, "
                 f"permissoes_vinculadas={permissoes_vinculadas}, permissoes_ausentes={permissoes_ausentes})"
             )
