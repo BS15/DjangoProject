@@ -43,6 +43,12 @@ def _salvar_processo_completo(processo_form, mutator_func=None, **formsets):
                 formset.instance = processo
                 formset.save()
 
+        # Empenho informado na capa (com o PDF do SISCAC) só pode ser gravado
+        # depois que o processo existe; ver BUG-062.
+        salvar_empenho = getattr(processo_form, "salvar_empenho", None)
+        if salvar_empenho:
+            salvar_empenho(processo)
+
         return processo
 
 

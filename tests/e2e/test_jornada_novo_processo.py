@@ -1,8 +1,9 @@
 """Jornada: cadastro de processo (pagamentos/add_process.html) com o backend real.
 
 "Extraorçamentário" e "enviar para A Empenhar" são mutuamente exclusivos; com qualquer um deles
-marcado, os campos de empenho ficam desabilitados e vazios. Sem nenhum, o empenho informado na
-capa leva o processo direto para A Pagar.
+marcado, os campos de empenho (e o PDF do SISCAC) ficam desabilitados e vazios. Sem nenhum, o
+empenho informado na capa, com o PDF do SISCAC, leva o processo direto para A Pagar; empenho sem
+o PDF é recusado com mensagem (BUG-062).
 """
 
 from datetime import date
@@ -13,10 +14,12 @@ from django.urls import reverse
 from apps.pagamentos.domain_models import EstadoProcesso, Processo
 from tests.conftest import status_de
 from tests.e2e.navegador_django import navegador
+from tests.e2e.test_jornada_a_empenhar import _pdf_siscac
 
 pytestmark = pytest.mark.django_db
 
-CAMPOS_EMPENHO = ("#id_processo-n_nota_empenho", "#id_processo-data_empenho", "#id_processo-ano_exercicio")
+SISCAC = "#id_processo-siscac_file"
+CAMPOS_EMPENHO = ("#id_processo-n_nota_empenho", "#id_processo-data_empenho", "#id_processo-ano_exercicio", SISCAC)
 EXTRA = "#id_processo-extraorcamentario"
 A_EMPENHAR = "#id_trigger_a_empenhar"
 
@@ -59,19 +62,19 @@ def test_extraorcamentario_e_a_empenhar_sao_exclusivos_e_bloqueiam_empenho(pagin
     page = pagina.page
     if page.is_checked(A_EMPENHAR):
         pagina.agir("desmarca A Empenhar", page.uncheck, A_EMPENHAR)
-    assert _desabilitados(page) == [False, False, False]
+    assert _desabilitados(page) == [False] * 4
     page.fill("#id_processo-n_nota_empenho", "2026NE000001")
 
     pagina.agir("marca extraorçamentário", page.check, EXTRA)
-    assert _desabilitados(page) == [True, True, True]
+    assert _desabilitados(page) == [True] * 4
     assert page.input_value("#id_processo-n_nota_empenho") == ""
 
     pagina.agir("marca A Empenhar", page.check, A_EMPENHAR)
     assert not page.is_checked(EXTRA)
-    assert _desabilitados(page) == [True, True, True]
+    assert _desabilitados(page) == [True] * 4
 
     pagina.agir("desmarca A Empenhar", page.uncheck, A_EMPENHAR)
-    assert _desabilitados(page) == [False, False, False]
+    assert _desabilitados(page) == [False] * 4
 
 
 def test_enviar_para_a_empenhar_cria_processo_em_a_empenhar(pagina, catalogos):
@@ -87,15 +90,21 @@ def test_enviar_para_a_empenhar_cria_processo_em_a_empenhar(pagina, catalogos):
     assert status_de(processo) == EstadoProcesso.A_EMPENHAR
 
 
-@pytest.mark.known_bug("BUG-062")
-def test_empenho_na_capa_leva_processo_para_a_pagar(pagina, catalogos):
-    page = pagina.page
-    _preencher_capa(pagina, catalogos)
+def _preencher_empenho(page):
     if page.is_checked(A_EMPENHAR):
         page.uncheck(A_EMPENHAR)
     page.fill("#id_processo-n_nota_empenho", "2026NE000321")
     page.fill("#id_processo-data_empenho", "2026-02-01")
     page.select_option("#id_processo-ano_exercicio", "2026")
+
+
+def test_empenho_na_capa_com_siscac_leva_processo_para_a_pagar(pagina, catalogos):
+    page = pagina.page
+    _preencher_capa(pagina, catalogos)
+    _preencher_empenho(page)
+    page.set_input_files(
+        SISCAC, files=[{"name": "siscac.pdf", "mimeType": "application/pdf", "buffer": _pdf_siscac("2026NE000321")}]
+    )
     antes = Processo.objects.count()
 
     _salvar(pagina)
@@ -108,3 +117,18 @@ def test_empenho_na_capa_leva_processo_para_a_pagar(pagina, catalogos):
     assert empenho.numero_nota_empenho == "2026NE000321"
     assert empenho.data_empenho == date(2026, 2, 1)
     assert empenho.ano_exercicio == 2026
+    assert empenho.arquivo, "documento orçamentário sem o PDF do SISCAC"
+    anexo = processo.documentos.get(ordem=1)
+    assert anexo.tipo.tipo_documento == "DOCUMENTOS ORÇAMENTÁRIOS"
+
+
+def test_empenho_na_capa_sem_siscac_e_recusado_com_mensagem(pagina, catalogos):
+    page = pagina.page
+    _preencher_capa(pagina, catalogos)
+    _preencher_empenho(page)
+    antes = Processo.objects.count()
+
+    _salvar(pagina)
+
+    assert Processo.objects.count() == antes
+    assert "Anexe o PDF do SISCAC" in page.inner_text("body")

@@ -37,6 +37,13 @@ class ProcessoForm(forms.ModelForm):
         choices=[('', '---------')] + [(y, y) for y in range(2020, 2035)],
         widget=forms.Select(attrs={'class': 'form-select'}),
     )
+    siscac_file = forms.FileField(
+        required=False,
+        label='PDF do SISCAC (documento orçamentário)',
+        widget=forms.FileInput(attrs={'class': 'form-control', 'accept': '.pdf'}),
+    )
+
+    MENSAGEM_SISCAC_OBRIGATORIO = 'Anexe o PDF do SISCAC (documento orçamentário) para registrar o empenho.'
 
     class Meta:
         model = Processo
@@ -118,31 +125,84 @@ class ProcessoForm(forms.ModelForm):
         if erros_processo:
             for field, error in erros_processo.items():
                 self.add_error(field, error)
+        self._validar_empenho(cleaned_data)
         return cleaned_data
+
+    def _dados_empenho(self):
+        """Empenho informado na capa: (número, data, ano) já normalizados."""
+        cd = getattr(self, 'cleaned_data', {}) or {}
+        numero = (cd.get('n_nota_empenho') or '').strip()
+        data = cd.get('data_empenho')
+        ano = cd.get('ano_exercicio')
+        ano = int(ano) if ano not in (None, '') else None
+        return numero, data, ano
+
+    def _empenho_mudou(self):
+        """Indica se o empenho da capa difere do documento orçamentário atual."""
+        numero, data, ano = self._dados_empenho()
+        if not (numero or data or ano):
+            return False
+        atual = self.instance.documento_orcamentario_principal if self.instance.pk else None
+        return (
+            not atual
+            or (atual.numero_nota_empenho or '') != numero
+            or atual.data_empenho != data
+            or (ano is not None and atual.ano_exercicio != ano)
+        )
+
+    def _instancia_tem_lastro_orcamentario(self):
+        """O processo já tem PDF orçamentário (documento orçamentário completo ou anexo)."""
+        from apps.pagamentos.views.pre_payment.helpers import (
+            TIPO_DOCUMENTO_ORCAMENTARIO,
+            _documento_orcamentario_completo,
+        )
+
+        if not self.instance.pk:
+            return False
+        if _documento_orcamentario_completo(self.instance):
+            return True
+        return (
+            self.instance.documentos.filter(tipo__tipo_documento__iexact=TIPO_DOCUMENTO_ORCAMENTARIO)
+            .exclude(arquivo='')
+            .exists()
+        )
+
+    def _validar_empenho(self, cleaned_data):
+        """Empenho na capa só é gravado com número, data e lastro em PDF do SISCAC."""
+        numero, data, _ano = self._dados_empenho()
+        arquivo = cleaned_data.get('siscac_file')
+        if arquivo and not (numero and data):
+            self.add_error('siscac_file', 'Informe o número e a data do empenho para anexar o PDF do SISCAC.')
+            return
+        if not self._empenho_mudou():
+            return
+        if not numero:
+            self.add_error('n_nota_empenho', 'Informe o número da nota de empenho.')
+        if not data:
+            self.add_error('data_empenho', 'Informe a data do empenho.')
+        if not arquivo and not self._instancia_tem_lastro_orcamentario():
+            self.add_error('siscac_file', self.MENSAGEM_SISCAC_OBRIGATORIO)
+
+    def salvar_empenho(self, processo):
+        """Grava o empenho da capa (com o PDF do SISCAC) no processo já salvo.
+
+        Usa a mesma rotina do modal "A Empenhar": o PDF entra como documento
+        "DOCUMENTOS ORÇAMENTÁRIOS" na posição 1 e origina o `DocumentoOrcamentario`.
+        """
+        from apps.pagamentos.views.pre_payment.helpers import (
+            _registrar_empenho_e_anexar_siscac,
+        )
+
+        arquivo = self.cleaned_data.get('siscac_file')
+        if not (arquivo or self._empenho_mudou()):
+            return
+        numero, data, ano = self._dados_empenho()
+        _registrar_empenho_e_anexar_siscac(processo, numero, data.isoformat(), arquivo, ano_exercicio=ano)
 
     def save(self, commit=True):
         processo = super().save(commit=commit)
-
-        n_nota_empenho = self.cleaned_data.get('n_nota_empenho')
-        data_empenho = self.cleaned_data.get('data_empenho')
-        ano_exercicio = self.cleaned_data.get('ano_exercicio')
-        ano_exercicio = int(ano_exercicio) if ano_exercicio not in (None, '',) else None
-
-        if commit and any(v not in (None, '') for v in (n_nota_empenho, data_empenho, ano_exercicio)):
-            atual = processo.documento_orcamentario_principal
-            mudou = (
-                not atual
-                or atual.numero_nota_empenho != n_nota_empenho
-                or atual.data_empenho != data_empenho
-                or atual.ano_exercicio != ano_exercicio
-            )
-            if mudou:
-                processo.registrar_documento_orcamentario(
-                    numero_nota_empenho=n_nota_empenho,
-                    data_empenho=data_empenho,
-                    ano_exercicio=ano_exercicio,
-                )
-
+        if commit:
+            self.salvar_empenho(processo)
         return processo
 
 

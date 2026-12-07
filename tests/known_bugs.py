@@ -20,18 +20,6 @@ SEVERIDADES = {
 BUGS: dict[str, dict] = {
     # ------------------------------------------------------------------ S1
     # ------------------------------------------------------------------ S2
-    "BUG-062": {
-        "titulo": "Novo processo: empenho digitado na capa é descartado sem aviso",
-        "severidade": "S2-ALTA", "area": "pagamentos / cadastro",
-        "esperado": "Nota, data e ano de empenho informados ao criar (ou editar a capa de) um processo ficam "
-                 "gravados, ou o formulário recusa e explica como registrar o empenho.",
-        "observado": "_salvar_processo_completo chama ProcessoForm.save(commit=False), e o empenho só é gravado "
-                  "com commit=True: o processo vai para A Pagar sem documento orçamentário e a tela informa "
-                  "sucesso. Gravar exige um DocumentoOrcamentario com arquivo (registrar_documento_orcamentario), "
-                  "que não existe na criação.",
-        "doc": "docs/fluxos (empenho); apps/pagamentos/forms.py ProcessoForm.save",
-        "local": "apps/pagamentos/views/pre_payment/helpers.py:34; apps/pagamentos/forms.py:123",
-    },
     # ------------------------------------------------------------------ S3
     "BUG-027": {
         "titulo": "Suprimento: hub barra o backoffice e grupo canônico não concede suprimento",
