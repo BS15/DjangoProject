@@ -151,3 +151,29 @@ def test_cadastro_manual_nao_oferece_tipos_reservados(tipo, builder):
 
     existente = builder.criar(EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO, tipo=tipo)
     assert reservado in ProcessoForm(instance=existente).fields["tipo_pagamento"].queryset
+
+
+def test_gerador_cria_datas_de_pagamento_coerentes(admin_client):
+    """Só processo pago tem data de pagamento, e ela não passa do vencimento nem de hoje."""
+    from django.utils import timezone
+
+    from apps.pagamentos.domain_models import EstadoProcesso, Processo
+
+    resposta = admin_client.post(
+        reverse("desenvolvedor:gerar_dados_fake_list"),
+        {"n_processos": 60, "n_documentos": 0, "n_retencoes": 0, "n_diarias": 0},
+    )
+    assert resposta.status_code == 200
+    pagos = {EstadoProcesso.PAGO_EM_CONFERENCIA, EstadoProcesso.ARQUIVADO}
+    hoje = timezone.localdate()
+    com_data = 0
+    for processo in Processo.objects.all():
+        if processo.estado not in pagos:
+            assert processo.data_pagamento is None, processo.estado
+            continue
+        assert processo.data_pagamento is not None
+        assert processo.data_pagamento <= processo.data_vencimento
+        assert processo.data_pagamento <= hoje
+        processo.full_clean()
+        com_data += 1
+    assert com_data
