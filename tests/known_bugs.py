@@ -21,15 +21,5 @@ BUGS: dict[str, dict] = {
     # ------------------------------------------------------------------ S1
     # ------------------------------------------------------------------ S2
     # ------------------------------------------------------------------ S3
-    "BUG-070": {
-        "titulo": "Login de quem só é suprido (ou beneficiário) cai em HTTP 403",
-        "severidade": "S3-MÉDIA", "area": "suprimentos / navegação",
-        "esperado": "Depois do login, o servidor que só tem papel de suprido chega a uma tela que pode abrir "
-                    "(ex.: o painel com os seus suprimentos).",
-        "observado": "LOGIN_REDIRECT_URL = '/' (home de processos) exige pagamentos.pode_visualizar_processos_pagamento: "
-                     "403 logo após entrar. Mesma lacuna do beneficiário de diárias, sem grupo canônico de servidor.",
-        "doc": "docs/arquitetura/controle_acesso_contextual.md §3.1",
-        "local": "DjangoProject/settings.py (LOGIN_REDIRECT_URL); apps/pagamentos/views/support/core.py (home_page)",
-    },
     # ------------------------------------------------------------------ S4
 }

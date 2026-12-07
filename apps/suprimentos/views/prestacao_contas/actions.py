@@ -4,7 +4,7 @@ import logging
 from typing import Any
 
 from django.contrib import messages
-from django.contrib.auth.decorators import permission_required
+from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse
@@ -35,7 +35,7 @@ logger = logging.getLogger(__name__)
 
 
 @require_POST
-@permission_required("suprimentos.pode_adicionar_despesas_suprimento", raise_exception=True)
+@login_required
 def adicionar_despesa_action(request: HttpRequest, pk: int) -> HttpResponse:
     """Registra manualmente uma despesa de suprimento a partir de dados do POST."""
     suprimento: Any = get_object_or_404(SuprimentoDeFundos.objects.select_related("suprido"), id=pk)
@@ -67,7 +67,7 @@ def adicionar_despesa_action(request: HttpRequest, pk: int) -> HttpResponse:
 
 
 @require_POST
-@permission_required("suprimentos.pode_adicionar_despesas_suprimento", raise_exception=True)
+@login_required
 def enviar_prestacao_suprimento_action(request: HttpRequest, pk: int) -> HttpResponse:
     """Registra o envio da prestação de contas pelo responsável pelo suprimento."""
     suprimento: Any = get_object_or_404(SuprimentoDeFundos.objects.select_related("suprido"), id=pk)

@@ -6,8 +6,8 @@ Conferência") → o suprido lança as despesas → envia a prestação → o ba
 ENCERRADO, devolução do saldo) → a conferência do processo é liberada → contabilização.
 
 Cada etapa roda com o usuário do grupo canônico (``setup_headstart``) que a executa no órgão; as
-classes ``TestQuemNaoPode*`` conferem que os demais grupos são barrados. O suprido ainda não tem
-grupo canônico (servidor comum): recebe só ``pode_adicionar_despesas_suprimento``.
+classes ``TestQuemNaoPode*`` conferem que os demais grupos são barrados. O suprido não tem grupo nem
+permissão: entra pelo vínculo do credor com o usuário (como o beneficiário da diária).
 """
 
 import json
@@ -49,14 +49,14 @@ from tests.integridade.rotas import rota_por_view
 
 pytestmark = pytest.mark.django_db
 
-PERMS_SUPRIDO = ["suprimentos.pode_adicionar_despesas_suprimento"]
+PERMS_SUPRIDO: list[str] = []  # o suprido entra pelo vínculo credor.usuario, sem permissão
 # Grupos canônicos sem papel algum no suprimento de fundos.
 SEM_PAPEL_NO_SUPRIMENTO = ("ordenador", "contador", "conselheiro", "operador_retencoes", "sem_permissao")
 
 
 @pytest.fixture
 def suprido(persona_factory, builder):
-    persona = persona_factory("suprido", perms=PERMS_SUPRIDO)
+    persona = persona_factory("suprido")
     persona.credor = builder.credor(usuario=persona.user, tipo="PF")
     return persona
 
@@ -495,11 +495,17 @@ class TestQuemNaoPodeAgir:
                             {"justificativa": "x"}).status_code == 403
         assert _prestacao(suprimento).status == PrestacaoContasSuprimento.STATUS_ENVIADA
 
-    @pytest.mark.known_bug("BUG-070")
-    def test_suprido_cai_numa_tela_que_pode_abrir_depois_do_login(self, suprido):
+    def test_suprido_cai_no_proprio_painel_depois_do_login(self, novo_suprimento, suprido, personas):
+        """BUG-070: LOGIN_REDIRECT_URL levava o suprido à home de processos (403)."""
         from django.conf import settings
 
-        assert suprido.get(settings.LOGIN_REDIRECT_URL, follow=True).status_code == 200
+        suprimento = novo_suprimento()
+        resposta = suprido.get(settings.LOGIN_REDIRECT_URL, follow=True)
+        assert resposta.status_code == 200
+        assert resposta.redirect_chain[-1][0] == reverse("suprimentos:suprimentos_list")
+        assert reverse("suprimentos:suprimento_detail", args=[suprimento.pk]) in resposta.content.decode()
+        assert personas["sem_permissao"].get(settings.LOGIN_REDIRECT_URL).status_code == 403
+        assert personas["operador"].get(settings.LOGIN_REDIRECT_URL).status_code == 200
 
     def test_outro_suprido_nao_ve_nem_lanca_no_suprimento_alheio(self, novo_suprimento, persona_factory, builder):
         intruso = persona_factory("intruso", perms=PERMS_SUPRIDO)

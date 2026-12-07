@@ -28,7 +28,7 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture
 def suprido(persona_factory, builder):
-    persona = persona_factory("suprido", perms=["suprimentos.pode_adicionar_despesas_suprimento"])
+    persona = persona_factory("suprido")  # sem grupo nem permissão: vínculo credor.usuario
     persona.credor = builder.credor(usuario=persona.user, tipo="PF", nome="Suprida da Jornada")
     return persona
 

@@ -73,7 +73,7 @@ Estas permissões estão declaradas em `apps/verbas_indenizatorias/models.py` e 
 |---|---|---|
 | `suprimentos.acesso_backoffice` | Listagem de todos os suprimentos, concessão e cancelamento (com `pode_gerenciar_concessao_suprimento`) | Acesso operacional ao backoffice de suprimentos. Sem ela, o painel mostra só os suprimentos do próprio suprido. |
 | `suprimentos.pode_gerenciar_concessao_suprimento` | Concessão e cancelamento de suprimento | Abertura de novo suprimento de fundos e spoke de cancelamento. |
-| `suprimentos.pode_adicionar_despesas_suprimento` | Despesas e envio da prestação (do próprio suprido) | Registro de despesas, envio da prestação e relatório PDF do próprio suprimento. |
+| `suprimentos.pode_adicionar_despesas_suprimento` | **Sem uso** desde 2026-12 | O suprido lança despesas, envia a prestação e baixa o relatório pelo vínculo do credor com o usuário, sem permissão. |
 | `suprimentos.pode_encerrar_suprimento` | Encerramento do suprimento | **Sem uso** desde a remoção do fechamento direto (2026-12); o encerramento exige `pode_gerir_prestacao_contas_suprimento`. |
 | `suprimentos.pode_gerir_prestacao_contas_suprimento` | Prestação de contas de suprimento | Revisão, aprovação (nunca da própria prestação) e relatório PDF da prestação de contas de suprimento. |
 

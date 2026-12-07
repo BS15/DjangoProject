@@ -32,8 +32,17 @@ def _e_backoffice_suprimentos(user: Any) -> bool:
 
 
 def _pode_acessar_suprimento(user: Any, suprimento: Any) -> bool:
-    """Suprido do próprio suprimento ou backoffice com gestão de concessão."""
-    return _e_suprido(user, suprimento) or user.has_perm("suprimentos.pode_gerenciar_concessao_suprimento")
+    """Lança despesas e envia a prestação: só o suprido, pelo vínculo credor.usuario.
+
+    Sem permissão no decorator, como o beneficiário da diária (controle_acesso_contextual.md §3.1):
+    o termo de fidedignidade é pessoal, e o backoffice não presta contas em nome do suprido.
+    """
+    return _e_suprido(user, suprimento)
+
+
+def _ve_suprimentos_alheios(user: Any) -> bool:
+    """Painel com todos os suprimentos (backoffice); os demais veem só os seus."""
+    return user.has_perm("suprimentos.acesso_backoffice") or _e_backoffice_suprimentos(user)
 
 
 def _prestacao_aberta(suprimento: Any) -> bool:

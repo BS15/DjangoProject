@@ -30,7 +30,7 @@ stateDiagram-v2
 | Concessão, cancelamento | `FUNCIONARIO(A)` / `SUPERVISOR(A) CONTAS A PAGAR` | `acesso_backoffice` + `pode_gerenciar_concessao_suprimento` |
 | Empenho, liquidação, lançamento, comprovante, conferência | `FUNCIONARIO(A)` / `SUPERVISOR(A) CONTAS A PAGAR` | `pagamentos.operador_contas_a_pagar` |
 | Autorização do pagamento | `ORDENADOR(A) DE DESPESA` | `pagamentos.pode_autorizar_pagamento` |
-| Despesas, envio da prestação, relatório | o próprio suprido (credor PF vinculado ao usuário) | `pode_adicionar_despesas_suprimento` (ainda sem grupo canônico) |
+| Despesas, envio da prestação, relatório | o próprio suprido (credor PF vinculado ao usuário) | nenhuma: acesso pelo vínculo `credor.usuario`; a home leva o suprido ao seu painel |
 | Revisão e aprovação da prestação | `FUNCIONARIO(A)` / `SUPERVISOR(A) CONTAS A PAGAR`, exceto o suprido e quem enviou | `pode_gerir_prestacao_contas_suprimento` |
 | Contabilização | `CONTADOR(A)` | `pagamentos.pode_contabilizar` |
 
@@ -93,7 +93,7 @@ Na criação:
 
 **Hub:** `gerenciar_suprimento_view` (somente leitura com comandos)  
 **Spoke de inclusão:** `adicionar_despesa_view` / `adicionar_despesa_action`
-**Permissão:** `suprimentos.pode_adicionar_despesas_suprimento`
+**Acesso:** o suprido, pelo vínculo `credor.usuario` (sem permissão); o backoffice só acompanha
 
 Regras operacionais:
 
@@ -104,7 +104,7 @@ Regras operacionais:
   selo pós-pagamento do processo não alcança as despesas. Encerrado ou cancelado o suprimento, o
   selo volta a valer.
 - O backoffice abre o hub para acompanhar, cancelar e chegar à revisão; lançar despesa e enviar a
-  prestação exigem `pode_adicionar_despesas_suprimento`.
+  prestação são só do suprido, pelo vínculo do credor com o usuário (sem permissão).
 - Cada despesa registra dados fiscais/financeiros e arquivo comprobatório.
 
 ---
@@ -113,7 +113,7 @@ Regras operacionais:
 
 **POST:** `enviar_prestacao_suprimento_action`  
 **Service:** `enviar_prestacao_suprimento`
-**Permissão:** `suprimentos.pode_adicionar_despesas_suprimento` + ser o suprido (ou backoffice com gestão de concessão)
+**Acesso:** só o suprido, pelo vínculo `credor.usuario` (o termo de fidedignidade é pessoal)
 
 Transição: `ABERTA → ENVIADA`.
 

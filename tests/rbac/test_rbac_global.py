@@ -20,6 +20,13 @@ LIVRES_PARA_LOGADO = {
     "pagamentos:liquidacoes_list",
     "pagamentos:alternar_ateste_nota_action",  # fiscal da liquidação ou backoffice (testado em test_pagamentos_fluxo_feliz)
     "pagamentos:arquivo_seguro_detail",
+    # Suprido: vínculo credor.usuario (testado em tests/fluxos/test_suprimentos.py::TestQuemNaoPodeAgir).
+    "suprimentos:suprimentos_list",
+    "suprimentos:suprimento_detail",
+    "suprimentos:adicionar_despesa_create",
+    "suprimentos:adicionar_despesa_action",
+    "suprimentos:enviar_prestacao_suprimento_action",
+    "suprimentos:relatorio_prestacao_contas_pdf",
 }
 
 # nome da rota -> BUG-ID (preenchido na triagem)
