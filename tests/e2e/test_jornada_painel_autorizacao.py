@@ -42,3 +42,4 @@ def test_preview_no_lugar_de_detalhar(pagina, processo):
     assert page.get_attribute("#previewIframe", "src") == f"/documentos/secure/processo/{documento.pk}/"
     assert page.get_attribute("#btnVerPdfCompleto", "href") == f"/processo/{processo.pk}/pdf/"
     assert page.inner_text("#previewCredorHeader") == str(processo.credor)
+    assert page.locator("a[title='Abrir processo']").count() == 0
