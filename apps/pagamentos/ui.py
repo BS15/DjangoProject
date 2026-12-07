@@ -46,10 +46,7 @@ CONTABILIZACAO = ListaSpec(
 AUTORIZACAO = ListaSpec(
     nome="autorizacao",
     colunas=(COL_ID, COL_CREDOR, COL_EMPENHO, COL_VALOR_LIQUIDO, COL_STATUS),
-    acoes=(
-        AcaoLinha("Detalhar", "pagamentos:process_detail", "bi-eye", "btn-outline-primary", so_com_permissao=False),
-    ),
-    acoes_template="pagamentos/listas/_acao_recusar_autorizacao.html",
+    acoes_template="pagamentos/listas/_acoes_autorizacao.html",
     vazio="Nenhum processo aguardando autorização.",
     nome_lote="processos_selecionados",
 )
