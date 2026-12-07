@@ -10,7 +10,7 @@ from commons.shared.query_tools import resolver_parametros_ordenacao
 
 
 @require_GET
-@permission_required("verbas_indenizatorias.pode_gerenciar_diarias", raise_exception=True)
+@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
 def painel_contingencias_diarias_view(request):
     """Lista contingencias de diarias com filtro basico por status."""
     contingencias = ContingenciaDiaria.objects.select_related(
@@ -50,7 +50,7 @@ def painel_contingencias_diarias_view(request):
 
 
 @require_GET
-@permission_required("verbas_indenizatorias.pode_gerenciar_diarias", raise_exception=True)
+@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
 def add_contingencia_diaria_view(request, pk):
     """Formulario de abertura de contingencia para diaria."""
     diaria = get_object_or_404(Diaria.objects.select_related("beneficiario"), pk=pk)

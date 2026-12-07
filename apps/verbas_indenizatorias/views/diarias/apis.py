@@ -1,6 +1,6 @@
 """APIs JSON do domínio de diárias indenizatórias."""
 
-from django.contrib.auth.decorators import permission_required
+from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 
 from apps.cadastros.models import Credor
@@ -10,7 +10,7 @@ from apps.verbas_indenizatorias.models import (
 )
 
 
-@permission_required('verbas_indenizatorias.pode_criar_diarias', raise_exception=True)
+@login_required  # usado no formulário de solicitação, aberto a qualquer funcionário
 def api_valor_unitario_diaria(request, beneficiario_id):
     """Retorna valor unitário de diária para o cargo/função do beneficiário."""
     try:
@@ -40,7 +40,7 @@ def api_valor_unitario_diaria(request, beneficiario_id):
         return JsonResponse({'sucesso': False, 'erro': 'Beneficiario nao encontrado', 'valor_unitario': None})
 
 
-@permission_required('verbas_indenizatorias.pode_criar_diarias', raise_exception=True)
+@login_required  # usado no formulário de solicitação, aberto a qualquer funcionário
 def api_diarias_iniciais_por_beneficiario(request, beneficiario_id):
     """Retorna diárias iniciais de um beneficiário para uso em complementações."""
     diarias = Diaria.objects.filter(

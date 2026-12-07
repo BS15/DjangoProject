@@ -221,9 +221,7 @@
     },
     {
       "funcao": "apps/verbas_indenizatorias/views/diarias/actions.py::solicitar_autorizacao_diaria_action",
-      "permissoes": [
-        "verbas_indenizatorias.pode_gerenciar_diarias"
-      ],
+      "permissoes": [],
       "transicoes": [
         "solicitar"
       ]

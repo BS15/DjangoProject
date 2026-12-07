@@ -37,9 +37,10 @@ def jeton_pago(db):
     return jeton
 
 
+# Jetons e cancelamento de verbas são do contas a pagar (backoffice).
 @pytest.fixture
 def gestor_jetons(persona_factory):
-    return persona_factory("jetons", perms=["verbas_indenizatorias.pode_gerenciar_jetons"])
+    return persona_factory("jetons", perms=["verbas_indenizatorias.pode_gerenciar_jetons", "pagamentos.operador_contas_a_pagar"])
 
 
 def _cancelar(persona, jeton, **dados):

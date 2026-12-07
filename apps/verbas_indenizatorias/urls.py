@@ -102,6 +102,7 @@ urlpatterns = [
     path('diarias/nova/action/', verbas_diarias_actions.add_diaria_action, name='add_diaria_action'),
     path('diarias/nova-assinada/', verbas_diarias_panels.add_diaria_assinada_view, name='diaria_assinada_create'),
     path('diarias/nova-assinada/action/', verbas_diarias_actions.add_diaria_assinada_action, name='add_diaria_assinada_action'),
+    path('minhas-diarias/', verbas_diarias_panels.minhas_diarias_list_view, name='minhas_diarias_list'),
     path('minhas-prestacoes/', verbas_diarias_panels.minha_prestacao_list_view, name='minha_prestacao_list'),
     path('diarias/<int:pk>/gerenciar/', verbas_diarias_panels.gerenciar_diaria_view, name='diaria_detail'),
     path('diarias/<int:pk>/trechos/', verbas_diarias_panels.trechos_diaria_spoke_view, name='trechos_diaria_spoke'),

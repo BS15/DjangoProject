@@ -13,7 +13,7 @@ from commons.shared.query_tools import resolver_parametros_ordenacao
 
 
 @require_GET
-@permission_required("verbas_indenizatorias.pode_gerenciar_diarias", raise_exception=True)
+@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
 def painel_devolucoes_diarias_view(request):
     """Lista devolucoes de diarias."""
     devolucoes = DevolucaoDiaria.objects.select_related("diaria__beneficiario", "registrado_por")
@@ -54,7 +54,7 @@ def painel_devolucoes_diarias_view(request):
 
 
 @require_GET
-@permission_required("verbas_indenizatorias.pode_gerenciar_diarias", raise_exception=True)
+@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
 def registrar_devolucao_diaria_view(request, pk):
     """Formulario para registrar devolucao de diaria."""
     diaria = get_object_or_404(Diaria.objects.select_related("beneficiario"), pk=pk)

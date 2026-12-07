@@ -25,6 +25,21 @@ As views da prestação (minhas prestações, detalhe, comprovantes, encerrar, t
 beneficiário não precisa de grupo nem de `pode_visualizar_verbas`. O workflow `prestacao_contas` usa
 o papel `prestador` com `qualquer_usuario: true`, e a decisão fica com `_pode_acessar_prestacao`.
 
+### 1.1a Solicitação da diária por qualquer funcionário
+
+| Aspecto | Detalhe |
+|---|---|
+| **Helpers** | `access.py` → `_pode_ver_diaria`, `_pode_editar_solicitacao`, `_e_dono_da_solicitacao` |
+| **Views** | cadastro (`diaria_create`, `add_diaria_action`, APIs do formulário), `minhas_diarias_list`, hub (`diaria_detail`), roteiro (`trechos_diaria_spoke`, `salvar_trechos_diaria_action`), `solicitar_autorizacao_diaria_action` |
+| **Lógica** | Login basta para cadastrar. Ver a diária: backoffice (`pode_gerenciar_diarias`), quem a cadastrou (`criado_por`), o beneficiário (`credor.usuario`) ou o proponente. Solicitar e ajustar o roteiro: backoffice, ou o dono enquanto a diária é rascunho |
+| **Resposta ao negar** | `HttpResponseForbidden` |
+
+Regra do usuário (2026-12-07): a solicitação pode ser feita por qualquer funcionário e vai para a aprovação
+do proponente indicado. Não há grupo de solicitante. A diária com solicitação já assinada (nasce aprovada)
+continua restrita ao backoffice (`pode_criar_diarias`, contas a pagar). No workflow, `solicitar` usa o papel
+`solicitante_verbas` (`qualquer_usuario: true`); a tela decide. A home leva quem não vê processos a
+"Minhas diárias".
+
 ### 1.2 Autorização da diária pelo proponente
 
 | Aspecto | Detalhe |
