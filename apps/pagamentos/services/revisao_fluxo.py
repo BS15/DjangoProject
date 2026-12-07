@@ -12,10 +12,16 @@ from apps.pagamentos.domain_models import (
 
 
 def obter_tipos_documento_para_processo(processo):
-    """Retorna tipos documentais ativos válidos para o processo informado."""
-    return TiposDeDocumento.objects.filter(ativo=True).filter(
-        Q(tipo_pagamento=processo.tipo_pagamento) | Q(tipo_pagamento__isnull=True)
+    """Retorna tipos documentais ativos válidos para o processo informado.
+
+    Gerais (sem tipo) ∪ do tipo do processo sem subtipo ∪ do subtipo do processo.
+    """
+    filtro = Q(tipo_pagamento__isnull=True) | Q(
+        tipo_pagamento_id=processo.tipo_pagamento_id, subtipo_pagamento__isnull=True
     )
+    if processo.subtipo_pagamento_id:
+        filtro |= Q(subtipo_pagamento_id=processo.subtipo_pagamento_id)
+    return TiposDeDocumento.objects.filter(ativo=True).filter(filtro)
 
 
 class TransicaoNaoPermitida(ValidationError):

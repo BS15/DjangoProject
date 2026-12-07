@@ -17,6 +17,7 @@ from .models import (
     RegistroAcessoArquivoProcessual,
     ReuniaoConselhoFiscal,
     StatusOpcoesPendencia,
+    SubtiposPagamento,
     TiposDocumento,
     TiposPagamento,
     TiposPendencia,
@@ -47,12 +48,20 @@ class TiposDePagamentoAdmin(admin.ModelAdmin):
     list_filter = ('ativo',)
 
 
+@admin.register(SubtiposPagamento)
+class SubtiposPagamentoAdmin(admin.ModelAdmin):
+    """Admin de subtipos de pagamento."""
+    list_display = ('subtipo_pagamento', 'tipo_pagamento', 'ativo')
+    search_fields = ('subtipo_pagamento', 'tipo_pagamento__tipo_pagamento')
+    list_filter = ('tipo_pagamento', 'ativo')
+
+
 @admin.register(TiposDocumento)
 class TiposDeDocumentoAdmin(admin.ModelAdmin):
     """Admin de tipos de documento."""
-    list_display = ('tipo_documento', 'ativo')
+    list_display = ('tipo_documento', 'tipo_pagamento', 'subtipo_pagamento', 'ativo')
     search_fields = ('tipo_documento',)
-    list_filter = ('ativo',)
+    list_filter = ('tipo_pagamento', 'ativo')
 
 
 @admin.register(Processo)

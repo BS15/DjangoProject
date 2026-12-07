@@ -14,7 +14,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.pagamentos.domain_models import EstadoProcesso, Processo
+from apps.pagamentos.domain_models import EstadoProcesso, Processo, SubtiposDePagamento
 from apps.retencoes.models import (
     CodigosImposto,
     DocumentoPagamentoImposto,
@@ -355,3 +355,44 @@ def test_anexacao_tem_formulario_na_interface():
 
 def test_painel_reinf_esta_no_menu():
     assert "commons/templates/partials/sidebar.html" in _templates_que_referenciam("retencoes:reinf_list")
+
+
+# ---------------------------------------------------------------------------
+# Subtipo do processo de recolhimento (ISS por prefeitura, INSS de terceiros, tributos federais)
+# ---------------------------------------------------------------------------
+def test_recolhimento_recebe_subtipo_configurado_no_codigo(nova_retencao):
+    def subtipo(nome):
+        return SubtiposDePagamento.objects.get(tipo_pagamento__tipo_pagamento="IMPOSTOS", subtipo_pagamento=nome)
+
+    floripa, blumenau = nova_retencao(codigo="ISS-FLN"), nova_retencao(codigo="ISS-BNU")
+    CodigosImposto.objects.filter(codigo="ISS-FLN").update(subtipo_pagamento=subtipo("ISS - FLORIANÓPOLIS"))
+    CodigosImposto.objects.filter(codigo="ISS-BNU").update(subtipo_pagamento=subtipo("ISS - BLUMENAU"))
+    floripa.refresh_from_db()
+    blumenau.refresh_from_db()
+
+    agrupar_retencoes_em_recolhimentos([floripa, blumenau])
+
+    assert _processo_agrupado(floripa).subtipo_pagamento == subtipo("ISS - FLORIANÓPOLIS")
+    assert _processo_agrupado(blumenau).subtipo_pagamento == subtipo("ISS - BLUMENAU")
+
+
+@pytest.mark.parametrize(("codigo", "serie", "esperado"), [
+    ("1162", "S2000", "INSS DE TERCEIROS"),
+    ("1708", "S4000", "TRIBUTOS FEDERAIS"),
+])
+def test_codigo_da_reinf_sem_subtipo_segue_a_serie(nova_retencao, codigo, serie, esperado):
+    retencao = nova_retencao(codigo=codigo)
+    CodigosImposto.objects.filter(codigo=codigo).update(serie_reinf=serie)
+    retencao.refresh_from_db()
+
+    agrupar_retencoes_em_recolhimentos([retencao])
+
+    assert _processo_agrupado(retencao).subtipo_pagamento.subtipo_pagamento == esperado
+
+
+def test_codigo_sem_subtipo_e_fora_da_reinf_fica_sem_subtipo(nova_retencao):
+    retencao = nova_retencao(codigo="9999")
+
+    agrupar_retencoes_em_recolhimentos([retencao])
+
+    assert _processo_agrupado(retencao).subtipo_pagamento is None

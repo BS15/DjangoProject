@@ -5,10 +5,15 @@ import io
 import pytest
 from django.core.management import call_command
 
-from apps.pagamentos.domain_models import TiposDeDocumento, TiposDePagamento
+from apps.pagamentos.domain_models import (
+    SubtiposPagamento,
+    TiposDeDocumento,
+    TiposDePagamento,
+)
 from commons.management.commands.setup_headstart import (
     DOCUMENTOS_GERAIS_CANONICOS,
     DOCUMENTOS_POR_TIPO_CANONICOS,
+    SUBTIPOS_PAGAMENTO_CANONICOS,
     TIPOS_PAGAMENTO_CANONICOS,
 )
 
@@ -40,10 +45,23 @@ def test_documentos_por_tipo_vinculados_ao_tipo():
     for nome_tipo, documentos in DOCUMENTOS_POR_TIPO_CANONICOS.items():
         vinculados = set(
             TiposDeDocumento.objects.filter(
-                tipo_pagamento__tipo_pagamento=nome_tipo, ativo=True
+                tipo_pagamento__tipo_pagamento=nome_tipo, subtipo_pagamento__isnull=True, ativo=True
             ).values_list("tipo_documento", flat=True)
         )
         assert set(documentos) <= vinculados, nome_tipo
+
+
+def test_subtipos_e_seus_documentos():
+    _rodar()
+    for nome_tipo, subtipos in SUBTIPOS_PAGAMENTO_CANONICOS.items():
+        assert nome_tipo in TIPOS_PAGAMENTO_CANONICOS
+        for nome_subtipo, documentos in subtipos.items():
+            subtipo = SubtiposPagamento.objects.get(
+                tipo_pagamento__tipo_pagamento=nome_tipo, subtipo_pagamento=nome_subtipo, ativo=True
+            )
+            vinculados = set(subtipo.tipos_documento.filter(ativo=True).values_list("tipo_documento", flat=True))
+            assert set(documentos) == vinculados, (nome_tipo, nome_subtipo)
+            assert all(d.tipo_pagamento_id == subtipo.tipo_pagamento_id for d in subtipo.tipos_documento.all())
 
 
 def test_documentos_gerais_existem_uma_unica_vez_e_sem_tipo():
@@ -55,8 +73,11 @@ def test_documentos_gerais_existem_uma_unica_vez_e_sem_tipo():
         assert registros.get().tipo_pagamento_id is None
 
 
-def test_documentos_gerais_nao_se_repetem_nas_listas_por_tipo():
-    for documentos in DOCUMENTOS_POR_TIPO_CANONICOS.values():
+def test_documentos_gerais_nao_se_repetem_nas_listas_por_tipo_ou_subtipo():
+    listas = list(DOCUMENTOS_POR_TIPO_CANONICOS.values()) + [
+        docs for subtipos in SUBTIPOS_PAGAMENTO_CANONICOS.values() for docs in subtipos.values()
+    ]
+    for documentos in listas:
         assert not set(documentos) & set(DOCUMENTOS_GERAIS_CANONICOS)
 
 
@@ -75,7 +96,9 @@ def test_documento_geral_ligado_a_tipo_vira_geral_e_duplicata_sai():
 def test_idempotente():
     _rodar()
     tipos = TiposDePagamento.objects.count()
+    subtipos = SubtiposPagamento.objects.count()
     docs = TiposDeDocumento.objects.count()
     _rodar()
     assert TiposDePagamento.objects.count() == tipos
+    assert SubtiposPagamento.objects.count() == subtipos
     assert TiposDeDocumento.objects.count() == docs

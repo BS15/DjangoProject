@@ -1,0 +1,33 @@
+{# Mostra no select de subtipo só as opções do tipo de pagamento escolhido (atributo data-tipo). #}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+	const subtipo = document.querySelector("select[data-subtipo-pagamento]");
+	if (!subtipo) {
+		return;
+	}
+	const tipo = document.getElementById(subtipo.id.replace("subtipo_pagamento", "tipo_pagamento"));
+	if (!tipo) {
+		return;
+	}
+
+	function filtrarSubtipos() {
+		let algumVisivel = false;
+		Array.from(subtipo.options).forEach(function (opcao) {
+			if (!opcao.value) {
+				return;
+			}
+			const visivel = opcao.dataset.tipo === tipo.value;
+			opcao.hidden = !visivel;
+			opcao.disabled = !visivel;
+			algumVisivel = algumVisivel || visivel;
+			if (!visivel && opcao.selected) {
+				subtipo.value = "";
+			}
+		});
+		subtipo.disabled = !algumVisivel;
+	}
+
+	tipo.addEventListener("change", filtrarSubtipos);
+	filtrarSubtipos();
+});
+</script>
