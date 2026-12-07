@@ -353,6 +353,18 @@ def _tipos_pagamento_avulsos():
     return [t for t in TiposDePagamento.objects.all() if (t.tipo_pagamento or "").upper() not in reservados]
 
 
+# Estados em que o processo já foi pago (o comprovante grava a data de pagamento).
+_ESTADOS_PROCESSO_PAGOS = {EstadoProcesso.PAGO_EM_CONFERENCIA, EstadoProcesso.ARQUIVADO}
+
+
+def _data_pagamento_fake(estado, data_empenho, data_vencimento):
+    """Data de pagamento coerente: só em processo pago, entre o empenho e o vencimento, nunca no futuro."""
+    if estado not in _ESTADOS_PROCESSO_PAGOS:
+        return None
+    limite = min(data_vencimento, timezone.localdate())
+    return _fake_generator.date_between(start_date=data_empenho, end_date=limite)
+
+
 def _create_fake_processos(n):
     """Cria ``n`` processos fictícios e retorna a quantidade criada."""
     tag_list = list(TagChoices.objects.all())
@@ -369,7 +381,6 @@ def _create_fake_processos(n):
     for i in range(n):
         data_empenho = _fake_generator.date_between(start_date="-2y", end_date="today")
         data_vencimento = data_empenho + timedelta(days=random.randint(15, 90))
-        data_pagamento = data_vencimento + timedelta(days=random.randint(0, 30))
         valor_bruto = Decimal(str(round(random.uniform(500.00, 150_000.00), 2)))
         retencao_pct = Decimal(str(round(random.uniform(0, 0.15), 4)))
         valor_liquido = (valor_bruto * (1 - retencao_pct)).quantize(Decimal("0.01"))
@@ -384,7 +395,6 @@ def _create_fake_processos(n):
             valor_liquido=valor_liquido,
             n_pagamento_siscac=n_siscac,
             data_vencimento=data_vencimento,
-            data_pagamento=data_pagamento,
             forma_pagamento=random.choice(forma_list) if forma_list else None,
             tipo_pagamento=random.choice(tipo_list) if tipo_list else None,
             observacao=_fake_generator.sentence(nb_words=8)[:200],
@@ -392,7 +402,9 @@ def _create_fake_processos(n):
             detalhamento=_fake_generator.sentence(nb_words=10)[:200],
             tag=random.choice(tag_list) if tag_list else None,
         )
-        posicionar(processo, random.choice(_estados_fake_para(processo)))  # dado fictício: estado direto, sem transição
+        estado = random.choice(_estados_fake_para(processo))
+        processo.data_pagamento = _data_pagamento_fake(estado, data_empenho, data_vencimento)
+        posicionar(processo, estado)  # dado fictício: estado direto, sem transição
         _create_fake_documento_orcamentario(
             processo=processo,
             numero_nota_empenho=n_empenho,
