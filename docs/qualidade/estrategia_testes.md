@@ -45,7 +45,7 @@ Ao final da execução, o terminal lista cada `BUG-XXX` e se ele ainda reproduz.
 | Matriz de permissões | `tests/rbac/test_matriz_permissoes.py` | Para cada operação documentada, quais grupos canônicos podem/não podem executá-la (segregação de funções). |
 | Fluxos — Pagamentos | `tests/fluxos/test_pagamentos_fluxo_feliz.py`, `test_pagamentos_excecoes.py` | Esteira completa e cada etapa isolada; recusas, máquina de estados, turnpikes, selo de domínio, cancelamento, contingência, ateste contextual. |
 | Fluxos — Satélites | `tests/fluxos/test_suprimentos.py`, `test_diarias.py`, `test_retencoes.py` | Concessão/prestação/cancelamento de suprimento; ciclo da diária; agrupamento e recolhimento de retenções. |
-| Crawler de navegador | `tests/e2e/test_crawler_telas.py` | **Toda** tela GET (com e sem parâmetro, telas de processo e de diária em vários estados) abre no Chromium sem erro de JS, `console.error`, recurso 4xx/5xx ou sintaxe de template vazada; PDFs e planilhas sem erro HTTP. |
+| Crawler de navegador | `tests/e2e/test_crawler_telas.py` | **Toda** tela GET (com e sem parâmetro, telas de processo e de diária em vários estados) abre no Chromium sem erro de JS, `console.error`, recurso 4xx/5xx ou sintaxe de template vazada, e aguenta cliques em todos os botões, abas, modais e submits sem erro de JS, 5xx ou 405; PDFs e planilhas sem erro HTTP. |
 | Navegador (e2e) | `tests/e2e/` | JavaScript dos templates, que o cliente de teste do Django não executa (ex.: painel de comprovantes — soma, filtros, payload, tolerância). |
 
 Infra de suporte: `tests/conftest.py` (personas, builder), `tests/integridade/rotas.py`
@@ -143,8 +143,13 @@ Abre cada rota GET como superusuário, com uma semente de dados (processos em to
 uma verba de cada tipo, suprimento, conta fixa, reunião). Aqui a rede **não** é simulada: as
 requisições da origem fictícia (inclusive `fetch` feito no carregamento) são respondidas pelo
 cliente de teste do Django no mesmo thread e na mesma transação, então o contrato entre o JS e o
-JSON real também é exercitado. Requisições que não sejam GET recebem 204: o crawler não submete
-nada.
+JSON real também é exercitado.
+
+Depois de carregar, o crawler clica em cada elemento clicável (botões, submits, abas, modais,
+checkboxes), inclusive nos que só aparecem após outro clique, até `LIMITE_CLIQUES` por tela.
+`confirm()` responde "OK" e as submissões vão ao Django de verdade (desfeitas no rollback do
+teste); só `/accounts/` é bloqueado, para não deslogar. Depois de um clique, 4xx é aceito
+(validação de formulário vazio), mas 5xx e 405 (botão com método errado) falham.
 
 - Rota nova sem parâmetro entra sozinha. Rota nova com parâmetro precisa de uma entrada em
   `PARAMETROS_POR_ROTA` (o teste `test_toda_rota_com_parametro_tem_semente` cobra).

@@ -1,4 +1,4 @@
-"""Crawler de navegador: toda tela GET abre no Chromium sem erro de JavaScript.
+"""Crawler de navegador: toda tela GET abre no Chromium e aguenta cliques sem erro.
 
 Complementa ``tests/integridade/test_smoke_paginas.py`` (que só olha o HTTP do
 servidor): aqui cada tela é aberta de verdade no Chromium, como superusuário,
@@ -11,11 +11,16 @@ cada tipo, suprimento, conta fixa, reunião...). Falha quando a tela:
   chamada no carregamento);
 * deixa vazar sintaxe de template (``{{`` / ``{%``) no texto visível.
 
+Depois do carregamento, o crawler clica em cada elemento clicável da tela (botões, submits,
+abas, modais, checkboxes, âncoras ``#``), inclusive nos que só aparecem após outro clique, até
+``LIMITE_CLIQUES``; se um clique sai da tela, volta para ela. ``confirm()`` responde "OK". Depois de
+um clique, falha em erro de JS/console, resposta 5xx ou 405 (botão com método errado numa rota).
+
 Diferente dos demais testes desta pasta, a rede **não** é simulada: as
 requisições da origem fictícia são respondidas pelo cliente de teste do Django,
-no mesmo thread e na mesma transação do teste (sem live server). Requisições
-que não sejam GET são registradas e respondidas com 204: o crawler só abre
-telas, não submete nada.
+no mesmo thread e na mesma transação do teste (sem live server). Submissões
+(POST) também vão ao Django de verdade e são desfeitas no rollback do teste;
+só ``/accounts/`` (logout) é bloqueado.
 
 Rotas que não respondem HTML (PDF, planilha) só têm o HTTP conferido. Rotas novas entram
 sozinhas pela introspecção de ``tests/integridade/rotas.py``; uma rota com
@@ -292,11 +297,16 @@ def _url(rota, semente, variante=None) -> str:
 class Visita:
     status: int = 0
     url_final: str = ""
+    acao: str | None = None  # clique em andamento (None = carregamento da tela)
     erros_js: list = field(default_factory=list)
     console: list = field(default_factory=list)
     falhas_rede: list = field(default_factory=list)
-    nao_get: list = field(default_factory=list)
+    submissoes: list = field(default_factory=list)
+    cliques: list = field(default_factory=list)
     template_vazado: list = field(default_factory=list)
+
+    def anotar(self, lista: list, mensagem: str):
+        lista.append(f"{mensagem}  [após {self.acao}]" if self.acao else mensagem)
 
     def problemas(self) -> list[str]:
         p = [f"JS: {e}" for e in self.erros_js]
@@ -309,6 +319,30 @@ class Visita:
 _RE_TEMPLATE_VAZADO = re.compile(r"\{\{.{0,60}?\}\}|\{%.{0,60}?%\}")
 # Mensagem genérica do Chromium para recurso com 4xx/5xx; a falha já entra em ``falhas_rede`` com a URL.
 _CONSOLE_IGNORADO = ("Failed to load resource",)
+
+LIMITE_CLIQUES = 40
+# Tudo que o usuário clica sem sair da tela: botões, submits, abas, modais, checkboxes, âncoras "#".
+# Fica de fora o que é igual em toda tela (barra do usuário, menu lateral) e o logout.
+_JS_CANDIDATOS = """() => {
+  const sel = 'button, input[type=button], input[type=submit], input[type=checkbox], input[type=radio],'
+    + ' [data-bs-toggle], [role=tab], summary, a[href^="#"], a[href^="javascript"], a:not([href]), [onclick]';
+  const fora = '.app-sticky-userbar, #menuLateral, [data-bs-target="#menuLateral"], [href="#menuLateral"],'
+    + ' form[action*="logout"]';
+  const itens = [];
+  document.querySelectorAll('[data-crawler]').forEach(el => el.removeAttribute('data-crawler'));
+  document.querySelectorAll(sel).forEach(el => {
+    if (el.closest(fora) || el.disabled || el.matches('input[type=file]')) return;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || getComputedStyle(el).visibility === 'hidden') return;
+    const texto = (el.innerText || el.value || el.getAttribute('aria-label') || el.title || '')
+      .trim().replace(/\\s+/g, ' ').slice(0, 40);
+    const assinatura = [el.tagName, el.type || '', el.name || '', el.className, texto,
+      el.getAttribute('data-bs-target') || el.getAttribute('href') || '', el.getAttribute('onclick') || ''].join('|');
+    el.setAttribute('data-crawler', String(itens.length));
+    itens.push({assinatura, descricao: `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''} "${texto}"`});
+  });
+  return itens;
+}"""
 
 
 @contextmanager
@@ -327,7 +361,7 @@ def navegador(client: Client):
     try:
         browser = playwright.chromium.launch()
         try:
-            yield lambda url: _visitar(browser, client, no_django, url)
+            yield lambda url, clicar=False: _visitar(browser, client, no_django, url, clicar)
         finally:
             browser.close()
     finally:
@@ -335,23 +369,49 @@ def navegador(client: Client):
         os.environ.pop("DJANGO_ALLOW_ASYNC_UNSAFE", None)
 
 
-def _visitar(browser, client: Client, no_django, url: str) -> Visita:
+def _responder_pelo_django(client: Client, no_django, req, caminho):
+    """Executa a requisição do navegador no cliente de teste, seguindo redirecionamentos."""
+    extra = {"HTTP_ACCEPT": req.headers.get("accept", "*/*")}
+    if "x-requested-with" in req.headers:
+        extra["HTTP_X_REQUESTED_WITH"] = req.headers["x-requested-with"]
+    if req.method == "GET":
+        return no_django(client.get, caminho, follow=True, **extra)
+    resposta = no_django(
+        client.generic, req.method, caminho, data=req.post_data_buffer or b"",
+        content_type=req.headers.get("content-type", "application/octet-stream"), **extra,
+    )
+    if resposta.status_code in (301, 302, 303) and resposta.get("Location"):
+        cadeia = [(resposta["Location"], resposta.status_code)]
+        resposta = no_django(client.get, resposta["Location"], follow=True, **extra)
+        resposta.redirect_chain = cadeia + getattr(resposta, "redirect_chain", [])
+    return resposta
+
+
+def _visitar(browser, client: Client, no_django, url: str, clicar: bool) -> Visita:
     visita = Visita()
+    pendentes = {"n": 0}
     page = browser.new_page(viewport={"width": 1400, "height": 900})
-    page.on("pageerror", lambda exc: visita.erros_js.append(str(exc)))
+    page.context.on("page", lambda popup: popup.close())  # window.open / target=_blank
+    page.on("pageerror", lambda exc: visita.anotar(visita.erros_js, str(exc)))
     page.on(
         "console",
-        lambda msg: visita.console.append(msg.text)
+        lambda msg: visita.anotar(visita.console, msg.text)
         if msg.type == "error" and not msg.text.startswith(_CONSOLE_IGNORADO)
         else None,
     )
-    page.on("dialog", lambda d: d.dismiss())
-    page.on(
-        "response",
-        lambda r: visita.falhas_rede.append(f"{r.request.method} {r.url} -> HTTP {r.status}")
-        if r.status >= 400 and r.request.resource_type not in ("document", "font")
-        else None,
-    )
+    page.on("dialog", lambda d: d.accept())  # confirm() responde "OK": o fluxo segue até o servidor
+    page.on("request", lambda r: pendentes.__setitem__("n", pendentes["n"] + 1))
+    page.on("requestfinished", lambda r: pendentes.__setitem__("n", pendentes["n"] - 1))
+    page.on("requestfailed", lambda r: pendentes.__setitem__("n", pendentes["n"] - 1))
+
+    def _resposta(r):
+        # No carregamento, qualquer 4xx/5xx é defeito. Depois de um clique, 4xx pode ser validação
+        # legítima (ex.: formulário vazio); só 5xx conta.
+        limite = 500 if visita.acao else 400
+        if r.status >= limite and r.request.resource_type not in ("document", "font"):
+            visita.anotar(visita.falhas_rede, f"{r.request.method} {r.url} -> HTTP {r.status}")
+
+    page.on("response", _resposta)
 
     def _rota(route):
         req = route.request
@@ -359,15 +419,19 @@ def _visitar(browser, client: Client, no_django, url: str) -> Visita:
         if _servir_estatico(route, req.url):
             return None
         if partes.netloc != urlparse(ORIGEM).netloc:
-            visita.falhas_rede.append(f"{req.method} {req.url} -> host externo bloqueado")
+            visita.anotar(visita.falhas_rede, f"{req.method} {req.url} -> host externo bloqueado")
             return route.abort()
-        if req.method != "GET":
-            visita.nao_get.append(f"{req.method} {partes.path}")
+        if partes.path.startswith("/accounts/"):  # nunca deslogar o cliente no meio da visita
             return route.fulfill(status=204, body="")
         caminho = partes.path + (f"?{partes.query}" if partes.query else "")
         # Redirecionamentos são seguidos aqui (o Chromium não segue um 3xx entregue por route.fulfill).
-        resposta = no_django(client.get, caminho, follow=True, HTTP_ACCEPT=req.headers.get("accept", "*/*"))
-        if req.is_navigation_request() and resposta.redirect_chain:
+        resposta = _responder_pelo_django(client, no_django, req, caminho)
+        if req.method != "GET":
+            visita.submissoes.append(f"{req.method} {partes.path} -> {resposta.status_code}")
+        # Depois de um clique: 5xx, ou 405 (o botão usa o método errado numa rota action).
+        if req.resource_type == "document" and visita.acao and (resposta.status_code >= 500 or resposta.status_code == 405):
+            visita.anotar(visita.falhas_rede, f"{req.method} {partes.path} -> HTTP {resposta.status_code}")
+        if req.is_navigation_request() and getattr(resposta, "redirect_chain", None) and not visita.acao:
             visita.url_final = resposta.redirect_chain[-1][0]
         cabecalhos = {k: v for k, v in resposta.items() if k.lower() == "content-type"}
         corpo = (
@@ -375,20 +439,52 @@ def _visitar(browser, client: Client, no_django, url: str) -> Visita:
         )
         return route.fulfill(status=resposta.status_code, headers=cabecalhos, body=corpo)
 
+    def _esperar_rede(maximo_ms=3000):
+        for _ in range(maximo_ms // 50):
+            if pendentes["n"] <= 0:
+                return
+            page.wait_for_timeout(50)
+
     page.route("**/*", _rota)
     try:
         resposta = page.goto(f"{ORIGEM}{url}", wait_until="load")
         visita.status = resposta.status if resposta else 0
         visita.url_final = visita.url_final or url
-        try:
-            page.wait_for_load_state("networkidle", timeout=5000)
-        except sync_api.TimeoutError:
-            pass
+        _esperar_rede(5000)
         texto = page.inner_text("body") if page.query_selector("body") else ""
         visita.template_vazado = sorted(set(_RE_TEMPLATE_VAZADO.findall(texto)))[:5]
+        if clicar and visita.status < 400:
+            _clicar_tudo(page, visita, f"{ORIGEM}{url}", _esperar_rede)
     finally:
         page.close()
     return visita
+
+
+def _clicar_tudo(page, visita: Visita, endereco: str, esperar_rede):
+    """Clica, um a um, em cada elemento clicável ainda não visitado (inclusive os que só aparecem
+    depois de outro clique, como os botões de um modal). Se um clique sai da tela, volta para ela."""
+    vistos = set()
+    while len(vistos) < LIMITE_CLIQUES:
+        if page.url != endereco:
+            visita.acao = None
+            page.goto(endereco, wait_until="load")
+            esperar_rede()
+        candidatos = page.evaluate(_JS_CANDIDATOS)
+        indice, item = next(
+            ((i, c) for i, c in enumerate(candidatos) if c["assinatura"] not in vistos), (None, None)
+        )
+        if item is None:
+            break
+        vistos.add(item["assinatura"])
+        visita.acao = f"clique em {item['descricao']}"
+        try:
+            page.locator(f'[data-crawler="{indice}"]').click(timeout=1500)
+            visita.cliques.append(item["descricao"])
+        except sync_api.Error:
+            page.keyboard.press("Escape")  # algo (modal, backdrop) cobre o elemento
+            continue
+        esperar_rede()
+    visita.acao = None
 
 
 @pytest.fixture
@@ -416,7 +512,7 @@ def test_tela_abre_no_navegador_sem_erro(rota, variante, admin_client, semente):
         return
 
     with navegador(admin_client) as visitar:
-        visita = visitar(url)
+        visita = visitar(url, clicar=True)
 
     assert visita.status < 400, f"GET {url} -> HTTP {visita.status}"
     assert "/accounts/login" not in visita.url_final, f"GET {url} redirecionou para o login"
