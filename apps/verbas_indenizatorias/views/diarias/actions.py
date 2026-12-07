@@ -18,11 +18,7 @@ from apps.pagamentos.services.cancelamentos import (
     cancelar_verba,
     extrair_dados_devolucao_do_post,
 )
-from apps.verbas_indenizatorias.constants import (
-    STATUS_VERBA_APROVADA,
-    STATUS_VERBA_RASCUNHO,
-    STATUS_VERBA_SOLICITADA,
-)
+from apps.verbas_indenizatorias.constants import EstadoVerba
 from apps.verbas_indenizatorias.forms import (
     ComprovanteDiariaFormSet,
     DiariaComSolicitacaoAssinadaForm,
@@ -107,25 +103,13 @@ def sair_revisao_prestacoes_action(request):
     return redirect('verbas_indenizatorias:revisar_prestacoes_list')
 
 
-def _preparar_nova_diaria(diaria):
-    """Cria diária em rascunho para seguir fluxo de solicitação/autorização."""
-    diaria.avancar_status(STATUS_VERBA_RASCUNHO, autorizada=False)
-
-
-def _preparar_diaria_com_solicitacao_assinada(diaria):
-    """Cria diária em trilha direta: já aprovada e pronta para fluxo operacional."""
-    diaria.avancar_status(STATUS_VERBA_APROVADA, autorizada=True)
-
-
 def _salvar_diaria_base(form, criador=None, solicitacao_assinada=False):
+    """Cria a diária no workflow: em rascunho, ou já aprovada quando a solicitação vem assinada."""
     diaria = form.save(commit=False)
     if criador and not diaria.criado_por_id:
         diaria.criado_por = criador
-    diaria.save()
-    if solicitacao_assinada:
-        _preparar_diaria_com_solicitacao_assinada(diaria)
-    else:
-        _preparar_nova_diaria(diaria)
+    diaria.autorizada = bool(solicitacao_assinada)
+    diaria.iniciar_fluxo(criador, estado=EstadoVerba.APROVADA if solicitacao_assinada else None)
     if hasattr(form, 'save_m2m'):
         form.save_m2m()
     return diaria
@@ -180,11 +164,10 @@ def solicitar_autorizacao_diaria_action(request, pk):
     with transaction.atomic():
         diaria = get_object_or_404(Diaria.objects.select_for_update(), id=pk)
         # diarias.md (diagrama de estados): a solicitação só vale para RASCUNHO → SOLICITADA.
-        status_atual = (getattr(getattr(diaria, 'status', None), 'status_choice', '') or '').upper()
-        if status_atual != STATUS_VERBA_RASCUNHO:
+        if diaria.estado != EstadoVerba.RASCUNHO:
             messages.error(request, 'Só é possível solicitar autorização de diária em RASCUNHO.')
             return redirect('verbas_indenizatorias:diaria_detail', pk=diaria.id)
-        diaria.avancar_status(STATUS_VERBA_SOLICITADA, autorizada=False)
+        diaria.transicionar("solicitar", request.user)
     logger.info("mutation=solicitar_autorizacao_diaria diaria_id=%s user_id=%s", diaria.id, request.user.pk)
     messages.success(request, 'Solicitação de diária enviada para autorização.')
     return redirect('verbas_indenizatorias:diaria_detail', pk=diaria.id)
@@ -198,12 +181,11 @@ def autorizar_diaria_action(request, pk):
         messages.error(request, 'Você só pode autorizar diárias em que esteja vinculado como proponente.')
         return redirect('verbas_indenizatorias:painel_autorizacao_diarias')
 
-    status_atual = (getattr(getattr(diaria, 'status', None), 'status_choice', '') or '').upper()
-    if status_atual != STATUS_VERBA_SOLICITADA:
+    if diaria.estado != EstadoVerba.SOLICITADA:
         messages.error(request, 'A diária precisa estar no status SOLICITADA para autorização.')
         return redirect('verbas_indenizatorias:painel_autorizacao_diarias')
 
-    diaria.avancar_status(STATUS_VERBA_APROVADA, autorizada=True)
+    diaria.transicionar("autorizar", request.user)
     logger.info("mutation=autorizar_diaria diaria_id=%s user_id=%s", diaria.id, request.user.pk)
     messages.success(request, 'Diária autorizada com sucesso.')
     return redirect('verbas_indenizatorias:diaria_detail', pk=diaria.id)
@@ -218,7 +200,7 @@ def registrar_comprovante_action(request, pk):
             return HttpResponseForbidden("Acesso negado para prestação de contas desta diária.")
 
         prestacao = obter_ou_criar_prestacao(diaria)
-        if prestacao.status == PrestacaoContasDiaria.STATUS_ENCERRADA:
+        if not prestacao.aberta:
             messages.error(request, 'A prestação de contas desta diária já foi encerrada.')
             return _redirect_com_next(request, 'gerenciar_prestacao', pk=diaria.id)
 
@@ -270,7 +252,7 @@ def encerrar_prestacao_action(request, pk):
             return HttpResponseForbidden("Acesso negado para prestação de contas desta diária.")
 
         prestacao = obter_ou_criar_prestacao(diaria)
-        if prestacao.status == PrestacaoContasDiaria.STATUS_ENCERRADA:
+        if not prestacao.aberta:
             messages.info(request, 'A prestação de contas já está encerrada.')
             return _redirect_com_next(request, 'gerenciar_prestacao', pk=diaria.id)
 
@@ -300,7 +282,7 @@ def vincular_diaria_processo_action(request, pk):
             messages.error(request, 'O processo selecionado já passou da etapa de autorização.')
             return redirect('verbas_indenizatorias:vinculo_diaria_spoke', pk=pk)
         try:
-            vincular_diaria_em_processo_existente(diaria, processo)
+            vincular_diaria_em_processo_existente(diaria, processo, request.user)
             logger.info(
                 "mutation=vincular_diaria_processo diaria_id=%s processo_id=%s user_id=%s",
                 diaria.id,
@@ -327,7 +309,7 @@ def desvincular_diaria_processo_action(request, pk):
             return redirect('verbas_indenizatorias:vinculo_diaria_spoke', pk=pk)
         try:
             processo_id = diaria.processo_id
-            desvincular_diaria_do_processo(diaria)
+            desvincular_diaria_do_processo(diaria, request.user)
             logger.info(
                 "mutation=desvincular_diaria_processo diaria_id=%s processo_id=%s user_id=%s",
                 diaria.id,

@@ -222,10 +222,10 @@ def _montar_contexto_processo_verbas(processo, *, processo_form=None, pendencia_
     """Monta contexto consolidado usado no hub e spokes de verbas."""
     totais = _calcular_totais_verbas(processo)
 
-    diarias = Diaria.objects.filter(processo=processo).select_related("beneficiario", "status").prefetch_related("prestacao_contas__documentos__tipo")
-    reembolsos = ReembolsoCombustivel.objects.filter(processo=processo).select_related("beneficiario", "status").prefetch_related("documentos__tipo")
-    jetons = Jeton.objects.filter(processo=processo).select_related("beneficiario", "status").prefetch_related("documentos__tipo")
-    auxilios = AuxilioRepresentacao.objects.filter(processo=processo).select_related("beneficiario", "status").prefetch_related("documentos__tipo")
+    diarias = Diaria.objects.filter(processo=processo).select_related("beneficiario").prefetch_related("prestacao_contas__documentos__tipo")
+    reembolsos = ReembolsoCombustivel.objects.filter(processo=processo).select_related("beneficiario").prefetch_related("documentos__tipo")
+    jetons = Jeton.objects.filter(processo=processo).select_related("beneficiario").prefetch_related("documentos__tipo")
+    auxilios = AuxilioRepresentacao.objects.filter(processo=processo).select_related("beneficiario").prefetch_related("documentos__tipo")
 
     # Detecta o único tipo de verba vinculado (agrupamento é sempre mono-tipo).
     if diarias.exists():

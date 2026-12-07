@@ -48,20 +48,8 @@ from apps.retencoes.models import (
     StatusChoicesRetencoes,
 )
 from apps.suprimentos.pdf_generators import SUPRIMENTOS_DOCUMENT_REGISTRY
-from apps.verbas_indenizatorias.constants import (
-    STATUS_VERBA_APROVADA,
-    STATUS_VERBA_CANCELADA,
-    STATUS_VERBA_PAGA,
-    STATUS_VERBA_RASCUNHO,
-    STATUS_VERBA_REJEITADA,
-    STATUS_VERBA_REVISADA,
-    STATUS_VERBA_SOLICITADA,
-)
-from apps.verbas_indenizatorias.models import (
-    Diaria,
-    MeiosDeTransporte,
-    StatusChoicesVerbasIndenizatorias,
-)
+from apps.verbas_indenizatorias.constants import EstadoVerba
+from apps.verbas_indenizatorias.models import Diaria, MeiosDeTransporte
 from apps.verbas_indenizatorias.pdf_generators import VERBAS_DOCUMENT_REGISTRY
 from apps.verbas_indenizatorias.services.vinculos_diaria import (
     vincular_diaria_em_processo_existente,
@@ -76,18 +64,8 @@ _fake_generator = Faker("pt_BR")
 _MIN_FAKE_ANO_EXERCICIO = 2020
 _TIPO_PAGAMENTO_VERBAS = "VERBAS INDENIZATÓRIAS"
 
-# Catálogo canônico de status de verbas (apps/verbas_indenizatorias/constants.py).
-_STATUS_VERBAS_CANONICOS = [
-    STATUS_VERBA_RASCUNHO,
-    STATUS_VERBA_SOLICITADA,
-    STATUS_VERBA_APROVADA,
-    STATUS_VERBA_REVISADA,
-    STATUS_VERBA_PAGA,
-    STATUS_VERBA_REJEITADA,
-    STATUS_VERBA_CANCELADA,
-]
-# Estágios que uma diária fictícia pode ocupar sem passar pelo pagamento (docs/fluxos/diarias.md §2).
-_STATUS_DIARIA_FAKE = [STATUS_VERBA_RASCUNHO, STATUS_VERBA_SOLICITADA, STATUS_VERBA_APROVADA, STATUS_VERBA_REVISADA]
+# Estados que uma diária fictícia pode ocupar sem passar pelo pagamento (workflows/verba_indenizatoria.yaml).
+_ESTADOS_DIARIA_FAKE = [EstadoVerba.RASCUNHO, EstadoVerba.SOLICITADA, EstadoVerba.APROVADA, EstadoVerba.REVISADA]
 _FAKE_PDF_BYTES = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 144] >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n"
 
 _GRUPOS_PERMISSOES_FAKE = {
@@ -286,12 +264,6 @@ def _ensure_fake_lookup_tables():
 
     for s in ["A RETER", "AGRUPADA", "RECOLHIDA"]:
         StatusChoicesRetencoes.objects.get_or_create(status_choice=s)
-
-    for s in _STATUS_VERBAS_CANONICOS:
-        StatusChoicesVerbasIndenizatorias.objects.get_or_create(
-            status_choice__iexact=s,
-            defaults={"status_choice": s},
-        )
 
     for m in ["Veículo Próprio", "Transporte Público", "Aéreo"]:
         MeiosDeTransporte.objects.get_or_create(meio_de_transporte=m)
@@ -553,20 +525,14 @@ def _processos_verbas_vinculaveis():
     )
 
 
-def _create_fake_diarias(n, credores_pf):
+def _create_fake_diarias(n, credores_pf, usuario=None):
     """Cria ``n`` diárias fictícias coerentes com o fluxo documentado (docs/fluxos/diarias.md).
 
     Cada diária nasce em RASCUNHO, SOLICITADA, APROVADA ou REVISADA, com ``autorizada`` coerente
-    com o status. Só diárias REVISADAS são vinculadas, e apenas a processos de verbas em
+    com o estado. Só diárias REVISADAS são vinculadas, e apenas a processos de verbas em
     pré-autorização, pelo serviço canônico ``vincular_diaria_em_processo_existente`` (que
     recalcula os totais do processo e leva a diária a ENVIADA PARA PAGAMENTO). Retorna ``{"criadas", "vinculadas", "falhas"}``.
     """
-    status_por_nome = {
-        s.status_choice.upper(): s
-        for s in StatusChoicesVerbasIndenizatorias.objects.filter(
-            status_choice__in=_STATUS_DIARIA_FAKE
-        )
-    }
     transportes = list(MeiosDeTransporte.objects.all())
     processos_vinculaveis = _processos_verbas_vinculaveis()
 
@@ -600,10 +566,10 @@ def _create_fake_diarias(n, credores_pf):
             sequencial += 1
             numero_seq = f"{prefixo}{str(sequencial).zfill(5)}"
 
-        status_nome = random.choice(_STATUS_DIARIA_FAKE)
+        estado = random.choice(_ESTADOS_DIARIA_FAKE)
 
         try:
-            diaria = Diaria.objects.create(
+            diaria = Diaria(
                 numero_siscac=numero_seq,
                 beneficiario=beneficiario,
                 tipo_solicitacao="INICIAL",
@@ -614,9 +580,9 @@ def _create_fake_diarias(n, credores_pf):
                 objetivo=_fake_generator.sentence(nb_words=8)[:200],
                 quantidade_diarias=quantidade,
                 meio_de_transporte=random.choice(transportes) if transportes else None,
-                status=status_por_nome.get(status_nome),
-                autorizada=status_nome in (STATUS_VERBA_APROVADA, STATUS_VERBA_REVISADA),
+                autorizada=estado in (EstadoVerba.APROVADA, EstadoVerba.REVISADA),
             )
+            posicionar(diaria, estado, usuario)
         except (DjangoValidationError, IntegrityError) as exc:
             resultado["falhas"] += 1
             logger.warning(
@@ -628,10 +594,10 @@ def _create_fake_diarias(n, credores_pf):
             continue
         resultado["criadas"] += 1
 
-        if status_nome == STATUS_VERBA_REVISADA and processos_vinculaveis and random.random() < 0.5:
+        if estado == EstadoVerba.REVISADA and processos_vinculaveis and random.random() < 0.5:
             processo = random.choice(processos_vinculaveis)
             try:
-                vincular_diaria_em_processo_existente(diaria, processo)
+                vincular_diaria_em_processo_existente(diaria, processo, usuario)
                 resultado["vinculadas"] += 1
             except DjangoValidationError as exc:
                 logger.warning(
@@ -718,7 +684,7 @@ def gerar_dados_fake_view(request):
             if not credores_pf:
                 messages.warning(request, f"Não há credores PF cadastrados. As {n_diarias} diária(s) não puderam ser geradas.")
             else:
-                res = _create_fake_diarias(n_diarias, credores_pf)
+                res = _create_fake_diarias(n_diarias, credores_pf, request.user)
                 resultados["diarias"] = res["criadas"]
                 messages.success(
                     request,

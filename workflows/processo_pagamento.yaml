@@ -228,6 +228,7 @@ transicoes:
           - campo_contem: {campo: tipo_pagamento.tipo_pagamento, texto: SUPRIMENTO}
     efeitos:
       - integrar_dominios_vinculados: {}
+      - pagar_verbas_vinculadas: {}
   encerrar_prestacao_suprimento:
     # O suprimento é comprovado pela prestação de contas, não por comprovante bancário.
     de: [a_empenhar, aguardando_liquidacao, a_pagar_pendente_autorizacao, a_pagar_enviado_autorizacao,
@@ -239,6 +240,7 @@ transicoes:
       - campo_contem: {campo: tipo_pagamento.tipo_pagamento, texto: SUPRIMENTO}
     efeitos:
       - integrar_dominios_vinculados: {}
+      - pagar_verbas_vinculadas: {}
   conferir:
     de: pago_em_conferencia
     para: pago_a_contabilizar
@@ -246,6 +248,7 @@ transicoes:
     em_lote: true
     efeitos:
       - integrar_dominios_vinculados: {}
+      - pagar_verbas_vinculadas: {}
   contabilizar:
     de: pago_a_contabilizar
     para: contabilizado_conselho
@@ -267,6 +270,7 @@ transicoes:
     exige_justificativa: true
     efeitos:
       - integrar_dominios_vinculados: {}
+      - pagar_verbas_vinculadas: {}
   aprovar_conselho:
     de: contabilizado_conselho
     para: aprovado_pendente_arquivamento
@@ -278,6 +282,7 @@ transicoes:
     exige_justificativa: true
     efeitos:
       - integrar_dominios_vinculados: {}
+      - pagar_verbas_vinculadas: {}
   arquivar:
     de: aprovado_pendente_arquivamento
     para: arquivado

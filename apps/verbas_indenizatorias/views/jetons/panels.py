@@ -14,7 +14,7 @@ from apps.verbas_indenizatorias.ui import JETONS
 @permission_required("verbas_indenizatorias.pode_visualizar_verbas", raise_exception=True)
 def jetons_list_view(request):
     """Renderiza lista paginada e filtrada de jetons."""
-    queryset = Jeton.objects.select_related("beneficiario", "status", "processo").order_by("-id")
+    queryset = Jeton.objects.select_related("beneficiario", "processo").order_by("-id")
     return render_filtered_list(
         request,
         queryset=queryset,
@@ -39,7 +39,7 @@ def add_jeton_view(request):
 @permission_required("verbas_indenizatorias.pode_gerenciar_jetons", raise_exception=True)
 def gerenciar_jeton_view(request, pk):
     """Renderiza painel de detalhes e gestão de um jeton específico."""
-    jeton = get_object_or_404(Jeton.objects.select_related("beneficiario", "status", "processo"), id=pk)
+    jeton = get_object_or_404(Jeton.objects.select_related("beneficiario", "processo"), id=pk)
     context = {
         "jeton": jeton,
         "reunioes_vinculadas": [],
@@ -51,7 +51,7 @@ def gerenciar_jeton_view(request, pk):
 @permission_required("verbas_indenizatorias.pode_gerenciar_jetons", raise_exception=True)
 def cancelar_jeton_spoke_view(request, pk):
     """Renderiza spoke de confirmação de cancelamento de jeton."""
-    jeton = get_object_or_404(Jeton.objects.select_related("beneficiario", "status", "processo"), id=pk)
+    jeton = get_object_or_404(Jeton.objects.select_related("beneficiario", "processo"), id=pk)
     return render(request, "verbas/cancelar_jeton_spoke.html", {
         "jeton": jeton,
         "entidade_paga": verba_esta_paga(jeton),

@@ -65,28 +65,28 @@
         <h6 class="text-primary">Diárias</h6>
         <ul class="small mb-0">
             {% for diaria in diarias|slice:":5" %}
-            <li>#{{ diaria.id }} - {{ diaria.beneficiario.nome|default:"-" }} (R$ {{ diaria.valor_total|floatformat:2 }}){% if diaria.status.status_choice == "CANCELADO / ANULADO" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</li>
+            <li>#{{ diaria.id }} - {{ diaria.beneficiario.nome|default:"-" }} (R$ {{ diaria.valor_total|floatformat:2 }}){% if diaria.estado == "cancelado" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</li>
             {% endfor %}
         </ul>
         {% elif tipo_verba_ativo == "reembolsos" %}
         <h6 class="text-success">Reembolsos de Combustível</h6>
         <ul class="small mb-0">
             {% for reembolso in reembolsos|slice:":5" %}
-            <li>#{{ reembolso.id }} - {{ reembolso.beneficiario.nome|default:"-" }} (R$ {{ reembolso.valor_total|floatformat:2 }}){% if reembolso.status.status_choice == "CANCELADO / ANULADO" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</li>
+            <li>#{{ reembolso.id }} - {{ reembolso.beneficiario.nome|default:"-" }} (R$ {{ reembolso.valor_total|floatformat:2 }}){% if reembolso.estado == "cancelado" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</li>
             {% endfor %}
         </ul>
         {% elif tipo_verba_ativo == "jetons" %}
         <h6 class="text-warning">Jetons</h6>
         <ul class="small mb-0">
             {% for jeton in jetons|slice:":5" %}
-            <li>#{{ jeton.id }} - {{ jeton.beneficiario.nome|default:"-" }} (R$ {{ jeton.valor_total|floatformat:2 }}){% if jeton.status.status_choice == "CANCELADO / ANULADO" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</li>
+            <li>#{{ jeton.id }} - {{ jeton.beneficiario.nome|default:"-" }} (R$ {{ jeton.valor_total|floatformat:2 }}){% if jeton.estado == "cancelado" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</li>
             {% endfor %}
         </ul>
         {% elif tipo_verba_ativo == "auxilios" %}
         <h6 class="text-info">Auxílios de Representação</h6>
         <ul class="small mb-0">
             {% for auxilio in auxilios|slice:":5" %}
-            <li>#{{ auxilio.id }} - {{ auxilio.beneficiario.nome|default:"-" }} (R$ {{ auxilio.valor_total|floatformat:2 }}){% if auxilio.status.status_choice == "CANCELADO / ANULADO" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</li>
+            <li>#{{ auxilio.id }} - {{ auxilio.beneficiario.nome|default:"-" }} (R$ {{ auxilio.valor_total|floatformat:2 }}){% if auxilio.estado == "cancelado" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</li>
             {% endfor %}
         </ul>
         {% else %}

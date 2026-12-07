@@ -30,7 +30,7 @@ TIPOS_RELATORIO = {
     ),
     "diarias": (
         DiariaReportFilter,
-        Diaria.objects.select_related("beneficiario", "proponente", "status").all().order_by("-id"),
+        Diaria.objects.select_related("beneficiario", "proponente").all().order_by("-id"),
     ),
     "impostos": (
         ImpostoReportFilter,

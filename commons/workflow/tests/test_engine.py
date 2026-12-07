@@ -268,3 +268,58 @@ def test_estado_final_nao_pode_ser_entrada():
     with pytest.raises(DefinicaoInvalida) as exc:
         construir(dados)
     assert any("não pode ser de entrada" in e for e in exc.value.erros)
+
+
+# ---------------------------------------------------------------------------
+# Transições automáticas (executadas pelo sistema, em efeito de outro fluxo)
+# ---------------------------------------------------------------------------
+def _com_transicao_automatica():
+    dados = definicao_bruta()
+    dados["transicoes"]["arquivar_auto"] = {"de": "rascunho", "para": "em_conferencia", "automatica": True}
+    r = carregador.Repositorio()
+    r.adicionar(construir(dados))
+    carregador.definir_repositorio(r)
+
+
+def test_transicao_automatica_dispensa_papel_e_registra_quem_disparou(usuarios, db):
+    _com_transicao_automatica()
+    try:
+        wf = get_workflow(PedidoTeste)
+        pedido = wf.iniciar(PedidoTeste(descricao="x"))
+        wf.executar(pedido, "arquivar_auto", usuarios["solicitante"], automatica=True)
+        pedido.refresh_from_db()
+        assert pedido.estado == "em_conferencia"
+        reg = TransicaoRegistro.do_objeto(pedido).last()
+        assert (reg.transicao, reg.papel, reg.usuario) == ("arquivar_auto", "__automatica__", usuarios["solicitante"])
+    finally:
+        carregador.definir_repositorio(None)
+
+
+def test_transicao_automatica_nao_e_acionada_por_usuario(usuarios, db):
+    _com_transicao_automatica()
+    try:
+        wf = get_workflow(PedidoTeste)
+        pedido = wf.iniciar(PedidoTeste(descricao="x"))
+        erros = _bloqueio(wf.executar, pedido, "arquivar_auto", usuarios["admin"])
+        assert "só o sistema a executa" in erros[0]
+        assert "arquivar_auto" not in [t.codigo for t in wf.transicoes_disponiveis(pedido, usuarios["admin"])]
+    finally:
+        carregador.definir_repositorio(None)
+
+
+def test_transicao_comum_nao_roda_como_automatica(novo_pedido, usuarios):
+    pedido = novo_pedido(descricao="x")
+    erros = _bloqueio(get_workflow(pedido).executar, pedido, "enviar", usuarios["solicitante"], automatica=True)
+    assert "não é automática" in erros[0]
+
+
+def test_transicao_automatica_nao_aceita_justificativa_nem_lote():
+    dados = definicao_bruta()
+    dados["transicoes"]["auto"] = {"de": "rascunho", "para": "em_conferencia", "automatica": True, "em_lote": True}
+    with pytest.raises(Exception, match="transição automática não tem"):
+        construir(dados)
+
+
+def test_modelo_pode_ser_lista_de_modelos():
+    dados = definicao_bruta(modelo=["app.A", "app.B"])
+    assert construir(dados).modelo == "app.A, app.B"

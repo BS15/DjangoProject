@@ -14,7 +14,7 @@ Qualquer entidade pode ser cancelada a qualquer momento mediante justificativa o
 | Entidade | Condição de "pago" |
 |----------|-------------------|
 | Processo | Status em `PAGO - EM CONFERÊNCIA`, `PAGO - A CONTABILIZAR`, `CONTABILIZADO - CONSELHO`, `APROVADO - PENDENTE ARQUIVAMENTO` ou `ARQUIVADO` |
-| Verba indenizatória (diária, reembolso, jeton, auxílio) | `status_choice == "PAGA"` |
+| Verba indenizatória (diária, reembolso, jeton, auxílio) | `estado == "paga"` (ou contida em processo já pago) |
 | Suprimento de fundos | `status_choice == "ENCERRADO"` |
 
 ---
@@ -102,7 +102,7 @@ Regras comuns:
 
 1. Spoke renderiza o formulário; quando `verba_esta_paga`, passa `entidade_paga=True` e o template inclui
    o partial `_cancelamento_devolucao.html` com os campos de devolução.
-2. Verba já cancelada ou `REJEITADA` não pode ser cancelada (diária: turnpike completo).
+2. Verba já cancelada ou `REJEITADA` não pode ser cancelada: o cancelamento é a transição `cancelar` de `workflows/verba_indenizatoria.yaml`, que registra a justificativa na trilha.
 3. Em transação atômica, `cancelar_verba` aplica a linha da tabela e grava `CancelamentoProcessual`
    (tipo da verba, FK para o objeto e, quando houver, para o processo — o cancelamento consta no processo).
 4. Nas transições `PAGO*` seguintes do processo, verbas canceladas após o pagamento não voltam a `PAGA`.

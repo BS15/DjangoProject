@@ -9,7 +9,7 @@ from apps.pagamentos.domain_models import (
     ESTADOS_PROCESSO_PRE_AUTORIZACAO,
     TiposDePagamento,
 )
-from apps.verbas_indenizatorias.constants import STATUS_VERBA_REVISADA
+from apps.verbas_indenizatorias.constants import EstadoVerba
 from apps.verbas_indenizatorias.models import (
     AuxilioRepresentacao,
     Diaria,
@@ -17,14 +17,9 @@ from apps.verbas_indenizatorias.models import (
     ReembolsoCombustivel,
 )
 
-STATUS_DIARIA_ENVIADA_PAGAMENTO = "ENVIADA PARA PAGAMENTO"
 # Diária só entra em processo depois da revisão operacional (que emite o PCD para assinatura).
 # ENVIADA PARA PAGAMENTO cobre o remanejamento entre processos ainda em pré-autorização.
-_STATUS_DIARIA_VINCULAVEIS = {STATUS_VERBA_REVISADA, STATUS_DIARIA_ENVIADA_PAGAMENTO}
-
-
-def _status_diaria(diaria):
-    return (getattr(getattr(diaria, "status", None), "status_choice", "") or "").strip().upper()
+_ESTADOS_DIARIA_VINCULAVEIS = {EstadoVerba.REVISADA, EstadoVerba.ENVIADA_PAGAMENTO}
 
 
 def _agregar_total(queryset, field_name):
@@ -82,7 +77,7 @@ def recalcular_totais_processo_verbas(processo):
 
 
 @transaction.atomic
-def vincular_diaria_em_processo_existente(diaria, processo):
+def vincular_diaria_em_processo_existente(diaria, processo, usuario):
     """Vincula diária a processo existente, validando estágio permitido."""
     processo_anterior = diaria.processo
 
@@ -90,16 +85,15 @@ def vincular_diaria_em_processo_existente(diaria, processo):
         raise ValidationError("Vinculação permitida apenas até a autorização do processo.")
     if processo_anterior and not processo_em_pre_autorizacao(processo_anterior):
         raise ValidationError("A diária já está em processo após autorização e não pode ser remanejada.")
-    status_atual = _status_diaria(diaria)
-    if processo and status_atual not in _STATUS_DIARIA_VINCULAVEIS:
+    if processo and diaria.estado not in _ESTADOS_DIARIA_VINCULAVEIS:
         raise ValidationError(
-            f"Só diárias REVISADAS podem ser vinculadas a processo (status atual: {status_atual or 'sem status'})."
+            f"Só diárias REVISADAS podem ser vinculadas a processo (status atual: {diaria.rotulo_estado or 'sem status'})."
         )
 
     diaria.processo = processo
     diaria.save(update_fields=["processo"])
-    if processo and status_atual == STATUS_VERBA_REVISADA:
-        diaria.avancar_status(STATUS_DIARIA_ENVIADA_PAGAMENTO)
+    if processo and diaria.estado == EstadoVerba.REVISADA:
+        diaria.transicionar("enviar_para_pagamento", usuario)
 
     recalcular_totais_processo_verbas(processo)
     if processo_anterior and processo_anterior != processo:
@@ -109,7 +103,7 @@ def vincular_diaria_em_processo_existente(diaria, processo):
 
 
 @transaction.atomic
-def desvincular_diaria_do_processo(diaria):
+def desvincular_diaria_do_processo(diaria, usuario):
     """Desvincula diária do processo, validando estágio permitido."""
     processo_anterior = diaria.processo
     if not processo_anterior:
@@ -119,7 +113,7 @@ def desvincular_diaria_do_processo(diaria):
 
     diaria.processo = None
     diaria.save(update_fields=["processo"])
-    if _status_diaria(diaria) == STATUS_DIARIA_ENVIADA_PAGAMENTO:
-        diaria.avancar_status(STATUS_VERBA_REVISADA)
+    if diaria.estado == EstadoVerba.ENVIADA_PAGAMENTO:
+        diaria.transicionar("retornar_para_revisada", usuario)
     recalcular_totais_processo_verbas(processo_anterior)
     return diaria

@@ -5,6 +5,7 @@ verbas revisadas num processo de pagamento, status, beneficiário, valor e o pro
 Só a coluna descritiva e a ação de gestão mudam.
 """
 
+from apps.verbas_indenizatorias.constants import EstadoVerba
 from commons.ui.listas import AcaoLinha, Bloqueio, Coluna, ListaSpec
 
 AGUARDANDO_REVISAO = Bloqueio("bi-hourglass-split", "Aguardando revisão de contas a pagar")
@@ -15,14 +16,13 @@ def bloqueio_agrupamento(verba):
     """Só verbas revisadas e ainda sem processo podem ser agrupadas para pagamento."""
     if verba.processo_id:
         return JA_AGRUPADA
-    status = getattr(verba, "status", None)
-    if status is None or (status.status_choice or "").upper() != "REVISADA":
+    if verba.estado != EstadoVerba.REVISADA:
         return AGUARDANDO_REVISAO
     return None
 
 
 COL_NUMERO = Coluna("numero_sequencial", "Nº Seq.", ordenar_por="numero_sequencial", classe="fw-bold")
-COL_STATUS = Coluna("status", "Status", tipo="status", ordenar_por="status__status_choice", vazio="Em Aberto")
+COL_STATUS = Coluna("rotulo_estado", "Status", tipo="status", ordenar_por="estado", vazio="Em Aberto")
 COL_VALOR = Coluna("valor_total", "Valor Total", tipo="moeda", ordenar_por="valor_total", classe="text-success")
 COL_TRECHO = Coluna("data_saida", "Trecho / Data", tipo="template", ordenar_por="data_saida",
                     template="verbas/listas/_trecho.html")

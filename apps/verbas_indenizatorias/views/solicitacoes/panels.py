@@ -3,7 +3,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_GET
 
-from apps.verbas_indenizatorias.constants import STATUS_VERBA_APROVADA
+from apps.verbas_indenizatorias.constants import EstadoVerba
 from commons.shared.query_tools import resolver_parametros_ordenacao
 
 from ..shared.registry import _VERBA_CONFIG
@@ -18,11 +18,8 @@ def painel_revisar_solicitacoes_view(request):
         config = _VERBA_CONFIG[tipo_verba]
         itens = (
             config["model"]
-            .objects.select_related("beneficiario", "status")
-            .filter(
-                processo__isnull=True,
-                status__status_choice__iexact=STATUS_VERBA_APROVADA,
-            )
+            .objects.select_related("beneficiario")
+            .filter(processo__isnull=True, estado=EstadoVerba.APROVADA)
             .order_by("-id")
         )
         solicitacoes.extend(resumo_solicitacao(tipo_verba, item) for item in itens)
@@ -42,7 +39,7 @@ def painel_revisar_solicitacoes_view(request):
     )
 
     def _sort_key(item):
-        status_value = getattr(item.get("status"), "status_choice", "") if item.get("status") else ""
+        status_value = item.get("rotulo_estado") or ""
         map_keys = {
             "tipo": (item.get("tipo_label") or "").lower(),
             "id": item.get("id") or 0,
@@ -74,12 +71,11 @@ def revisar_solicitacao_verba_view(request, tipo_verba, pk):
         raise Http404("Tipo de solicitação inválido para revisão.")
 
     solicitacao = get_object_or_404(
-        config["model"].objects.select_related("beneficiario", "status"),
+        config["model"].objects.select_related("beneficiario"),
         id=pk,
     )
     documentos = solicitacao.documentos.select_related("tipo").all()
-    status_atual = (solicitacao.status.status_choice if solicitacao.status else "").upper()
-    pode_revisar = (status_atual == STATUS_VERBA_APROVADA) and not solicitacao.processo_id
+    pode_revisar = solicitacao.estado == EstadoVerba.APROVADA and not solicitacao.processo_id
 
     context = {
         "solicitacao": resumo_solicitacao(tipo_verba, solicitacao),

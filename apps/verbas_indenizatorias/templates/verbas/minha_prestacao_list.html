@@ -29,12 +29,12 @@
     <td>{{ diaria.cidade_destino }}</td>
     <td>R$ {{ diaria.valor_total|default:0|floatformat:2 }}</td>
     <td>
-        <span class="badge bg-secondary">{{ diaria.status|default:"RASCUNHO" }}</span>
+        <span class="badge bg-secondary">{{ diaria.rotulo_estado|default:"RASCUNHO" }}</span>
     </td>
     <td>
         {% with prest=diaria.prestacao_contas %}
-            {% if prest and prest.status == status_encerrada %}
-                <span class="badge bg-success">ENCERRADA</span>
+            {% if prest and prest.estado != status_aberta %}
+                <span class="badge bg-success">{{ prest.rotulo_estado }}</span>
             {% else %}
                 <span class="badge bg-warning text-dark">ABERTA</span>
             {% endif %}
@@ -42,7 +42,7 @@
     </td>
     <td class="text-center">
         {% with prest=diaria.prestacao_contas %}
-            <a href="{% url 'verbas_indenizatorias:prestacao_diaria_detail' diaria.id %}" class="btn btn-sm {% if prest and prest.status == status_encerrada %}btn-outline-secondary disabled{% else %}btn-outline-primary{% endif %}">
+            <a href="{% url 'verbas_indenizatorias:prestacao_diaria_detail' diaria.id %}" class="btn btn-sm {% if prest and prest.estado != status_aberta %}btn-outline-secondary disabled{% else %}btn-outline-primary{% endif %}">
                 Gerenciar Comprovantes
             </a>
         {% endwith %}

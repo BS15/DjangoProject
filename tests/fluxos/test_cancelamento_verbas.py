@@ -15,6 +15,7 @@ from apps.pagamentos.domain_models import (
     DevolucaoProcessual,
     EstadoProcesso,
 )
+from apps.verbas_indenizatorias.constants import EstadoVerba
 from apps.verbas_indenizatorias.models import Jeton
 from commons.workflow.carga import posicionar
 from tests.conftest import ProcessoBuilder, pdf_upload, status_de
@@ -30,7 +31,7 @@ def jeton_pago(db):
         processo=processo, beneficiario=builder.credor(tipo="PF"), numero_sequencial="J-1",
         reuniao="2026/1", data_evento=date(2026, 4, 1), valor_total=Decimal("500.00"),
     )
-    jeton.definir_status("PAGA")
+    posicionar(jeton, EstadoVerba.PAGA)
     # O vínculo só é permitido antes do pagamento; o processo é pago depois.
     posicionar(processo, EstadoProcesso.PAGO_EM_CONFERENCIA)
     return jeton
@@ -51,7 +52,7 @@ def test_jeton_pago_cancelado_com_devolucao(jeton_pago, gestor_jetons):
                          motivo_devolucao="Sessão cancelada", comprovante_devolucao=pdf_upload("gru.pdf"))
     assert resposta.status_code == 302
     jeton_pago.refresh_from_db()
-    assert jeton_pago.status.status_choice == EstadoProcesso.CANCELADO_ANULADO.label
+    assert jeton_pago.estado == EstadoVerba.CANCELADO
     # Verba paga permanece no processo (o total mantém o valor debitado); o processo não é anulado.
     assert jeton_pago.processo_id is not None
     assert status_de(jeton_pago.processo) == EstadoProcesso.PAGO_EM_CONFERENCIA
@@ -64,20 +65,20 @@ def test_jeton_pago_cancelado_com_devolucao(jeton_pago, gestor_jetons):
 def test_jeton_pago_sem_devolucao_e_recusado(jeton_pago, gestor_jetons):
     _cancelar(gestor_jetons, jeton_pago)
     jeton_pago.refresh_from_db()
-    assert jeton_pago.status.status_choice == "PAGA"
+    assert jeton_pago.estado == EstadoVerba.PAGA
     assert not CancelamentoProcessual.objects.filter(jeton=jeton_pago).exists()
 
 
 
 # ------------------------------------------------------------------ mesmas regras da diária
 
-def _novo_jeton(builder, processo=None, status="REVISADA", valor="500.00"):
+def _novo_jeton(builder, processo=None, status=EstadoVerba.REVISADA, valor="500.00"):
     jeton = Jeton.objects.create(
         processo=processo, beneficiario=builder.credor(tipo="PF"),
         numero_sequencial=f"J-N{Jeton.objects.count() + 1}",
         reuniao="2026/1", data_evento=date(2026, 4, 1), valor_total=Decimal(valor),
     )
-    jeton.definir_status(status)
+    posicionar(jeton, status)
     return jeton
 
 
@@ -103,7 +104,7 @@ def test_jeton_nao_pago_e_desvinculado_e_o_processo_segue(builder, gestor_jetons
     assert resposta.status_code == 302
     cancelado.refresh_from_db()
     processo.refresh_from_db()
-    assert cancelado.status.status_choice == EstadoProcesso.CANCELADO_ANULADO.label
+    assert cancelado.estado == EstadoVerba.CANCELADO
     assert cancelado.processo_id is None
     assert status_de(processo) == EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO
     assert processo.valor_bruto == processo.valor_liquido == Decimal("300.00")
@@ -127,16 +128,16 @@ def test_jeton_em_processo_autorizado_nao_pago_nao_pode_ser_cancelado(builder, g
     assert resposta.status_code == 302
     jeton.refresh_from_db()
     assert jeton.processo_id == processo.pk
-    assert jeton.status.status_choice == "REVISADA"
+    assert jeton.estado == EstadoVerba.REVISADA
     assert status_de(processo) == status_processo
     assert not CancelamentoProcessual.objects.filter(jeton=jeton).exists()
 
 
 def test_jeton_rejeitado_nao_pode_ser_cancelado(builder, gestor_jetons):
-    jeton = _novo_jeton(builder, status="REJEITADA")
+    jeton = _novo_jeton(builder, status=EstadoVerba.REJEITADA)
     _cancelar(gestor_jetons, jeton)
     jeton.refresh_from_db()
-    assert jeton.status.status_choice == "REJEITADA"
+    assert jeton.estado == EstadoVerba.REJEITADA
     assert not CancelamentoProcessual.objects.filter(jeton=jeton).exists()
 
 
@@ -149,7 +150,7 @@ def test_verba_cancelada_apos_pagamento_nao_volta_a_paga(jeton_pago, gestor_jeto
               motivo_devolucao="Sessão cancelada", comprovante_devolucao=pdf_upload("gru.pdf"))
     sincronizar_relacoes_apos_transicao(jeton_pago.processo, "PAGO - EM CONFERÊNCIA", "PAGO - CONFERIDO")
     jeton_pago.refresh_from_db()
-    assert jeton_pago.status.status_choice == EstadoProcesso.CANCELADO_ANULADO.label
+    assert jeton_pago.estado == EstadoVerba.CANCELADO
 
 
 def test_hub_do_processo_mostra_jeton_cancelado(builder, gestor_jetons, persona_factory):

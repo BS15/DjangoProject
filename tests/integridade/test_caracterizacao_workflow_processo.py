@@ -210,7 +210,15 @@ def test_grafo_transicoes_processo_por_acao():
 
 
 def test_toda_transicao_nomeada_no_codigo_existe_e_toda_transicao_tem_acao():
+    """O código só nomeia transições de algum workflow; toda transição do processo tem ação.
+
+    As verbas indenizatórias (``workflows/verba_indenizatoria.yaml``) e a prestação de contas
+    também são varridas aqui; a cobertura delas está em ``test_workflow_verbas.py``.
+    """
+    from commons.workflow.carregador import repositorio
+
+    todas = {t for nome in repositorio().vigentes for t in get_workflow(nome).definicao.transicoes}
     definidas = set(get_workflow(Processo).definicao.transicoes)
     usadas = {nome for item in _grafo_acoes() for nome in item["transicoes"]}
-    assert usadas - definidas == set(), f"código aciona transições inexistentes: {sorted(usadas - definidas)}"
+    assert usadas - todas == set(), f"código aciona transições inexistentes: {sorted(usadas - todas)}"
     assert definidas - usadas == set(), f"transições sem ação que as acione: {sorted(definidas - usadas)}"

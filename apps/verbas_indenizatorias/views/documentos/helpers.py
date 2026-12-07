@@ -9,6 +9,7 @@ from django.forms import ClearableFileInput, NumberInput, Select, inlineformset_
 from django.shortcuts import get_object_or_404
 
 from apps.pagamentos.forms import DocumentoProcessoInlineForm
+from apps.verbas_indenizatorias.constants import EstadoVerba
 
 from ..shared.registry import (
     _VERBA_CONFIG,
@@ -58,13 +59,12 @@ def formset_class(tipo_verba):
 
 def verba_aceita_documentos(verba):
     """Documentos só mudam enquanto a verba está em rascunho (antes de pedir autorização)."""
-    status = getattr(verba, "status", None)
-    return status is None or (status.status_choice or "").upper() == "RASCUNHO"
+    return verba.estado == EstadoVerba.RASCUNHO
 
 
 def resolver_verba(tipo_verba, pk):
     cfg = _VERBA_CONFIG[tipo_verba]
-    verba = get_object_or_404(cfg["model"].objects.select_related("beneficiario", "status"), id=pk)
+    verba = get_object_or_404(cfg["model"].objects.select_related("beneficiario"), id=pk)
     return verba, cfg, TIPOS_COM_EDITOR[tipo_verba]
 
 

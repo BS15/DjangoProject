@@ -17,18 +17,15 @@ logger = logging.getLogger(__name__)
 
 
 def obter_ou_criar_prestacao(diaria):
-    """Obtém prestação da diária em estado aberto quando ainda inexistente."""
-    prestacao, _ = PrestacaoContasDiaria.objects.get_or_create(
-        diaria=diaria,
-        defaults={"status": PrestacaoContasDiaria.STATUS_ABERTA},
-    )
+    """Obtém a prestação da diária; se ainda não existe, cria em ``aberta`` (estado inicial)."""
+    prestacao, _ = PrestacaoContasDiaria.objects.get_or_create(diaria=diaria)
     return prestacao
 
 
 def registrar_comprovante(diaria, arquivo, tipo_id):
     """Registra comprovante na prestação, bloqueando inclusão quando encerrada."""
     prestacao = obter_ou_criar_prestacao(diaria)
-    if prestacao.status == PrestacaoContasDiaria.STATUS_ENCERRADA:
+    if not prestacao.aberta:
         raise ValidationError("A prestação de contas desta diária já foi encerrada.")
 
     proxima_ordem = obter_proxima_ordem_documento(prestacao.documentos)
@@ -40,15 +37,19 @@ def registrar_comprovante(diaria, arquivo, tipo_id):
     )
 
 
-def encerrar_prestacao(prestacao, user):
-    """Encerra a prestação de contas e registra metadados de auditoria."""
-    if prestacao.status == PrestacaoContasDiaria.STATUS_ENCERRADA:
-        return prestacao
-
-    prestacao.status = PrestacaoContasDiaria.STATUS_ENCERRADA
+def _registrar_encerramento(prestacao, user):
+    prestacao.refresh_from_db()
     prestacao.encerrado_em = timezone.now()
     prestacao.encerrado_por = user
-    prestacao.save(update_fields=["status", "encerrado_em", "encerrado_por"])
+    prestacao.save(update_fields=["encerrado_em", "encerrado_por"])
+
+
+def encerrar_prestacao(prestacao, user):
+    """Encerra a prestação de contas (transição ``encerrar``) e registra quem e quando."""
+    if not prestacao.aberta:
+        return prestacao
+    prestacao.transicionar("encerrar", user)
+    _registrar_encerramento(prestacao, user)
     return prestacao
 
 
@@ -82,5 +83,11 @@ def aceitar_prestacao(prestacao, user, processo):
     if not processo:
         raise ValidationError("A diária precisa estar vinculada a um processo para aceitar a prestação.")
 
+    if prestacao.estado == PrestacaoContasDiaria.ESTADO_ACEITA:
+        raise ValidationError("A prestação de contas desta diária já foi aceita.")
+    estava_aberta = prestacao.aberta
     _anexar_comprovantes_ao_processo(prestacao, processo)
-    return encerrar_prestacao(prestacao, user)
+    prestacao.transicionar("aceitar", user)
+    if estava_aberta:
+        _registrar_encerramento(prestacao, user)
+    return prestacao

@@ -689,7 +689,7 @@ Caracterização (`tests/integridade/test_caracterizacao_workflow_processo.py`):
 Testes novos ficam em `tests/fluxos/test_processo_no_motor.py`: estado protegido, `posicionar`,
 as duas transições novas e a migração 0009, com rótulo conhecido, extinto e desconhecido.
 
-### Fase 3: Verbas indenizatórias
+### Fase 3: Verbas indenizatórias — concluída
 
 - `workflows/verba_indenizatoria.yaml` compartilhado por `Diaria`, `ReembolsoCombustivel`,
   `Jeton`, `AuxilioRepresentacao` (mesmo dict de transições hoje).
@@ -701,6 +701,63 @@ as duas transições novas e a migração 0009, com rótulo conhecido, extinto e
 
 **Critério de aceite:** `tests/fluxos/test_diarias.py`, `test_cancelamento_verbas.py` verdes;
 propagação de "PAGA" coberta via efeito.
+
+#### Resultado da Fase 3
+
+Concluída. As quatro verbas herdam `VerbaComWorkflow` (`ObjetoComWorkflow` com
+`WORKFLOW = "verba_indenizatoria"` e `INICIAR_AO_CRIAR = True`): a verba nasce em `rascunho` ao ser
+salva pela primeira vez, e o início fica na trilha. `PrestacaoContasDiaria` usa
+`workflows/prestacao_contas.yaml` (`aberta` → `encerrada` → `aceita`).
+
+- **Motor: transições automáticas.** `automatica: true` marca a transição que só o sistema executa
+  (`executar(..., automatica=True)`): não confere papel, não aparece em `transicoes_disponiveis` e
+  é recusada para um usuário. Uma transição comum também é recusada com `automatica=True`. A trilha
+  grava `papel="__automatica__"` e o usuário que disparou a cadeia. `modelo:` aceita lista, para um
+  workflow compartilhado por vários modelos.
+- **Diferenças por tipo** via `quando` (`verba_e_diaria`, `verba_nao_e_diaria`): só a diária passa
+  por `enviada_pagamento` (agrupamento e vínculo); jeton, reembolso e auxílio são vinculados pelo
+  próprio cadastro e são pagos por `pagar_vinculo_direto`, de qualquer estado anterior ao pagamento.
+- **Propagação de "PAGA" por efeito.** O efeito `pagar_verbas_vinculadas` está nas cinco transições
+  do processo que levam a um estado pago (`registrar_comprovante`, `encerrar_prestacao_suprimento`,
+  `conferir`, `recusar_contabilizacao`, `recusar_conselho`) e executa `pagar` ou
+  `pagar_vinculo_direto` em cada verba ainda não paga nem cancelada. Uma diária fora do fluxo recusa
+  a transição e a baixa inteira é desfeita. O sincronizador de verbas saiu de
+  `SINCRONIZADORES_POR_TRANSICAO`.
+- **Removidos**: `StatusVerbaDomainMixin`, `StatusChoicesVerbasIndenizatorias` (e o registro no
+  admin), `verificar_turnpike_diaria`, `TRANSICOES_DIARIA`, `Diaria.avancar_status`,
+  `definir_status` e as constantes `STATUS_VERBA_*`. `EstadoVerba` (`TextChoices`, código e rótulo
+  do YAML) é o catálogo tipado dos códigos, como `EstadoProcesso`.
+- **Migração, não reset.** `apps/verbas_indenizatorias/migrations/0004_estado_workflow.py` copia o
+  rótulo gravado para o código; verba sem status ("Em Aberto") vira `rascunho`, e o antigo
+  "CANCELADA - ANULADA" do jeton vira `cancelado`. Rótulo desconhecido interrompe a migração.
+- **Cancelamento** (`cancelar_verba`) executa a transição `cancelar` com a justificativa; a origem
+  vem do YAML em vez do turnpike.
+- **PDFs**: PCD e SCD usam `papel("ordenador_despesa").cargo_assinatura` (Presidente no YAML base).
+- **Admin**: `estado` e `workflow_versao` são só leitura.
+
+Desvios e mudanças de comportamento, a revisar:
+
+- **Solicitar e autorizar ficaram restritos à origem** (`rascunho` e `solicitada`). Jeton,
+  reembolso e auxílio aceitavam a ação a partir de qualquer status; a tela já só mostrava o botão
+  nesses estados.
+- **Arestas sem ação ficaram de fora** (APROVADA → SOLICITADA, ENVIADA → APROVADA), seguindo o
+  diagrama de `docs/fluxos/diarias.md`. `rejeitar` existe no YAML, ainda sem tela.
+- **"Só o proponente autoriza a diária"** continua na view: guardas não recebem o usuário.
+- **`gestor_verbas` reúne as quatro permissões de gestão**; as telas mantêm o
+  `@permission_required` do tipo de verba.
+- **Prestação: estado `aceita` novo.** Impede aceitar duas vezes; a prestação encerrada também pode
+  ser aceita (antes só a aberta mostrava o botão).
+- **Badge**: verba sem estado aparecia como "Em Aberto"; agora é RASCUNHO, com a cor do YAML.
+- **Correção encontrada no caminho**: a baixa de um processo com diárias falhava ao anexar a PCD,
+  porque os documentos de verbas eram procurados no catálogo de geradores do pagamento.
+  `gerar_anexo_por_tipo` aceita `registry=` e a integração de verbas passa o seu. O recibo de jeton
+  anexado na baixa exige `ORGAO_NOME_COMPLETO` configurado.
+
+Testes: `tests/integridade/test_workflow_verbas.py` (EstadoVerba igual ao YAML, toda transição
+comum tem ação, só as de pagamento são automáticas, toda entrada do processo em PAGO dispara o
+efeito); `tests/fluxos/test_verbas_no_motor.py` (prestação e migração 0004);
+`test_diarias.py::...test_registrar_comprovante_paga_as_verbas_pelo_efeito` (baixa real do processo
+pelo motor); `apps/pagamentos/tests/test_verbas_status_domain_method.py` reescrito para o motor.
 
 ### Fase 4: Suprimentos e retenções
 

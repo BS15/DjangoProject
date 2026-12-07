@@ -16,7 +16,6 @@ from .models import (
     MeiosDeTransporte,
     PrestacaoContasDiaria,
     ReembolsoCombustivel,
-    StatusChoicesVerbasIndenizatorias,
     Tabela_Valores_Unitarios_Verbas_Indenizatorias,
     TiposDeVerbasIndenizatorias,
 )
@@ -30,17 +29,21 @@ class MeiosDeTransporteAdmin(admin.ModelAdmin):
     list_filter = ('is_active',)
 
 
-admin.site.register(StatusChoicesVerbasIndenizatorias)
+class ComWorkflowAdmin(SimpleHistoryAdmin):
+    """O estado só muda pelo motor de workflow: no admin ele é só leitura."""
+    readonly_fields = ("estado", "workflow_versao")
+
+
 admin.site.register(TiposDeVerbasIndenizatorias)
 admin.site.register(Tabela_Valores_Unitarios_Verbas_Indenizatorias)
-admin.site.register(Diaria, SimpleHistoryAdmin)
+admin.site.register(Diaria, ComWorkflowAdmin)
 admin.site.register(DocumentoDiaria, SimpleHistoryAdmin)
-admin.site.register(PrestacaoContasDiaria, SimpleHistoryAdmin)
+admin.site.register(PrestacaoContasDiaria, ComWorkflowAdmin)
 admin.site.register(DocumentoComprovacao, SimpleHistoryAdmin)
-admin.site.register(ReembolsoCombustivel, SimpleHistoryAdmin)
+admin.site.register(ReembolsoCombustivel, ComWorkflowAdmin)
 admin.site.register(DocumentoReembolso, SimpleHistoryAdmin)
-admin.site.register(Jeton, SimpleHistoryAdmin)
+admin.site.register(Jeton, ComWorkflowAdmin)
 admin.site.register(DocumentoJeton, SimpleHistoryAdmin)
-admin.site.register(AuxilioRepresentacao, SimpleHistoryAdmin)
+admin.site.register(AuxilioRepresentacao, ComWorkflowAdmin)
 admin.site.register(DocumentoAuxilio, SimpleHistoryAdmin)
 admin.site.register(ContingenciaDiaria, SimpleHistoryAdmin)

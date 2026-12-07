@@ -36,7 +36,11 @@ def add_reembolso_action(request):
 @permission_required("verbas_indenizatorias.pode_gerenciar_reembolsos", raise_exception=True)
 def solicitar_autorizacao_reembolso_action(request, pk):
     reembolso = get_object_or_404(ReembolsoCombustivel, id=pk)
-    reembolso.definir_status("SOLICITADA")
+    try:
+        reembolso.transicionar("solicitar", request.user)
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        return redirect("verbas_indenizatorias:reembolso_detail", pk=reembolso.id)
     logger.info("mutation=solicitar_autorizacao_reembolso reembolso_id=%s user_id=%s", reembolso.id, request.user.pk)
     messages.success(request, "Solicitação de reembolso enviada para autorização.")
     return redirect("verbas_indenizatorias:reembolso_detail", pk=reembolso.id)
@@ -46,7 +50,11 @@ def solicitar_autorizacao_reembolso_action(request, pk):
 @permission_required("verbas_indenizatorias.pode_gerenciar_reembolsos", raise_exception=True)
 def autorizar_reembolso_action(request, pk):
     reembolso = get_object_or_404(ReembolsoCombustivel, id=pk)
-    reembolso.definir_status("APROVADA")
+    try:
+        reembolso.transicionar("autorizar", request.user)
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        return redirect("verbas_indenizatorias:reembolso_detail", pk=reembolso.id)
     logger.info("mutation=autorizar_reembolso reembolso_id=%s user_id=%s", reembolso.id, request.user.pk)
     messages.success(request, "Reembolso autorizado com sucesso.")
     return redirect("verbas_indenizatorias:reembolso_detail", pk=reembolso.id)

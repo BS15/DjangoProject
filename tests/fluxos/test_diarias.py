@@ -13,25 +13,25 @@ import pytest
 from django.urls import reverse
 
 from apps.pagamentos.domain_models import CancelamentoProcessual, EstadoProcesso
-from apps.verbas_indenizatorias.constants import (
-    STATUS_VERBA_APROVADA,
-    STATUS_VERBA_CANCELADA,
-    STATUS_VERBA_PAGA,
-    STATUS_VERBA_RASCUNHO,
-    STATUS_VERBA_REVISADA,
-    STATUS_VERBA_SOLICITADA,
-)
+from apps.verbas_indenizatorias.constants import EstadoVerba
 from apps.verbas_indenizatorias.models import (
     DevolucaoDiaria,
     Diaria,
     MeiosDeTransporte,
-    StatusChoicesVerbasIndenizatorias,
 )
+from commons.workflow.carga import posicionar
 from tests.conftest import status_de, submeter_formulario
 
 pytestmark = pytest.mark.django_db
 
-STATUS_DIARIA_ENVIADA = "ENVIADA PARA PAGAMENTO"
+STATUS_VERBA_RASCUNHO = EstadoVerba.RASCUNHO
+STATUS_VERBA_SOLICITADA = EstadoVerba.SOLICITADA
+STATUS_VERBA_APROVADA = EstadoVerba.APROVADA
+STATUS_VERBA_REVISADA = EstadoVerba.REVISADA
+STATUS_DIARIA_ENVIADA = EstadoVerba.ENVIADA_PAGAMENTO
+STATUS_VERBA_PAGA = EstadoVerba.PAGA
+STATUS_VERBA_CANCELADA = EstadoVerba.CANCELADO
+STATUS_VERBA_REJEITADA = EstadoVerba.REJEITADA
 
 PERMS_GESTOR_DIARIAS = [
     "verbas_indenizatorias.pode_criar_diarias",
@@ -56,9 +56,6 @@ def nova_diaria(builder, proponente):
 
     def criar(status=STATUS_VERBA_RASCUNHO, processo=None, valor_total=Decimal("450.00"), autorizada=False):
         seq["n"] += 1
-        status_obj, _ = StatusChoicesVerbasIndenizatorias.objects.get_or_create(
-            status_choice__iexact=status, defaults={"status_choice": status}
-        )
         meio, _ = MeiosDeTransporte.objects.get_or_create(meio_de_transporte="VEICULO PROPRIO")
         saida = date(2026, 4, 1) + timedelta(days=seq["n"] * 30)
         diaria = Diaria(
@@ -66,10 +63,10 @@ def nova_diaria(builder, proponente):
             criado_por=proponente.user, tipo_solicitacao="INICIAL", data_saida=saida,
             data_retorno=saida + timedelta(days=1), cidade_origem="FLORIANOPOLIS", cidade_destino="BRASILIA",
             objetivo=f"Reunião {uuid.uuid4().hex[:4]}", quantidade_diarias=Decimal("1.5"),
-            meio_de_transporte=meio, status=status_obj, valor_total=valor_total, autorizada=autorizada,
+            meio_de_transporte=meio, valor_total=valor_total, autorizada=autorizada,
         )
         diaria._bypass_domain_seal = True
-        diaria.save()
+        posicionar(diaria, status)
         diaria._bypass_domain_seal = False
         return diaria
     return criar
@@ -77,7 +74,7 @@ def nova_diaria(builder, proponente):
 
 def _status(diaria):
     diaria.refresh_from_db()
-    return (diaria.status.status_choice or "").upper()
+    return diaria.estado
 
 
 @pytest.mark.fluxo_feliz
@@ -253,7 +250,6 @@ class TestCancelamentoDiaria:
 
 def test_agrupamento_de_diarias_cria_processo_por_remessa_bancaria(nova_diaria, persona_factory, builder):
     """BUG-055: agrupar verbas revisadas cria o processo de pagamento (forma padrão: remessa bancária)."""
-    from apps.verbas_indenizatorias.constants import STATUS_VERBA_REVISADA
     from apps.verbas_indenizatorias.services.processo_integration import (
         FORMA_PAGAMENTO_VERBAS,
     )
@@ -318,7 +314,7 @@ def test_revisao_de_prestacao_aponta_para_a_prestacao_da_diaria(nova_diaria, per
 
     nova_diaria()  # desalinha os ids de diária e prestação
     diaria = nova_diaria()
-    prestacao = PrestacaoContasDiaria.objects.create(diaria=diaria, status=PrestacaoContasDiaria.STATUS_ABERTA)
+    prestacao = PrestacaoContasDiaria.objects.create(diaria=diaria)
     revisor = persona_factory("revisor", perms=["verbas_indenizatorias.visualizar_prestacao_contas"])
 
     resposta = revisor.get(reverse("verbas_indenizatorias:revisar_prestacao_detail", args=[prestacao.pk]))
@@ -336,32 +332,30 @@ def test_revisao_de_prestacao_aponta_para_a_prestacao_da_diaria(nova_diaria, per
 
 @pytest.mark.excecao
 class TestTurnpikeDiaria:
-    """diarias.md §1: toda transição própria da diária passa pelo grafo ``TRANSICOES_DIARIA``."""
+    """diarias.md §1: toda transição da diária passa pelo motor (``workflows/verba_indenizatoria.yaml``)."""
 
-    def test_avancar_status_recusa_pular_revisao(self, nova_diaria):
+    def test_motor_recusa_pular_revisao(self, nova_diaria, gestor):
         from django.core.exceptions import ValidationError
 
         diaria = nova_diaria(STATUS_VERBA_APROVADA)
-        with pytest.raises(ValidationError, match="Transição inválida"):
-            diaria.avancar_status("ENVIADA PARA PAGAMENTO")
+        with pytest.raises(ValidationError, match="não permitida"):
+            diaria.transicionar("enviar_para_pagamento", gestor.user)
         assert _status(diaria) == STATUS_VERBA_APROVADA
 
-    def test_avancar_status_recusa_status_de_origem_desconhecido(self, nova_diaria):
+    def test_carga_recusa_estado_inexistente(self, nova_diaria):
         from django.core.exceptions import ValidationError
 
-        diaria = nova_diaria("STATUS LEGADO")
-        with pytest.raises(ValidationError, match="desconhecido"):
-            diaria.avancar_status(STATUS_VERBA_SOLICITADA)
+        with pytest.raises(ValidationError, match="não existe"):
+            nova_diaria("STATUS LEGADO")
 
-    def test_avancar_status_sincroniza_autorizada(self, nova_diaria):
+    def test_autorizar_sincroniza_autorizada(self, nova_diaria, proponente):
         diaria = nova_diaria(STATUS_VERBA_SOLICITADA)
-        diaria.avancar_status(STATUS_VERBA_APROVADA, autorizada=True)
+        diaria.transicionar("autorizar", proponente.user)
         diaria.refresh_from_db()
         assert diaria.autorizada is True
 
     def test_revisao_operacional_leva_diaria_a_revisada(self, nova_diaria, gestor, monkeypatch):
         """APROVADA → REVISADA; o PCD (recibo) é enviado para assinatura do beneficiário."""
-        from apps.verbas_indenizatorias.constants import STATUS_VERBA_REVISADA
         from apps.verbas_indenizatorias.views.solicitacoes import (
             actions as revisao_actions,
         )
@@ -386,7 +380,6 @@ class TestTurnpikeDiaria:
         assert enviados == [[{"email": "beneficiario@ex.com", "action": "SIGN"}]]
 
     def test_revisao_sem_email_do_beneficiario_emite_pcd_sem_enviar(self, nova_diaria, gestor, monkeypatch):
-        from apps.verbas_indenizatorias.constants import STATUS_VERBA_REVISADA
         from apps.verbas_indenizatorias.views.solicitacoes import (
             actions as revisao_actions,
         )
@@ -422,7 +415,7 @@ class TestSobreposicaoDePeriodo:
         with pytest.raises(ValidationError, match="Conflito de datas"):
             self._nova_no_mesmo_periodo(base).full_clean()
 
-    @pytest.mark.parametrize("status_liberador", [STATUS_VERBA_CANCELADA, "REJEITADA"])
+    @pytest.mark.parametrize("status_liberador", [STATUS_VERBA_CANCELADA, STATUS_VERBA_REJEITADA])
     def test_diaria_cancelada_ou_rejeitada_libera_o_periodo(self, nova_diaria, status_liberador):
         base = nova_diaria(status_liberador)
         nova = self._nova_no_mesmo_periodo(base)
@@ -502,6 +495,28 @@ class TestVinculoSoDeDiariaRevisada:
 
 
 class TestPagamentoDoProcessoMarcaDiariaPaga:
+    def test_registrar_comprovante_paga_as_verbas_pelo_efeito(self, nova_diaria, builder, personas, settings):
+        """A baixa do processo (transição do motor) dispara ``pagar_verbas_vinculadas``."""
+        settings.ORGAO_NOME_COMPLETO = "Conselho de Teste"  # exigido pelo recibo do jeton anexado na baixa
+        from apps.verbas_indenizatorias.models import Jeton
+        from commons.workflow.models import TransicaoRegistro
+        from tests.conftest import avancar
+
+        processo = builder.em_status(EstadoProcesso.LANCADO_AGUARDANDO_COMPROVANTE, tipo="VERBAS INDENIZATÓRIAS")
+        diaria = nova_diaria(STATUS_DIARIA_ENVIADA, processo=processo, autorizada=True)
+        jeton = Jeton.objects.create(
+            processo=processo, beneficiario=builder.credor(tipo="PF"), numero_sequencial="J-EF",
+            reuniao="2026/1", data_evento=date(2026, 4, 1), valor_total=Decimal("100.00"),
+        )
+
+        avancar(processo, EstadoProcesso.PAGO_EM_CONFERENCIA, personas["operador"].user)
+
+        jeton.refresh_from_db()
+        assert _status(diaria) == STATUS_VERBA_PAGA
+        assert jeton.estado == STATUS_VERBA_PAGA
+        registros = TransicaoRegistro.objects.filter(estado_destino=STATUS_VERBA_PAGA).values_list("transicao", "papel")
+        assert set(registros) == {("pagar", "__automatica__"), ("pagar_vinculo_direto", "__automatica__")}
+
     def test_diaria_enviada_vira_paga(self, nova_diaria, builder):
         from apps.verbas_indenizatorias.services.processo_integration import (
             sincronizar_relacoes_apos_transicao,
@@ -542,10 +557,10 @@ class TestCancelamentoSemAnularProcesso:
         )
 
     def test_diaria_rejeitada_nao_pode_ser_cancelada(self, nova_diaria, gestor):
-        diaria = nova_diaria("REJEITADA")
+        diaria = nova_diaria(STATUS_VERBA_REJEITADA)
         resposta = self._cancelar(gestor, diaria)
         assert resposta.status_code == 302
-        assert _status(diaria) == "REJEITADA"
+        assert _status(diaria) == STATUS_VERBA_REJEITADA
         assert not CancelamentoProcessual.objects.filter(diaria=diaria).exists()
 
     def test_nao_paga_e_desvinculada_e_o_processo_segue(self, nova_diaria, gestor, builder):

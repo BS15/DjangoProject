@@ -2,15 +2,13 @@ import logging
 
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 from requests.exceptions import RequestException
 
-from apps.verbas_indenizatorias.constants import (
-    STATUS_VERBA_APROVADA,
-    STATUS_VERBA_REVISADA,
-)
+from apps.verbas_indenizatorias.constants import EstadoVerba
 from apps.verbas_indenizatorias.services.documentos import gerar_e_anexar_pcd_diaria
 from commons.shared.integracoes.autentique import enviar_documento_para_assinatura
 from commons.shared.logging_gradients import log_audit, log_critical, log_recoverable
@@ -104,15 +102,14 @@ def aprovar_revisao_solicitacao_action(request, tipo_verba, pk):
 
     with transaction.atomic():
         solicitacao = get_object_or_404(
-            config["model"].objects.select_for_update().select_related("status"),
+            config["model"].objects.select_for_update(),
             id=pk,
         )
         if solicitacao.processo_id:
             messages.warning(request, "Solicitação já está vinculada a processo.")
             return redirect("verbas_indenizatorias:revisar_solicitacao_verba_detail", tipo_verba=tipo_verba, pk=pk)
 
-        status_atual = (solicitacao.status.status_choice if solicitacao.status else "").upper()
-        if status_atual != STATUS_VERBA_APROVADA:
+        if solicitacao.estado != EstadoVerba.APROVADA:
             messages.warning(request, "A solicitação precisa estar APROVADA para revisão operacional.")
             return redirect("verbas_indenizatorias:revisar_solicitacao_verba_detail", tipo_verba=tipo_verba, pk=pk)
 
@@ -158,10 +155,12 @@ def aprovar_revisao_solicitacao_action(request, tipo_verba, pk):
                 messages.error(request, str(exc))
                 return redirect("verbas_indenizatorias:revisar_solicitacao_verba_detail", tipo_verba=tipo_verba, pk=pk)
 
-        if tipo_verba == "diaria":
-            solicitacao.avancar_status(STATUS_VERBA_REVISADA)
-        else:
-            solicitacao.definir_status(STATUS_VERBA_REVISADA)
+        try:
+            solicitacao.transicionar("revisar", request.user)
+        except ValidationError as exc:
+            transaction.set_rollback(True)
+            messages.error(request, " ".join(exc.messages))
+            return redirect("verbas_indenizatorias:revisar_solicitacao_verba_detail", tipo_verba=tipo_verba, pk=pk)
         log_audit(
             logger,
             "aprovar_revisao_solicitacao",

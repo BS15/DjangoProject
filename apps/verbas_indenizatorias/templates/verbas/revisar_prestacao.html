@@ -13,7 +13,7 @@
                     Diária: {{ diaria.numero_siscac|default:diaria.id }} — {{ diaria.beneficiario.nome|upper }}
                 </p>
             </div>
-            <span class="badge {% if prestacao.status == 'ENCERRADA' %}bg-success{% else %}bg-warning text-dark{% endif %} fs-6">{{ prestacao.status }}</span>
+            <span class="badge {% if prestacao.estado == 'aberta' %}bg-warning text-dark{% else %}bg-success{% endif %} fs-6">{{ prestacao.rotulo_estado }}</span>
         </div>
     </div>
 </div>

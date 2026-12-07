@@ -14,7 +14,7 @@ from apps.verbas_indenizatorias.ui import AUXILIOS
 @permission_required("verbas_indenizatorias.pode_visualizar_verbas", raise_exception=True)
 def auxilios_list_view(request):
     """Renderiza lista paginada e filtrada de auxílios de representação."""
-    queryset = AuxilioRepresentacao.objects.select_related("beneficiario", "status", "processo").order_by("-id")
+    queryset = AuxilioRepresentacao.objects.select_related("beneficiario", "processo").order_by("-id")
     return render_filtered_list(
         request,
         queryset=queryset,
@@ -39,7 +39,7 @@ def add_auxilio_view(request):
 @permission_required("verbas_indenizatorias.pode_gerenciar_auxilios", raise_exception=True)
 def gerenciar_auxilio_view(request, pk):
     """Renderiza painel de detalhes e gestão de um auxílio específico."""
-    auxilio = get_object_or_404(AuxilioRepresentacao.objects.select_related("beneficiario", "status", "processo"), id=pk)
+    auxilio = get_object_or_404(AuxilioRepresentacao.objects.select_related("beneficiario", "processo"), id=pk)
     context = {
         "auxilio": auxilio,
         "pode_autorizar": request.user.has_perm("verbas_indenizatorias.pode_gerenciar_auxilios"),
@@ -50,7 +50,7 @@ def gerenciar_auxilio_view(request, pk):
 @permission_required("verbas_indenizatorias.pode_gerenciar_auxilios", raise_exception=True)
 def cancelar_auxilio_spoke_view(request, pk):
     """Renderiza spoke de confirmação de cancelamento de auxílio."""
-    auxilio = get_object_or_404(AuxilioRepresentacao.objects.select_related("beneficiario", "status", "processo"), id=pk)
+    auxilio = get_object_or_404(AuxilioRepresentacao.objects.select_related("beneficiario", "processo"), id=pk)
     return render(request, "verbas/cancelar_auxilio_spoke.html", {
         "auxilio": auxilio,
         "entidade_paga": verba_esta_paga(auxilio),

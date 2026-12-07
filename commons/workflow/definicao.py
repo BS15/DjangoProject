@@ -18,6 +18,7 @@ Formato da definição (resumo; referência completa no plano, seção 4.2):
         para: <estado>
         papel: <papel>
         rotulo, quando, guardas, efeitos, exige_justificativa, em_lote, confirmacao, formulario
+        automatica: true           # só o sistema a executa (efeito de outro fluxo); dispensa papel
 
 Overlay (arquivo ``*.override.yaml``):
 
@@ -106,6 +107,7 @@ class Transicao:
     em_lote: bool = False
     confirmacao: str | None = None
     formulario: tuple[CampoFormulario, ...] = ()
+    automatica: bool = False
 
     def parte_de(self, estado: str) -> bool:
         """Indica se a transição pode partir de ``estado``."""
@@ -302,6 +304,7 @@ def construir(dados: dict, *, origem: str = "<memória>") -> Definicao:
             exige_justificativa=bool(bruto.get("exige_justificativa")), em_lote=bool(bruto.get("em_lote")),
             confirmacao=bruto.get("confirmacao"),
             formulario=_formulario(bruto.get("formulario"), f"{ctx} > formulario", erros),
+            automatica=bool(bruto.get("automatica")),
         )
 
     paineis = {}
@@ -313,7 +316,10 @@ def construir(dados: dict, *, origem: str = "<memória>") -> Definicao:
             secao=bruto.get("secao", ""), menu=bool(bruto.get("menu", True)),
         )
 
-    definicao = Definicao(nome, versao, dados.get("modelo", ""), estados, transicoes, papeis, [origem], paineis)
+    modelo = dados.get("modelo", "")
+    if isinstance(modelo, list):  # workflow compartilhado por vários modelos
+        modelo = ", ".join(str(m) for m in modelo)
+    definicao = Definicao(nome, versao, modelo, estados, transicoes, papeis, [origem], paineis)
     erros += validar(definicao)
     if erros:
         raise DefinicaoInvalida(f"{nome or origem}@{versao or '?'}", erros)
@@ -480,9 +486,9 @@ def validar(definicao: Definicao) -> list[str]:
                 erros.append(f"{ctx}: parte do estado final '{o}'")
         if t.destino not in estados:
             erros.append(f"{ctx}: estado de destino '{t.destino or '?'}' não existe")
-        if not t.papel:
+        if not t.papel and not t.automatica:
             erros.append(f"{ctx}: 'papel' é obrigatório")
-        elif t.papel not in definicao.papeis:
+        elif t.papel and t.papel not in definicao.papeis:
             erros.append(f"{ctx}: papel '{t.papel}' não declarado em 'papeis'")
         erros += _validar_referencias(t.quando, CATALOGO.condicoes, "condição", f"{ctx} > quando")
         erros += _validar_referencias(t.guardas, CATALOGO.guardas, "guarda", f"{ctx} > guardas")
@@ -490,6 +496,8 @@ def validar(definicao: Definicao) -> list[str]:
         nomes = [c.nome for c in t.formulario]
         if len(nomes) != len(set(nomes)):
             erros.append(f"{ctx}: campos de formulário repetidos")
+        if t.automatica and (t.formulario or t.exige_justificativa or t.em_lote):
+            erros.append(f"{ctx}: transição automática não tem formulário, justificativa nem lote")
 
     if erros or len(iniciais) != 1:
         return erros  # as verificações de grafo abaixo dependem das referências válidas

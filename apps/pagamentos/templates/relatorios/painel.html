@@ -115,7 +115,7 @@
                             <td>{{ obj.data_saida }} a {{ obj.data_retorno }}</td>
                             <td>{{ obj.cidade_destino }}</td>
                             <td>{{ obj.valor_total }}</td>
-                            <td>{{ obj.status.status_choice|default:'-' }}</td>
+                            <td>{{ obj.rotulo_estado|default:'-' }}</td>
                             {% elif tipo == 'impostos' %}
                             <td>{{ obj.id }}</td>
                             <td>{{ obj.nota_fiscal.numero_nota_fiscal }}</td>

@@ -53,7 +53,7 @@ def painel_contingencias_diarias_view(request):
 @permission_required("verbas_indenizatorias.pode_gerenciar_diarias", raise_exception=True)
 def add_contingencia_diaria_view(request, pk):
     """Formulario de abertura de contingencia para diaria."""
-    diaria = get_object_or_404(Diaria.objects.select_related("beneficiario", "status"), pk=pk)
+    diaria = get_object_or_404(Diaria.objects.select_related("beneficiario"), pk=pk)
     form = ContingenciaDiariaForm()
     return render(
         request,

@@ -10,6 +10,7 @@ from django.urls import reverse
 
 from apps.pagamentos.domain_models import TiposDocumento, TiposPagamento
 from apps.verbas_indenizatorias.models import DocumentoJeton, Jeton
+from commons.workflow.carga import posicionar
 
 pytestmark = pytest.mark.django_db
 
@@ -32,7 +33,6 @@ def jeton(credor_pf):
         beneficiario=credor_pf, numero_sequencial="J-DOC", reuniao="2026/1",
         data_evento=date(2026, 4, 1), valor_total=Decimal("500.00"),
     )
-    jeton.definir_status("RASCUNHO")
     return jeton
 
 
@@ -98,7 +98,7 @@ def test_upload_reordenacao_e_exclusao_numa_gravacao(client, gestor, jeton, tipo
 
 def test_fora_do_rascunho_fica_somente_leitura_e_recusa_gravacao(client, gestor, jeton, tipo_doc, pdf_bytes):
     _doc(jeton, tipo_doc, 1, pdf_bytes, "a.pdf")
-    jeton.definir_status("SOLICITADA")
+    posicionar(jeton, "solicitada")
     client.force_login(gestor)
     html = client.get(reverse("verbas_indenizatorias:jeton_documentos_detail", args=[jeton.id])).content.decode()
     assert "somente leitura" in html

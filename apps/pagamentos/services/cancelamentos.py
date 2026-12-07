@@ -102,9 +102,10 @@ def registrar_cancelamento_processo(processo, justificativa: str, usuario, dados
 
 def verba_esta_paga(verba) -> bool:
     """Verba paga = marcada como PAGA ou contida em processo já baixado (pago ou posterior)."""
-    status = ((getattr(getattr(verba, "status", None), "status_choice", "") or "").upper())
+    from apps.verbas_indenizatorias.constants import EstadoVerba
+
     processo = getattr(verba, "processo", None)
-    return status == "PAGA" or (processo is not None and _processo_pago_ou_posterior(processo))
+    return verba.estado == EstadoVerba.PAGA or (processo is not None and _processo_pago_ou_posterior(processo))
 
 
 def _tipo_e_campo_cancelamento(verba):
@@ -128,33 +129,25 @@ def _tipo_e_campo_cancelamento(verba):
     raise ValidationError("Tipo de verba não suportado para cancelamento.")
 
 
-def _validar_status_cancelavel(verba, status_verba: str):
-    """Recusa verba já cancelada ou rejeitada; diária passa pelo turnpike completo."""
-    from apps.verbas_indenizatorias.constants import (
-        STATUS_VERBA_CANCELADA,
-        STATUS_VERBA_REJEITADA,
-    )
-    from apps.verbas_indenizatorias.models import Diaria
-    from apps.verbas_indenizatorias.validators import verificar_turnpike_diaria
+def _validar_status_cancelavel(verba):
+    """Recusa verba cujo estado não admite a transição ``cancelar`` (cancelada ou rejeitada)."""
+    from apps.verbas_indenizatorias.constants import EstadoVerba
+    from commons.workflow.api import get_workflow
 
-    if status_verba == STATUS_VERBA_CANCELADA:
+    if verba.estado == EstadoVerba.CANCELADO:
         raise ValidationError("A verba já está cancelada.")
-    if isinstance(verba, Diaria):
-        erros = verificar_turnpike_diaria(verba, status_verba, STATUS_VERBA_CANCELADA)
-        if erros:
-            raise ValidationError(erros)
-    elif status_verba == STATUS_VERBA_REJEITADA:
+    if verba.estado == EstadoVerba.REJEITADA:
         raise ValidationError("Verba rejeitada não pode ser cancelada.")
+    if not get_workflow(verba).definicao.transicoes["cancelar"].parte_de(verba.estado):
+        raise ValidationError(f"Verba em {verba.rotulo_estado} não pode ser cancelada.")
 
 
-def _definir_status_cancelado(verba, **kwargs):
-    """Diária usa o turnpike (avancar_status); as demais verbas, definir_status."""
-    from apps.verbas_indenizatorias.constants import STATUS_VERBA_CANCELADA
-
-    if hasattr(verba, "avancar_status"):
-        verba.avancar_status(STATUS_VERBA_CANCELADA, **kwargs)
-    else:
-        verba.definir_status(STATUS_VERBA_CANCELADA, **kwargs)
+def _definir_status_cancelado(verba, usuario, justificativa, *, autorizada=None):
+    """Cancela a verba pelo motor; sem pagamento, ``autorizada`` volta a falso."""
+    verba.transicionar("cancelar", usuario, justificativa=justificativa)
+    if autorizada is not None and hasattr(verba, "autorizada") and verba.autorizada != autorizada:
+        verba.autorizada = autorizada
+        verba.save(update_fields=["autorizada"])
 
 
 def _processo_sem_itens_de_verba(processo) -> bool:
@@ -188,8 +181,7 @@ def cancelar_verba(verba, justificativa: str, usuario, dados_devolucao: dict | N
     _validar_justificativa(justificativa)
     tipo_cancelamento, campo_verba = _tipo_e_campo_cancelamento(verba)
 
-    status_verba = ((getattr(getattr(verba, "status", None), "status_choice", "") or "").upper())
-    _validar_status_cancelavel(verba, status_verba)
+    _validar_status_cancelavel(verba)
 
     processo = getattr(verba, "processo", None)
     verba_paga = verba_esta_paga(verba)
@@ -211,7 +203,7 @@ def cancelar_verba(verba, justificativa: str, usuario, dados_devolucao: dict | N
                 motivo_padrao=f"Devolução referente ao cancelamento da verba {identificador} após o pagamento.",
             )
             # Vínculo e ``autorizada`` são preservados: o pagamento aconteceu e segue no total do processo.
-            _definir_status_cancelado(verba)
+            _definir_status_cancelado(verba, usuario, justificativa)
         else:
             if processo:
                 verba.processo = None
@@ -219,7 +211,7 @@ def cancelar_verba(verba, justificativa: str, usuario, dados_devolucao: dict | N
                 recalcular_totais_processo_verbas(processo)
                 if _processo_sem_itens_de_verba(processo):
                     _set_processo_cancelado(processo, usuario, justificativa, transicao="cancelar_por_vinculo")
-            _definir_status_cancelado(verba, autorizada=False)
+            _definir_status_cancelado(verba, usuario, justificativa, autorizada=False)
 
         CancelamentoProcessual.objects.create(
             processo=processo,

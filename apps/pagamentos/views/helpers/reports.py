@@ -34,7 +34,7 @@ def gerar_csv_relatorio(queryset, tipo_relatorio):
                 f"{d.data_saida} a {d.data_retorno}",
                 d.cidade_destino,
                 d.valor_total,
-                d.status.status_choice if d.status else "",
+                d.rotulo_estado,
             ],
         ),
         "impostos": (

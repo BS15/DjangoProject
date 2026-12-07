@@ -45,7 +45,7 @@ def test_specs_reais_tem_cabecalho_ordenavel_para_cada_campo(spec):
 
 @pytest.mark.parametrize("rotulo,cor", [
     ("CANCELADO / ANULADO", "danger"),
-    ("APROVADA", "success"),
+    ("AUTORIZADA", "success"),
     ("AGUARDANDO LIQUIDAÇÃO", "warning"),
     ("CONFERÊNCIA", "info"),
     ("Em Aberto", "secondary"),
@@ -59,6 +59,7 @@ def test_cor_do_status_por_palavra(rotulo, cor):
     ("A PAGAR - AUTORIZADO", "primary"),   # a palavra-chave diria "success"; vale a definição
     ("arquivado", "dark"),
     ("CANCELADO / ANULADO", "danger"),
+    ("APROVADA", "info"),                  # verba_indenizatoria.yaml
 ])
 def test_cor_do_status_vem_da_definicao_de_workflow(rotulo, cor):
     assert cor_do_status(rotulo) == cor
@@ -79,7 +80,7 @@ def test_status_badge_usa_padrao_quando_sem_status():
 def _verba(pk, status, processo_id=None):
     return SimpleNamespace(
         pk=pk, id=pk, numero_sequencial=f"J{pk}", processo_id=processo_id, processo=None,
-        status=SimpleNamespace(status_choice=status) if status else None,
+        estado=status.lower() if status else "", rotulo_estado=status or "",
         beneficiario=SimpleNamespace(nome="Fulana"), reuniao="Sessão 1", valor_total=10,
     )
 

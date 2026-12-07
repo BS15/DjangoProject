@@ -62,6 +62,9 @@ class ObjetoComWorkflow(models.Model):
     """
 
     WORKFLOW: str = ""
+    # True: um registro novo salvo sem estado entra no estado inicial (com ``__inicio__`` na trilha),
+    # para modelos criados por formulários e serviços que só chamam ``save()``.
+    INICIAR_AO_CRIAR: bool = False
 
     estado = models.CharField("Estado", max_length=60, db_index=True, blank=True, default="")
     workflow_versao = models.CharField("Versão do workflow", max_length=40, blank=True, default="")
@@ -78,6 +81,11 @@ class ObjetoComWorkflow(models.Model):
         return instancia
 
     def save(self, *args, **kwargs):
+        if self.INICIAR_AO_CRIAR and self.pk is None and not self.estado and not getattr(self, "_transicao_em_curso", False):
+            from .api import get_workflow
+
+            get_workflow(self).iniciar(self, getattr(self, "_usuario_workflow", None))  # chama save() de novo
+            return
         if not getattr(self, "_transicao_em_curso", False):
             carregado = getattr(self, "_estado_carregado", None)
             if self.pk is not None and carregado is not None and self.estado != carregado:
@@ -87,7 +95,32 @@ class ObjetoComWorkflow(models.Model):
         super().save(*args, **kwargs)
         self._estado_carregado = self.estado
 
-    # -- atalhos de leitura (não alteram estado) --------------------------------
+    # -- atalhos ----------------------------------------------------------------
+    def iniciar_fluxo(self, usuario=None, *, estado=None):
+        """Salva o registro novo no estado inicial (ou num estado de entrada) e registra o início."""
+        from .api import get_workflow
+
+        return get_workflow(self).iniciar(self, usuario, estado=estado)
+
+    def transicionar(self, transicao, usuario, *, justificativa="", dados=None, automatica=False):
+        """Executa a transição pelo motor (papel, origem, guardas, efeitos e trilha)."""
+        from .api import get_workflow
+
+        return get_workflow(self).executar(
+            self, transicao, usuario, justificativa=justificativa, dados=dados, automatica=automatica,
+        )
+
+    @property
+    def rotulo_estado(self) -> str:
+        """Rótulo do estado atual na definição (o código, se o estado não estiver nela)."""
+        from .api import get_workflow
+
+        if not self.estado:
+            return ""
+        estado = get_workflow(self).definicao.estados.get(self.estado)
+        return estado.rotulo if estado else self.estado
+
+
     @property
     def workflow(self):
         from .api import get_workflow

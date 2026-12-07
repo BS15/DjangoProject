@@ -22,6 +22,13 @@
       ]
     },
     {
+      "funcao": "apps/pagamentos/services/cancelamentos.py::_definir_status_cancelado",
+      "permissoes": [],
+      "transicoes": [
+        "cancelar"
+      ]
+    },
+    {
       "funcao": "apps/pagamentos/services/cancelamentos.py::cancelar_verba",
       "permissoes": [],
       "transicoes": [
@@ -157,6 +164,129 @@
       "permissoes": [],
       "transicoes": [
         "encerrar_prestacao_suprimento"
+      ]
+    },
+    {
+      "funcao": "apps/verbas_indenizatorias/services/prestacao.py::encerrar_prestacao",
+      "permissoes": [],
+      "transicoes": [
+        "encerrar"
+      ]
+    },
+    {
+      "funcao": "apps/verbas_indenizatorias/services/prestacao.py::aceitar_prestacao",
+      "permissoes": [],
+      "transicoes": [
+        "aceitar"
+      ]
+    },
+    {
+      "funcao": "apps/verbas_indenizatorias/services/processo_integration.py::criar_processo_e_vincular_verbas",
+      "permissoes": [],
+      "transicoes": [
+        "enviar_para_pagamento"
+      ]
+    },
+    {
+      "funcao": "apps/verbas_indenizatorias/services/processo_integration.py::pagar_verbas_do_processo",
+      "permissoes": [],
+      "transicoes": [
+        "pagar"
+      ]
+    },
+    {
+      "funcao": "apps/verbas_indenizatorias/services/vinculos_diaria.py::vincular_diaria_em_processo_existente",
+      "permissoes": [],
+      "transicoes": [
+        "enviar_para_pagamento"
+      ]
+    },
+    {
+      "funcao": "apps/verbas_indenizatorias/services/vinculos_diaria.py::desvincular_diaria_do_processo",
+      "permissoes": [],
+      "transicoes": [
+        "retornar_para_revisada"
+      ]
+    },
+    {
+      "funcao": "apps/verbas_indenizatorias/views/auxilios/actions.py::solicitar_autorizacao_auxilio_action",
+      "permissoes": [
+        "verbas_indenizatorias.pode_gerenciar_auxilios"
+      ],
+      "transicoes": [
+        "solicitar"
+      ]
+    },
+    {
+      "funcao": "apps/verbas_indenizatorias/views/auxilios/actions.py::autorizar_auxilio_action",
+      "permissoes": [
+        "verbas_indenizatorias.pode_gerenciar_auxilios"
+      ],
+      "transicoes": [
+        "autorizar"
+      ]
+    },
+    {
+      "funcao": "apps/verbas_indenizatorias/views/diarias/actions.py::solicitar_autorizacao_diaria_action",
+      "permissoes": [
+        "verbas_indenizatorias.pode_gerenciar_diarias"
+      ],
+      "transicoes": [
+        "solicitar"
+      ]
+    },
+    {
+      "funcao": "apps/verbas_indenizatorias/views/diarias/actions.py::autorizar_diaria_action",
+      "permissoes": [
+        "verbas_indenizatorias.pode_gerenciar_diarias"
+      ],
+      "transicoes": [
+        "autorizar"
+      ]
+    },
+    {
+      "funcao": "apps/verbas_indenizatorias/views/jetons/actions.py::solicitar_autorizacao_jeton_action",
+      "permissoes": [
+        "verbas_indenizatorias.pode_gerenciar_jetons"
+      ],
+      "transicoes": [
+        "solicitar"
+      ]
+    },
+    {
+      "funcao": "apps/verbas_indenizatorias/views/jetons/actions.py::autorizar_jeton_action",
+      "permissoes": [
+        "verbas_indenizatorias.pode_gerenciar_jetons"
+      ],
+      "transicoes": [
+        "autorizar"
+      ]
+    },
+    {
+      "funcao": "apps/verbas_indenizatorias/views/reembolsos/actions.py::solicitar_autorizacao_reembolso_action",
+      "permissoes": [
+        "verbas_indenizatorias.pode_gerenciar_reembolsos"
+      ],
+      "transicoes": [
+        "solicitar"
+      ]
+    },
+    {
+      "funcao": "apps/verbas_indenizatorias/views/reembolsos/actions.py::autorizar_reembolso_action",
+      "permissoes": [
+        "verbas_indenizatorias.pode_gerenciar_reembolsos"
+      ],
+      "transicoes": [
+        "autorizar"
+      ]
+    },
+    {
+      "funcao": "apps/verbas_indenizatorias/views/solicitacoes/actions.py::aprovar_revisao_solicitacao_action",
+      "permissoes": [
+        "pagamentos.operador_contas_a_pagar"
+      ],
+      "transicoes": [
+        "revisar"
       ]
     }
   ]

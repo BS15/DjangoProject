@@ -17,7 +17,7 @@ from django.views.decorators.http import require_POST
 from apps.pagamentos.domain_models import Processo
 from apps.pagamentos.forms import DocumentoFormSet, PendenciaFormSet, ProcessoForm
 from apps.pagamentos.models import TiposDePagamento
-from apps.verbas_indenizatorias.constants import STATUS_VERBA_REVISADA
+from apps.verbas_indenizatorias.constants import EstadoVerba
 from apps.verbas_indenizatorias.services.processo_integration import (
     criar_processo_e_vincular_verbas,
 )
@@ -57,7 +57,7 @@ def agrupar_verbas_view(request, tipo_verba):
     itens_query = modelo_verba.objects.select_related('beneficiario').filter(
         id__in=selecionados,
         processo__isnull=True,
-        status__status_choice__iexact=STATUS_VERBA_REVISADA,
+        estado=EstadoVerba.REVISADA,
     )
 
     itens = list(itens_query)

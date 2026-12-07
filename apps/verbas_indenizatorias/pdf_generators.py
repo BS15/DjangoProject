@@ -16,6 +16,15 @@ logger = logging.getLogger(__name__)
 
 
 _PCD_SIG_Y = 120
+
+
+def _cargo_ordenador_despesa() -> str:
+    """Cargo de quem autoriza a verba, do papel ``ordenador_despesa`` do workflow."""
+    from commons.workflow.api import get_workflow
+
+    papel = get_workflow("verba_indenizatoria").definicao.papeis.get("ordenador_despesa")
+    return (papel.cargo_assinatura if papel else "") or "Presidente"
+
 _PCD_SIG_HALF_WIDTH = 130
 
 
@@ -216,7 +225,7 @@ class PCDDocument(BasePDFDocument):
         y -= 14
         boilerplate = (
             "Proposta de concessão de diárias elaborada nos termos da legislação e regulamento interno vigentes, "
-            "para fins de autorização pelo Presidente."
+            f"para fins de autorização pelo {_cargo_ordenador_despesa()}."
         )
         _draw_wrapped_text(
             c,
@@ -242,7 +251,7 @@ class PCDDocument(BasePDFDocument):
 
         c.line(sig_right_x - _PCD_SIG_HALF_WIDTH, _PCD_SIG_Y,
                sig_right_x + _PCD_SIG_HALF_WIDTH, _PCD_SIG_Y)
-        c.drawCentredString(sig_right_x, _PCD_SIG_Y - 12, "Presidente")
+        c.drawCentredString(sig_right_x, _PCD_SIG_Y - 12, _cargo_ordenador_despesa())
 
 
 class SCDDocument(BasePDFDocument):
@@ -397,7 +406,7 @@ class SCDDocument(BasePDFDocument):
         y -= 14
         boilerplate = (
             "Solicitação de concessão de diárias elaborada nos termos da legislação e regulamento interno vigentes, "
-            "para fins de autorização pelo Presidente."
+            f"para fins de autorização pelo {_cargo_ordenador_despesa()}."
         )
         y = _draw_wrapped_text(
             c,
@@ -425,7 +434,7 @@ class SCDDocument(BasePDFDocument):
         c.drawCentredString(sig_right_x, sig_y + 14, cargo_proponente)
         c.line(sig_right_x - _PCD_SIG_HALF_WIDTH, sig_y,
                sig_right_x + _PCD_SIG_HALF_WIDTH, sig_y)
-        c.drawCentredString(sig_right_x, sig_y - 12, "Presidente")
+        c.drawCentredString(sig_right_x, sig_y - 12, _cargo_ordenador_despesa())
 
 
 class ReciboDocument(BasePDFDocument):

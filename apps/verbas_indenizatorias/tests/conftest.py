@@ -18,10 +18,21 @@ from apps.pagamentos.domain_models import (
 )
 from apps.verbas_indenizatorias.models import (
     MeiosDeTransporte,
-    StatusChoicesVerbasIndenizatorias,
     TiposDeVerbasIndenizatorias,
 )
+from commons.workflow.api import get_workflow
 from commons.workflow.carga import posicionar
+
+
+def estado_verba(status):
+    """Código do estado da verba a partir do código ou do rótulo (``"REVISADA"``, ``"revisada"``)."""
+    definicao = get_workflow("verba_indenizatoria").definicao
+    if status in definicao.estados:
+        return status
+    estado = definicao.estado_por_rotulo(status)
+    if estado is None:
+        raise ValueError(f"Estado de verba desconhecido: {status!r}")
+    return estado.codigo
 
 
 def _pdf_bytes():
@@ -102,10 +113,7 @@ def diaria_factory(db, user_factory, meio_transporte):
             tipo="PF",
         )
         user = user_factory()
-        status_obj, _ = StatusChoicesVerbasIndenizatorias.objects.get_or_create(
-            status_choice__iexact=status,
-            defaults={"status_choice": status},
-        )
+        estado = estado_verba(status)
         from apps.verbas_indenizatorias.models import Diaria
         base_date = date(2026, 4, 1) + timedelta(days=(call_count["n"] - 1) * 30)
         d = Diaria(
@@ -121,10 +129,9 @@ def diaria_factory(db, user_factory, meio_transporte):
             objetivo="Reuniao de trabalho",
             quantidade_diarias=Decimal(str(dias)),
             meio_de_transporte=meio_transporte,
-            status=status_obj,
             numero_siscac=numero_siscac,
         )
         d._bypass_domain_seal = True
-        d.save()
+        posicionar(d, estado)
         return d
     return factory

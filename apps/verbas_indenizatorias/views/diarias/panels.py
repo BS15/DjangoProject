@@ -43,7 +43,7 @@ def _processos_vinculaveis_queryset():
 @require_GET
 @permission_required("verbas_indenizatorias.pode_visualizar_verbas", raise_exception=True)
 def diarias_list_view(request):
-    queryset = Diaria.objects.select_related("beneficiario", "status", "processo").order_by("-id")
+    queryset = Diaria.objects.select_related("beneficiario", "processo").order_by("-id")
     extra_context = {"spec": DIARIAS}
     if _pode_gerenciar_vinculo_diaria(request.user):
         extra_context["processos_vinculaveis"] = _processos_vinculaveis_queryset()
@@ -94,7 +94,7 @@ def add_diaria_assinada_view(request):
 @require_GET
 @permission_required("verbas_indenizatorias.pode_gerenciar_diarias", raise_exception=True)
 def gerenciar_diaria_view(request, pk):
-    diaria = get_object_or_404(Diaria.objects.select_related('beneficiario', 'status', 'processo', 'prestacao_contas'), id=pk)
+    diaria = get_object_or_404(Diaria.objects.select_related('beneficiario', 'processo', 'prestacao_contas'), id=pk)
     prestacao = _obter_prestacao_sem_criar(diaria)
     comprovantes = prestacao.documentos.select_related('tipo').all() if prestacao else []
 
@@ -112,7 +112,7 @@ def gerenciar_diaria_view(request, pk):
 @permission_required("verbas_indenizatorias.pode_gerenciar_diarias", raise_exception=True)
 def vinculo_diaria_spoke_view(request, pk):
     diaria = get_object_or_404(
-        Diaria.objects.select_related('beneficiario', 'status', 'processo', 'prestacao_contas'),
+        Diaria.objects.select_related('beneficiario', 'processo', 'prestacao_contas'),
         id=pk,
     )
     if not _pode_gerenciar_vinculo_diaria(request.user):
@@ -128,7 +128,7 @@ def vinculo_diaria_spoke_view(request, pk):
 @require_GET
 @permission_required("verbas_indenizatorias.pode_gerenciar_diarias", raise_exception=True)
 def devolucao_diaria_spoke_view(request, pk):
-    diaria = get_object_or_404(Diaria.objects.select_related('beneficiario', 'status'), id=pk)
+    diaria = get_object_or_404(Diaria.objects.select_related('beneficiario'), id=pk)
     context = {'diaria': diaria}
     return render(request, 'verbas/devolucao_diaria_spoke.html', context)
 
@@ -136,7 +136,7 @@ def devolucao_diaria_spoke_view(request, pk):
 @require_GET
 @permission_required("verbas_indenizatorias.pode_gerenciar_diarias", raise_exception=True)
 def apostila_diaria_spoke_view(request, pk):
-    diaria = get_object_or_404(Diaria.objects.select_related('beneficiario', 'status'), id=pk)
+    diaria = get_object_or_404(Diaria.objects.select_related('beneficiario'), id=pk)
     context = {'diaria': diaria}
     return render(request, 'verbas/apostila_diaria_spoke.html', context)
 
@@ -146,7 +146,7 @@ def apostila_diaria_spoke_view(request, pk):
 def cancelar_diaria_spoke_view(request, pk):
     from apps.pagamentos.services.cancelamentos import verba_esta_paga
 
-    diaria = get_object_or_404(Diaria.objects.select_related('beneficiario', 'status', 'processo'), id=pk)
+    diaria = get_object_or_404(Diaria.objects.select_related('beneficiario', 'processo'), id=pk)
     context = {'diaria': diaria, 'entidade_paga': verba_esta_paga(diaria)}
     return render(request, 'verbas/cancelar_diaria_spoke.html', context)
 
@@ -164,7 +164,7 @@ def minha_prestacao_list_view(request):
     if credor:
         diarias = (
             Diaria.objects.filter(beneficiario=credor)
-            .select_related('status', 'prestacao_contas')
+            .select_related('prestacao_contas')
         )
         ordem, direcao, order_field = resolver_parametros_ordenacao(
             request,
@@ -173,8 +173,8 @@ def minha_prestacao_list_view(request):
                 'periodo': 'data_saida',
                 'destino': 'cidade_destino',
                 'valor_total': 'valor_total',
-                'status_diaria': 'status__status_choice',
-                'status_prestacao': 'prestacao_contas__status',
+                'status_diaria': 'estado',
+                'status_prestacao': 'prestacao_contas__estado',
             },
             default_ordem='numero_siscac',
             default_direcao='desc',
@@ -188,8 +188,9 @@ def minha_prestacao_list_view(request):
         'diarias': diarias,
         'ordem': ordem,
         'direcao': direcao,
-        'status_aberta': PrestacaoContasDiaria.STATUS_ABERTA,
-        'status_encerrada': PrestacaoContasDiaria.STATUS_ENCERRADA,
+        'status_aberta': PrestacaoContasDiaria.ESTADO_ABERTA,
+        'status_encerrada': PrestacaoContasDiaria.ESTADO_ENCERRADA,
+        'status_aceita': PrestacaoContasDiaria.ESTADO_ACEITA,
     }
     return render(request, 'verbas/minha_prestacao_list.html', context)
 
@@ -197,17 +198,17 @@ def minha_prestacao_list_view(request):
 @require_GET
 @permission_required("verbas_indenizatorias.pode_visualizar_verbas", raise_exception=True)
 def gerenciar_prestacao_view(request, pk):
-    diaria = get_object_or_404(Diaria.objects.select_related('beneficiario', 'status', 'processo', 'prestacao_contas'), id=pk)
+    diaria = get_object_or_404(Diaria.objects.select_related('beneficiario', 'processo', 'prestacao_contas'), id=pk)
     if not _pode_acessar_prestacao(request.user, diaria):
         return HttpResponseForbidden("Acesso negado para prestação de contas desta diária.")
 
     prestacao = _obter_prestacao_sem_criar(diaria)
     if prestacao is None:
-        prestacao = PrestacaoContasDiaria(diaria=diaria, status=PrestacaoContasDiaria.STATUS_ABERTA)
+        prestacao = PrestacaoContasDiaria(diaria=diaria, estado=PrestacaoContasDiaria.ESTADO_ABERTA)  # só para a tela
         comprovantes = []
     else:
         comprovantes = prestacao.documentos.select_related('tipo').all()
-    pode_editar = prestacao.status == PrestacaoContasDiaria.STATUS_ABERTA
+    pode_editar = prestacao.aberta
     comprovante_formset = ComprovanteDiariaFormSet(instance=prestacao, prefix='comprovante')
 
     context = {
@@ -253,15 +254,17 @@ def painel_autorizacao_diarias_view(request):
 @require_GET
 @permission_required('verbas_indenizatorias.visualizar_prestacao_contas', raise_exception=True)
 def painel_revisar_prestacoes_view(request):
-    prestacoes = PrestacaoContasDiaria.objects.select_related('diaria__beneficiario', 'diaria__status')
+    prestacoes = PrestacaoContasDiaria.objects.select_related('diaria__beneficiario')
 
     status = (request.GET.get('status') or '').strip()
     beneficiario = (request.GET.get('beneficiario') or '').strip()
     periodo_de = parse_date((request.GET.get('periodo_de') or '').strip())
     periodo_ate = parse_date((request.GET.get('periodo_ate') or '').strip())
 
-    if status in {PrestacaoContasDiaria.STATUS_ABERTA, PrestacaoContasDiaria.STATUS_ENCERRADA}:
-        prestacoes = prestacoes.filter(status=status)
+    if status in {
+        PrestacaoContasDiaria.ESTADO_ABERTA, PrestacaoContasDiaria.ESTADO_ENCERRADA, PrestacaoContasDiaria.ESTADO_ACEITA,
+    }:
+        prestacoes = prestacoes.filter(estado=status)
     if beneficiario:
         prestacoes = prestacoes.filter(diaria__beneficiario__nome__icontains=beneficiario)
     if periodo_de:
@@ -276,7 +279,7 @@ def painel_revisar_prestacoes_view(request):
             'diaria': 'diaria__numero_siscac',
             'beneficiario': 'diaria__beneficiario__nome',
             'periodo': 'diaria__data_saida',
-            'status': 'status',
+            'status': 'estado',
         },
         default_ordem='prestacao',
         default_direcao='desc',
@@ -291,8 +294,9 @@ def painel_revisar_prestacoes_view(request):
         'filtro_beneficiario': beneficiario,
         'filtro_periodo_de': request.GET.get('periodo_de') or '',
         'filtro_periodo_ate': request.GET.get('periodo_ate') or '',
-        'status_aberta': PrestacaoContasDiaria.STATUS_ABERTA,
-        'status_encerrada': PrestacaoContasDiaria.STATUS_ENCERRADA,
+        'status_aberta': PrestacaoContasDiaria.ESTADO_ABERTA,
+        'status_encerrada': PrestacaoContasDiaria.ESTADO_ENCERRADA,
+        'status_aceita': PrestacaoContasDiaria.ESTADO_ACEITA,
     }
     return render(request, 'verbas/painel_revisar_prestacoes.html', context)
 
@@ -301,7 +305,7 @@ def painel_revisar_prestacoes_view(request):
 @permission_required('verbas_indenizatorias.visualizar_prestacao_contas', raise_exception=True)
 def revisar_prestacao_view(request, pk):
     prestacao = get_object_or_404(
-        PrestacaoContasDiaria.objects.select_related('diaria__beneficiario', 'diaria__status', 'diaria__processo').prefetch_related('documentos__tipo'),
+        PrestacaoContasDiaria.objects.select_related('diaria__beneficiario', 'diaria__processo').prefetch_related('documentos__tipo'),
         pk=pk,
     )
     comprovantes = prestacao.documentos.select_related('tipo').all()
@@ -317,7 +321,8 @@ def revisar_prestacao_view(request, pk):
         'comprovantes': comprovantes,
         'diaria': diaria,
         'processo_vinculado': diaria.processo,
-        'pode_aceitar': prestacao.status == PrestacaoContasDiaria.STATUS_ABERTA,
+        # Aceita a partir de aberta ou encerrada (pelo beneficiário); aceita uma vez só.
+        'pode_aceitar': prestacao.estado != PrestacaoContasDiaria.ESTADO_ACEITA,
         'in_review_queue': indice_atual >= 0,
         'queue_position': indice_atual + 1 if indice_atual >= 0 else 1,
         'queue_length': len(fila),

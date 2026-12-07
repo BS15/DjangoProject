@@ -7,7 +7,7 @@
 <div class="d-flex justify-content-between align-items-center">
     <div>
         <h2><i class="bi bi-receipt text-info"></i> Reembolso #{{ reembolso.id }}</h2>
-        <p class="text-muted mb-0">Beneficiário: <strong>{{ reembolso.beneficiario.nome|upper }}</strong> | Status: <span class="badge bg-secondary">{{ reembolso.status|default:"RASCUNHO" }}</span></p>
+        <p class="text-muted mb-0">Beneficiário: <strong>{{ reembolso.beneficiario.nome|upper }}</strong> | Status: <span class="badge bg-secondary">{{ reembolso.rotulo_estado|default:"RASCUNHO" }}</span></p>
     </div>
     <div>
         <a href="{% url 'verbas_indenizatorias:reembolsos_list' %}" class="btn btn-outline-secondary">Voltar</a>
@@ -47,21 +47,21 @@
 {% endblock %}
 
 {% block detail_actions %}
-{% if not reembolso.status or reembolso.status.status_choice == 'RASCUNHO' %}
+{% if reembolso.estado == 'rascunho' %}
 <form method="post" action="{% url 'verbas_indenizatorias:solicitar_autorizacao_reembolso_action' reembolso.id %}">
     {% csrf_token %}
     <button type="submit" class="btn btn-info w-100 text-white"><i class="bi bi-send"></i> Solicitar Autorização</button>
 </form>
 {% endif %}
 
-{% if reembolso.status and reembolso.status.status_choice == 'SOLICITADA' and pode_autorizar %}
+{% if reembolso.estado == 'solicitada' and pode_autorizar %}
 <form method="post" action="{% url 'verbas_indenizatorias:autorizar_reembolso_action' reembolso.id %}">
     {% csrf_token %}
     <button type="submit" class="btn btn-success w-100"><i class="bi bi-check-circle"></i> Autorizar Pagamento</button>
 </form>
 {% endif %}
 
-{% if not reembolso.status or reembolso.status.status_choice != 'PAGA' and reembolso.status.status_choice != 'CANCELADO / ANULADO' %}
+{% if reembolso.estado != 'paga' and reembolso.estado != 'cancelado' %}
 <a href="{% url 'verbas_indenizatorias:cancelar_reembolso_spoke' reembolso.id %}" class="btn btn-outline-danger w-100 btn-sm mt-2"><i class="bi bi-x-circle"></i> Cancelar</a>
 {% endif %}
 {% endblock %}

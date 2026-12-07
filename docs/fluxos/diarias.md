@@ -29,17 +29,21 @@ stateDiagram-v2
     CANCELADO_ANULADO --> [*]
 ```
 
-O grafo acima é o canônico e está codificado em `TRANSICOES_DIARIA`
-(`apps/verbas_indenizatorias/validators.py`). Todas as transições
-da diária passam por `Diaria.avancar_status`, que recusa saltos (ex.: `APROVADA → ENVIADA PARA PAGAMENTO`
-sem revisão) e status de origem desconhecidos — inclusive `PAGA`, propagada pelo processo em
-`sincronizar_relacoes_apos_transicao`, e `CANCELADO / ANULADO` (§9). Como agrupamento e vínculo só aceitam
-diárias `REVISADA` e as levam a `ENVIADA PARA PAGAMENTO`, toda diária dentro de processo está nesse status
-quando o processo é pago. Uma diária fora do fluxo (dado legado) faz a baixa do processo ser recusada com
-mensagem que identifica a diária; a baixa é atômica, nada é gravado.
+O grafo acima é o de `workflows/verba_indenizatoria.yaml`, compartilhado com reembolso, jeton e
+auxílio: o estado gravado em `Diaria.estado` é o código (`rascunho`, `solicitada`, `aprovada`,
+`revisada`, `enviada_pagamento`, `paga`, `rejeitada`, `cancelado`; ver `EstadoVerba`). Toda mudança
+passa pelo motor (`diaria.transicionar("solicitar", usuario)`), que confere a origem, o papel e as
+condições, e registra a transição na trilha (`TransicaoRegistro`). Saltos, como
+`APROVADA → ENVIADA PARA PAGAMENTO` sem revisão, são recusados; `save()` recusa mudar `estado` fora
+do motor. `PAGA` vem do processo: o efeito `pagar_verbas_vinculadas`, nas transições que levam o
+processo a um estado pago, executa a transição automática `pagar` (só o sistema a executa). Como
+agrupamento e vínculo só aceitam diárias `REVISADA` e as levam a `ENVIADA PARA PAGAMENTO`, toda
+diária dentro de processo está nesse estado quando o processo é pago. Uma diária fora do fluxo (dado
+legado) faz a baixa do processo ser recusada com mensagem que identifica a diária; a baixa é
+atômica, nada é gravado. `REJEITADA` existe no grafo (transição `rejeitar`), ainda sem tela.
 
 Vínculo a processo **não é um status**: é o campo `Diaria.processo` (§4). A prestação de contas
-também corre em paralelo, com status próprio (§5).
+também corre em paralelo, com workflow próprio (`workflows/prestacao_contas.yaml`, §5).
 
 ---
 
@@ -73,7 +77,7 @@ Contexto arquitetural do Domain Seal e [turnpikes](/negocio/glossario_conselho.m
 Referência de permissão e RBAC: [Matriz de Permissões](../governanca/matriz_permissoes.md).
 
 1. Operador preenche o formulário (`DiariaForm`).
-2. `_preparar_nova_diaria` define a diária como **rascunho** (`autorizada=False`, status `RASCUNHO`).
+2. `_preparar_nova_diaria` define a diária como **rascunho** (`autorizada=False`, estado `rascunho`).
 3. Se tipo for `COMPLEMENTACAO`, o sistema gera e anexa o **SCD** (Solicitação de Complementação de Diária).
 4. Redirecionamento para `gerenciar_diaria`.
 
@@ -85,7 +89,7 @@ Referência de permissão e RBAC: [Matriz de Permissões](../governanca/matriz_p
 Use esta trilha quando a solicitação já estiver assinada fora do fluxo eletrônico padrão.
 
 1. Operador preenche o mesmo formulário base e anexa o PDF da solicitação assinada (`solicitacao_assinada_arquivo`).
-2. A diária nasce **pré-aprovada** (`status=APROVADA`, `autorizada=True`).
+2. A diária nasce **pré-aprovada** (estado de entrada `aprovada`, `autorizada=True`).
 3. O sistema **não gera SCD** e **não dispara envio de SCD para assinatura**.
 4. O arquivo enviado é anexado como documento SCD para rastreabilidade.
 5. O sistema gera automaticamente o **PCD** após a confirmação da inclusão.
@@ -109,8 +113,8 @@ Padrão de delegação Action/Service: [Padrão Manager-Worker](../arquitetura/m
 
 Na tela de importação em lote existe o switch **"Entrada com solicitação já assinada"**.
 
-- **Switch desligado (modo padrão):** cria diária para trilha de autorização (`status=SOLICITADA`, `autorizada=False`).
-- **Switch ligado (modo já assinada):** cria diária como pré-aprovada (`status=APROVADA`, `autorizada=True`) e gera **PCD** automaticamente na confirmação.
+- **Switch desligado (modo padrão):** cria diária para trilha de autorização (estado de entrada `solicitada`, `autorizada=False`).
+- **Switch ligado (modo já assinada):** cria diária como pré-aprovada (estado de entrada `aprovada`, `autorizada=True`) e gera **PCD** automaticamente na confirmação.
 
 No modo padrão o lote entra direto em `SOLICITADA` (não passa por `RASCUNHO`) e o **proponente
 de cada diária é o usuário que fez a importação** — é ele quem verá as diárias no
@@ -178,9 +182,9 @@ A prestação não depende do status da diária nem do vínculo com processo: o 
 reunir comprovantes e encerrá-la a qualquer momento. O vínculo com processo só é exigido no
 **aceite** pela equipe interna (abaixo), porque é ali que os comprovantes são copiados para o processo.
 
-1. `PrestacaoContasDiaria` é criada automaticamente ao primeiro acesso (`obter_ou_criar_prestacao`), com status `ABERTA`.
+1. `PrestacaoContasDiaria` é criada automaticamente ao primeiro acesso (`obter_ou_criar_prestacao`), no estado `aberta`.
 2. Beneficiário (ou operador com permissão `operar_prestacao_contas`) registra comprovantes via `registrar_comprovante_action`.
-3. Ao encerrar (`encerrar_prestacao_action`): status muda para `ENCERRADA`, metadados de encerramento são gravados, e o **Termo de Prestação** é gerado e anexado automaticamente.
+3. Ao encerrar (`encerrar_prestacao_action`): a transição `encerrar` leva a prestação a `encerrada`, metadados de encerramento são gravados, e o **Termo de Prestação** é gerado e anexado automaticamente.
 
 ### Revisão pela equipe interna
 
@@ -193,7 +197,9 @@ Requisitos de trilha e evidência de mudança: [Trilha de Auditoria](../governan
 - `aceitar_prestacao_action`:
   - Exige que a diária esteja vinculada a um processo.
   - Replica todos os `DocumentoComprovacao` como `DocumentoProcesso` no processo.
-  - Encerra a prestação.
+  - Executa a transição `aceitar` (de `aberta` ou `encerrada` para `aceita`, final): a prestação
+    aceita não volta a ser aceita nem editada. Se ainda estava aberta, grava também os metadados de
+    encerramento.
   - Gera o Termo de Prestação.
 
 ---
@@ -259,7 +265,7 @@ Ao aprovar, `_aplicar_contingencia_diaria` usa `_bypass_domain_seal = True` para
 **Serviço:** `cancelar_verba` (`apps/pagamentos/services/cancelamentos.py`)
 
 - Justificativa é sempre obrigatória.
-- O cancelamento passa pelo turnpike: diária `REJEITADA` (ou já cancelada) não pode ser cancelada.
+- O cancelamento é a transição `cancelar` do motor: diária `REJEITADA` (ou já cancelada) não pode ser cancelada.
 - A mesma regra vale para reembolsos, jetons e auxílios ([Fluxo de Cancelamento §2](cancelamento.md)).
 - **O processo não é anulado.** O destino da diária depende de ela já ter sido paga — `PAGA` ou dentro
   de processo já baixado (`verba_esta_paga`):

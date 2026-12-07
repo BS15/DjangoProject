@@ -5,7 +5,7 @@
 {% block page_heading %}<i class="bi bi-receipt-cutoff text-primary"></i> Prestação da Diária #{{ diaria.id }}{% endblock %}
 {% block page_subtitle %}
 Beneficiário: <strong>{{ diaria.beneficiario.nome|upper }}</strong> ·
-Prestação: <span class="badge {% if prestacao.status == 'ENCERRADA' %}bg-success{% else %}bg-warning text-dark{% endif %}">{{ prestacao.status }}</span>
+Prestação: <span class="badge {% if prestacao.estado == 'aberta' %}bg-warning text-dark{% else %}bg-success{% endif %}">{{ prestacao.rotulo_estado|default:"ABERTA" }}</span>
 {% endblock %}
 {% block form_max_width %}1400px{% endblock %}
 {% block form_enctype %}multipart/form-data{% endblock %}
