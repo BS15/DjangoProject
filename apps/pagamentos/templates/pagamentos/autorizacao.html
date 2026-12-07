@@ -33,6 +33,7 @@
 {% block table_rows %}{% lista_linhas spec processos lote="autorizacao" pode_interagir=pode_interagir %}{% endblock %}
 
 {% block list_footer %}
+{% include 'pagamentos/partials/preview_modal.html' %}
 {% if pode_interagir %}
 {% for processo in processos %}
 <div class="modal fade" id="modalRecusa{{ processo.id }}" tabindex="-1" aria-labelledby="modalRecusaLabel{{ processo.id }}" aria-hidden="true">
