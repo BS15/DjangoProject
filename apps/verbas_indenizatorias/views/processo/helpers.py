@@ -8,8 +8,10 @@ from django.core.exceptions import ValidationError
 from django.db import DatabaseError, transaction
 from django.db.models import DecimalField, Sum
 from django.db.models.functions import Coalesce
+from django.shortcuts import get_object_or_404
 from django.urls import reverse
 
+from apps.pagamentos.domain_models import Processo
 from apps.pagamentos.forms import PendenciaFormSet, ProcessoForm
 from apps.pagamentos.models import CancelamentoProcessual, TiposDePagamento
 from apps.verbas_indenizatorias.models import (
@@ -18,6 +20,7 @@ from apps.verbas_indenizatorias.models import (
     Jeton,
     ReembolsoCombustivel,
 )
+from apps.verbas_indenizatorias.services.vinculos_diaria import TIPO_PAGAMENTO_VERBAS
 
 from ..shared.registry import _get_tipos_documento_verbas
 
@@ -30,6 +33,17 @@ _VERBAS_CANCELAVEIS = (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _obter_processo_verbas_ou_404(pk):
+    """Carrega o processo só se for de VERBAS INDENIZATÓRIAS.
+
+    O editor de verbas força tipo e totais a partir das verbas vinculadas; aplicado a um
+    processo de outra natureza (contas fixas, notas fiscais), zeraria o valor do processo.
+    """
+    return get_object_or_404(
+        Processo, id=pk, tipo_pagamento__tipo_pagamento__iexact=TIPO_PAGAMENTO_VERBAS
+    )
 
 
 def _pode_gerenciar_processo_verbas_da_entidade(user, processo):

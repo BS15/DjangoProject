@@ -167,6 +167,8 @@ Regras:
 - **Natureza do processo (regra fixa):** o processo de destino tem de ser do tipo **VERBAS INDENIZATÓRIAS** e não pode
   conter pagamentos de outra natureza (notas fiscais, suprimentos de fundos, faturas de contas fixas). Processos que
   não atendem nem aparecem na lista do `vinculo_diaria_spoke`, e a action recusa o vínculo.
+  O editor de processos de verbas (`processo_verbas_*`) também responde 404 a processos de outro tipo, e a capa
+  geral de pagamentos não permite converter um processo em VERBAS INDENIZATÓRIAS.
 - **Tipos de verba misturados (configurável):** por padrão o processo não pode conter outros tipos de verba
   (reembolsos, jetons, auxílios). A instalação libera a mistura com `VERBAS_PERMITIR_TIPOS_MISTOS_NO_PROCESSO=True`;
   o hub e os itens do processo mostram então cada tipo presente com seu subtotal.

@@ -17,6 +17,10 @@ _Mudanças em desenvolvimento ativo que ainda não foram versionadas._
   fixas ou com notas fiscais, sobrescrevendo valor e tipo de pagamento do processo. Agora só processos de
   VERBAS INDENIZATÓRIAS sem pagamentos de outra natureza são aceitos.
 - Hub e itens do processo de verbas mostravam só um tipo de verba; agora mostram todos os tipos presentes.
+- A capa geral de pagamentos permitia mudar um processo de contas para VERBAS INDENIZATÓRIAS; o tipo agora é
+  reservado ao agrupamento de verbas, como SUPRIMENTO DE FUNDOS já era aos suprimentos.
+- O editor de processos de verbas abria qualquer processo pelo ID e, ao salvar, forçava tipo VERBAS e valor
+  igual à soma das verbas (zerando um processo de contas). Agora responde 404 a processos de outro tipo.
 
 ### Adicionado
 - `VERBAS_PERMITIR_TIPOS_MISTOS_NO_PROCESSO` (padrão `False`): permite agrupar tipos diferentes de verba no
