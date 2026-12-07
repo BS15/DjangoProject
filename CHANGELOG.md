@@ -17,7 +17,10 @@ _Mudanças em desenvolvimento ativo que ainda não foram versionadas._
   tipo, e cada subtipo pode ter documentos próprios. A capa oferece só os subtipos do tipo escolhido, e o
   hub de documentos passa a oferecer os documentos gerais, os do tipo e os do subtipo. O `setup_headstart`
   semeia os subtipos do plano de classificação documental (folha, encargos, repasses, consignações,
-  sentenças, custas e tarifas).
+  sentenças, custas e tarifas, e IMPOSTOS: TRIBUTOS FEDERAIS e ISS por prefeitura).
+- Código de imposto pode indicar o subtipo de IMPOSTOS do seu recolhimento (ex.: ISS - FLORIANÓPOLIS); o
+  agrupamento de retenções preenche o subtipo do processo a partir dele, e códigos da EFD-Reinf sem subtipo
+  viram TRIBUTOS FEDERAIS.
 - `setup_headstart` semeia oito tipos de pagamento novos, seguindo o plano de classificação documental de
   contas a pagar de um conselho profissional: COMPRAS EVENTUAIS, ENCARGOS DA FOLHA, REPASSES, RESTITUIÇÕES,
   CONSIGNAÇÕES, CAUÇÕES E GARANTIAS, SENTENÇAS JUDICIAIS e CUSTAS E TARIFAS, cada um com sua lista de

@@ -24,6 +24,7 @@ from apps.pagamentos.domain_models import (
     EstadoProcesso,
     FormasDePagamento,
     Processo,
+    SubtiposDePagamento,
     TiposDeDocumento,
     TiposDePagamento,
 )
@@ -170,6 +171,26 @@ def anexar_relatorio_agrupamento_retencoes_no_processo(processo: "Processo", ret
     )
 
 
+SUBTIPO_TRIBUTOS_FEDERAIS = "TRIBUTOS FEDERAIS"
+
+
+def subtipo_recolhimento_do_codigo(codigo, tipo_pagamento_impostos):
+    """Subtipo de IMPOSTOS do processo de recolhimento de um código.
+
+    Usa o subtipo configurado no código; sem ele, códigos mapeados na EFD-Reinf (sempre
+    federais) recebem TRIBUTOS FEDERAIS, se esse subtipo existir. Os demais ficam sem subtipo.
+    """
+    if codigo.subtipo_pagamento_id:
+        return codigo.subtipo_pagamento
+    if codigo.serie_reinf and codigo.serie_reinf != "NONE":
+        return SubtiposDePagamento.objects.filter(
+            tipo_pagamento=tipo_pagamento_impostos,
+            subtipo_pagamento__iexact=SUBTIPO_TRIBUTOS_FEDERAIS,
+            ativo=True,
+        ).first()
+    return None
+
+
 def _criar_processo_recolhimento(bloco: BlocoRecolhimento):
     credor_orgao, _ = Credor.objects.get_or_create(
         nome=CREDOR_ORGAO_ARRECADADOR,
@@ -189,6 +210,7 @@ def _criar_processo_recolhimento(bloco: BlocoRecolhimento):
         observacao="Gerado automaticamente.",
         estado=EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO,
         tipo_pagamento=tipo_pagamento_impostos,
+        subtipo_pagamento=subtipo_recolhimento_do_codigo(bloco.codigo, tipo_pagamento_impostos),
         forma_pagamento=forma_pagamento_guia,
     )
 

@@ -14,7 +14,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.pagamentos.domain_models import EstadoProcesso, Processo
+from apps.pagamentos.domain_models import EstadoProcesso, Processo, SubtiposDePagamento
 from apps.retencoes.models import (
     CodigosImposto,
     DocumentoPagamentoImposto,
@@ -355,3 +355,37 @@ def test_anexacao_tem_formulario_na_interface():
 
 def test_painel_reinf_esta_no_menu():
     assert "commons/templates/partials/sidebar.html" in _templates_que_referenciam("retencoes:reinf_list")
+
+
+# ---------------------------------------------------------------------------
+# Subtipo do processo de recolhimento (tributos federais × ISS por prefeitura)
+# ---------------------------------------------------------------------------
+def test_recolhimento_recebe_subtipo_configurado_no_codigo(nova_retencao):
+    iss_floripa = SubtiposDePagamento.objects.get(
+        tipo_pagamento__tipo_pagamento="IMPOSTOS", subtipo_pagamento="ISS - FLORIANÓPOLIS"
+    )
+    retencao = nova_retencao(codigo="ISS-FLN")
+    CodigosImposto.objects.filter(codigo="ISS-FLN").update(subtipo_pagamento=iss_floripa)
+    retencao.refresh_from_db()
+
+    agrupar_retencoes_em_recolhimentos([retencao])
+
+    assert _processo_agrupado(retencao).subtipo_pagamento == iss_floripa
+
+
+def test_codigo_da_reinf_sem_subtipo_vira_tributos_federais(nova_retencao):
+    retencao = nova_retencao(codigo="1708")
+    CodigosImposto.objects.filter(codigo="1708").update(serie_reinf="S4000")
+    retencao.refresh_from_db()
+
+    agrupar_retencoes_em_recolhimentos([retencao])
+
+    assert _processo_agrupado(retencao).subtipo_pagamento.subtipo_pagamento == "TRIBUTOS FEDERAIS"
+
+
+def test_codigo_sem_subtipo_e_fora_da_reinf_fica_sem_subtipo(nova_retencao):
+    retencao = nova_retencao(codigo="9999")
+
+    agrupar_retencoes_em_recolhimentos([retencao])
+
+    assert _processo_agrupado(retencao).subtipo_pagamento is None

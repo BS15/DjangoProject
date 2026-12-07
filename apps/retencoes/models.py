@@ -71,6 +71,18 @@ class CodigosImposto(models.Model):
         help_text="Classifica o imposto para geração do XML EFD-Reinf: S2000 = INSS, S4000 = IR/CSLL/PIS/COFINS."
     )
 
+    subtipo_pagamento = models.ForeignKey(
+        'pagamentos.SubtiposPagamento',
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        limit_choices_to={'tipo_pagamento__tipo_pagamento__iexact': 'IMPOSTOS'},
+        verbose_name="Subtipo do recolhimento",
+        help_text="Subtipo de IMPOSTOS dado ao processo de recolhimento deste código "
+                  "(ex.: TRIBUTOS FEDERAIS, ISS - FLORIANÓPOLIS). Vazio: códigos da EFD-Reinf "
+                  "viram TRIBUTOS FEDERAIS; os demais ficam sem subtipo.",
+    )
+
     def __str__(self):
         return f"{self.codigo}"
 

@@ -15,9 +15,9 @@ from .models import (
 @admin.register(CodigosImposto)
 class CodigosImpostoAdmin(admin.ModelAdmin):
     """Admin de códigos de imposto com busca por código e filtro por ativo."""
-    list_display = ('codigo', 'is_active')
+    list_display = ('codigo', 'subtipo_pagamento', 'is_active')
     search_fields = ('codigo',)
-    list_filter = ('is_active',)
+    list_filter = ('is_active', 'subtipo_pagamento')
 
 
 admin.site.register(DocumentoFiscal, SimpleHistoryAdmin)
