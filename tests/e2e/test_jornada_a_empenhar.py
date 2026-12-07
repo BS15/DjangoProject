@@ -100,3 +100,15 @@ def test_salvar_empenho_avanca_processo(pagina, processo):
     assert documento.numero_nota_empenho == "2026NE000777"
     assert documento.data_empenho == date(2026, 1, 15)
     assert "Empenho registrado com sucesso" in page.inner_text("body")
+
+
+def test_preview_compartilhado_lista_documentos(pagina, processo, builder):
+    """partials/preview_modal.html (usado também em contas a pagar e na análise da reunião)."""
+    documento = builder.anexar(processo, "NOTA FISCAL (NF)")
+    page = pagina.page
+    pagina.agir("abre preview", page.click, f".btn-preview[data-processo-id='{processo.pk}']")
+    page.wait_for_selector("#modalPreview.show", timeout=3000)
+    page.wait_for_selector("#previewDocList .doc-item", timeout=3000)
+    assert page.get_attribute("#previewIframe", "src") == f"/documentos/secure/processo/{documento.pk}/"
+    assert page.get_attribute("#btnVerPdfCompleto", "href") == f"/processo/{processo.pk}/pdf/"
+    assert page.inner_text("#previewCredorHeader") == str(processo.credor)
