@@ -102,13 +102,11 @@ DOCUMENTOS_POR_TIPO_CANONICOS = {
 
 # Subtipos por tipo, cada um com os documentos que só ele exige (somados aos do tipo e aos
 # gerais). Segue o plano de classificação documental; a natureza da despesa (telefonia,
-# imóvel etc.) não vira subtipo: é etiqueta ou elemento de despesa. O município do ISS também
-# não: é atributo da retenção.
+# imóvel etc.) não vira subtipo: é etiqueta ou elemento de despesa. VERBAS INDENIZATÓRIAS,
+# SUPRIMENTO DE FUNDOS e IMPOSTOS não têm subtipos: seus processos nascem nos próprios módulos,
+# e um processo de verbas pode juntar várias naturezas. Federal × ISS dependeria de um atributo
+# de esfera no código de imposto, que ainda não existe.
 SUBTIPOS_PAGAMENTO_CANONICOS = {
-    "IMPOSTOS": {
-        "IMPOSTOS FEDERAIS": [],
-        "IMPOSTOS MUNICIPAIS (ISS)": [],
-    },
     "ENCARGOS DA FOLHA": {
         "FGTS": [],
         "INSS": [],
