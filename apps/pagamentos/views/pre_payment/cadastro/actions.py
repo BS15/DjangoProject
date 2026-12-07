@@ -33,6 +33,7 @@ from apps.retencoes.models import (
     RetencaoImposto,
     StatusChoicesRetencoes,
 )
+from commons.shared.document_services import reordenar_documentos
 
 from ..helpers import (
     _redirect_seguro_ou_fallback,
@@ -280,7 +281,9 @@ def editar_processo_documentos_action(request: HttpRequest, pk: int) -> HttpResp
         return redirect("pagamentos:processo_documentos_detail", pk=pk)
 
     try:
-        _salvar_formsets_em_transacao(documento_formset)
+        with transaction.atomic():
+            documento_formset.save()
+            reordenar_documentos(processo.documentos)
         messages.success(request, f"Documentos do Processo #{pk} atualizados com sucesso!")
         return _redirect_seguro_ou_fallback(request, next_url, "pagamentos:process_detail", pk)
     except (DatabaseError, TypeError, ValueError, OSError):

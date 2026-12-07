@@ -17,16 +17,16 @@ O foco aqui não é contrato HTTP completo. Para rota, permissão, payload e fee
 | Domínio | Arquivos `actions.py` | Actions públicas |
 |---|---:|---:|
 | `pagamentos` | 13 | 37 |
-| `verbas_indenizatorias` | 8 | 36 |
+| `verbas_indenizatorias` | 9 | 38 |
 | `suprimentos` | 2 | 6 |
 | `fiscal` | 2 | 5 |
 | `credores` | 1 | 3 |
-| **Total** | **26** | **87** |
+| **Total** | **27** | **89** |
 
 ```mermaid
 flowchart TD
-    root[Inventario real de actions\n87 handlers publicos] --> pg[pagamentos\n37]
-    root --> vi[verbas_indenizatorias\n36]
+    root[Inventario real de actions\n89 handlers publicos] --> pg[pagamentos\n37]
+    root --> vi[verbas_indenizatorias\n38]
     root --> sp[suprimentos\n6]
     root --> fi[fiscal\n5]
     root --> cr[credores\n3]

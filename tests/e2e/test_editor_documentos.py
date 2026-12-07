@@ -14,6 +14,7 @@ from apps.pagamentos.tests.test_editar_processo_documentos_actions import (
     _create_backoffice_user,
     _create_processo,
     _create_tipo_documento,
+    _pdf_bytes,
 )
 from tests.e2e.conftest import abrir_pagina
 
@@ -31,7 +32,8 @@ def editor(client):
     resposta = client.get(reverse("pagamentos:processo_documentos_detail", kwargs={"pk": processo.id}), secure=True)
     assert resposta.status_code == 200
 
-    with abrir_pagina(resposta.content.decode(), {}, estaticos=True) as estado:
+    arquivos = {"/documentos/secure/": ("application/pdf", _pdf_bytes())}
+    with abrir_pagina(resposta.content.decode(), {}, estaticos=True, respostas_arquivo=arquivos) as estado:
         page = estado.page
         try:
             page.wait_for_function(
@@ -134,3 +136,26 @@ def test_submit_sem_alteracoes_envia_direto(editor):
     page.wait_for_timeout(500)
     assert page.locator("#doc-confirm-modal-documento.show").count() == 0
     assert len(editor.envios) == 1
+
+
+def test_miniaturas_da_primeira_pagina_dos_existentes(editor):
+    page = editor.page
+    page.wait_for_function(
+        "[...document.querySelectorAll('#document-list-documento [data-miniatura]')]"
+        ".every(e => e.dataset.miniaturaEstado === 'pdf')",
+        timeout=15_000,
+    )
+    assert page.locator("#document-list-documento [data-miniatura] canvas").count() == 3
+    if os.environ.get("E2E_SCREENSHOT"):
+        page.set_viewport_size({"width": 1400, "height": 800})
+        page.screenshot(path=os.environ["E2E_SCREENSHOT"])
+
+
+def test_miniatura_de_arquivo_novo_antes_de_enviar(editor, tmp_path):
+    page = editor.page
+    novo = tmp_path / "novo.pdf"
+    novo.write_bytes(_pdf_bytes())
+    page.set_input_files("#drop-upload-input-documento", str(novo))
+    linha_nova = page.locator("#document-list-documento .document-row:visible").last
+    linha_nova.locator("[data-miniatura][data-miniatura-estado='pdf']").wait_for(timeout=15_000)
+    assert linha_nova.locator("[data-miniatura]").get_attribute("data-miniatura-url").startswith("blob:")

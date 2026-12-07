@@ -423,13 +423,36 @@ Ficaram de fora por não serem listas de `DocumentoBase`: `documentos_fiscais.ht
 próprio), despesas e prestação de suprimentos (um arquivo por registro), devoluções e
 assinaturas. O `preview_modal.html` de `pagamentos` ainda não usa o visualizador único.
 
-**Passo 2: concluído em parte.** Feito: layout em duas colunas com visualizador fixo
+**Passo 2: concluído.** Layout em duas colunas com visualizador fixo
 (`{% block form_max_width %}` em `base_form.html`), SortableJS pela alça, Alt+↑/↓, soltar
 arquivos sobre a lista na posição, campo `ordem` oculto com posição exibida, aviso de alterações
-não salvas com "Descartar alterações", aviso ao sair da página e modal de confirmação no submit
-(testes de navegador em `tests/e2e/test_editor_documentos.py`). Pendente: miniaturas com pdf.js,
-remoção do jQuery do editor, serviço `reordenar_documentos` no servidor e adoção do editor em
-suprimentos, reembolsos, jetons e auxílios (que hoje usam formulários de upload próprios).
+não salvas com "Descartar alterações", aviso ao sair da página e modal de confirmação no submit.
+Completado depois:
+
+- **Miniaturas** da 1ª página (PDF) ou da imagem em cada linha, inclusive de arquivos ainda não
+  enviados (blob local): `commons/static/js/ui/miniaturas.js`, renderização sob demanda
+  (IntersectionObserver, uma por vez) com pdf.js 6.5 servido de `commons/static/vendor/pdfjs/` e
+  importado só quando há miniatura na tela. Clicar na miniatura abre a pré-visualização.
+- **`reordenar_documentos`** (`commons/shared/document_services.py`): depois de gravar o formset,
+  renumera `ordem` para 1..n (sem lacunas de exclusões nem empates), na mesma transação. Chamado
+  nos editores do processo de pagamento, do processo de verbas, da prestação de diária e das
+  verbas abaixo.
+- **Editor nas verbas**: reembolso, jeton e auxílio ganham o mesmo editor
+  (`apps/verbas_indenizatorias/views/documentos/`, rotas `<tipo>_documentos_detail` e
+  `<tipo>_documentos_action`, permissão de gestão de cada tipo). Editável só em rascunho; depois
+  fica em leitura. O upload avulso de reembolso (`registrar_comprovante_reembolso_action`) saiu, e
+  jetons e auxílios, que não tinham onde anexar documentos, passam a ter.
+- Corrigido: linhas reexibidas após erro de validação (arquivo novo, ainda sem `id`) quebravam o
+  editor ao montar o link seguro.
+
+Fora de escopo por decisão: **jQuery no editor**. `base_form.html` carrega jQuery para as máscaras
+(`jquery.mask`) de qualquer forma, então reescrever o editor em JavaScript puro não tiraria o
+jQuery de nenhuma página; o ganho real viria de substituir as máscaras, trabalho separado.
+**Suprimentos** não usam o editor: cada despesa tem um único comprovante, vinculado ao registro
+da despesa, e não uma lista ordenável de documentos.
+Testes: `tests/e2e/test_editor_documentos.py` (inclui miniaturas),
+`commons/tests/test_reordenar_documentos.py`,
+`apps/verbas_indenizatorias/tests/test_documentos_verba.py`.
 
 **Passo 3: concluído.** Componente de listagem declarativo: `ListaSpec`/`Coluna`/`AcaoLinha`/
 `FiltroRapido`/`Bloqueio` (`commons/ui/listas.py`), tags `lista_cabecalho`, `lista_linhas`,

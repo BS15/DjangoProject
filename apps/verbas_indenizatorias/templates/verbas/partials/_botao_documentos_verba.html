@@ -1,0 +1,9 @@
+{# Acesso ao editor padrão de documentos (<tipo>_documentos_detail). Recebe url_documentos e verba. #}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <span class="small text-muted">
+        {% if not verba.status or verba.status.status_choice|upper == 'RASCUNHO' %}Anexe, remova e ordene os documentos no editor.{% else %}Documentos bloqueados: a verba já saiu do rascunho.{% endif %}
+    </span>
+    <a href="{% url url_documentos verba.id %}" class="btn btn-sm btn-outline-primary">
+        <i class="bi bi-pencil-square"></i> {% if not verba.status or verba.status.status_choice|upper == 'RASCUNHO' %}Gerenciar documentos{% else %}Ver documentos{% endif %}
+    </a>
+</div>

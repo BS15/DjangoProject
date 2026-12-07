@@ -1,4 +1,4 @@
-{% load fmt_builtin ui_documentos %}
+{% load static fmt_builtin ui_documentos %}
 {% comment %}
   _documento_formset_generic.html — Reusable document formset widget (canon)
   
@@ -127,6 +127,12 @@
                     <div class="d-none doc-ordem-field">{{ doc_f.ordem }}</div>
                     {% endif %}
 
+                    <div class="col-auto">
+                        <span class="doc-miniatura" data-miniatura
+                              data-miniatura-url="{% if is_existing and doc_f.instance.arquivo %}{% url 'pagamentos:arquivo_seguro_detail' download_tipo_documento|default:'processo' doc_f.instance.id %}{% endif %}"
+                              data-miniatura-nome="{% if is_existing %}{{ doc_f.instance.arquivo.name|default:'' }}{% endif %}"></span>
+                    </div>
+
                     <div class="col-4">
                         <label class="small text-muted d-block">Tipo</label>
                         {{ doc_f.tipo }}
@@ -152,7 +158,7 @@
                     </div>
 
                     <div class="col-auto d-flex gap-1">
-                        {% if doc_f.instance.arquivo %}
+                        {% if is_existing and doc_f.instance.arquivo %}
                         {% if show_preview_widget %}
                         <button
                             type="button"
@@ -222,6 +228,9 @@
             </div>
             <div class="d-none doc-ordem-field">{{ empty_form.ordem }}</div>
             {% endif %}
+            <div class="col-auto">
+                <span class="doc-miniatura" data-miniatura data-miniatura-url="" data-miniatura-nome=""></span>
+            </div>
             <div class="col-4">
                 <label class="small text-muted d-block">Tipo</label>
                 {{ empty_form.tipo }}
@@ -258,4 +267,7 @@
   {% include "commons/partials/_documento_preview_widget.html" %}
 </div></div></div>
 {% endif %}
+<script src="{% static 'js/ui/miniaturas.js' %}"
+        data-pdfjs="{% static 'vendor/pdfjs/pdf.min.mjs' %}"
+        data-pdfjs-worker="{% static 'vendor/pdfjs/pdf.worker.min.mjs' %}"></script>
 <!-- └────────────────────────────────────────────────────────────────────────────────┘ -->

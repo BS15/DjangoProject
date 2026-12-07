@@ -94,8 +94,11 @@ def _servir_estatico(route, url):
 
 
 @contextmanager
-def abrir_pagina(html, respostas_json, estaticos=False):
+def abrir_pagina(html, respostas_json, estaticos=False, respostas_arquivo=None):
     """Abre ``html`` no Chromium; ``respostas_json`` mapeia trecho de URL → dict de resposta.
+
+    ``respostas_arquivo`` mapeia trecho de URL → ``(content_type, bytes)``, para simular downloads
+    (ex.: o PDF que o download seguro entregaria).
 
     Com ``estaticos=True`` os arquivos de ``/static/`` e os scripts de CDN (jQuery,
     Bootstrap) são carregados de verdade, para exercitar componentes que dependem deles.
@@ -132,6 +135,9 @@ def abrir_pagina(html, respostas_json, estaticos=False):
                 if trecho in url:
                     estado.requisicoes.append((url, route.request.post_data))
                     return route.fulfill(content_type="application/json", body=json.dumps(resposta))
+            for trecho, (tipo, corpo) in (respostas_arquivo or {}).items():
+                if trecho in url:
+                    return route.fulfill(content_type=tipo, body=corpo)
             if estaticos and _servir_estatico(route, url):
                 return None
             return route.fulfill(status=404, body="")

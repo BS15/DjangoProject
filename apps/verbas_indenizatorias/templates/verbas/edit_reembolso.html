@@ -37,29 +37,7 @@
                 <h5 class="card-title mb-0"><i class="bi bi-paperclip"></i> Notas Fiscais e Recibos</h5>
             </div>
             <div class="card-body">
-                {% if not reembolso.status or reembolso.status.status_choice == 'RASCUNHO' %}
-                <form method="post" action="{% url 'verbas_indenizatorias:registrar_comprovante_reembolso_action' reembolso.id %}" enctype="multipart/form-data" class="mb-4 bg-light p-3 rounded">
-                    {% csrf_token %}
-                    <div class="row align-items-end">
-                        <div class="col-md-7">
-                            <label class="form-label">Anexar Comprovante (PDF/Imagem)</label>
-                            <input type="file" name="arquivo" class="form-control" required>
-                        </div>
-                        <div class="col-md-5">
-                            <label class="form-label">Tipo de comprovante</label>
-                            <select name="tipo_comprovante" class="form-select" required>
-                                <option value="">Selecione...</option>
-                                {% for tipo in tipos_documento %}
-                                <option value="{{ tipo.id }}">{{ tipo.tipo_de_documento }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                    </div>
-                    <div class="text-end mt-3">
-                        <button type="submit" class="btn btn-outline-info"><i class="bi bi-upload"></i> Enviar</button>
-                    </div>
-                </form>
-                {% endif %}
+                {% include "verbas/partials/_botao_documentos_verba.html" with url_documentos="verbas_indenizatorias:reembolso_documentos_detail" verba=reembolso %}
 
                 {% documentos comprovantes "verba_reembolso_doc" modo="lista" vazio="Nenhum comprovante anexado. A solicitação não poderá avançar." %}
             </div>

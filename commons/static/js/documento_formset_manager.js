@@ -655,6 +655,9 @@ class DocumentoFormsetManager {
   }
 
   updateLocalPreviewButton(row, file) {
+    if (window.Miniaturas) {
+      window.Miniaturas.deArquivo(row.find('[data-miniatura]')[0], file || null);
+    }
     const previewBtn = row.find(`.doc-preview-btn[data-doc-prefix="${this.prefix}"]`).first();
     if (!previewBtn.length) {
       return;
@@ -676,6 +679,10 @@ class DocumentoFormsetManager {
   }
 
   clearLocalPreviewButton(row) {
+    const miniatura = row.find('[data-miniatura]')[0];
+    if (window.Miniaturas && miniatura && (miniatura.getAttribute('data-miniatura-url') || '').startsWith('blob:')) {
+      window.Miniaturas.limpar(miniatura);
+    }
     const previewBtn = row.find(`.doc-preview-btn[data-doc-prefix="${this.prefix}"]`).first();
     if (!previewBtn.length) {
       return;

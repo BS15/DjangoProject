@@ -10,6 +10,7 @@ logger = logging.getLogger(__name__)
 
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 
@@ -20,6 +21,7 @@ from apps.verbas_indenizatorias.constants import STATUS_VERBA_REVISADA
 from apps.verbas_indenizatorias.services.processo_integration import (
     criar_processo_e_vincular_verbas,
 )
+from commons.shared.document_services import reordenar_documentos
 from commons.shared.logging_gradients import log_audit
 from commons.shared.text_tools import ids_inteiros
 
@@ -176,6 +178,8 @@ def editar_processo_verbas_documentos_action(request, pk):
         messages.error(request, "Verifique os erros nos documentos.")
         return redirect("verbas_indenizatorias:processo_verbas_edit_documentos", pk=pk)
 
-    documento_formset.save()
+    with transaction.atomic():
+        documento_formset.save()
+        reordenar_documentos(processo.documentos)
     messages.success(request, f"Documentos do Processo #{processo.id} atualizados com sucesso!")
     return redirect("verbas_indenizatorias:processo_verbas_detail", pk=processo.id)

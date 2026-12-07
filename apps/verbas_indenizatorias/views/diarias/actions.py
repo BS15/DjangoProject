@@ -45,6 +45,7 @@ from apps.verbas_indenizatorias.services.vinculos_diaria import (
     processo_em_pre_autorizacao,
     vincular_diaria_em_processo_existente,
 )
+from commons.shared.document_services import reordenar_documentos
 
 from ..shared.documents import _validar_upload_documento
 from .access import _pode_acessar_prestacao, _pode_gerenciar_vinculo_diaria
@@ -249,6 +250,7 @@ def registrar_comprovante_action(request, pk):
 
             # Save all forms (including deletions, handled by formset)
             comprovante_formset.save()
+            reordenar_documentos(prestacao.documentos)
             logger.info("mutation=registrar_comprovante_diaria diaria_id=%s user_id=%s", diaria.id, request.user.pk)
             messages.success(request, 'Comprovantes atualizados com sucesso.')
         except (ValidationError, ValueError) as exc:

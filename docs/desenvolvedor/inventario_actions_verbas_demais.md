@@ -7,10 +7,10 @@ Este recorte cobre reembolsos, jetons, auxílios e a revisão operacional de sol
 | Namespace | Actions |
 |---|---:|
 | `verbas/reembolsos` | 5 |
-| `verbas/jetons` | 4 |
-| `verbas/auxilios` | 4 |
+| `verbas/jetons` | 5 |
+| `verbas/auxilios` | 5 |
 | `verbas/solicitacoes` | 1 |
-| **Total** | **14** |
+| **Total** | **16** |
 
 ## Namespace `verbas/reembolsos`
 
@@ -20,7 +20,7 @@ flowchart TD
     solicitar_autorizacao_reembolso_action -. mutacao de status .-> reembolso_solicitado[reembolso.definir_status]
     autorizar_reembolso_action -. mutacao de status .-> reembolso_autorizado[reembolso.definir_status]
     cancelar_reembolso_action --> cancelar_verba
-    registrar_comprovante_reembolso_action --> _salvar_documento_upload
+    reembolso_documentos_action --> reordenar_documentos
 ```
 
 | Action | Worker/helper/service acionado | Efeito principal |
@@ -29,7 +29,7 @@ flowchart TD
 | `solicitar_autorizacao_reembolso_action` | mutação de status | envia reembolso para autorização |
 | `autorizar_reembolso_action` | mutação de status | autoriza reembolso |
 | `cancelar_reembolso_action` | `cancelar_verba` | cancela reembolso e processa devolução quando couber |
-| `registrar_comprovante_reembolso_action` | `_salvar_documento_upload` | anexa comprovante documental |
+| `reembolso_documentos_action` | editor padrão de documentos (formset + `reordenar_documentos`) | anexa, remove, tipa e ordena comprovantes (só em rascunho) |
 
 ## Namespace `verbas/jetons`
 
@@ -39,6 +39,7 @@ flowchart TD
     solicitar_autorizacao_jeton_action -. mutacao de status .-> jeton_solicitado[jeton.definir_status]
     autorizar_jeton_action -. mutacao de status .-> jeton_autorizado[jeton.definir_status]
     cancelar_jeton_action --> cancelar_verba
+    jeton_documentos_action --> reordenar_documentos
 ```
 
 | Action | Worker/helper/service acionado | Efeito principal |
@@ -47,6 +48,7 @@ flowchart TD
 | `solicitar_autorizacao_jeton_action` | mutação de status | envia jeton para autorização |
 | `autorizar_jeton_action` | mutação de status | autoriza jeton |
 | `cancelar_jeton_action` | `cancelar_verba` | cancela jeton |
+| `jeton_documentos_action` | editor padrão de documentos (formset + `reordenar_documentos`) | anexa, remove, tipa e ordena documentos (só em rascunho) |
 
 ## Namespace `verbas/auxilios`
 
@@ -56,6 +58,7 @@ flowchart TD
     solicitar_autorizacao_auxilio_action -. mutacao de status .-> auxilio_solicitado[auxilio.definir_status]
     autorizar_auxilio_action -. mutacao de status .-> auxilio_autorizado[auxilio.definir_status]
     cancelar_auxilio_action --> cancelar_verba
+    auxilio_documentos_action --> reordenar_documentos
 ```
 
 | Action | Worker/helper/service acionado | Efeito principal |
@@ -64,6 +67,7 @@ flowchart TD
 | `solicitar_autorizacao_auxilio_action` | mutação de status | envia auxílio para autorização |
 | `autorizar_auxilio_action` | mutação de status | autoriza auxílio |
 | `cancelar_auxilio_action` | `cancelar_verba` | cancela auxílio |
+| `auxilio_documentos_action` | editor padrão de documentos (formset + `reordenar_documentos`) | anexa, remove, tipa e ordena documentos (só em rascunho) |
 
 ## Namespace `verbas/solicitacoes`
 
