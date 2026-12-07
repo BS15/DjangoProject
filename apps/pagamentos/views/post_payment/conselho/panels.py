@@ -6,10 +6,10 @@ from django.views.decorators.http import require_GET
 
 from apps.pagamentos.domain_models import (
     Processo,
-    ProcessoStatus,
     ReuniaoConselho,
     ReuniaoConselhoStatus,
 )
+from commons.ui.fluxo import PROCESSO_PAGAMENTO, filtro_painel
 
 
 @require_GET
@@ -20,7 +20,7 @@ def painel_conselho_view(request):
         status__in=[ReuniaoConselhoStatus.AGENDADA, ReuniaoConselhoStatus.EM_ANALISE]
     ).order_by("-numero")
     processos_sem_reuniao = Processo.objects.filter(
-        status__opcao_status__iexact=ProcessoStatus.CONTABILIZADO_CONSELHO,
+        filtro_painel(PROCESSO_PAGAMENTO, "conselho"),
         reuniao_conselho__isnull=True,
     ).order_by("data_pagamento")
     context = {

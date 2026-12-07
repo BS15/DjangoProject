@@ -1,0 +1,8 @@
+{# Etapas de workflow do usuário; renderizado por {% etapas_do_usuario %}. #}
+{% for etapa in etapas %}
+<a href="{% url etapa.painel.url %}" class="btn sidebar-link module-pagamentos w-100 fw-bold shadow-sm{% if not forloop.first %} mt-2{% endif %} d-flex justify-content-between align-items-center"
+   data-etapa="{{ etapa.painel.codigo }}">
+    <span>{% if etapa.painel.icone %}<i class="bi {{ etapa.painel.icone }}"></i> {% endif %}{{ etapa.painel.titulo }}</span>
+    {% if etapa.total %}<span class="badge rounded-pill bg-light text-dark" title="Processos nesta etapa">{{ etapa.total }}</span>{% endif %}
+</a>
+{% endfor %}

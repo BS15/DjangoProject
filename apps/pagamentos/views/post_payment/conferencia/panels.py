@@ -5,7 +5,7 @@ from django.db.models import Exists, OuterRef
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
-from apps.pagamentos.domain_models import Contingencia, Processo, ProcessoStatus
+from apps.pagamentos.domain_models import Contingencia, Processo
 from apps.pagamentos.ui import CONFERENCIA
 from apps.retencoes.models import RetencaoImposto
 from commons.shared.query_tools import (
@@ -13,13 +13,14 @@ from commons.shared.query_tools import (
     resolver_parametros_ordenacao,
 )
 from commons.shared.text_tools import normalize_choice
+from commons.ui.fluxo import PROCESSO_PAGAMENTO, filtro_painel
 
 
 @require_GET
 @permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
 def painel_conferencia_view(request):
     """Exibe o painel de conferencia de processos pagos."""
-    processos_pagos = Processo.objects.filter(status__opcao_status__iexact=ProcessoStatus.PAGO_EM_CONFERENCIA).annotate(
+    processos_pagos = Processo.objects.filter(filtro_painel(PROCESSO_PAGAMENTO, "conferencia")).annotate(
         tem_pendencia=Exists(Contingencia.objects.filter(processo=OuterRef("pk"))),
         tem_retencao=Exists(
             RetencaoImposto.objects.filter(nota_fiscal__processo=OuterRef("pk")).exclude(

@@ -458,8 +458,8 @@ Testes: `tests/e2e/test_editor_documentos.py` (inclui miniaturas),
 `FiltroRapido`/`Bloqueio` (`commons/ui/listas.py`), tags `lista_cabecalho`, `lista_linhas`,
 `filtros_rapidos`, `status_badge` e `botao_lote` (`commons/templatetags/ui_listas.py`) e seleção
 em lote única (`commons/static/js/ui/selecao_lote.js`, por grupo, com contador, botões
-habilitados só com seleção e confirmação). As cores de status vêm de `commons/ui/status.py` até o
-motor de workflow fornecer `Estado.cor`. Specs em `apps/pagamentos/ui.py` (conferência,
+habilitados só com seleção e confirmação). As cores de status vêm de `Estado.cor` na definição do workflow e, para rótulos fora dela, das
+regras de `commons/ui/status.py`. Specs em `apps/pagamentos/ui.py` (conferência,
 contabilização, autorização, arquivados) e `apps/verbas_indenizatorias/ui.py` (jetons,
 reembolsos, auxílios, com a regra "só verbas revisadas sem processo podem ser agrupadas"); as
 views usam `spec.campos_ordenacao`, então cabeçalho e ordenação no servidor não divergem mais. O
@@ -484,6 +484,13 @@ bancários e códigos de barras) e os painéis de revisão. Ainda em HTML própr
 conversão quando forem tocadas: credores, tabela de valores unitários, painéis de pendências,
 contingências, devoluções, liquidações, auditoria, reuniões, painel de impostos e as filas de
 revisão de prestações e solicitações.
+
+**Ligação com o workflow (fase ponte): concluída.** Filas, cores de status e a sidebar do módulo
+de pagamentos passaram a vir de `workflows/processo_pagamento.yaml` (`paineis:` e `Estado.cor`),
+sem trocar o campo de status do modelo; detalhes na seção "Fase ponte" do
+[plano](plano_reestruturacao_workflow.md). `{% status_badge %}` lê `Estado.cor` primeiro. Testes:
+`tests/integridade/test_workflow_processo.py`, `tests/fluxos/test_navegacao_workflow.py` e
+`commons/workflow/tests/test_paineis.py`.
 
 ## 7. Decisões
 

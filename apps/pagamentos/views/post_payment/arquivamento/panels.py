@@ -9,15 +9,14 @@ from apps.pagamentos.filters import ArquivamentoFilter
 from apps.pagamentos.ui import ARQUIVADOS, ARQUIVAMENTO_PENDENTES
 from apps.pagamentos.views.shared import apply_filterset
 from commons.shared.query_tools import resolver_parametros_ordenacao
+from commons.ui.fluxo import PROCESSO_PAGAMENTO, filtro_painel
 
 
 @require_GET
 @permission_required("pagamentos.pode_arquivar", raise_exception=True)
 def painel_arquivamento_view(request):
     """Exibe painel de arquivamento com pendentes e historico arquivado."""
-    processos_pendentes = Processo.objects.filter(
-        status__opcao_status__iexact=ProcessoStatus.APROVADO_PENDENTE_ARQUIVAMENTO
-    ).select_related("credor").order_by("data_pagamento")
+    processos_pendentes = Processo.objects.filter(filtro_painel(PROCESSO_PAGAMENTO, "arquivamento")).select_related("credor").order_by("data_pagamento")
 
     arquivados_qs = Processo.objects.filter(status__opcao_status__iexact=ProcessoStatus.ARQUIVADO)
 

@@ -561,6 +561,35 @@ Cada fase termina com a suíte inteira verde e pode ser mesclada isoladamente.
   `atualizar_status_em_lote` atual, que é tudo-ou-nada; a escolha por transição fica para a
   Fase 2); `quando:` e `exceto_se:` aceitam listas de condições (todas precisam valer).
 
+### Fase ponte (antes da Fase 2): a definição governa a interface
+
+Concluída. `workflows/processo_pagamento.yaml` existe e é validado no `manage.py check`
+(`workflow.E001`) e por `workflow_validar` (12 estados, 16 transições, 6 papéis), mas
+**`Processo.status` continua sendo o FK de catálogo** e as regras de `verificar_turnpike` não
+mudaram. A definição só decide o que é apresentação:
+
+- **Painéis** (`paineis:` no YAML, `Painel` em `commons/workflow/definicao.py`): título, estados,
+  papel, rota, ícone, seção do menu e `menu: false` para telas abertas de outro lugar. Overlays
+  aceitam `adicionar_paineis`, `alterar_paineis` e `remover_paineis`.
+- **Filas**: as views de contas a pagar, a empenhar, autorização, comprovantes, conferência,
+  contabilização, conselho e arquivamento filtram com
+  `filtro_painel(PROCESSO_PAGAMENTO, "<painel>")` (`commons/ui/fluxo.py`), que compara o rótulo
+  do estado com `status__opcao_status` sem diferenciar maiúsculas.
+- **Cores**: `Estado.cor` (uma das cores do Bootstrap em `CORES`) alimenta `{% status_badge %}`;
+  as regras por palavra-chave de `commons/ui/status.py` ficam para os rótulos fora da definição.
+- **Sidebar** (seção 4.10.4): `{% etapas_do_usuario "processo_pagamento" "<secao>" %}`
+  (`commons/templatetags/ui_fluxo.py`) lista os painéis de menu que o usuário opera (papel com
+  permissões ou grupos; papel sem nenhum dos dois vale para qualquer usuário autenticado), com o
+  total de processos de cada um, numa única consulta agregada por requisição. Entrou o painel de
+  autorização para ordenadores; quem não opera uma etapa deixa de vê-la no menu.
+
+`tests/integridade/test_workflow_processo.py` impede a divergência enquanto as duas fontes
+coexistirem: todo `StatusProcesso` tem estado com o mesmo rótulo; os bloqueios coincidem com
+`STATUS_PROCESSO_BLOQUEADOS_TOTAL`, `_SOMENTE_DOCUMENTOS` e `_BLOQUEADOS_FORM`; o painel de contas a
+pagar é `STATUS_PROCESSO_CONTAS_A_PAGAR`; toda rota de painel existe. Na Fase 2 o passo 1 abaixo
+já está feito, e trocar a fonte do estado (FK → `ObjetoComWorkflow.estado`) muda só
+`CAMPO_STATUS` e `filtro_painel`, não as telas.
+
 ### Fase 2: `Processo` (o caso mais difícil primeiro)
 
 1. Escrever `workflows/processo_pagamento.yaml` reproduzindo os 12 estados e as transições hoje

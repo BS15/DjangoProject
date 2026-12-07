@@ -8,6 +8,7 @@ from apps.pagamentos.domain_models import Processo, ProcessoStatus
 from apps.pagamentos.forms import PendenciaForm
 from apps.pagamentos.ui import AUTORIZACAO
 from commons.shared.query_tools import resolver_parametros_ordenacao
+from commons.ui.fluxo import PROCESSO_PAGAMENTO, filtro_painel
 
 
 @require_GET
@@ -21,9 +22,7 @@ def painel_autorizacao_view(request):
         default_direcao="desc",
     )
 
-    processos = Processo.objects.filter(
-        status__opcao_status__iexact=ProcessoStatus.A_PAGAR_ENVIADO_PARA_AUTORIZACAO
-    ).order_by(order_field, "-id")
+    processos = Processo.objects.filter(filtro_painel(PROCESSO_PAGAMENTO, "autorizacao")).order_by(order_field, "-id")
 
     processos_autorizados = Processo.objects.filter(
         status__opcao_status__iexact=ProcessoStatus.A_PAGAR_AUTORIZADO

@@ -4,10 +4,11 @@ from django.contrib.auth.decorators import permission_required
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
-from apps.pagamentos.domain_models import Processo, ProcessoStatus
+from apps.pagamentos.domain_models import Processo
 from apps.pagamentos.forms import PendenciaForm
 from apps.pagamentos.ui import CONTABILIZACAO
 from commons.shared.query_tools import resolver_parametros_ordenacao
+from commons.ui.fluxo import PROCESSO_PAGAMENTO, filtro_painel
 
 
 @require_GET
@@ -20,7 +21,7 @@ def painel_contabilizacao_view(request):
         default_ordem="data_pagamento",
         default_direcao="asc",
     )
-    processos = Processo.objects.filter(status__opcao_status__iexact=ProcessoStatus.PAGO_A_CONTABILIZAR).order_by(
+    processos = Processo.objects.filter(filtro_painel(PROCESSO_PAGAMENTO, "contabilizacao")).order_by(
         order_field,
         "id",
     )

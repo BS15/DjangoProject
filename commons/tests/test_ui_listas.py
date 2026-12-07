@@ -45,13 +45,22 @@ def test_specs_reais_tem_cabecalho_ordenavel_para_cada_campo(spec):
 
 @pytest.mark.parametrize("rotulo,cor", [
     ("CANCELADO / ANULADO", "danger"),
-    ("A PAGAR - AUTORIZADO", "success"),
+    ("APROVADA", "success"),
     ("AGUARDANDO LIQUIDAÇÃO", "warning"),
     ("CONFERÊNCIA", "info"),
     ("Em Aberto", "secondary"),
     ("qualquer outro", "secondary"),
 ])
 def test_cor_do_status_por_palavra(rotulo, cor):
+    assert cor_do_status(rotulo) == cor
+
+
+@pytest.mark.parametrize("rotulo,cor", [
+    ("A PAGAR - AUTORIZADO", "primary"),   # a palavra-chave diria "success"; vale a definição
+    ("arquivado", "dark"),
+    ("CANCELADO / ANULADO", "danger"),
+])
+def test_cor_do_status_vem_da_definicao_de_workflow(rotulo, cor):
     assert cor_do_status(rotulo) == cor
 
 

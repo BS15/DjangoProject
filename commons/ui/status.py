@@ -1,8 +1,8 @@
 """Cores de badge por status.
 
-Enquanto os status não vêm do motor de workflow (``Estado.cor``), a cor é inferida por palavras do
-rótulo. Quando o motor estiver ativo, ``cor_do_status`` passa a ler a definição e este mapa vira o
-fallback.
+A cor vem da definição de workflow (``cor`` do estado com aquele rótulo, ver
+``commons/ui/fluxo.py``). Status que nenhuma definição descreve ainda (verbas, suprimentos,
+retenções) caem nas regras por palavra-chave abaixo.
 """
 
 from commons.shared.text_tools import normalize_text
@@ -17,6 +17,8 @@ REGRAS_COR = (
 )
 
 CLASSES_BADGE = {
+    "primary": "bg-primary",
+    "dark": "bg-dark",
     "danger": "bg-danger",
     "secondary": "bg-secondary",
     "warning": "bg-warning text-dark",
@@ -44,6 +46,11 @@ def rotulo_do_status(obj) -> str:
 
 
 def cor_do_status(rotulo: str) -> str:
+    from commons.ui.fluxo import cor_por_rotulo
+
+    cor = cor_por_rotulo(rotulo)
+    if cor in CLASSES_BADGE:
+        return cor
     texto = normalize_text(rotulo or "")
     for palavras, cor in REGRAS_COR:
         if any(palavra in texto for palavra in palavras):

@@ -74,7 +74,8 @@ JETONS = ListaSpec(
 Tipos de coluna: `id`, `texto`, `data`, `moeda`, `status` (badge) e `template` (partial com `item`
 no contexto). Outras tags:
 
-- `{% status_badge obj "padrão" %}`: badge com cor inferida do rótulo (`commons/ui/status.py`);
+- `{% status_badge obj "padrão" %}`: badge com a cor do estado na definição do workflow ou, fora
+  dela, inferida do rótulo (`commons/ui/status.py`);
 - `{% filtros_rapidos spec filtro_ativo %}`: botões de filtro pré-definido;
 - `{% botao_lote "grupo" url "Rótulo" nome="processo_ids" confirmar="..." %}`: formulário fora da
   tabela que envia a seleção.
@@ -89,6 +90,13 @@ Seleção em lote: checkboxes com `data-lote-item="<grupo>"`, mestre `data-lote-
 (`ordem`, `id`) com link seguro (`pagamentos:arquivo_seguro_detail <chave> <id>`). O modo
 `revisao` inclui o visualizador; o modo `hub` pagina por HTMX. A edição usa
 `commons/partials/_documento_formset_generic.html` (arrastar para ordenar, confirmação no submit).
+
+### Navegação por workflow: `{% load ui_fluxo %}`
+
+`{% etapas_do_usuario "processo_pagamento" "pagamento" %}` gera os links da sidebar a partir dos
+`paineis:` da definição (`workflows/*.yaml`): só os que o usuário opera, na ordem do fluxo, com o
+total de itens. Nas views, `filtro_painel(workflow, painel)` (`commons/ui/fluxo.py`) dá o filtro da
+fila, para que menu, contador e listagem usem os mesmos estados.
 
 ## Regras
 
