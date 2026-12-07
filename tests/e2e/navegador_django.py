@@ -175,6 +175,10 @@ class Pagina:
         page.on("requestfailed", lambda r: self._contar(-1))
         page.on("response", self._resposta)
         page.route("**/*", self._rota)
+        # O navegador começa com os cookies que o cliente de teste já tem (sessão, csrftoken).
+        cookies = [{"name": nome, "value": m.value, "url": ORIGEM} for nome, m in nav.client.cookies.items()]
+        if cookies:
+            page.context.add_cookies(cookies)
 
     def _contar(self, delta):
         self._pendentes += delta
@@ -219,6 +223,11 @@ class Pagina:
         if req.is_navigation_request() and getattr(resposta, "redirect_chain", None) and not visita.acao:
             visita.url_final = resposta.redirect_chain[-1][0]
         cabecalhos = {k: v for k, v in resposta.items() if k.lower() == "content-type"}
+        # Cookies (ex.: csrftoken) chegam ao navegador como chegariam do servidor: há JS que os lê.
+        # A origem fictícia é http: sem tirar o atributo Secure (CSRF_COOKIE_SECURE) o Chromium os descarta.
+        cookies = [re.sub(r";\s*Secure", "", m.OutputString(), flags=re.IGNORECASE) for m in resposta.cookies.values()]
+        if cookies:
+            cabecalhos["set-cookie"] = "\n".join(cookies)
         corpo = (
             self.nav.no_django(lambda: b"".join(resposta.streaming_content))
             if resposta.streaming

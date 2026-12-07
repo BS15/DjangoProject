@@ -158,6 +158,24 @@ teste); só `/accounts/` é bloqueado, para não deslogar. Depois de um clique, 
 - Sem acesso aos CDNs (Bootstrap, jQuery), aponte `E2E_CDN_DIR` para uma pasta com os arquivos
   de mesmo nome.
 
+### Jornadas (`test_jornada_*.py`)
+
+Testes escritos à mão que preenchem, clicam e conferem o resultado (valor calculado, payload,
+estado gravado no banco) usando o mesmo navegador do crawler (`tests/e2e/navegador_django.py`):
+backend real, sem live server, rollback ao fim. Cobrem nova diária, fila A Empenhar (modal e
+extração do SISCAC), novo processo, painel de processos (preview, editar, ordenação), conselho
+(pauta e análise), hub da diária, novo credor, revisão de prestações e pendências de verbas.
+
+```python
+with navegador(persona.client) as nav:
+    pagina = nav.abrir(reverse("..."))
+    pagina.agir("descrição do passo", pagina.page.click, "#botao")  # erros ficam atribuídos ao passo
+    pagina.assert_sem_problemas()  # JS, console, 5xx, fetch 404/405
+```
+
+O teste pode usar o ORM enquanto o navegador está aberto. Cookies do cliente (sessão,
+`csrftoken`) chegam ao navegador; `confirm()`/`alert()` ficam em `pagina.visita.dialogos`.
+
 Escopo dos demais testes: só telas com lógica relevante em JS. Regras de negócio continuam sendo testadas no
 servidor, que é mais rápido e estável. Ao corrigir um defeito de JS, escreva o teste e confirme
 que ele **falha** contra o template antigo antes de considerá-lo regressão válida.
