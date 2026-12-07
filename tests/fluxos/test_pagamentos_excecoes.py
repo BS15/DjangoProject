@@ -393,6 +393,101 @@ class TestSeloDeDominio:
 
 
 # ---------------------------------------------------------------------------
+# Natureza do processo: contas e verbas nunca se misturam
+# ---------------------------------------------------------------------------
+def _dados_da_capa(processo, **alteracoes):
+    """POST da capa com os valores atuais do processo, como o navegador enviaria."""
+    from apps.pagamentos.forms import ProcessoCapaEdicaoForm
+
+    form = ProcessoCapaEdicaoForm(instance=processo, prefix="processo")
+    dados = {}
+    for nome in form.fields:
+        valor = form[nome].value()
+        if valor in (None, False, ""):
+            continue
+        dados[f"processo-{nome}"] = valor.isoformat() if hasattr(valor, "isoformat") else valor
+    dados.update({f"processo-{campo}": valor for campo, valor in alteracoes.items()})
+    return dados
+
+
+class TestNaturezaDoProcesso:
+    """Processos de verbas só nascem do agrupamento; o editor de verbas só abre processos de verbas."""
+
+    def test_capa_nao_oferece_verbas_para_processo_de_outra_natureza(self, builder):
+        from apps.pagamentos.forms import ProcessoCapaEdicaoForm, ProcessoForm
+
+        builder.tipo_pagamento("VERBAS INDENIZATÓRIAS")
+        processo = builder.criar(S.A_PAGAR_PENDENTE_AUTORIZACAO, tipo="CONTAS FIXAS")
+        for form in (ProcessoForm(prefix="processo"), ProcessoCapaEdicaoForm(instance=processo, prefix="processo")):
+            tipos = {t.tipo_pagamento.upper() for t in form.fields["tipo_pagamento"].queryset}
+            assert "VERBAS INDENIZATÓRIAS" not in tipos
+            assert "CONTAS FIXAS" in tipos
+
+    def test_capa_de_processo_de_verbas_mantem_o_proprio_tipo(self, builder):
+        from apps.pagamentos.forms import ProcessoForm
+
+        processo = builder.criar(S.A_PAGAR_PENDENTE_AUTORIZACAO, tipo="VERBAS INDENIZATÓRIAS")
+        tipos = {t.tipo_pagamento.upper() for t in ProcessoForm(instance=processo).fields["tipo_pagamento"].queryset}
+        assert "VERBAS INDENIZATÓRIAS" in tipos
+
+    def test_capa_recusa_converter_contas_fixas_em_verbas(self, builder, persona_factory):
+        editor = persona_factory("editor", perms=["pagamentos.pode_editar_processos_pagamento"])
+        processo = builder.criar(S.A_PAGAR_PENDENTE_AUTORIZACAO, tipo="CONTAS FIXAS", valor=Decimal("8000.00"))
+        verbas = builder.tipo_pagamento("VERBAS INDENIZATÓRIAS")
+        resposta = editor.post(
+            reverse("pagamentos:editar_processo_capa_action", args=[processo.pk]),
+            _dados_da_capa(processo, tipo_pagamento=verbas.pk),
+        )
+        processo.refresh_from_db()
+        assert processo.tipo_pagamento.tipo_pagamento.upper() == "CONTAS FIXAS"
+        _sem_erro_servidor(resposta)
+
+    def test_capa_ainda_salva_processo_de_contas_fixas(self, builder, persona_factory):
+        """Controle: o POST montado por ``_dados_da_capa`` é válido quando o tipo não muda."""
+        editor = persona_factory("editor", perms=["pagamentos.pode_editar_processos_pagamento"])
+        processo = builder.criar(S.A_PAGAR_PENDENTE_AUTORIZACAO, tipo="CONTAS FIXAS")
+        editor.post(
+            reverse("pagamentos:editar_processo_capa_action", args=[processo.pk]),
+            _dados_da_capa(processo, detalhamento="Energia elétrica de março"),
+        )
+        processo.refresh_from_db()
+        assert processo.detalhamento == "Energia elétrica de março"
+
+    @pytest.mark.parametrize("rota", [
+        "processo_verbas_detail", "processo_verbas_edit_capa", "processo_verbas_edit_pendencias",
+        "editar_processo_verbas_itens_detail", "processo_verbas_edit_documentos",
+    ])
+    def test_editor_de_verbas_nao_abre_processo_de_outra_natureza(self, builder, persona_factory, rota):
+        operador = persona_factory("operador", perms=[
+            "verbas_indenizatorias.pode_gerenciar_processos_verbas", "pagamentos.operador_contas_a_pagar",
+        ])
+        processo = builder.criar(S.A_PAGAR_PENDENTE_AUTORIZACAO, tipo="CONTAS FIXAS")
+        assert operador.get(reverse(f"verbas_indenizatorias:{rota}", args=[processo.pk])).status_code == 404
+
+    @pytest.mark.parametrize("rota", [
+        "editar_processo_verbas_capa_action", "editar_processo_verbas_pendencias_action",
+        "editar_processo_verbas_documentos_action",
+    ])
+    def test_editor_de_verbas_nao_altera_processo_de_outra_natureza(self, builder, persona_factory, rota):
+        operador = persona_factory("operador", perms=[
+            "verbas_indenizatorias.pode_gerenciar_processos_verbas", "pagamentos.operador_contas_a_pagar",
+        ])
+        processo = builder.criar(S.A_PAGAR_PENDENTE_AUTORIZACAO, tipo="CONTAS FIXAS", valor=Decimal("8000.00"))
+        builder.nota_fiscal(processo)
+        resposta = operador.post(
+            reverse(f"verbas_indenizatorias:{rota}", args=[processo.pk]),
+            {
+                "pendencia-TOTAL_FORMS": "0", "pendencia-INITIAL_FORMS": "0",
+                "documento-TOTAL_FORMS": "0", "documento-INITIAL_FORMS": "0",
+            },
+        )
+        processo.refresh_from_db()
+        assert resposta.status_code == 404
+        assert processo.valor_bruto == Decimal("8000.00")
+        assert processo.tipo_pagamento.tipo_pagamento.upper() == "CONTAS FIXAS"
+
+
+# ---------------------------------------------------------------------------
 # §3/§4/§18 Cancelamento e devolução processual
 # ---------------------------------------------------------------------------
 def _post_cancelar(persona, processo, **dados):

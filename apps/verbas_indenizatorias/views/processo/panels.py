@@ -2,14 +2,14 @@
 
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import PermissionDenied
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
-from apps.pagamentos.domain_models import Processo
 from apps.pagamentos.forms import DocumentoFormSet, PendenciaFormSet, ProcessoForm
 
 from .helpers import (
     _montar_contexto_processo_verbas,
+    _obter_processo_verbas_ou_404,
     _pode_gerenciar_processo_verbas_da_entidade,
 )
 
@@ -25,7 +25,7 @@ def verbas_panel_view(request):
 @permission_required("verbas_indenizatorias.pode_gerenciar_processos_verbas", raise_exception=True)
 def editar_processo_verbas_view(request, pk):
     """Hub de edição para processos de verbas indenizatórias."""
-    processo = get_object_or_404(Processo, id=pk)
+    processo = _obter_processo_verbas_ou_404(pk)
     if not _pode_gerenciar_processo_verbas_da_entidade(request.user, processo):
         raise PermissionDenied("Acesso negado para edição deste processo de verbas.")
     context = _montar_contexto_processo_verbas(processo)
@@ -36,7 +36,7 @@ def editar_processo_verbas_view(request, pk):
 @permission_required("verbas_indenizatorias.pode_gerenciar_processos_verbas", raise_exception=True)
 def editar_processo_verbas_capa_view(request, pk):
     """Spoke de edição da capa do processo de verbas."""
-    processo = get_object_or_404(Processo, id=pk)
+    processo = _obter_processo_verbas_ou_404(pk)
     if not _pode_gerenciar_processo_verbas_da_entidade(request.user, processo):
         raise PermissionDenied("Acesso negado para edição deste processo de verbas.")
     processo_form = ProcessoForm(instance=processo, prefix="processo")
@@ -48,7 +48,7 @@ def editar_processo_verbas_capa_view(request, pk):
 @permission_required("verbas_indenizatorias.pode_gerenciar_processos_verbas", raise_exception=True)
 def editar_processo_verbas_pendencias_view(request, pk):
     """Spoke de edição das pendências do processo de verbas."""
-    processo = get_object_or_404(Processo, id=pk)
+    processo = _obter_processo_verbas_ou_404(pk)
     if not _pode_gerenciar_processo_verbas_da_entidade(request.user, processo):
         raise PermissionDenied("Acesso negado para edição deste processo de verbas.")
     pendencia_formset = PendenciaFormSet(instance=processo, prefix="pendencia")
@@ -60,7 +60,7 @@ def editar_processo_verbas_pendencias_view(request, pk):
 @permission_required("verbas_indenizatorias.pode_gerenciar_processos_verbas", raise_exception=True)
 def editar_processo_verbas_itens_view(request, pk):
     """Spoke de gestão dos itens individuais vinculados ao processo."""
-    processo = get_object_or_404(Processo, id=pk)
+    processo = _obter_processo_verbas_ou_404(pk)
     if not _pode_gerenciar_processo_verbas_da_entidade(request.user, processo):
         raise PermissionDenied("Acesso negado para edição deste processo de verbas.")
     context = _montar_contexto_processo_verbas(processo)
@@ -71,7 +71,7 @@ def editar_processo_verbas_itens_view(request, pk):
 @permission_required("verbas_indenizatorias.pode_gerenciar_processos_verbas", raise_exception=True)
 def editar_processo_verbas_documentos_view(request, pk):
     """Spoke de gestão de documentos do processo e cards read-only dos docs de verba."""
-    processo = get_object_or_404(Processo, id=pk)
+    processo = _obter_processo_verbas_ou_404(pk)
     if not _pode_gerenciar_processo_verbas_da_entidade(request.user, processo):
         raise PermissionDenied("Acesso negado para edição deste processo de verbas.")
     context = _montar_contexto_processo_verbas(processo)

@@ -10,10 +10,9 @@ logger = logging.getLogger(__name__)
 
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import redirect
 from django.views.decorators.http import require_POST
 
-from apps.pagamentos.domain_models import Processo
 from apps.pagamentos.forms import DocumentoFormSet, PendenciaFormSet, ProcessoForm
 from apps.pagamentos.models import TiposDePagamento
 from apps.verbas_indenizatorias.constants import STATUS_VERBA_REVISADA
@@ -30,6 +29,7 @@ from ..shared.registry import (
 )
 from .helpers import (
     _forcar_campos_canonicos_processo_verbas,
+    _obter_processo_verbas_ou_404,
     _pode_gerenciar_processo_verbas_da_entidade,
 )
 
@@ -126,7 +126,7 @@ def _montar_post_capa_com_campos_canonicos(request, processo):
 def editar_processo_verbas_capa_action(request, pk):
     """Spoke POST da capa de processos de verbas."""
     from django.core.exceptions import PermissionDenied
-    processo = get_object_or_404(Processo, id=pk)
+    processo = _obter_processo_verbas_ou_404(pk)
     if not _pode_gerenciar_processo_verbas_da_entidade(request.user, processo):
         raise PermissionDenied("Acesso negado para edição deste processo de verbas.")
     data = _montar_post_capa_com_campos_canonicos(request, processo)
@@ -147,7 +147,7 @@ def editar_processo_verbas_capa_action(request, pk):
 def editar_processo_verbas_pendencias_action(request, pk):
     """Spoke POST de pendências para processos de verbas."""
     from django.core.exceptions import PermissionDenied
-    processo = get_object_or_404(Processo, id=pk)
+    processo = _obter_processo_verbas_ou_404(pk)
     if not _pode_gerenciar_processo_verbas_da_entidade(request.user, processo):
         raise PermissionDenied("Acesso negado para edição deste processo de verbas.")
     pendencia_formset = PendenciaFormSet(request.POST, instance=processo, prefix="pendencia")
@@ -167,7 +167,7 @@ def editar_processo_verbas_pendencias_action(request, pk):
 def editar_processo_verbas_documentos_action(request, pk):
     """Spoke POST de documentos do processo de verbas."""
     from django.core.exceptions import PermissionDenied
-    processo = get_object_or_404(Processo, id=pk)
+    processo = _obter_processo_verbas_ou_404(pk)
     if not _pode_gerenciar_processo_verbas_da_entidade(request.user, processo):
         raise PermissionDenied("Acesso negado para edição deste processo de verbas.")
     documento_formset = DocumentoFormSet(request.POST, request.FILES, instance=processo, prefix="documento")
