@@ -143,6 +143,10 @@ document.addEventListener('DOMContentLoaded', function () {
     const qtdEl = document.getElementById('id_quantidade_diarias');
     const valorTotalEl = document.getElementById('id_valor_total');
     let valorUnitarioAtual = null;
+    // URLs das APIs geradas pelo Django (o app vive sob /verbas/); o 0 é trocado pelo id do beneficiário.
+    const urlValorUnitario = "{% url 'verbas_indenizatorias:api_valor_unitario_diaria' 0 %}";
+    const urlDiariasIniciais = "{% url 'verbas_indenizatorias:api_diarias_iniciais_por_beneficiario' 0 %}";
+    const urlComBeneficiario = (url, id) => url.replace(/\/0\/$/, `/${id}/`);
 
     function isComplementacao() {
         return (tipoEl && tipoEl.value === 'COMPLEMENTACAO');
@@ -197,7 +201,7 @@ document.addEventListener('DOMContentLoaded', function () {
             calcularValorTotal();
             return;
         }
-        fetch(`/api/valor-unitario-diaria/${beneficiarioEl.value}/`)
+        fetch(urlComBeneficiario(urlValorUnitario, beneficiarioEl.value))
             .then(r => r.json())
             .then(data => {
                 valorUnitarioAtual = data && data.sucesso && data.valor_unitario ? parseFloat(data.valor_unitario) : null;
@@ -216,7 +220,7 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        fetch(`/api/diarias-iniciais/${beneficiarioEl.value}/`)
+        fetch(urlComBeneficiario(urlDiariasIniciais, beneficiarioEl.value))
             .then(r => r.json())
             .then(data => {
                 diariaInicialEl.innerHTML = '<option value="">---------</option>';

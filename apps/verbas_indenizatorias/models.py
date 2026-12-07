@@ -3,7 +3,7 @@
 Este módulo define modelos para controle de diárias, reembolsos, jetons, auxílios e documentos comprobatórios de verbas indenizatórias.
 """
 
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.fields import GenericRelation
@@ -302,7 +302,9 @@ class Diaria(VerbaComWorkflow):
             return None
         valor_unitario = Tabela_Valores_Unitarios_Verbas_Indenizatorias.get_valor_para_cargo_diaria(credor.cargo_funcao)
         if valor_unitario is not None:
-            return valor_unitario * self.quantidade_diarias
+            # Quantidade tem 1 casa (ex.: 2,5) e o valor unitário 2: o produto teria 3 casas e
+            # reprovaria no full_clean() de save() (valor_total aceita 2).
+            return (valor_unitario * Decimal(self.quantidade_diarias)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
         return None
 
     def calcular_quantidade_diarias(self):

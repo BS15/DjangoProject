@@ -227,7 +227,7 @@ DocumentoOrcamentarioFormSet = inlineformset_factory(
     can_delete=False,
     widgets={
         'numero_nota_empenho': forms.TextInput(attrs={'class': 'form-control form-control-sm'}),
-        'data_empenho': forms.DateInput(attrs={'class': 'form-control form-control-sm', 'type': 'date'}),
+        'data_empenho': forms.DateInput(format='%Y-%m-%d', attrs={'class': 'form-control form-control-sm', 'type': 'date'}),
         'ano_exercicio': forms.Select(attrs={'class': 'form-select form-select-sm'}),
     },
 )
@@ -242,7 +242,7 @@ ComprovanteDePagamentoFormSet = inlineformset_factory(
         'numero_comprovante': forms.TextInput(attrs={'class': 'form-control form-control-sm', 'placeholder': 'Nº do comprovante'}),
         'credor_nome': forms.TextInput(attrs={'class': 'form-control form-control-sm'}),
         'valor_pago': forms.NumberInput(attrs={'class': 'form-control form-control-sm dinheiro'}),
-        'data_pagamento': forms.DateInput(attrs={'class': 'form-control form-control-sm', 'type': 'date'}),
+        'data_pagamento': forms.DateInput(format='%Y-%m-%d', attrs={'class': 'form-control form-control-sm', 'type': 'date'}),
         'arquivo': forms.ClearableFileInput(attrs={'class': 'form-control form-control-sm'}),
     },
 )
@@ -307,6 +307,6 @@ class ContaFixaForm(forms.ModelForm):
             "credor": forms.Select(attrs={"class": "form-select"}),
             "referencia": forms.TextInput(attrs={"class": "form-control"}),
             "dia_vencimento": forms.NumberInput(attrs={"class": "form-control", "min": 1, "max": 31}),
-            "data_inicio": forms.DateInput(attrs={"class": "form-control", "type": "date"}),
+            "data_inicio": forms.DateInput(format='%Y-%m-%d', attrs={"class": "form-control", "type": "date"}),
             "ativa": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
