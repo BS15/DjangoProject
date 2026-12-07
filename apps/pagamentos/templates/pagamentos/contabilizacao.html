@@ -1,104 +1,16 @@
 {% extends "layouts/base_list.html" %}
+{% load ui_listas %}
 
 {% block page_title %}Painel de Contabilização{% endblock %}
 {% block page_heading %}Contabilização{% endblock %}
 {% block page_subtitle %}Processos aguardando contabilização pós-pagamento{% endblock %}
 
 {% block page_actions %}
-<form method="post" action="{% url 'pagamentos:iniciar_contabilizacao_action' %}" id="iniciar-contabilizacao-form" class="d-flex align-items-center gap-2">
-	{% csrf_token %}
-	<div id="contabilizacao-hidden-ids"></div>
-	<button type="submit" class="btn btn-primary btn-sm fw-bold" id="contabilizacao-start-btn" disabled>
-		<i class="bi bi-play-fill"></i> Iniciar Revisão
-	</button>
-	<span class="badge bg-secondary" id="contabilizacao-selected-count">0</span>
-</form>
+{% if pode_interagir %}{% url 'pagamentos:iniciar_contabilizacao_action' as url_iniciar %}{% botao_lote "contabilizacao" url_iniciar "Iniciar Revisão" nome=spec.nome_lote %}{% endif %}
 <a href="{% url 'pagamentos:home_detail' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Voltar</a>
 {% endblock %}
 
 {% block filter_card %}{% endblock %}
 
-{% block table_headers %}
-<th class="text-center no-sort" style="width: 40px;"><input type="checkbox" id="contabilizacao-select-all" class="form-check-input" title="Selecionar todos"></th>
-<th data-campo="id">#</th>
-<th data-campo="credor">Credor</th>
-<th data-campo="data_pagamento">Data Pagamento</th>
-<th data-campo="valor_liquido">Valor Líquido</th>
-<th data-campo="status">Status</th>
-<th class="text-center no-sort">Ações</th>
-{% endblock %}
-
-{% block table_rows %}
-{% for processo in processos %}
-<tr>
-	<td class="text-center"><input type="checkbox" class="form-check-input contabilizacao-row-check" value="{{ processo.id }}" aria-label="Selecionar processo #{{ processo.id }}"></td>
-	<td class="fw-bold text-muted">#{{ processo.id }}</td>
-	<td>{{ processo.credor|default:"-" }}</td>
-	<td>{{ processo.data_pagamento|date:"d/m/Y"|default:"-" }}</td>
-	<td class="fw-bold">R$ {{ processo.valor_liquido|default:"0,00" }}</td>
-	<td>
-		{% if processo.status %}
-			<span class="badge bg-info text-dark">{{ processo.status.opcao_status }}</span>
-		{% endif %}
-	</td>
-	<td class="text-center">
-		{% if pode_interagir %}
-		<a href="{% url 'pagamentos:contabilizacao_processo_detail' pk=processo.id %}" class="btn btn-sm btn-primary fw-bold">
-			<i class="bi bi-calculator"></i> Contabilizar
-		</a>
-		{% endif %}
-	</td>
-</tr>
-{% empty %}
-<tr><td colspan="7" class="text-center py-4 text-muted">Nenhum processo aguardando contabilização.</td></tr>
-{% endfor %}
-{% endblock %}
-
-{% block extra_js %}
-{{ block.super }}
-<script>
-(function () {
-	var selectAll = document.getElementById('contabilizacao-select-all');
-	var checks = Array.from(document.querySelectorAll('.contabilizacao-row-check'));
-	var hiddenContainer = document.getElementById('contabilizacao-hidden-ids');
-	var countBadge = document.getElementById('contabilizacao-selected-count');
-	var startBtn = document.getElementById('contabilizacao-start-btn');
-
-	if (!selectAll || !hiddenContainer || !countBadge || !startBtn || !checks.length) {
-		if (startBtn) {
-			startBtn.disabled = true;
-		}
-		return;
-	}
-
-	function refreshSelection() {
-		var selected = checks.filter(function (check) { return check.checked; });
-		hiddenContainer.innerHTML = '';
-		selected.forEach(function (check) {
-			var input = document.createElement('input');
-			input.type = 'hidden';
-			input.name = 'processo_ids';
-			input.value = check.value;
-			hiddenContainer.appendChild(input);
-		});
-
-		countBadge.textContent = String(selected.length);
-		startBtn.disabled = selected.length === 0;
-		selectAll.checked = selected.length > 0 && selected.length === checks.length;
-	}
-
-	selectAll.addEventListener('change', function () {
-		checks.forEach(function (check) {
-			check.checked = selectAll.checked;
-		});
-		refreshSelection();
-	});
-
-	checks.forEach(function (check) {
-		check.addEventListener('change', refreshSelection);
-	});
-
-	refreshSelection();
-}());
-</script>
-{% endblock %}
+{% block table_headers %}{% lista_cabecalho spec lote="contabilizacao" pode_interagir=pode_interagir %}{% endblock %}
+{% block table_rows %}{% lista_linhas spec processos lote="contabilizacao" pode_interagir=pode_interagir %}{% endblock %}

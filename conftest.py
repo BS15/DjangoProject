@@ -12,13 +12,13 @@ from pypdf import PdfWriter
 from apps.cadastros.models import Credor
 from apps.pagamentos.domain_models import (
     DocumentoProcesso,
+    EstadoProcesso,
     FormasDePagamento,
     Processo,
-    ProcessoStatus,
-    StatusChoicesProcesso,
     TiposDeDocumento,
     TiposDePagamento,
 )
+from commons.workflow.carga import posicionar
 
 
 def _pdf_bytes(paginas=1):
@@ -54,7 +54,7 @@ def user_factory(db):
 
 @pytest.fixture
 def processo_factory(db):
-    def factory(*, status=ProcessoStatus.AGUARDANDO_LIQUIDACAO, tipo_pagamento_nome="SERVICO"):
+    def factory(*, status=EstadoProcesso.AGUARDANDO_LIQUIDACAO, tipo_pagamento_nome="SERVICO"):
         credor = Credor.objects.create(
             nome=f"Credor {uuid.uuid4().hex[:6]}",
             cpf_cnpj=f"{uuid.uuid4().int % 10**11:011d}",
@@ -66,18 +66,14 @@ def processo_factory(db):
         tipo_pagamento = TiposDePagamento.objects.create(
             tipo_pagamento=f"{tipo_pagamento_nome}-{uuid.uuid4().hex[:6]}"
         )
-        status_obj, _ = StatusChoicesProcesso.objects.get_or_create(
-            opcao_status__iexact=status,
-            defaults={"opcao_status": status},
-        )
-        return Processo.objects.create(
+        processo = Processo(
             credor=credor,
             valor_bruto=Decimal("100.00"),
             valor_liquido=Decimal("100.00"),
             forma_pagamento=forma_pagamento,
             tipo_pagamento=tipo_pagamento,
-            status=status_obj,
         )
+        return posicionar(processo, status)
     return factory
 
 

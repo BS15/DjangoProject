@@ -14,7 +14,7 @@
 <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
     <div>
         <h4 class="mb-1 text-primary fw-bold"><i class="bi bi-diagram-3"></i> Hub de Edição - Processo de Verbas #{{ processo.id }}</h4>
-        <div class="text-muted small">Credor: {{ processo.credor|default:"-" }} | Status: {{ processo.status|default:"-" }}</div>
+        <div class="text-muted small">Credor: {{ processo.credor|default:"-" }} | Status: {{ processo.rotulo_estado |default:"-" }}</div>
     </div>
     <a href="{% url 'verbas_indenizatorias:verbas_list' %}" class="btn btn-outline-secondary btn-sm">Voltar ao Painel</a>
 </div>
@@ -68,7 +68,7 @@
         <h6 class="text-primary">Diárias</h6>
         <ul class="small mb-0">
             {% for diaria in diarias|slice:":5" %}
-            <li>#{{ diaria.id }} - {{ diaria.beneficiario.nome|default:"-" }} (R$ {{ diaria.valor_total|floatformat:2 }}){% if diaria.status.status_choice == "CANCELADO / ANULADO" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</li>
+            <li>#{{ diaria.id }} - {{ diaria.beneficiario.nome|default:"-" }} (R$ {{ diaria.valor_total|floatformat:2 }}){% if diaria.estado == "cancelado" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</li>
             {% endfor %}
         </ul>
         {% endif %}
@@ -76,7 +76,7 @@
         <h6 class="text-success mt-3">Reembolsos de Combustível</h6>
         <ul class="small mb-0">
             {% for reembolso in reembolsos|slice:":5" %}
-            <li>#{{ reembolso.id }} - {{ reembolso.beneficiario.nome|default:"-" }} (R$ {{ reembolso.valor_total|floatformat:2 }}){% if reembolso.status.status_choice == "CANCELADO / ANULADO" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</li>
+            <li>#{{ reembolso.id }} - {{ reembolso.beneficiario.nome|default:"-" }} (R$ {{ reembolso.valor_total|floatformat:2 }}){% if reembolso.estado == "cancelado" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</li>
             {% endfor %}
         </ul>
         {% endif %}
@@ -84,7 +84,7 @@
         <h6 class="text-warning mt-3">Jetons</h6>
         <ul class="small mb-0">
             {% for jeton in jetons|slice:":5" %}
-            <li>#{{ jeton.id }} - {{ jeton.beneficiario.nome|default:"-" }} (R$ {{ jeton.valor_total|floatformat:2 }}){% if jeton.status.status_choice == "CANCELADO / ANULADO" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</li>
+            <li>#{{ jeton.id }} - {{ jeton.beneficiario.nome|default:"-" }} (R$ {{ jeton.valor_total|floatformat:2 }}){% if jeton.estado == "cancelado" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</li>
             {% endfor %}
         </ul>
         {% endif %}
@@ -92,7 +92,7 @@
         <h6 class="text-info mt-3">Auxílios de Representação</h6>
         <ul class="small mb-0">
             {% for auxilio in auxilios|slice:":5" %}
-            <li>#{{ auxilio.id }} - {{ auxilio.beneficiario.nome|default:"-" }} (R$ {{ auxilio.valor_total|floatformat:2 }}){% if auxilio.status.status_choice == "CANCELADO / ANULADO" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</li>
+            <li>#{{ auxilio.id }} - {{ auxilio.beneficiario.nome|default:"-" }} (R$ {{ auxilio.valor_total|floatformat:2 }}){% if auxilio.estado == "cancelado" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</li>
             {% endfor %}
         </ul>
         {% endif %}

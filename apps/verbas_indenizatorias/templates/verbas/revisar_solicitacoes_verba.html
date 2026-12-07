@@ -27,7 +27,7 @@
     <td>{{ solicitacao.beneficiario_nome }}</td>
     <td>{{ solicitacao.referencia }}</td>
     <td class="text-end fw-bold">{{ solicitacao.valor_total|floatformat:2 }}</td>
-    <td><span class="badge bg-warning text-dark">{{ solicitacao.status|default:"SEM STATUS" }}</span></td>
+    <td><span class="badge bg-warning text-dark">{{ solicitacao.rotulo_estado|default:"SEM STATUS" }}</span></td>
     <td class="text-center">
         <a href="{% url 'verbas_indenizatorias:revisar_solicitacao_verba_detail' solicitacao.tipo_verba solicitacao.id %}" class="btn btn-sm btn-outline-primary">
             Revisar

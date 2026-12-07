@@ -34,7 +34,11 @@ def add_jeton_action(request):
 @permission_required("verbas_indenizatorias.pode_gerenciar_jetons", raise_exception=True)
 def solicitar_autorizacao_jeton_action(request, pk):
     jeton = get_object_or_404(Jeton, id=pk)
-    jeton.definir_status("SOLICITADA")
+    try:
+        jeton.transicionar("solicitar", request.user)
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        return redirect("verbas_indenizatorias:jeton_detail", pk=jeton.id)
     logger.info("mutation=solicitar_autorizacao_jeton jeton_id=%s user_id=%s", jeton.id, request.user.pk)
     messages.success(request, "Solicitação de Jeton enviada para autorização.")
     return redirect("verbas_indenizatorias:jeton_detail", pk=jeton.id)
@@ -44,7 +48,11 @@ def solicitar_autorizacao_jeton_action(request, pk):
 @permission_required("verbas_indenizatorias.pode_gerenciar_jetons", raise_exception=True)
 def autorizar_jeton_action(request, pk):
     jeton = get_object_or_404(Jeton, id=pk)
-    jeton.definir_status("APROVADA")
+    try:
+        jeton.transicionar("autorizar", request.user)
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        return redirect("verbas_indenizatorias:jeton_detail", pk=jeton.id)
     logger.info("mutation=autorizar_jeton jeton_id=%s user_id=%s", jeton.id, request.user.pk)
     messages.success(request, "Jeton autorizado com sucesso.")
     return redirect("verbas_indenizatorias:jeton_detail", pk=jeton.id)
@@ -58,7 +66,7 @@ def cancelar_jeton_action(request, pk):
         messages.error(request, "A justificativa do cancelamento é obrigatória.")
         return redirect("verbas_indenizatorias:cancelar_jeton_spoke", pk=pk)
 
-    jeton = get_object_or_404(Jeton.objects.select_related("processo__status"), id=pk)
+    jeton = get_object_or_404(Jeton.objects.select_related("processo"), id=pk)
     try:
         cancelar_verba(jeton, justificativa, request.user, dados_devolucao=extrair_dados_devolucao_do_post(request))
     except ValidationError as exc:

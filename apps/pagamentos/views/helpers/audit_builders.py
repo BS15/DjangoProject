@@ -120,7 +120,7 @@ def _serializar_pendencias_processo_auditoria(processo):
         {
             "tipo": str(p.tipo),
             "descricao": p.descricao or "",
-            "status": str(p.status) if p.status else "-",
+            "status": p.rotulo_estado or "-",
         }
         for p in pendencias_qs
     ]
@@ -154,7 +154,7 @@ def _serializar_processo_base(processo):
         "data_empenho": format_br_date(processo.data_empenho),
         "data_vencimento": format_br_date(processo.data_vencimento),
         "data_pagamento": format_br_date(processo.data_pagamento),
-        "status": str(processo.status) if processo.status else "-",
+        "status": processo.rotulo_estado or "-",
         "ano_exercicio": processo.ano_exercicio,
         "n_pagamento_siscac": processo.n_pagamento_siscac or "-",
         "forma_pagamento": str(processo.forma_pagamento) if processo.forma_pagamento else "-",

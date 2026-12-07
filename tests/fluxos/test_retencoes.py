@@ -14,15 +14,15 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.pagamentos.domain_models import Processo, ProcessoStatus
-from apps.pagamentos.validators import verificar_turnpike
+from apps.pagamentos.domain_models import EstadoProcesso, Processo
 from apps.retencoes.models import (
     CodigosImposto,
     DocumentoPagamentoImposto,
     RetencaoImposto,
 )
 from apps.retencoes.services.impostos import agrupar_retencoes_em_recolhimentos
-from tests.conftest import pdf_bytes, status_de
+from commons.workflow.api import get_workflow
+from tests.conftest import avancar, pdf_bytes, status_de
 
 pytestmark = pytest.mark.django_db
 
@@ -73,7 +73,7 @@ def nova_retencao(builder):
         codigo, _ = CodigosImposto.objects.get_or_create(
             codigo=codigo, defaults={"aliquota": Decimal("1.50"), "regra_competencia": "pagamento"}
         )
-        processo = builder.criar(ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO)
+        processo = builder.criar(EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO)
         nota = builder.nota_fiscal(processo, valor=Decimal("1000.00"))
         retencao = RetencaoImposto.objects.create(
             nota_fiscal=nota, beneficiario=builder.credor(), codigo=codigo, valor=valor,
@@ -151,7 +151,7 @@ class TestFluxoFelizRetencoes:
         assert processo is not None and _processo_agrupado(r2) == processo
         assert resposta.status_code == 302
         assert processo.tipo_pagamento.tipo_pagamento == "IMPOSTOS"
-        assert status_de(processo) == ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO
+        assert status_de(processo) == EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO
         assert processo.valor_bruto == processo.valor_liquido == Decimal("150.00")
         assert processo.credor.nome == "Órgão Arrecadador (A Definir)"
         assert processo.forma_pagamento.forma_pagamento == "GERENCIADOR/BOLETO BANCÁRIO"
@@ -186,7 +186,7 @@ class TestFluxoFelizRetencoes:
         r1 = retencao_agrupada()
         _anexar(fiscal, r1)
         processo = Processo.objects.get(pk=_processo_agrupado(r1).pk)
-        erros = verificar_turnpike(processo, ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE, ProcessoStatus.PAGO_EM_CONFERENCIA)
+        erros = get_workflow(processo).verificar(processo, "registrar_comprovante")
         assert not [e for e in erros if "recolhimento" in e.lower()], erros
 
     def test_fluxo_pela_interface_painel_modal_anexacao(self, fiscal, nova_retencao):
@@ -215,7 +215,7 @@ class TestExcecoesRetencoes:
         assert resposta.url == reverse("retencoes:impostos_list")
 
     def test_revisao_sem_elegiveis_volta_ao_painel(self, fiscal, nova_retencao, builder):
-        ja_agrupada = nova_retencao(processo_pagamento=builder.criar(ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO))
+        ja_agrupada = nova_retencao(processo_pagamento=builder.criar(EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO))
         resposta = fiscal.get(reverse("retencoes:revisar_agrupamento_detail"), {"ids": str(ja_agrupada.pk)})
         assert resposta.status_code == 302
 
@@ -259,7 +259,7 @@ class TestExcecoesRetencoes:
     def test_turnpike_bloqueia_processo_impostos_sem_documentacao(self, fiscal, retencao_agrupada):
         r1 = retencao_agrupada()
         processo = _processo_agrupado(r1)
-        erros = verificar_turnpike(processo, ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE, ProcessoStatus.PAGO_EM_CONFERENCIA)
+        erros = get_workflow(processo).verificar(processo, "registrar_comprovante")
         assert any("recolhimento" in e.lower() and "guia" in e for e in erros)
 
     def test_retencao_sem_competencia_nao_e_agrupada(self, fiscal, nova_retencao):
@@ -281,11 +281,11 @@ class TestExcecoesRetencoes:
         assert resposta.url == reverse("pagamentos:process_detail", kwargs={"pk": processo.pk})
         assert DocumentoPagamentoImposto.objects.filter(codigo_imposto=r1.codigo, competencia=r1.competencia).count() == 1
 
-    def test_retencao_tardia_e_recusada_apos_envio_para_autorizacao(self, fiscal, nova_retencao):
+    def test_retencao_tardia_e_recusada_apos_envio_para_autorizacao(self, fiscal, nova_retencao, personas):
         r1 = nova_retencao()
         _agrupar(fiscal, r1)
         processo = _processo_agrupado(r1)
-        processo.avancar_status(ProcessoStatus.A_PAGAR_ENVIADO_PARA_AUTORIZACAO)
+        avancar(processo, EstadoProcesso.A_PAGAR_ENVIADO_PARA_AUTORIZACAO, personas["operador"].user)
         r2 = nova_retencao()
         _agrupar(fiscal, r2)
         processo.refresh_from_db()

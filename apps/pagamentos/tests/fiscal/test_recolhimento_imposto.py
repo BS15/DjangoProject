@@ -12,18 +12,19 @@ from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError
 
-from apps.pagamentos.validators import verificar_turnpike
+from apps.pagamentos.domain_models import EstadoProcesso
 from apps.retencoes.models import (
     CodigosImposto,
     DocumentoPagamentoImposto,
     RetencaoImposto,
 )
 from apps.retencoes.services.impostos import registrar_recolhimento
+from commons.workflow.api import get_workflow
 
 pytestmark = pytest.mark.django_db
 
-LANCADO = "LANÇADO - AGUARDANDO COMPROVANTE"
-CONFERENCIA = "PAGO - EM CONFERÊNCIA"
+LANCADO = EstadoProcesso.LANCADO_AGUARDANDO_COMPROVANTE
+CONFERENCIA = EstadoProcesso.PAGO_EM_CONFERENCIA
 
 
 @pytest.fixture
@@ -59,7 +60,7 @@ def recolhimento_factory(codigo, add_documento_processo):
 
 
 def _erros_recolhimento(processo):
-    return [e for e in verificar_turnpike(processo, LANCADO, CONFERENCIA) if "recolhimento" in e.lower()]
+    return [e for e in get_workflow(processo).verificar(processo, "registrar_comprovante") if "recolhimento" in e.lower()]
 
 
 def _pdf(nome, pdf_bytes):

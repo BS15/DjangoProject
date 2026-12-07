@@ -1,0 +1,44 @@
+# Workflow da prestação de contas — versão 1.
+#
+# Usado por PrestacaoContasDiaria (WORKFLOW = "prestacao_contas"); a Fase 4 reaproveita para a
+# prestação do suprimento de fundos. O beneficiário (ou quem opera em nome dele) encerra a
+# prestação; a análise aceita, anexando os comprovantes ao processo de pagamento.
+
+workflow: prestacao_contas
+versao: 1
+modelo: verbas_indenizatorias.PrestacaoContasDiaria
+
+papeis:
+  prestador:
+    descricao: >-
+      Beneficiário da diária ou quem opera a prestação em nome dele. A tela confere se o usuário é
+      o beneficiário; o papel cobre o acesso ao módulo.
+    permissoes: [verbas_indenizatorias.pode_visualizar_verbas]
+  analista_prestacao:
+    descricao: Analisa e aceita a prestação de contas.
+    permissoes: [verbas_indenizatorias.analisar_prestacao_contas]
+
+estados:
+  aberta:
+    rotulo: ABERTA
+    inicial: true
+    cor: warning
+  encerrada:
+    rotulo: ENCERRADA
+    cor: info
+  aceita:
+    rotulo: ACEITA
+    final: true
+    cor: success
+
+transicoes:
+  encerrar:
+    de: aberta
+    para: encerrada
+    papel: prestador
+    rotulo: Encerrar prestação
+  aceitar:
+    de: [aberta, encerrada]
+    para: aceita
+    papel: analista_prestacao
+    rotulo: Aceitar prestação

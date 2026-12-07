@@ -31,7 +31,7 @@
                 <ul class="list-group list-group-flush">
                     {% for item in diarias %}
                     <li class="list-group-item d-flex justify-content-between align-items-center">
-                        <span>#{{ item.id }} - {{ item.beneficiario.nome|default:"-" }}{% if item.status.status_choice == "CANCELADO / ANULADO" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</span>
+                        <span>#{{ item.id }} - {{ item.beneficiario.nome|default:"-" }}{% if item.estado == "cancelado" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</span>
                         <a href="{% url 'verbas_indenizatorias:diaria_detail' pk=item.id %}" class="btn btn-sm btn-outline-primary">Gerenciar</a>
                     </li>
                     {% empty %}
@@ -51,7 +51,7 @@
                 <ul class="list-group list-group-flush">
                     {% for item in reembolsos %}
                     <li class="list-group-item d-flex justify-content-between align-items-center">
-                        <span>#{{ item.id }} - {{ item.beneficiario.nome|default:"-" }}{% if item.status.status_choice == "CANCELADO / ANULADO" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</span>
+                        <span>#{{ item.id }} - {{ item.beneficiario.nome|default:"-" }}{% if item.estado == "cancelado" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</span>
                         <a href="{% url 'verbas_indenizatorias:reembolso_detail' pk=item.id %}" class="btn btn-sm btn-outline-success">Gerenciar</a>
                     </li>
                     {% empty %}
@@ -71,7 +71,7 @@
                 <ul class="list-group list-group-flush">
                     {% for item in jetons %}
                     <li class="list-group-item d-flex justify-content-between align-items-center">
-                        <span>#{{ item.id }} - {{ item.beneficiario.nome|default:"-" }}{% if item.status.status_choice == "CANCELADO / ANULADO" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</span>
+                        <span>#{{ item.id }} - {{ item.beneficiario.nome|default:"-" }}{% if item.estado == "cancelado" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</span>
                         <a href="{% url 'verbas_indenizatorias:jeton_detail' item.id %}" class="btn btn-sm btn-outline-warning">Gerenciar</a>
                     </li>
                     {% empty %}
@@ -91,7 +91,7 @@
                 <ul class="list-group list-group-flush">
                     {% for item in auxilios %}
                     <li class="list-group-item d-flex justify-content-between align-items-center">
-                        <span>#{{ item.id }} - {{ item.beneficiario.nome|default:"-" }}{% if item.status.status_choice == "CANCELADO / ANULADO" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</span>
+                        <span>#{{ item.id }} - {{ item.beneficiario.nome|default:"-" }}{% if item.estado == "cancelado" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</span>
                         <a href="{% url 'verbas_indenizatorias:auxilio_detail' pk=item.id %}" class="btn btn-sm btn-outline-info">Gerenciar</a>
                     </li>
                     {% empty %}

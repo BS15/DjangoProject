@@ -9,7 +9,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 
-from apps.pagamentos.domain_models import Processo, ProcessoStatus
+from apps.pagamentos.domain_models import EstadoProcesso, Processo
 from apps.pagamentos.services.arquivamento import executar_arquivamento_definitivo
 from apps.pagamentos.views.helpers import (
     ArquivamentoDefinitivoError,
@@ -26,12 +26,11 @@ def arquivar_processo_action(request: HttpRequest, pk: int) -> HttpResponse:
     try:
         with transaction.atomic():
             processo = get_object_or_404(
-                Processo.objects.select_for_update().select_related("status"),
+                Processo.objects.select_for_update(),
                 id=pk,
             )
 
-            status_atual = processo.status.opcao_status if processo.status else ""
-            if status_atual.upper() != ProcessoStatus.APROVADO_PENDENTE_ARQUIVAMENTO:
+            if processo.estado != EstadoProcesso.APROVADO_PENDENTE_ARQUIVAMENTO:
                 messages.error(request, f"Processo #{processo.id} não está no status correto para arquivamento.")
                 return redirect("pagamentos:arquivamento_list")
 

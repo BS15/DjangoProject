@@ -561,7 +561,36 @@ Cada fase termina com a suíte inteira verde e pode ser mesclada isoladamente.
   `atualizar_status_em_lote` atual, que é tudo-ou-nada; a escolha por transição fica para a
   Fase 2); `quando:` e `exceto_se:` aceitam listas de condições (todas precisam valer).
 
-### Fase 2: `Processo` (o caso mais difícil primeiro)
+### Fase ponte (antes da Fase 2): a definição governa a interface
+
+Concluída. `workflows/processo_pagamento.yaml` existe e é validado no `manage.py check`
+(`workflow.E001`) e por `workflow_validar` (12 estados, 16 transições, 6 papéis), mas
+**`Processo.status` continua sendo o FK de catálogo** e as regras de `verificar_turnpike` não
+mudaram. A definição só decide o que é apresentação:
+
+- **Painéis** (`paineis:` no YAML, `Painel` em `commons/workflow/definicao.py`): título, estados,
+  papel, rota, ícone, seção do menu e `menu: false` para telas abertas de outro lugar. Overlays
+  aceitam `adicionar_paineis`, `alterar_paineis` e `remover_paineis`.
+- **Filas**: as views de contas a pagar, a empenhar, autorização, comprovantes, conferência,
+  contabilização, conselho e arquivamento filtram com
+  `filtro_painel(PROCESSO_PAGAMENTO, "<painel>")` (`commons/ui/fluxo.py`), que compara o rótulo
+  do estado com `status__opcao_status` sem diferenciar maiúsculas.
+- **Cores**: `Estado.cor` (uma das cores do Bootstrap em `CORES`) alimenta `{% status_badge %}`;
+  as regras por palavra-chave de `commons/ui/status.py` ficam para os rótulos fora da definição.
+- **Sidebar** (seção 4.10.4): `{% etapas_do_usuario "processo_pagamento" "<secao>" %}`
+  (`commons/templatetags/ui_fluxo.py`) lista os painéis de menu que o usuário opera (papel com
+  permissões ou grupos; papel sem nenhum dos dois vale para qualquer usuário autenticado), com o
+  total de processos de cada um, numa única consulta agregada por requisição. Entrou o painel de
+  autorização para ordenadores; quem não opera uma etapa deixa de vê-la no menu.
+
+`tests/integridade/test_workflow_processo.py` impede a divergência enquanto as duas fontes
+coexistirem: todo `StatusProcesso` tem estado com o mesmo rótulo; os bloqueios coincidem com
+`STATUS_PROCESSO_BLOQUEADOS_TOTAL`, `_SOMENTE_DOCUMENTOS` e `_BLOQUEADOS_FORM`; o painel de contas a
+pagar é `STATUS_PROCESSO_CONTAS_A_PAGAR`; toda rota de painel existe. Na Fase 2 o passo 1 abaixo
+já está feito, e trocar a fonte do estado (FK → `ObjetoComWorkflow.estado`) muda só
+`CAMPO_STATUS` e `filtro_painel`, não as telas.
+
+### Fase 2: `Processo` (o caso mais difícil primeiro) — concluída
 
 1. Escrever `workflows/processo_pagamento.yaml` reproduzindo os 12 estados e as transições hoje
    aceitas (inclusive as de devolução usadas por `registrar_recusa_processo`).
@@ -585,7 +614,82 @@ Cada fase termina com a suíte inteira verde e pode ser mesclada isoladamente.
 **Critério de aceite:** matriz de caracterização idêntica; fluxos feliz/exceções verdes;
 `grep` não encontra mais `StatusOpcoesProcesso`, `STATUS_PROCESSO_`, `opcao_status` fora de migrações.
 
-### Fase 3: Verbas indenizatórias
+#### Resultado da Fase 2
+
+Concluída, exceto os passos 8 e 9. `Processo` herda `ObjetoComWorkflow`
+(`WORKFLOW = "processo_pagamento"`): `estado` guarda o código do estado e só muda pelo motor.
+`save()` recusa mudar `estado` fora de uma transição e `WorkflowQuerySet` recusa
+`update(estado=...)`.
+
+- **Migração, não reset.** `apps/pagamentos/migrations/0009_processo_estado_workflow.py` cria
+  `estado` e `workflow_versao` e copia o rótulo do status gravado para o código do estado
+  (`ROTULO_PARA_ESTADO`; o extinto "PAGO - EM CONTABILIZAÇÃO" vira `pago_a_contabilizar`). Só
+  depois remove a FK e o modelo `StatusOpcoesProcesso`. Um rótulo desconhecido em `Processo`
+  interrompe a migração com a lista dos valores; no histórico, ele fica vazio.
+- **Guardas** (`apps/pagamentos/workflow_regras.py`), com as mensagens do turnpike copiadas sem
+  mudança:
+  - `documento_orcamentario_valido` (empenhar);
+  - `notas_fiscais_aptas` (avançar para pagamento);
+  - `valor_positivo` sobre `valor_liquido` (enviar para autorização);
+  - `recolhimentos_impostos_completos`, `exige_documento_do_tipo` e
+    `comprovantes_somam_valor_liquido` (registrar comprovante).
+- **Efeitos**:
+  - `gerar_termo_processo` gera o termo de autorização, o de contabilização e o de auditoria;
+  - `integrar_dominios_vinculados` gera os documentos relacionados e sincroniza verbas,
+    suprimentos e retenções.
+- **Estados de entrada** (`entrada: true`, novo no motor): o processo nasce em `a_empenhar`
+  (inicial) ou em `a_pagar_pendente_autorizacao`. Esse segundo caminho cobre o processo
+  extraorçamentário, o agrupamento de verbas e o de impostos. `Processo.objects.create(estado=...)`
+  chama `iniciar_fluxo` e registra o início na trilha.
+- **Transições novas**:
+  - `encerrar_prestacao_suprimento`: papel `gestor_suprimentos`, só para processos de suprimento;
+  - `cancelar_por_vinculo`: papel `cancelamento_vinculado`, usado quando cancelar a última verba ou
+    o suprimento cancela o processo.
+
+  O YAML vigente tem 18 transições e 8 papéis.
+- **Views e serviços** nomeiam a transição: `transicionar("autorizar", usuario)`,
+  `_aprovar_processo_view(..., transicao=...)`, `registrar_recusa_processo(..., transicao=...)`. O
+  papel, as guardas, os efeitos e a trilha (`TransicaoRegistro`) vêm do motor.
+- **Bloqueio de edição**: `processo.bloqueio` (do estado) substitui as tuplas
+  `STATUS_PROCESSO_BLOQUEADOS_*`. `rotulo_estado` substitui `status.opcao_status` nos templates,
+  PDFs e relatórios.
+- **Carga de dados**: `commons/workflow/carga.posicionar(obj, estado)` grava o estado sem
+  transição e registra `transicao="__carga__"`. Ela existe só para fixtures, testes e o gerador de
+  dados do desenvolvedor.
+
+Desvios do plano original, a revisar:
+
+- **`EstadoProcesso` continua como catálogo tipado dos códigos.** É um `TextChoices`: o valor é o
+  código e o rótulo é o do YAML. As tuplas viraram `ESTADOS_PROCESSO_*` (contas a pagar, pagos,
+  pagos e posteriores, pré-autorização). `tests/integridade/test_workflow_processo.py` exige que
+  códigos e rótulos sejam iguais aos do YAML. Assim, o código Python compara com
+  `EstadoProcesso.X` em vez de strings soltas.
+- **Passo 8 parcial.** O substring `SUPRIMENTO` saiu do Python, mas foi para o YAML
+  (`exceto_se: campo_contem`), e não para um atributo do `TiposPagamento`.
+- **Passo 9 não feito**: o console de configuração.
+- **Ações em lote continuam tudo-ou-nada** (`executar_transicao_em_lote`): se o motor recusar um
+  processo, nenhum muda. `Workflow.executar_lote`, que vai item a item, não é usado.
+- **Encerrar a prestação do suprimento** antes levava o processo a "PAGO - EM CONFERÊNCIA" a partir
+  de qualquer status, sem turnpike. Agora só sai dos estados anteriores ao pagamento. Um processo
+  já pago ou adiante não volta; o fechamento só encerra o suprimento.
+- **`opcao_status` continua existindo** no catálogo de pendências (`StatusOpcoesPendencia`), que é
+  da Fase 5. Para o processo, o `grep` do critério de aceite está limpo.
+
+Caracterização (`tests/integridade/test_caracterizacao_workflow_processo.py`):
+
+- O snapshot da Fase 0 (`turnpike_processo.json`) ficou congelado como régua. Um teste prova que
+  cada bloqueio antigo aparece na transição de mesma origem e destino. A única exceção é
+  `encerrar_prestacao_suprimento`, cujo caminho antigo não passava pelo turnpike.
+- Dois snapshots novos registram o comportamento atual:
+  - `guardas_processo.json`: transição × origem × cenário de lastro;
+  - `transicoes_processo_acoes.json`: que função aciona que transição, sob qual permissão.
+- Outro teste exige que toda transição nomeada no código exista e que toda transição do YAML
+  tenha uma ação que a acione.
+
+Testes novos ficam em `tests/fluxos/test_processo_no_motor.py`: estado protegido, `posicionar`,
+as duas transições novas e a migração 0009, com rótulo conhecido, extinto e desconhecido.
+
+### Fase 3: Verbas indenizatórias — concluída
 
 - `workflows/verba_indenizatoria.yaml` compartilhado por `Diaria`, `ReembolsoCombustivel`,
   `Jeton`, `AuxilioRepresentacao` (mesmo dict de transições hoje).
@@ -597,6 +701,63 @@ Cada fase termina com a suíte inteira verde e pode ser mesclada isoladamente.
 
 **Critério de aceite:** `tests/fluxos/test_diarias.py`, `test_cancelamento_verbas.py` verdes;
 propagação de "PAGA" coberta via efeito.
+
+#### Resultado da Fase 3
+
+Concluída. As quatro verbas herdam `VerbaComWorkflow` (`ObjetoComWorkflow` com
+`WORKFLOW = "verba_indenizatoria"` e `INICIAR_AO_CRIAR = True`): a verba nasce em `rascunho` ao ser
+salva pela primeira vez, e o início fica na trilha. `PrestacaoContasDiaria` usa
+`workflows/prestacao_contas.yaml` (`aberta` → `encerrada` → `aceita`).
+
+- **Motor: transições automáticas.** `automatica: true` marca a transição que só o sistema executa
+  (`executar(..., automatica=True)`): não confere papel, não aparece em `transicoes_disponiveis` e
+  é recusada para um usuário. Uma transição comum também é recusada com `automatica=True`. A trilha
+  grava `papel="__automatica__"` e o usuário que disparou a cadeia. `modelo:` aceita lista, para um
+  workflow compartilhado por vários modelos.
+- **Diferenças por tipo** via `quando` (`verba_e_diaria`, `verba_nao_e_diaria`): só a diária passa
+  por `enviada_pagamento` (agrupamento e vínculo); jeton, reembolso e auxílio são vinculados pelo
+  próprio cadastro e são pagos por `pagar_vinculo_direto`, de qualquer estado anterior ao pagamento.
+- **Propagação de "PAGA" por efeito.** O efeito `pagar_verbas_vinculadas` está nas cinco transições
+  do processo que levam a um estado pago (`registrar_comprovante`, `encerrar_prestacao_suprimento`,
+  `conferir`, `recusar_contabilizacao`, `recusar_conselho`) e executa `pagar` ou
+  `pagar_vinculo_direto` em cada verba ainda não paga nem cancelada. Uma diária fora do fluxo recusa
+  a transição e a baixa inteira é desfeita. O sincronizador de verbas saiu de
+  `SINCRONIZADORES_POR_TRANSICAO`.
+- **Removidos**: `StatusVerbaDomainMixin`, `StatusChoicesVerbasIndenizatorias` (e o registro no
+  admin), `verificar_turnpike_diaria`, `TRANSICOES_DIARIA`, `Diaria.avancar_status`,
+  `definir_status` e as constantes `STATUS_VERBA_*`. `EstadoVerba` (`TextChoices`, código e rótulo
+  do YAML) é o catálogo tipado dos códigos, como `EstadoProcesso`.
+- **Migração, não reset.** `apps/verbas_indenizatorias/migrations/0004_estado_workflow.py` copia o
+  rótulo gravado para o código; verba sem status ("Em Aberto") vira `rascunho`, e o antigo
+  "CANCELADA - ANULADA" do jeton vira `cancelado`. Rótulo desconhecido interrompe a migração.
+- **Cancelamento** (`cancelar_verba`) executa a transição `cancelar` com a justificativa; a origem
+  vem do YAML em vez do turnpike.
+- **PDFs**: PCD e SCD usam `papel("ordenador_despesa").cargo_assinatura` (Presidente no YAML base).
+- **Admin**: `estado` e `workflow_versao` são só leitura.
+
+Desvios e mudanças de comportamento, a revisar:
+
+- **Solicitar e autorizar ficaram restritos à origem** (`rascunho` e `solicitada`). Jeton,
+  reembolso e auxílio aceitavam a ação a partir de qualquer status; a tela já só mostrava o botão
+  nesses estados.
+- **Arestas sem ação ficaram de fora** (APROVADA → SOLICITADA, ENVIADA → APROVADA), seguindo o
+  diagrama de `docs/fluxos/diarias.md`. `rejeitar` existe no YAML, ainda sem tela.
+- **"Só o proponente autoriza a diária"** continua na view: guardas não recebem o usuário.
+- **`gestor_verbas` reúne as quatro permissões de gestão**; as telas mantêm o
+  `@permission_required` do tipo de verba.
+- **Prestação: estado `aceita` novo.** Impede aceitar duas vezes; a prestação encerrada também pode
+  ser aceita (antes só a aberta mostrava o botão).
+- **Badge**: verba sem estado aparecia como "Em Aberto"; agora é RASCUNHO, com a cor do YAML.
+- **Correção encontrada no caminho**: a baixa de um processo com diárias falhava ao anexar a PCD,
+  porque os documentos de verbas eram procurados no catálogo de geradores do pagamento.
+  `gerar_anexo_por_tipo` aceita `registry=` e a integração de verbas passa o seu. O recibo de jeton
+  anexado na baixa exige `ORGAO_NOME_COMPLETO` configurado.
+
+Testes: `tests/integridade/test_workflow_verbas.py` (EstadoVerba igual ao YAML, toda transição
+comum tem ação, só as de pagamento são automáticas, toda entrada do processo em PAGO dispara o
+efeito); `tests/fluxos/test_verbas_no_motor.py` (prestação e migração 0004);
+`test_diarias.py::...test_registrar_comprovante_paga_as_verbas_pelo_efeito` (baixa real do processo
+pelo motor); `apps/pagamentos/tests/test_verbas_status_domain_method.py` reescrito para o motor.
 
 ### Fase 4: Suprimentos e retenções
 

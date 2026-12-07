@@ -1,0 +1,15 @@
+{# Filtros pré-definidos da listagem; renderizado por {% filtros_rapidos %}. #}
+{% if spec.filtros_rapidos %}
+<div class="card shadow-sm border-0 mb-3">
+    <div class="card-body pb-2">
+        <div class="d-flex gap-2 flex-wrap" role="group" aria-label="Filtros rápidos">
+            {% for f in spec.filtros_rapidos %}
+            <a href="?{{ spec.param_filtro }}={{ f.valor }}"
+               class="btn btn-sm {% if filtro_ativo == f.valor %}btn-{{ f.cor }}{% else %}btn-outline-{{ f.cor }}{% endif %}"
+               {% if filtro_ativo == f.valor %}aria-current="true"{% endif %}>{{ f.rotulo }}</a>
+            {% endfor %}
+            <a href="?" class="btn btn-sm {% if not filtro_ativo %}btn-secondary{% else %}btn-outline-secondary{% endif %}">Todos</a>
+        </div>
+    </div>
+</div>
+{% endif %}

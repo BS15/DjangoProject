@@ -6,10 +6,10 @@ Este recorte cobre a preparação do processo antes da esteira de pagamento estr
 
 | Namespace | Actions |
 |---|---:|
-| `pre_payment/cadastro` | 8 |
+| `pre_payment/cadastro` | 6 |
 | `pre_payment/empenho` | 1 |
 | `pre_payment/liquidacoes` | 2 |
-| **Total** | **11** |
+| **Total** | **9** |
 
 ## Namespace `pre_payment/cadastro`
 
@@ -20,12 +20,6 @@ flowchart TD
     editar_processo_documentos_action --> _salvar_formsets_em_transacao
     editar_processo_pendencias_action --> _atualizar_status_pendencia
     editar_processo_pendencias_action --> _salvar_formsets_em_transacao
-
-    extrair_codigo_barras_documento_action --> processar_pdf_boleto
-    extrair_codigo_barras_documento_action --> Boleto_Bancario_save[Boleto_Bancario.save]
-    extrair_codigos_barras_lote_action --> _extrair_e_persistir_barcode
-    _extrair_e_persistir_barcode --> processar_pdf_boleto
-    _extrair_e_persistir_barcode --> Boleto_Bancario_save
 
     toggle_documento_fiscal_action -. mutacao inline .-> DocumentoFiscal_create_delete[DocumentoFiscal create/delete]
     toggle_documento_fiscal_action --> _sincronizar_totais_processo_fiscal
@@ -41,8 +35,6 @@ flowchart TD
 | `add_process_action` | `_salvar_processo_completo` + `definir_status_inicial(...)` | cria a capa inicial do processo e decide status de entrada |
 | `editar_processo_capa_action` | `_salvar_processo_completo` + `converter_para_extraorcamentario(...)` | atualiza capa e, quando aplicável, converte o processo |
 | `editar_processo_documentos_action` | `_salvar_formsets_em_transacao` | persiste anexos e documentos orçamentários |
-| `extrair_codigo_barras_documento_action` | `processar_pdf_boleto` + persistência em `Boleto_Bancario` | extrai linha digitável de um boleto já anexado |
-| `extrair_codigos_barras_lote_action` | `_extrair_e_persistir_barcode` | faz a mesma extração em lote para todos os boletos do processo |
 | `editar_processo_pendencias_action` | `_atualizar_status_pendencia` ou `_salvar_formsets_em_transacao` | atualiza uma pendência pontual ou salva o formset inteiro |
 | `toggle_documento_fiscal_action` | mutação inline em `DocumentoFiscal` + `_sincronizar_totais_processo_fiscal` | marca ou desmarca um documento como fiscal |
 | `salvar_nota_fiscal_action` | `_atualizar_campos_nota`, `_salvar_retencoes`, `_sincronizar_totais_processo_fiscal`, `_atualizar_pendencia_ateste` | salva nota, retenções e recalcula totais fiscais do processo |
@@ -63,13 +55,13 @@ flowchart LR
 ```mermaid
 flowchart LR
     alternar_ateste_nota_action -. mutacao inline .-> nota_atestada[nota.atestada]
-    avancar_para_pagamento_action --> processo_avancar_status[processo.avancar_status]
+    avancar_para_pagamento_action --> processo_transicionar["processo.transicionar(avancar_para_pagamento)"]
 ```
 
 | Action | Worker/helper/service acionado | Efeito principal |
 |---|---|---|
 | `alternar_ateste_nota_action` | mutação inline na nota e pendências do processo | alterna ateste de liquidação |
-| `avancar_para_pagamento_action` | `processo.avancar_status(...)` | move o processo para a etapa de pagamento quando os turnpikes passam |
+| `avancar_para_pagamento_action` | `processo.transicionar("avancar_para_pagamento", ...)` | move o processo para a etapa de pagamento quando as guardas da transição passam |
 
 ## Leitura prática
 

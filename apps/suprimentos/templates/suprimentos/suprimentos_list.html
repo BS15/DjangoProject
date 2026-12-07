@@ -1,4 +1,5 @@
 {% extends "layouts/base_list.html" %}
+{% load ui_listas %}
 {% load static %}
 
 {% block page_heading %}
@@ -35,44 +36,6 @@
 </div>
 {% endblock %}
 
-{% block table_headers %}
-    <th data-campo="id"># ID</th>
-    <th data-campo="suprido">Suprido(a)</th>
-    <th data-campo="lotacao">Lotação</th>
-    <th data-campo="periodo">Período</th>
-    <th class="text-end pe-3" data-campo="valor_liquido">Liberado (R$)</th>
-    <th class="text-end pe-3" data-campo="valor_gasto">Gasto (R$)</th>
-    <th class="text-center" data-campo="status">Status</th>
-    <th class="text-center no-sort">Ações</th>
-{% endblock %}
+{% block table_headers %}{% lista_cabecalho spec %}{% endblock %}
 
-{% block table_rows %}
-    {% for suprimento in suprimentos %}
-    <tr>
-        <td class="fw-bold text-muted">#{{ suprimento.id }}</td>
-        <td class="fw-medium">{{ suprimento.suprido.nome|truncatechars:30 }}</td>
-        <td>{{ suprimento.lotacao|default:"-"|truncatechars:20 }}</td>
-        <td class="small text-muted fw-medium">
-            {{ suprimento.inicio_periodo|date:"d/m/Y" }} a {{ suprimento.fim_periodo|date:"d/m/Y" }}
-        </td>
-        <td class="text-end pe-3 fw-bold text-primary">
-            {{ suprimento.valor_liquido|floatformat:2 }}
-        </td>
-        <td class="text-end pe-3 fw-bold text-danger">
-            {{ suprimento.valor_gasto|floatformat:2 }}
-        </td>
-        <td class="text-center">
-            {{ suprimento.status }}
-        </td>
-        <td class="text-center">
-            <a href="{% url 'suprimentos:suprimento_detail' suprimento.id %}" class="btn btn-sm btn-outline-primary">
-                <i class="bi bi-eye"></i> Visualizar
-            </a>
-        </td>
-    </tr>
-    {% empty %}
-    <tr>
-        <td colspan="8" class="text-center text-muted py-4">Nenhum suprimento encontrado.</td>
-    </tr>
-    {% endfor %}
-{% endblock %}
+{% block table_rows %}{% lista_linhas spec suprimentos %}{% endblock %}

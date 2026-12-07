@@ -1,12 +1,13 @@
 {% extends "layouts/base_form.html" %}
 {% load static %}
 
-{% block title %}Prestação da Diária #{{ diaria.id }}{% endblock %}
+{% block page_title %}Prestação da Diária #{{ diaria.id }}{% endblock %}
 {% block page_heading %}<i class="bi bi-receipt-cutoff text-primary"></i> Prestação da Diária #{{ diaria.id }}{% endblock %}
 {% block page_subtitle %}
 Beneficiário: <strong>{{ diaria.beneficiario.nome|upper }}</strong> ·
-Prestação: <span class="badge {% if prestacao.status == 'ENCERRADA' %}bg-success{% else %}bg-warning text-dark{% endif %}">{{ prestacao.status }}</span>
+Prestação: <span class="badge {% if prestacao.estado == 'aberta' %}bg-warning text-dark{% else %}bg-success{% endif %}">{{ prestacao.rotulo_estado|default:"ABERTA" }}</span>
 {% endblock %}
+{% block form_max_width %}1400px{% endblock %}
 {% block form_enctype %}multipart/form-data{% endblock %}
 
 {% block page_actions %}
@@ -58,7 +59,7 @@ Prestação: <span class="badge {% if prestacao.status == 'ENCERRADA' %}bg-succe
 
 {% block extra_js %}
 {{ block.super }}
-<script src="{% static 'js/sortable_rows_manager.js' %}"></script>
+<script src="{% static 'vendor/sortablejs/Sortable.min.js' %}"></script>
 <script src="{% static 'js/documento_formset_manager.js' %}"></script>
 <script src="{% static 'js/documento_preview_widget.js' %}"></script>
 <script>

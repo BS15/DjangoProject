@@ -32,6 +32,12 @@ from apps.verbas_indenizatorias.views.diarias.support.sync import (
 from apps.verbas_indenizatorias.views.diarias.support.sync import (
     panels as verbas_diarias_sync_panels,
 )
+from apps.verbas_indenizatorias.views.documentos import (
+    actions as verbas_documentos_actions,
+)
+from apps.verbas_indenizatorias.views.documentos import (
+    panels as verbas_documentos_panels,
+)
 from apps.verbas_indenizatorias.views.jetons import actions as verbas_jeton_actions
 from apps.verbas_indenizatorias.views.jetons import panels as verbas_jeton_panels
 from apps.verbas_indenizatorias.views.processo import actions as verbas_actions
@@ -77,6 +83,12 @@ urlpatterns = [
     path('jetons/', verbas_jeton_panels.jetons_list_view, name='jetons_list'),
     path('auxilios/', verbas_auxilio_panels.auxilios_list_view, name='auxilios_list'),
     path('agrupar/<str:tipo_verba>/', verbas_actions.agrupar_verbas_view, name='agrupar_verbas_detail'),
+    path('reembolsos/<int:pk>/documentos/', verbas_documentos_panels.reembolso_documentos_view, name='reembolso_documentos_detail'),
+    path('reembolsos/<int:pk>/documentos/action/', verbas_documentos_actions.reembolso_documentos_action, name='reembolso_documentos_action'),
+    path('jetons/<int:pk>/documentos/', verbas_documentos_panels.jeton_documentos_view, name='jeton_documentos_detail'),
+    path('jetons/<int:pk>/documentos/action/', verbas_documentos_actions.jeton_documentos_action, name='jeton_documentos_action'),
+    path('auxilios/<int:pk>/documentos/', verbas_documentos_panels.auxilio_documentos_view, name='auxilio_documentos_detail'),
+    path('auxilios/<int:pk>/documentos/action/', verbas_documentos_actions.auxilio_documentos_action, name='auxilio_documentos_action'),
 
     # Tabela de Valores
     path('tabela-valores-unitarios/', verbas_tabela_valores_panels.tabela_valores_unitarios_list_view, name='tabela_valores_unitarios_list'),
@@ -140,7 +152,6 @@ urlpatterns = [
     path('reembolsos/<int:pk>/solicitar-autorizacao/', verbas_reembolso_actions.solicitar_autorizacao_reembolso_action, name='solicitar_autorizacao_reembolso_action'),
     path('reembolsos/<int:pk>/autorizar/', verbas_reembolso_actions.autorizar_reembolso_action, name='autorizar_reembolso_action'),
     path('reembolsos/<int:pk>/cancelar/', verbas_reembolso_actions.cancelar_reembolso_action, name='cancelar_reembolso_action'),
-    path('reembolsos/<int:pk>/comprovantes/registrar/', verbas_reembolso_actions.registrar_comprovante_reembolso_action, name='registrar_comprovante_reembolso_action'),
 
     # Jetons
     path('jetons/novo/', verbas_jeton_panels.add_jeton_view, name='jeton_create'),

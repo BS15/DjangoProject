@@ -53,9 +53,56 @@ class PaginaSimulada:
         return None
 
 
+CDN_HOSTS = ("code.jquery.com", "cdn.jsdelivr.net", "cdnjs.cloudflare.com")
+
+
+def _servir_estatico(route, url):
+    """Serve ``/static/...`` do disco (finders do Django) e scripts de CDN.
+
+    CDN: com ``E2E_CDN_DIR`` definido, responde com o arquivo de mesmo nome dessa pasta
+    (ambientes sem acesso externo); sem ela, deixa a requisição seguir para a rede.
+    Retorna ``True`` quando tratou a rota.
+    """
+    from urllib.parse import urlparse
+
+    from django.contrib.staticfiles import finders
+
+    partes = urlparse(url)
+    if partes.netloc == urlparse(ORIGEM).netloc and partes.path.startswith("/static/"):
+        caminho = finders.find(partes.path[len("/static/"):])
+        if not caminho:
+            route.fulfill(status=404, body="")
+            return True
+        tipo = "text/css" if caminho.endswith(".css") else "application/javascript"
+        with open(caminho, "rb") as arquivo:
+            route.fulfill(content_type=tipo, body=arquivo.read())
+        return True
+    if partes.netloc in CDN_HOSTS:
+        pasta = os.environ.get("E2E_CDN_DIR")
+        if pasta:
+            caminho = os.path.join(pasta, os.path.basename(partes.path))
+            if os.path.exists(caminho):
+                tipo = "text/css" if caminho.endswith(".css") else "application/javascript"
+                with open(caminho, "rb") as arquivo:
+                    route.fulfill(content_type=tipo, body=arquivo.read())
+                return True
+            route.fulfill(status=404, body="")
+            return True
+        route.continue_()
+        return True
+    return False
+
+
 @contextmanager
-def abrir_pagina(html, respostas_json):
-    """Abre ``html`` no Chromium; ``respostas_json`` mapeia trecho de URL → dict de resposta."""
+def abrir_pagina(html, respostas_json, estaticos=False, respostas_arquivo=None):
+    """Abre ``html`` no Chromium; ``respostas_json`` mapeia trecho de URL → dict de resposta.
+
+    ``respostas_arquivo`` mapeia trecho de URL → ``(content_type, bytes)``, para simular downloads
+    (ex.: o PDF que o download seguro entregaria).
+
+    Com ``estaticos=True`` os arquivos de ``/static/`` e os scripts de CDN (jQuery,
+    Bootstrap) são carregados de verdade, para exercitar componentes que dependem deles.
+    """
     try:
         playwright = sync_api.sync_playwright().start()
     except Exception as exc:
@@ -88,6 +135,11 @@ def abrir_pagina(html, respostas_json):
                 if trecho in url:
                     estado.requisicoes.append((url, route.request.post_data))
                     return route.fulfill(content_type="application/json", body=json.dumps(resposta))
+            for trecho, (tipo, corpo) in (respostas_arquivo or {}).items():
+                if trecho in url:
+                    return route.fulfill(content_type=tipo, body=corpo)
+            if estaticos and _servir_estatico(route, url):
+                return None
             return route.fulfill(status=404, body="")
 
         page.route("**/*", _rota)

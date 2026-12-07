@@ -4,32 +4,26 @@ from django.contrib.auth.decorators import permission_required
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
-from apps.pagamentos.domain_models import Processo, ProcessoStatus
+from apps.pagamentos.domain_models import EstadoProcesso, Processo
 from apps.pagamentos.filters import ArquivamentoFilter
+from apps.pagamentos.ui import ARQUIVADOS, ARQUIVAMENTO_PENDENTES
 from apps.pagamentos.views.shared import apply_filterset
 from commons.shared.query_tools import resolver_parametros_ordenacao
+from commons.ui.fluxo import PROCESSO_PAGAMENTO, filtro_painel
 
 
 @require_GET
 @permission_required("pagamentos.pode_arquivar", raise_exception=True)
 def painel_arquivamento_view(request):
     """Exibe painel de arquivamento com pendentes e historico arquivado."""
-    processos_pendentes = Processo.objects.filter(
-        status__opcao_status__iexact=ProcessoStatus.APROVADO_PENDENTE_ARQUIVAMENTO
-    ).order_by("data_pagamento")
+    processos_pendentes = Processo.objects.filter(filtro_painel(PROCESSO_PAGAMENTO, "arquivamento")).select_related("credor").order_by("data_pagamento")
 
-    arquivados_qs = Processo.objects.filter(status__opcao_status__iexact=ProcessoStatus.ARQUIVADO)
+    arquivados_qs = Processo.objects.filter(estado=EstadoProcesso.ARQUIVADO)
 
     arquivamento_filtro = apply_filterset(request, ArquivamentoFilter, arquivados_qs)
     ordem, direcao, order_field = resolver_parametros_ordenacao(
         request,
-        campos_permitidos={
-            "id": "id",
-            "empenho": "n_nota_empenho",
-            "credor": "credor__nome",
-            "data_pagamento": "data_pagamento",
-            "valor_liquido": "valor_liquido",
-        },
+        campos_permitidos=ARQUIVADOS.campos_ordenacao,
         default_ordem="id",
         default_direcao="desc",
     )
@@ -39,6 +33,8 @@ def painel_arquivamento_view(request):
         request,
         "pagamentos/arquivamento.html",
         {
+            "spec": ARQUIVADOS,
+            "spec_pendentes": ARQUIVAMENTO_PENDENTES,
             "processos_pendentes": processos_pendentes,
             "processos_arquivados": processos_arquivados,
             "processos_arquivados_count": processos_arquivados.count(),

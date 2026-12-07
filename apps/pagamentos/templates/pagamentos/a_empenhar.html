@@ -46,7 +46,7 @@
 <tr>
 	<td>#{{ p.id }}</td>
 	<td class="fw-bold">{{ p.credor|default:"---" }}</td>
-	<td><span class="badge bg-warning px-2 py-1">{{ p.status|default:"---" }}</span></td>
+	<td><span class="badge bg-warning px-2 py-1">{{ p.rotulo_estado|default:"---" }}</span></td>
 	<td>{{ p.tipo_pagamento|default:"---" }}</td>
 	<td class="text-success fw-bold">{{ p.valor_liquido|br_currency_pendente }}</td>
 	<td>

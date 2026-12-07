@@ -1,0 +1,4 @@
+{# Cabeçalho do componente de listagem; renderizado por {% lista_cabecalho %}. #}
+{% if lote %}<th class="text-center no-sort" style="width: 40px;"><input type="checkbox" class="form-check-input" data-lote-mestre="{{ lote }}" title="Selecionar todos" aria-label="Selecionar todos"></th>{% endif %}
+{% for coluna in spec.colunas %}<th class="{{ coluna.classe_cabecalho }}{% if not coluna.ordenavel %} no-sort{% endif %}"{% if coluna.ordenavel %} data-campo="{{ coluna.chave_ordem }}"{% endif %}>{{ coluna.rotulo }}</th>
+{% endfor %}{% if spec.tem_acoes %}<th class="text-center no-sort">Ações</th>{% endif %}

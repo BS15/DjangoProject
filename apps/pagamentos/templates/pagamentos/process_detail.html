@@ -1,4 +1,5 @@
 {% extends "layouts/base_detail.html" %}
+{% load ui_documentos %}
 
 {% block page_title %}Processo #{{ processo.id }}{% endblock %}
 
@@ -18,7 +19,7 @@
 		<p class="text-muted mb-0">{{ processo.credor|default:"-" }}</p>
 	</div>
 	<div class="col-auto d-flex gap-2 flex-wrap">
-		<span class="badge bg-primary fs-6">{{ processo.status.opcao_status|default:"Sem status" }}</span>
+		<span class="badge bg-primary fs-6">{{ processo.rotulo_estado|default:"Sem status" }}</span>
 	</div>
 </div>
 <hr class="mt-3 mb-0">
@@ -157,27 +158,8 @@
 </div>
 
 {# Documentos #}
-<div class="card shadow-sm border-0 mb-3">
-	<div class="card-header bg-white border-bottom py-2 d-flex justify-content-between align-items-center">
-		<h6 class="mb-0 fw-bold text-secondary small"><i class="bi bi-paperclip"></i> Documentos</h6>
-		{% if spokes.documentos %}<a href="{% url 'pagamentos:processo_documentos_detail' pk=processo.id %}" class="btn btn-sm btn-outline-secondary py-0">Gerenciar</a>{% endif %}
-	</div>
-	<div class="card-body p-0">
-		<table class="table table-sm table-hover mb-0">
-			<thead class="table-light"><tr><th>Tipo</th><th>Arquivo</th></tr></thead>
-			<tbody>
-				{% for doc in documentos_page %}
-				<tr>
-					<td>{{ doc.tipo|default:"-" }}</td>
-					<td>{% if doc.documento %}<a href="{{ doc.documento.url }}" target="_blank">{{ doc.documento.name|truncatechars:40 }}</a>{% else %}-{% endif %}</td>
-				</tr>
-				{% empty %}
-				<tr><td colspan="2" class="text-center text-muted py-2">Nenhum documento.</td></tr>
-				{% endfor %}
-			</tbody>
-		</table>
-	</div>
-</div>
+{% if spokes.documentos %}{% url 'pagamentos:processo_documentos_detail' pk=processo.id as url_docs %}{% endif %}
+{% documentos documentos_page "processo" modo="hub" url_edicao=url_docs rotulo_edicao="Gerenciar" prefixo="hub" vazio="Nenhum documento." %}
 
 {# Pendências #}
 <div class="card shadow-sm border-0 mb-3">

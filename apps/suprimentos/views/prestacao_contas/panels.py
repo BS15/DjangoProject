@@ -15,6 +15,7 @@ from apps.suprimentos.filters import (
 )
 from apps.suprimentos.forms import DespesaSuprimentoForm, EnviarPrestacaoSuprimentoForm
 from apps.suprimentos.models import PrestacaoContasSuprimento, SuprimentoDeFundos
+from apps.suprimentos.ui import SUPRIMENTOS
 
 from ..helpers import _pode_acessar_suprimento, _suprimento_encerrado
 
@@ -30,15 +31,8 @@ def painel_suprimentos_view(request: HttpRequest) -> HttpResponse:
         template_name="suprimentos/suprimentos_list.html",
         items_key="suprimentos",
         filter_key="filter",
-        sort_fields={
-            "id": "id",
-            "suprido": "suprido__nome",
-            "lotacao": "lotacao",
-            "periodo": "inicio_periodo",
-            "valor_liquido": "valor_liquido",
-            "valor_gasto": "valor_gasto",
-            "status": "status__status_choice",
-        },
+        sort_fields=SUPRIMENTOS.campos_ordenacao,
+        extra_context={"spec": SUPRIMENTOS},
         default_ordem="id",
         default_direcao="desc",
         tie_breaker="-id",
@@ -83,7 +77,7 @@ def gerenciar_suprimento_view(request: HttpRequest, pk: int) -> HttpResponse:
 @permission_required("suprimentos.pode_gerenciar_concessao_suprimento", raise_exception=True)
 def cancelar_suprimento_spoke_view(request: HttpRequest, pk: int) -> HttpResponse:
     """Exibe spoke dedicada para cancelamento formal do suprimento."""
-    suprimento: Any = get_object_or_404(SuprimentoDeFundos.objects.select_related("status", "processo__status"), id=pk)
+    suprimento: Any = get_object_or_404(SuprimentoDeFundos.objects.select_related("status", "processo"), id=pk)
     status_choice = (getattr(getattr(suprimento, "status", None), "status_choice", "") or "").upper()
     return render(request, "suprimentos/cancelar_suprimento_spoke.html", {
         "suprimento": suprimento,

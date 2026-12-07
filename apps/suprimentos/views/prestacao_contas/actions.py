@@ -155,7 +155,7 @@ def cancelar_suprimento_action(request: HttpRequest, pk: int) -> HttpResponse:
         return redirect("suprimentos:cancelar_suprimento_spoke", pk=pk)
 
     suprimento: Any = get_object_or_404(
-        SuprimentoDeFundos.objects.select_related("processo__status"),
+        SuprimentoDeFundos.objects.select_related("processo"),
         id=pk,
     )
 

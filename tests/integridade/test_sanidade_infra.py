@@ -2,7 +2,7 @@
 
 import pytest
 
-from apps.pagamentos.domain_models import ProcessoStatus
+from apps.pagamentos.domain_models import EstadoProcesso
 from tests.conftest import ESTEIRA_FELIZ, status_de
 
 
@@ -23,4 +23,4 @@ def test_personas_herdam_permissoes_dos_grupos_canonicos(personas):
     assert personas["conselheiro"].user.has_perm("pagamentos.pode_auditar_conselho")
     assert personas["operador_retencoes"].user.has_perm("retencoes.pode_agrupar_retencoes")
     assert not personas["sem_permissao"].user.has_perm("pagamentos.operador_contas_a_pagar")
-    assert ProcessoStatus.ARQUIVADO == ESTEIRA_FELIZ[-1]
+    assert EstadoProcesso.ARQUIVADO == ESTEIRA_FELIZ[-1]

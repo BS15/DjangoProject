@@ -7,7 +7,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET
 
 from apps.cadastros.models import Credor
-from apps.pagamentos.domain_models import Processo, ProcessoStatus
+from apps.pagamentos.domain_models import EstadoProcesso, Processo
 from apps.pagamentos.services.revisao_fluxo import obter_tipos_documento_para_processo
 from apps.retencoes.models import CodigosImposto
 
@@ -90,7 +90,7 @@ def editar_processo_documentos_view(request, pk):
 
     precisa_documento_orcamentario = (
         not processo.extraorcamentario
-        and status_inicial != ProcessoStatus.A_EMPENHAR
+        and status_inicial != EstadoProcesso.A_EMPENHAR
         and not processo.documentos.filter(tipo__tipo_documento__iexact="DOCUMENTOS ORÇAMENTÁRIOS").exists()
     )
 

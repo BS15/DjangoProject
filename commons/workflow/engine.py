@@ -80,7 +80,7 @@ class Workflow:
         """
         return [
             t for t in self.definicao.transicoes_de(obj.estado)
-            if self.usuario_tem_papel(usuario, t.papel) and self._condicoes_ok(obj, t.quando)
+            if not t.automatica and self.usuario_tem_papel(usuario, t.papel) and self._condicoes_ok(obj, t.quando)
         ]
 
     def verificar(self, obj, nome_transicao: str) -> list[str]:
@@ -144,14 +144,19 @@ class Workflow:
             atual = self.definicao.estados.get(obj.estado)
             rotulo = atual.rotulo if atual else (obj.estado or "sem estado")
             return [f"Ação '{transicao.rotulo}' não permitida: o registro está em \"{rotulo}\"."]
-        if not self.usuario_tem_papel(usuario, transicao.papel):
+        if not transicao.automatica and not self.usuario_tem_papel(usuario, transicao.papel):
             return [f"Usuário sem o papel '{transicao.papel}' exigido para '{transicao.rotulo}'."]
         if not self._condicoes_ok(obj, transicao.quando):
             return [f"Ação '{transicao.rotulo}' não se aplica a este registro."]
         return []
 
-    def executar(self, obj, nome_transicao: str, usuario, *, justificativa: str = "", dados: dict | None = None):
+    def executar(self, obj, nome_transicao: str, usuario, *, justificativa: str = "", dados: dict | None = None,
+                 automatica: bool = False):
         """Executa a transição de forma transacional. Levanta ``TransicaoBloqueada`` se recusada.
+
+        Transição ``automatica: true`` só roda com ``automatica=True`` (chamada pelo sistema, em
+        geral num efeito de outro fluxo): não confere papel, e ``usuario`` é quem disparou a
+        cadeia. Uma transição comum nunca roda com ``automatica=True``.
 
         Ordem: lock → origem/papel/condição → justificativa/formulário → guardas obrigatórias e
         configuradas → grava estado + ``TransicaoRegistro`` → efeitos. Erro em efeito desfaz tudo.
@@ -159,6 +164,10 @@ class Workflow:
         from .models import TransicaoRegistro
 
         transicao = self._transicao(nome_transicao)
+        if transicao.automatica != automatica:
+            motivo = ("é automática: só o sistema a executa" if transicao.automatica
+                      else "não é automática: exige um usuário com o papel")
+            raise TransicaoBloqueada([f"Transição '{transicao.rotulo}' {motivo}."], transicao=transicao.codigo)
         with transaction.atomic():
             atual = type(obj)._default_manager.select_for_update().get(pk=obj.pk)
             erros = self._checar_autorizacao(atual, transicao, usuario)
@@ -179,6 +188,8 @@ class Workflow:
             origem = atual.estado
             destino = self.definicao.estados[transicao.destino]
             atual.estado = destino.codigo
+            if getattr(usuario, "pk", None):
+                atual._history_user = usuario  # autoria no histórico (django-simple-history)
             atual._transicao_em_curso = True
             try:
                 atual.save(update_fields=["estado"])
@@ -189,7 +200,7 @@ class Workflow:
                 content_type=_content_type(atual), object_id=atual.pk, workflow=self.nome,
                 workflow_versao=atual.workflow_versao or self.definicao.versao, transicao=transicao.codigo,
                 estado_origem=origem, estado_destino=destino.codigo,
-                usuario=usuario if getattr(usuario, "pk", None) else None, papel=transicao.papel,
+                usuario=usuario if getattr(usuario, "pk", None) else None, papel=transicao.papel or ("__automatica__" if transicao.automatica else ""),
                 justificativa=justificativa, dados=dados_limpos,
             )
             contexto = Contexto(self, transicao, origem, destino, usuario, justificativa, dados_limpos, registro)
@@ -217,13 +228,23 @@ class Workflow:
                 resultado.recusados[obj.pk] = exc.erros
         return resultado
 
-    def iniciar(self, obj, usuario=None):
-        """Coloca um objeto novo (ou sem estado) no estado inicial da versão vigente e registra."""
+    def iniciar(self, obj, usuario=None, *, estado: str | None = None):
+        """Coloca um objeto novo (ou sem estado) no estado inicial da versão vigente e registra.
+
+        ``estado`` escolhe outro ponto de partida, desde que declarado com ``entrada: true``.
+        """
         from .models import TransicaoRegistro
 
         if obj.estado:
             raise TransicaoBloqueada([f"Registro já iniciado no estado '{obj.estado}'."])
         inicial = self.definicao.estado_inicial
+        if estado and estado != inicial.codigo:
+            candidato = self.definicao.estados.get(estado)
+            if candidato is None or not candidato.entrada:
+                raise TransicaoBloqueada([f"'{estado}' não é estado de entrada do workflow {self.nome}."])
+            inicial = candidato
+        if getattr(usuario, "pk", None):
+            obj._history_user = usuario
         with transaction.atomic():
             obj.estado = inicial.codigo
             obj.workflow_versao = self.definicao.versao

@@ -8,7 +8,7 @@ import pytest
 from django.contrib.auth.models import Permission
 from django.urls import reverse
 
-from apps.pagamentos.domain_models import ProcessoStatus
+from apps.pagamentos.domain_models import EstadoProcesso
 from apps.retencoes.models import CodigosImposto, RetencaoImposto
 
 
@@ -89,7 +89,7 @@ def test_hub_sem_permissao_de_edicao_nao_exibe_spokes(client, leitor, processo_f
 
 @pytest.mark.django_db
 def test_hub_em_edicao_livre_exibe_todos_os_spokes(client, operador_completo, processo_factory):
-    processo = processo_factory(status=ProcessoStatus.AGUARDANDO_LIQUIDACAO)
+    processo = processo_factory(status=EstadoProcesso.AGUARDANDO_LIQUIDACAO)
     client.force_login(operador_completo)
 
     response = client.get(reverse("pagamentos:process_detail", kwargs={"pk": processo.id}))
@@ -111,7 +111,7 @@ def test_hub_editor_sem_perfil_operador_nao_ve_contingencia_nem_cancelamento(cli
 
 @pytest.mark.django_db
 def test_hub_em_status_somente_documentos_exibe_apenas_documentos(client, operador_completo, processo_factory):
-    processo = processo_factory(status=ProcessoStatus.PAGO_EM_CONFERENCIA)
+    processo = processo_factory(status=EstadoProcesso.PAGO_EM_CONFERENCIA)
     client.force_login(operador_completo)
 
     response = client.get(reverse("pagamentos:process_detail", kwargs={"pk": processo.id}))
@@ -122,7 +122,7 @@ def test_hub_em_status_somente_documentos_exibe_apenas_documentos(client, operad
 
 @pytest.mark.django_db
 def test_hub_em_status_bloqueado_nao_exibe_edicao(client, operador_completo, processo_factory):
-    processo = processo_factory(status=ProcessoStatus.ARQUIVADO)
+    processo = processo_factory(status=EstadoProcesso.ARQUIVADO)
     client.force_login(operador_completo)
 
     response = client.get(reverse("pagamentos:process_detail", kwargs={"pk": processo.id}))
@@ -133,7 +133,7 @@ def test_hub_em_status_bloqueado_nao_exibe_edicao(client, operador_completo, pro
 
 @pytest.mark.django_db
 def test_hub_de_processo_cancelado_nao_oferece_cancelamento(client, operador_completo, processo_factory):
-    processo = processo_factory(status=ProcessoStatus.CANCELADO_ANULADO)
+    processo = processo_factory(status=EstadoProcesso.CANCELADO_ANULADO)
     client.force_login(operador_completo)
 
     response = client.get(reverse("pagamentos:process_detail", kwargs={"pk": processo.id}))
@@ -192,7 +192,7 @@ def test_hub_sem_retencoes_exibe_estado_vazio(client, operador, processo_factory
 def test_spoke_em_status_somente_documentos_redireciona_para_spoke_de_documentos(
     client, operador, processo_factory, rota
 ):
-    processo = processo_factory(status=ProcessoStatus.PAGO_EM_CONFERENCIA)
+    processo = processo_factory(status=EstadoProcesso.PAGO_EM_CONFERENCIA)
     client.force_login(operador)
 
     response = client.get(reverse(f"pagamentos:{rota}", kwargs={"pk": processo.id}))

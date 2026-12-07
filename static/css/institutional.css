@@ -575,3 +575,28 @@ a:hover {
 .sidebar-section-title.module-verbas { color: #6d28d9; }
 .sidebar-section-title.module-suprimentos { color: #047857; }
 .sidebar-section-title.module-dev { color: #475569; }
+
+/* ── Componente de documentos (commons/templates/ui/documentos) ─────────── */
+.doc-row-interativa { cursor: pointer; }
+.doc-row-interativa:hover { background-color: var(--bs-tertiary-bg); }
+.doc-row-interativa:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: -2px; }
+.doc-row-interativa.active-doc { background-color: var(--bs-primary-bg-subtle); }
+
+/* ── Editor de documentos (commons/partials/_documento_formset_generic.html) ── */
+.doc-preview-sticky { position: sticky; top: 12px; --document-preview-height: calc(100vh - 140px); }
+@media (max-width: 1199.98px) { .doc-preview-sticky { position: static; --document-preview-height: 520px; } }
+.doc-editor .drag-handle-btn { cursor: grab; touch-action: none; }
+.doc-editor .drag-handle-btn:focus-visible { outline: 2px solid var(--bs-primary); border-radius: .25rem; }
+.doc-editor .doc-sortable-ghost { opacity: .4; background-color: var(--bs-primary-bg-subtle); }
+.doc-editor .doc-sortable-chosen { background-color: var(--bs-tertiary-bg); }
+.doc-editor .doc-list-drop-target { outline: 2px dashed var(--bs-primary); outline-offset: 2px; }
+.doc-editor .doc-drop-before { box-shadow: inset 0 3px 0 var(--bs-primary); }
+.doc-editor .document-row.doc-moved .doc-position-badge { background-color: var(--bs-warning-bg-subtle) !important; }
+
+/* Miniaturas de documentos (js/ui/miniaturas.js) */
+.doc-miniatura {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 40px; height: 52px; border: 1px solid var(--bs-border-color, #dee2e6); border-radius: 4px;
+  background: #fff; overflow: hidden; cursor: pointer; font-size: 1.25rem;
+}
+.doc-miniatura canvas, .doc-miniatura img { max-width: 100%; max-height: 100%; display: block; }

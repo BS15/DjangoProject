@@ -1,7 +1,7 @@
 """Consultas aos catálogos de status renomeados usam o campo atual.
 
-``StatusChoicesProcesso``/``StatusChoicesPendencias`` são aliases de ``StatusOpcoesProcesso``/
-``StatusOpcoesPendencia``, cujo campo é ``opcao_status``. Uma consulta com o nome antigo
+``StatusChoicesPendencias`` é alias de ``StatusOpcoesPendencia``, cujo campo é ``opcao_status``
+(o estado do processo não é mais catálogo: é o ``estado`` do workflow). Uma consulta com o nome antigo
 (``status_choice``) só falha em tempo de execução (FieldError → HTTP 500), como no BUG-004 e no
 BUG-048. Os demais catálogos (retenções, suprimentos, verbas) continuam com ``status_choice``.
 """
@@ -15,7 +15,7 @@ from tests.integridade.rotas import RAIZ, _arquivos_fonte
 pytestmark = pytest.mark.integridade
 
 CATALOGOS_RENOMEADOS = {
-    "StatusChoicesProcesso", "StatusOpcoesProcesso", "StatusChoicesPendencias", "StatusOpcoesPendencia",
+    "StatusChoicesPendencias", "StatusOpcoesPendencia",
 }
 
 

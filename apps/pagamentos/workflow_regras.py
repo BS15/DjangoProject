@@ -1,0 +1,145 @@
+"""Blocos de domínio do workflow ``processo_pagamento`` (carregados por ``autodiscover_modules``).
+
+As guardas reproduzem, bloco a bloco, as regras do antigo ``verificar_turnpike``: as mensagens são
+as mesmas que o usuário já via. Quais guardas valem em cada transição está em
+``workflows/processo_pagamento.yaml``; aqui só a regra.
+"""
+
+from __future__ import annotations
+
+import io
+import logging
+from decimal import Decimal
+
+from pypdf import PdfReader
+
+from commons.shared.text_tools import format_brl_currency
+from commons.workflow.registro import efeito, guarda
+
+logger = logging.getLogger(__name__)
+
+
+# ---------------------------------------------------------------------------- guardas
+def _documento_legivel(processo, doc) -> bool:
+    try:
+        if not doc.arquivo or not doc.arquivo.name or not doc.arquivo.storage.exists(doc.arquivo.name):
+            return False
+        with doc.arquivo.open("rb") as arquivo:
+            conteudo = arquivo.read()
+        if not conteudo:
+            return False
+        if doc.arquivo.name.lower().endswith(".pdf"):
+            try:
+                return len(PdfReader(io.BytesIO(conteudo)).pages) > 0
+            except Exception as exc:  # noqa: BLE001 — pypdf levanta tipos variados em PDF corrompido
+                logger.warning("evento=erro_leitura_pdf_turnpike processo_id=%s documento_id=%s erro=%s",
+                               getattr(processo, "id", None), getattr(doc, "id", None), exc)
+                return False
+        return True
+    except (OSError, TypeError, ValueError) as exc:
+        logger.warning(
+            "evento=erro_validacao_material_documento_orcamentario processo_id=%s documento_id=%s erro=%s",
+            getattr(processo, "id", None), getattr(doc, "id", None), exc,
+        )
+        return False
+
+
+@guarda("documento_orcamentario_valido", "Documento orçamentário anexado, existente, legível e não vazio.")
+def documento_orcamentario_valido(obj):
+    processo = obj
+    docs = processo.documentos.filter(tipo__tipo_documento__iexact="DOCUMENTOS ORÇAMENTÁRIOS")
+    if not docs.exists():
+        return [(
+            'Para avançar para "Aguardando Liquidação" é necessário anexar ao menos '
+            'um documento do tipo "DOCUMENTOS ORÇAMENTÁRIOS".'
+        )]
+    if not any(_documento_legivel(processo, doc) for doc in docs):
+        return [(
+            'Para avançar para "Aguardando Liquidação" é necessário documento orçamentário '
+            'materialmente válido (arquivo existente, legível e não vazio).'
+        )]
+    return []
+
+
+@guarda("notas_fiscais_aptas", "Ao menos um documento fiscal; todos atestados e com valores positivos.")
+def notas_fiscais_aptas(obj):
+    processo = obj
+    notas = processo.notas_fiscais.all()
+    if not notas.exists():
+        return [(
+            'Para avançar para "A Pagar - Pendente Autorização" é necessário que haja ao '
+            'menos um documento fiscal vinculado ao processo.'
+        )]
+    erros = []
+    nao_atestadas = notas.filter(atestada=False)
+    if nao_atestadas.exists():
+        nomes = ", ".join(nf.numero_nota_fiscal or f"(id {nf.pk})" for nf in nao_atestadas[:5])
+        erros.append(
+            "Todos os documentos fiscais devem estar atestados antes de avançar para "
+            f'"A Pagar - Pendente Autorização". Documento(s) pendente(s): {nomes}.'
+        )
+    invalidas = [
+        nf for nf in notas
+        if nf.valor_bruto is None or nf.valor_liquido is None or nf.valor_bruto <= 0 or nf.valor_liquido <= 0
+    ]
+    if invalidas:
+        nomes = ", ".join(nf.numero_nota_fiscal or f"(id {nf.pk})" for nf in invalidas[:5])
+        erros.append(f"Documento(s) fiscal(is) com valor inválido (<= 0) impedem o avanço: {nomes}.")
+    return erros
+
+
+@guarda("recolhimentos_impostos_completos", "Processo de impostos com relação, guia e comprovante por recolhimento.")
+def recolhimentos_impostos_completos(obj):
+    processo = obj
+    from apps.pagamentos.validators import validar_completude_recolhimento_impostos
+
+    return validar_completude_recolhimento_impostos(processo)
+
+
+@guarda("exige_documento_do_tipo", "Ao menos um documento anexado do tipo informado.")
+def exige_documento_do_tipo(obj, *, tipo_documento: str, mensagem: str = ""):
+    processo = obj
+    if processo.documentos.filter(tipo__tipo_documento__iexact=tipo_documento).exists():
+        return []
+    return [mensagem or f'É necessário anexar ao menos um documento do tipo "{tipo_documento}".']
+
+
+@guarda("comprovantes_somam_valor_liquido", "Soma dos comprovantes de pagamento igual ao valor líquido.")
+def comprovantes_somam_valor_liquido(obj, *, tolerancia: str = "0.01"):
+    processo = obj
+    soma = sum(
+        (c.valor_pago for c in processo.comprovantes_pagamento.all() if c.valor_pago is not None), Decimal(0)
+    )
+    valor_liquido = processo.valor_liquido or Decimal(0)
+    diferenca = abs(soma - valor_liquido)
+    if diferenca > Decimal(tolerancia):
+        return [(
+            f"Soma dos comprovantes de pagamento ({format_brl_currency(soma)}) é diferente do "
+            f"valor líquido do processo ({format_brl_currency(valor_liquido)}). "
+            f"Diferença: {format_brl_currency(diferenca)}."
+        )]
+    return []
+
+
+# ---------------------------------------------------------------------------- efeitos
+@efeito("gerar_termo_processo", "Gera o PDF do termo e o anexa ao processo (sem duplicar).")
+def gerar_termo_processo(obj, *, contexto, modelo: str, arquivo: str, tipo_documento: str):
+    processo = obj
+    from apps.pagamentos.services.processo_documentos import gerar_anexo_por_tipo
+
+    gerar_anexo_por_tipo(processo, modelo, processo, arquivo.format(id=processo.id), tipo_documento)
+
+
+@efeito("integrar_dominios_vinculados", "Documentos e status de verbas/suprimentos vinculados ao processo.")
+def integrar_dominios_vinculados(obj, *, contexto):
+    processo = obj
+    from apps.pagamentos.services.integracoes.processo_relacionados import (
+        gerar_documentos_relacionados_por_transicao,
+        sincronizar_relacoes_apos_transicao,
+    )
+
+    estados = contexto.workflow.definicao.estados
+    origem = estados[contexto.origem].rotulo.upper() if contexto.origem in estados else ""
+    destino = contexto.destino.rotulo.upper()
+    gerar_documentos_relacionados_por_transicao(processo, origem, destino)
+    sincronizar_relacoes_apos_transicao(processo, origem, destino, usuario=contexto.usuario)

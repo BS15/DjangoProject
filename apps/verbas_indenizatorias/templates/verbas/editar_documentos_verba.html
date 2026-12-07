@@ -1,0 +1,41 @@
+{% extends "layouts/base_form.html" %}
+
+{% load static %}
+
+{% block page_title %}Documentos do {{ rotulo }} #{{ verba.id }}{% endblock %}
+{% block page_heading %}Documentos do {{ rotulo }} #{{ verba.id }}{% endblock %}
+{% block page_subtitle %}{{ verba.beneficiario.nome|default:"" }}{% if not pode_interagir %} — somente leitura (a verba já saiu do rascunho){% endif %}{% endblock %}
+{% block form_max_width %}1400px{% endblock %}
+{% block form_enctype %}multipart/form-data{% endblock %}
+
+{% block page_actions %}
+<a href="{% url url_detalhe pk=verba.id %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Voltar</a>
+{% endblock %}
+
+{% block form_action %}{% url url_action verba.id %}{% endblock %}
+
+{% block form_fields %}
+{% with formset=documento_formset form_prefix="documento" add_btn_class="btn-outline-primary" entity_label=rotulo show_order_field=pode_interagir show_immutable_badge=True download_tipo_documento=chave_download show_preview_widget=True %}
+  {% include "commons/partials/_documento_formset_generic.html" %}
+{% endwith %}
+{% endblock %}
+
+{% block form_actions %}
+<a href="{% url url_detalhe pk=verba.id %}" class="btn btn-secondary px-4">{% if pode_interagir %}Cancelar{% else %}Voltar{% endif %}</a>
+{% if pode_interagir %}
+<button type="submit" class="btn btn-success px-4 fw-bold"><i class="bi bi-check-lg"></i> Salvar Documentos</button>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script src="{% static 'vendor/sortablejs/Sortable.min.js' %}"></script>
+<script src="{% static 'js/documento_preview_widget.js' %}"></script>
+<script src="{% static 'js/documento_formset_manager.js' %}"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    {% if pode_interagir %}new DocumentoFormsetManager('documento');{% endif %}
+    new DocumentoPreviewWidget('documento');
+  });
+</script>
+{% endblock %}

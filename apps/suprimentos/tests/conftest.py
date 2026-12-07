@@ -13,10 +13,9 @@ from pypdf import PdfWriter
 
 from apps.cadastros.models import Credor
 from apps.pagamentos.domain_models import (
+    EstadoProcesso,
     FormasDePagamento,
     Processo,
-    ProcessoStatus,
-    StatusChoicesProcesso,
     TiposDePagamento,
 )
 from apps.suprimentos.models import (
@@ -26,6 +25,7 @@ from apps.suprimentos.models import (
     StatusChoicesSuprimentoDeFundos,
     SuprimentoDeFundos,
 )
+from commons.workflow.carga import posicionar
 
 
 def _pdf_bytes(paginas=1):
@@ -66,7 +66,7 @@ def credor_factory(db):
 @pytest.fixture
 def processo_factory(db):
     """Factory para criar processos de pagamento."""
-    def factory(*, status=ProcessoStatus.AGUARDANDO_LIQUIDACAO):
+    def factory(*, status=EstadoProcesso.AGUARDANDO_LIQUIDACAO):
         credor = Credor.objects.create(
             nome=f"Credor {uuid.uuid4().hex[:6]}",
             cpf_cnpj=f"{uuid.uuid4().int % 10**11:011d}",
@@ -78,18 +78,13 @@ def processo_factory(db):
         tipo_pagamento = TiposDePagamento.objects.create(
             tipo_pagamento=f"SERVICO-{uuid.uuid4().hex[:6]}"
         )
-        status_obj, _ = StatusChoicesProcesso.objects.get_or_create(
-            opcao_status__iexact=status,
-            defaults={"opcao_status": status},
-        )
-        return Processo.objects.create(
+        return posicionar(Processo.objects.create(
             credor=credor,
             valor_bruto=Decimal("1000.00"),
             valor_liquido=Decimal("1000.00"),
             forma_pagamento=forma_pagamento,
             tipo_pagamento=tipo_pagamento,
-            status=status_obj,
-        )
+        ), status)
     return factory
 
 

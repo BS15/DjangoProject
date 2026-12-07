@@ -1,4 +1,4 @@
-{% load fmt_builtin %}
+{% load static fmt_builtin ui_documentos %}
 {% comment %}
   _documento_formset_generic.html — Reusable document formset widget (canon)
   
@@ -12,7 +12,8 @@
     add_btn_class        : Bootstrap button variant (btn-outline-primary, btn-outline-success)
     entity_label         : Label for the entity (e.g., "Processo", "Suprimento", "Diária")
     pode_interagir       : Boolean - can user add/remove documents?
-    show_order_field     : Boolean - show order input? (default True)
+    show_order_field     : Boolean - habilita a reordenação (arrastar via SortableJS, Alt+↑/↓).
+                           O campo "ordem" fica oculto e é sincronizado pela posição.
     show_immutable_badge : Boolean - show immutable badge? (default True)
     download_tipo_documento : String route key for secure download endpoint
                               (default: "processo")
@@ -23,7 +24,8 @@
 {% endcomment %}
 
 <!-- ┌ DOCUMENTO FORMSET (GENERIC CANON) ───────────────────────────────────────────┐ -->
-<div class="card shadow-sm border-0 mb-3">
+{% if show_preview_widget %}<div class="row g-3 align-items-start doc-editor-layout"><div class="col-xl-7">{% endif %}
+<div class="card shadow-sm border-0 mb-3 doc-editor" id="doc-editor-{{ form_prefix }}" data-doc-prefix="{{ form_prefix }}">
     <div class="card-header bg-light fw-bold text-secondary py-2 d-flex justify-content-between align-items-center">
         <span>
             <i class="bi bi-paperclip me-1"></i> 
@@ -31,6 +33,17 @@
         </span>
         <span class="badge bg-secondary" id="doc-count-badge-{{ form_prefix }}">{{ formset|length }} doc(s)</span>
     </div>
+    {% if pode_interagir %}
+    <div class="alert alert-warning rounded-0 border-0 border-bottom mb-0 py-2 px-3 small d-none"
+         id="doc-unsaved-{{ form_prefix }}" role="status" aria-live="polite">
+      <div class="d-flex justify-content-between align-items-center gap-2">
+        <span><i class="bi bi-exclamation-circle me-1"></i> Alterações não salvas. Nada é gravado até você salvar e confirmar.</span>
+        <button type="button" class="btn btn-sm btn-outline-secondary py-0 doc-discard-btn" data-doc-prefix="{{ form_prefix }}">
+            <i class="bi bi-arrow-counterclockwise"></i> Descartar alterações
+        </button>
+      </div>
+    </div>
+    {% endif %}
     <div class="card-body py-2 px-2">
         {{ formset.management_form }}
 
@@ -41,7 +54,7 @@
             <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2">
                 <div class="small text-muted">
                     <i class="bi bi-upload me-1"></i>
-                    Arraste arquivos aqui para anexar ou selecione no botão ao lado.
+                    Arraste arquivos aqui (ou direto sobre a lista, na posição desejada) ou selecione no botão ao lado.
                 </div>
                 <div class="d-flex gap-2">
                     <button type="button" class="btn btn-sm {{ add_btn_class|default:'btn-outline-primary' }} add-doc-row-btn" data-doc-prefix="{{ form_prefix }}">
@@ -105,17 +118,20 @@
                     {% endif %}
 
                     {% if show_order_field %}
-                    <div class="col-auto drag-handle ps-1" title="Arrastar para reordenar">
-                        <button type="button" class="btn btn-sm btn-link p-0 text-secondary text-decoration-none drag-handle-btn" tabindex="-1" aria-label="Arrastar para reordenar">
+                    <div class="col-auto drag-handle ps-1 d-flex align-items-center gap-1" title="Arrastar para reordenar (ou Alt+↑/↓)">
+                        <button type="button" class="btn btn-sm btn-link p-0 text-secondary text-decoration-none drag-handle-btn" aria-label="Reordenar: arraste ou use Alt+seta para cima/baixo">
                             <i class="bi bi-grip-vertical"></i>
                         </button>
+                        <span class="badge bg-light text-secondary border doc-position-badge">{{ doc_f.instance.ordem }}</span>
                     </div>
-
-                    <div class="col-1">
-                        <label class="small text-muted d-block">Ord.</label>
-                        {{ doc_f.ordem }}
-                    </div>
+                    <div class="d-none doc-ordem-field">{{ doc_f.ordem }}</div>
                     {% endif %}
+
+                    <div class="col-auto">
+                        <span class="doc-miniatura" data-miniatura
+                              data-miniatura-url="{% if is_existing and doc_f.instance.arquivo %}{% url 'pagamentos:arquivo_seguro_detail' download_tipo_documento|default:'processo' doc_f.instance.id %}{% endif %}"
+                              data-miniatura-nome="{% if is_existing %}{{ doc_f.instance.arquivo.name|default:'' }}{% endif %}"></span>
+                    </div>
 
                     <div class="col-4">
                         <label class="small text-muted d-block">Tipo</label>
@@ -126,10 +142,10 @@
                         <label class="small text-muted d-block">Arquivo</label>
                         {% if is_existing %}
                             <span class="small text-success d-block text-truncate"
-                                  style="max-width:160px;"
+                                  style="max-width:220px;"
                                   title="{{ doc_f.instance.arquivo.name }}">
                                 <i class="bi bi-cloud-check"></i>
-                                {{ doc_f.instance.arquivo.name|cut:"documentos/"|cut:"verbasindenizatorias/"|cut:"suprimentosdefundos/" }}
+                                {{ doc_f.instance.arquivo.name|nome_arquivo }}
                             </span>
                             {% if show_immutable_badge and is_imutavel %}
                                 <span class="badge bg-secondary doc-imutavel-badge">
@@ -142,20 +158,7 @@
                     </div>
 
                     <div class="col-auto d-flex gap-1">
-                        {% if doc_f.instance.arquivo %}
-                        {% with tipo_documento_nome=doc_f.instance.tipo.tipo_documento|default:''|normalize_text %}
-                        {% if download_tipo_documento|default:'processo' == 'processo' and doc_f.instance.pk and doc_f.instance.processo_id|default:processo.id and tipo_documento_nome == 'BOLETO BANCARIO' %}
-                        <button
-                            type="submit"
-                            class="btn btn-sm btn-outline-primary"
-                            formaction="{% url 'pagamentos:extrair_codigo_barras_documento_action' pk=doc_f.instance.processo_id|default:processo.id documento_id=doc_f.instance.id %}"
-                            formnovalidate
-                            title="Extrair código de barras"
-                        >
-                            <i class="bi bi-upc-scan"></i><span class="ms-1 d-none d-md-inline">Extrair código de barras</span>
-                        </button>
-                        {% endif %}
-                        {% endwith %}
+                        {% if is_existing and doc_f.instance.arquivo %}
                         {% if show_preview_widget %}
                         <button
                             type="button"
@@ -217,16 +220,17 @@
             </div>
             {% endif %}
             {% if show_order_field %}
-            <div class="col-auto drag-handle ps-1">
-                <button type="button" class="btn btn-sm btn-link p-0 text-secondary text-decoration-none drag-handle-btn" tabindex="-1" aria-label="Arrastar para reordenar">
+            <div class="col-auto drag-handle ps-1 d-flex align-items-center gap-1" title="Arrastar para reordenar (ou Alt+↑/↓)">
+                <button type="button" class="btn btn-sm btn-link p-0 text-secondary text-decoration-none drag-handle-btn" aria-label="Reordenar: arraste ou use Alt+seta para cima/baixo">
                     <i class="bi bi-grip-vertical"></i>
                 </button>
+                <span class="badge bg-success-subtle text-success-emphasis border doc-position-badge">novo</span>
             </div>
-            <div class="col-1">
-                <label class="small text-muted d-block">Ord.</label>
-                {{ empty_form.ordem }}
-            </div>
+            <div class="d-none doc-ordem-field">{{ empty_form.ordem }}</div>
             {% endif %}
+            <div class="col-auto">
+                <span class="doc-miniatura" data-miniatura data-miniatura-url="" data-miniatura-nome=""></span>
+            </div>
             <div class="col-4">
                 <label class="small text-muted d-block">Tipo</label>
                 {{ empty_form.tipo }}
@@ -258,7 +262,12 @@
         {% endif %}
     </div>
 </div>
-{% if show_preview_widget|default:False %}
+{% if show_preview_widget %}
+</div><div class="col-xl-5"><div class="doc-preview-sticky">
   {% include "commons/partials/_documento_preview_widget.html" %}
+</div></div></div>
 {% endif %}
+<script src="{% static 'js/ui/miniaturas.js' %}"
+        data-pdfjs="{% static 'vendor/pdfjs/pdf.min.mjs' %}"
+        data-pdfjs-worker="{% static 'vendor/pdfjs/pdf.worker.min.mjs' %}"></script>
 <!-- └────────────────────────────────────────────────────────────────────────────────┘ -->

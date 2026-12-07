@@ -80,7 +80,7 @@ def painel_impostos_view(request):
     elif visao == "recolhimento":
         recolhimentos = list(
             DocumentoPagamentoImposto.objects.select_related(
-                "codigo_imposto", "processo_recolhimento__status"
+                "codigo_imposto", "processo_recolhimento"
             ).order_by("-competencia", "codigo_imposto__codigo")
         )
         context.update({"recolhimentos": recolhimentos})

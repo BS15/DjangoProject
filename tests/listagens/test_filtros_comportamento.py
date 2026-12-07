@@ -13,7 +13,7 @@ import pytest
 
 from apps.cadastros.filters import CredorFilter
 from apps.cadastros.models import Credor
-from apps.pagamentos.domain_models import Contingencia, Processo, ProcessoStatus
+from apps.pagamentos.domain_models import Contingencia, EstadoProcesso, Processo
 from apps.pagamentos.filters import (
     AEmpenharFilter,
     ArquivamentoFilter,
@@ -130,8 +130,8 @@ def test_a_empenhar_nao_herda_filtros_automaticos_do_modelo():
 
 
 def test_a_empenhar_filtra_por_tipo_de_pagamento(builder):
-    contas = builder.criar(ProcessoStatus.A_EMPENHAR, tipo="CONTAS FIXAS")
-    builder.criar(ProcessoStatus.A_EMPENHAR, tipo="VERBAS INDENIZATÓRIAS")
+    contas = builder.criar(EstadoProcesso.A_EMPENHAR, tipo="CONTAS FIXAS")
+    builder.criar(EstadoProcesso.A_EMPENHAR, tipo="VERBAS INDENIZATÓRIAS")
 
     resultado = _filtrar(
         AEmpenharFilter, {"tipo_pagamento": contas.tipo_pagamento_id}, Processo.objects.all()

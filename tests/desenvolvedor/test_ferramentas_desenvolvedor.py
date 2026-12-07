@@ -9,13 +9,8 @@ from django.urls import reverse
 
 pytest.importorskip("faker", reason="Faker vem de requirements-dev.txt")
 
-from apps.pagamentos.domain_models import STATUS_PROCESSO_PRE_AUTORIZACAO
-from apps.verbas_indenizatorias.constants import (
-    STATUS_VERBA_APROVADA,
-    STATUS_VERBA_RASCUNHO,
-    STATUS_VERBA_REVISADA,
-    STATUS_VERBA_SOLICITADA,
-)
+from apps.pagamentos.domain_models import ESTADOS_PROCESSO_PRE_AUTORIZACAO
+from apps.verbas_indenizatorias.constants import EstadoVerba
 from apps.verbas_indenizatorias.models import Diaria
 
 pytestmark = [pytest.mark.django_db, pytest.mark.urls("tests.desenvolvedor.urls_debug")]
@@ -63,20 +58,20 @@ def test_gerador_cria_diarias_coerentes_com_o_fluxo(admin_client):
     )
     assert resposta.status_code == 200
 
-    diarias = list(Diaria.objects.select_related("status", "processo__status", "processo__tipo_pagamento"))
+    diarias = list(Diaria.objects.select_related("processo", "processo__tipo_pagamento"))
     # Nenhuma diária é perdida por validação de domínio.
     assert len(diarias) == 12
-    pre_autorizacao = {s.value for s in STATUS_PROCESSO_PRE_AUTORIZACAO}
+    pre_autorizacao = {s.value for s in ESTADOS_PROCESSO_PRE_AUTORIZACAO}
     for d in diarias:
-        status = d.status.status_choice
+        status = d.estado
         if d.processo_id:
             # Vinculada a partir de REVISADA: o vínculo leva a diária a ENVIADA PARA PAGAMENTO.
-            assert status == "ENVIADA PARA PAGAMENTO"
+            assert status == EstadoVerba.ENVIADA_PAGAMENTO
             assert d.autorizada is True
-            assert d.processo.status.opcao_status in pre_autorizacao
+            assert d.processo.estado in pre_autorizacao
             assert d.processo.tipo_pagamento.tipo_pagamento == "VERBAS INDENIZATÓRIAS"
         else:
             assert status in {
-                STATUS_VERBA_RASCUNHO, STATUS_VERBA_SOLICITADA, STATUS_VERBA_APROVADA, STATUS_VERBA_REVISADA,
+                EstadoVerba.RASCUNHO, EstadoVerba.SOLICITADA, EstadoVerba.APROVADA, EstadoVerba.REVISADA,
             }
-            assert d.autorizada == (status in {STATUS_VERBA_APROVADA, STATUS_VERBA_REVISADA})
+            assert d.autorizada == (status in {EstadoVerba.APROVADA, EstadoVerba.REVISADA})

@@ -21,7 +21,7 @@ def gerar_csv_relatorio(queryset, tipo_relatorio):
                 p.credor.nome if p.credor else "",
                 p.valor_bruto,
                 p.valor_liquido,
-                p.status.opcao_status if p.status else "",
+                p.rotulo_estado,
                 p.data_pagamento,
             ],
         ),
@@ -34,7 +34,7 @@ def gerar_csv_relatorio(queryset, tipo_relatorio):
                 f"{d.data_saida} a {d.data_retorno}",
                 d.cidade_destino,
                 d.valor_total,
-                d.status.status_choice if d.status else "",
+                d.rotulo_estado,
             ],
         ),
         "impostos": (

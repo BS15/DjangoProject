@@ -17,9 +17,9 @@ from django.urls import reverse
 from apps.pagamentos.domain_models import (
     CancelamentoProcessual,
     DevolucaoProcessual,
+    EstadoProcesso,
     FormasDePagamento,
     Processo,
-    ProcessoStatus,
     TiposDePagamento,
 )
 from apps.suprimentos.models import (
@@ -29,6 +29,7 @@ from apps.suprimentos.models import (
     SuprimentoDeFundos,
 )
 from apps.suprimentos.services.processo_integration import FORMA_PAGAMENTO_SUPRIMENTO
+from commons.workflow.carga import posicionar
 from tests.conftest import pdf_upload, status_de
 
 pytestmark = pytest.mark.django_db
@@ -68,7 +69,7 @@ def novo_suprimento(suprido, builder):
             inicio_periodo=date(2026, 1, 1), fim_periodo=date(2026, 1, 31), data_recibo=date(2026, 1, 2),
             status=status_aberto,
         )
-        processo = builder.criar(ProcessoStatus.A_EMPENHAR, tipo="SUPRIMENTO DE FUNDOS", credor=suprido.credor,
+        processo = builder.criar(EstadoProcesso.A_EMPENHAR, tipo="SUPRIMENTO DE FUNDOS", credor=suprido.credor,
                                  valor=Decimal(valor))
         processo.valor_bruto = Decimal(valor) + Decimal(taxa)
         processo.save(update_fields=["valor_bruto"])
@@ -122,7 +123,7 @@ class TestFluxoFelizSuprimento:
         assert processo.tipo_pagamento.tipo_pagamento.upper() == "SUPRIMENTO DE FUNDOS"
         assert processo.forma_pagamento.forma_pagamento == FORMA_PAGAMENTO_SUPRIMENTO
         assert processo.credor == suprido.credor
-        assert status_de(processo) == ProcessoStatus.A_EMPENHAR
+        assert status_de(processo) == EstadoProcesso.A_EMPENHAR
         assert processo.valor_bruto == Decimal("510.00")  # valor_liquido + taxa_saque
         assert processo.valor_liquido == Decimal("500.00")
         assert processo.detalhamento == "Referente a suprimento de fundos da Fiscalização - mês 1/2026"
@@ -180,7 +181,7 @@ class TestFluxoFelizSuprimento:
         prestacao.refresh_from_db()
         assert prestacao.status == PrestacaoContasSuprimento.STATUS_ENCERRADA
         assert _status_suprimento(suprimento) == "ENCERRADO"
-        assert status_de(suprimento.processo) == ProcessoStatus.PAGO_EM_CONFERENCIA
+        assert status_de(suprimento.processo) == EstadoProcesso.PAGO_EM_CONFERENCIA
         devolucao = DevolucaoProcessual.objects.get(processo=suprimento.processo)
         assert devolucao.valor_devolvido == Decimal("300.00")  # saldo remanescente
         assert resposta.status_code == 302
@@ -269,8 +270,7 @@ class TestExcecoesSuprimento:
     def test_selo_de_dominio_bloqueia_despesa_em_processo_pago(self, novo_suprimento):
         suprimento = novo_suprimento()
         processo = suprimento.processo
-        processo._atribuir_status_manual(ProcessoStatus.PAGO_EM_CONFERENCIA)
-        processo.save(update_fields=["status"])
+        posicionar(processo, EstadoProcesso.PAGO_EM_CONFERENCIA)
         with pytest.raises(ValidationError):
             DespesaSuprimento.objects.create(
                 suprimento=suprimento, data=date(2026, 1, 10), estabelecimento="X", detalhamento="Y",
@@ -290,8 +290,8 @@ class TestCancelamentoSuprimento:
     def test_cancelamento_de_suprimento_aberto(self, novo_suprimento, gestor):
         suprimento = novo_suprimento()
         self._cancelar(gestor, suprimento, justificativa="Concessão em duplicidade")
-        assert _status_suprimento(suprimento) == ProcessoStatus.CANCELADO_ANULADO
-        assert status_de(suprimento.processo) == ProcessoStatus.CANCELADO_ANULADO
+        assert _status_suprimento(suprimento) == EstadoProcesso.CANCELADO_ANULADO.label
+        assert status_de(suprimento.processo) == EstadoProcesso.CANCELADO_ANULADO
         assert CancelamentoProcessual.objects.get(suprimento=suprimento).tipo == CancelamentoProcessual.TIPO_SUPRIMENTO
 
     def test_cancelamento_exige_justificativa(self, novo_suprimento, gestor):
@@ -317,5 +317,5 @@ class TestCancelamentoSuprimento:
         self._encerrar(suprimento)
         self._cancelar(gestor, suprimento, justificativa="Erro", valor_devolvido="500,00",
                        data_devolucao="2026-03-01", comprovante_devolucao=pdf_upload("gru.pdf"))
-        assert _status_suprimento(suprimento) == ProcessoStatus.CANCELADO_ANULADO
+        assert _status_suprimento(suprimento) == EstadoProcesso.CANCELADO_ANULADO.label
         assert DevolucaoProcessual.objects.filter(processo=suprimento.processo).exists()

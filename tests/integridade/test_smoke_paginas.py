@@ -9,7 +9,7 @@ import pytest
 from django.test import Client
 from django.urls import reverse
 
-from apps.pagamentos.domain_models import ProcessoStatus
+from apps.pagamentos.domain_models import EstadoProcesso
 from tests.conftest import ESTEIRA_FELIZ
 from tests.integridade.rotas import todas_rotas
 
@@ -67,10 +67,10 @@ ROTAS_DETALHE_PROCESSO = [
     "pagamentos:arquivar_processo_detail",
 ]
 STATUS_AMOSTRA = [
-    ProcessoStatus.A_EMPENHAR,
-    ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO,
-    ProcessoStatus.PAGO_EM_CONFERENCIA,
-    ProcessoStatus.ARQUIVADO,
+    EstadoProcesso.A_EMPENHAR,
+    EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO,
+    EstadoProcesso.PAGO_EM_CONFERENCIA,
+    EstadoProcesso.ARQUIVADO,
 ]
 
 

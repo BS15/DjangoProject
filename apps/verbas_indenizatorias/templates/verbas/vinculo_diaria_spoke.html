@@ -16,7 +16,7 @@
         <option value="">Selecione...</option>
         {% for processo in processos_vinculaveis %}
         <option value="{{ processo.id }}" {% if diaria.processo_id == processo.id %}selected{% endif %}>
-            #{{ processo.id }} - {{ processo.credor|default:"Sem credor" }} - {{ processo.status.opcao_status|default:"Sem status" }}
+            #{{ processo.id }} - {{ processo.credor|default:"Sem credor" }} - {{ processo.rotulo_estado|default:"Sem status" }}
         </option>
         {% endfor %}
     </select>

@@ -4,9 +4,11 @@ from django.contrib.auth.decorators import permission_required
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
-from apps.pagamentos.domain_models import Processo, ProcessoStatus
+from apps.pagamentos.domain_models import EstadoProcesso, Processo
 from apps.pagamentos.forms import PendenciaForm
+from apps.pagamentos.ui import AUTORIZACAO
 from commons.shared.query_tools import resolver_parametros_ordenacao
+from commons.ui.fluxo import PROCESSO_PAGAMENTO, filtro_painel
 
 
 @require_GET
@@ -15,26 +17,19 @@ def painel_autorizacao_view(request):
     """Renderiza o painel de autorizacao com filas pendente e autorizada."""
     ordem, direcao, order_field = resolver_parametros_ordenacao(
         request,
-        campos_permitidos={
-            "id": "id",
-            "credor": "credor__nome",
-            "empenho": "n_nota_empenho",
-            "valor_liquido": "valor_liquido",
-            "status": "status__opcao_status",
-        },
+        campos_permitidos=AUTORIZACAO.campos_ordenacao,
         default_ordem="id",
         default_direcao="desc",
     )
 
-    processos = Processo.objects.filter(
-        status__opcao_status__iexact=ProcessoStatus.A_PAGAR_ENVIADO_PARA_AUTORIZACAO
-    ).order_by(order_field, "-id")
+    processos = Processo.objects.filter(filtro_painel(PROCESSO_PAGAMENTO, "autorizacao")).order_by(order_field, "-id")
 
     processos_autorizados = Processo.objects.filter(
-        status__opcao_status__iexact=ProcessoStatus.A_PAGAR_AUTORIZADO
+        estado=EstadoProcesso.A_PAGAR_AUTORIZADO
     ).order_by("data_vencimento", "id")
 
     context = {
+        "spec": AUTORIZACAO,
         "processos": processos,
         "processos_autorizados": processos_autorizados,
         "pendencia_form": PendenciaForm(),

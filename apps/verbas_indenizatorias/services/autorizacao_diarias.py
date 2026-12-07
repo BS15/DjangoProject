@@ -3,7 +3,7 @@
 from django.db.models import Prefetch
 
 from apps.pagamentos.models import AssinaturaEletronica
-from apps.verbas_indenizatorias.constants import STATUS_VERBA_SOLICITADA
+from apps.verbas_indenizatorias.constants import EstadoVerba
 from apps.verbas_indenizatorias.models import Diaria
 
 STATUS_ASSINATURA_PENDENTE = 'PENDENTE'
@@ -15,9 +15,9 @@ def listar_diarias_pendentes_para_proponente(usuario):
         Diaria.objects
         .filter(
             proponente=usuario,
-            status__status_choice__iexact=STATUS_VERBA_SOLICITADA,
+            estado=EstadoVerba.SOLICITADA,
         )
-        .select_related('beneficiario', 'status')
+        .select_related('beneficiario')
         .prefetch_related(
             Prefetch(
                 'assinaturas_autentique',

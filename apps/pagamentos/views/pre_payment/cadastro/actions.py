@@ -15,15 +15,14 @@ from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.utils import timezone
 from django.views.decorators.http import require_POST
-from pypdf.errors import PdfReadError
 
 from apps.cadastros.models import Credor
 from apps.pagamentos.domain_models import (
     Boleto_Bancario,
     DocumentoProcesso,
+    EstadoProcesso,
     Pendencia,
     Processo,
-    ProcessoStatus,
     StatusChoicesPendencias,
     TiposDePendencias,
 )
@@ -34,7 +33,7 @@ from apps.retencoes.models import (
     RetencaoImposto,
     StatusChoicesRetencoes,
 )
-from commons.shared.text_tools import normalize_text
+from commons.shared.document_services import reordenar_documentos
 
 from ..helpers import (
     _redirect_seguro_ou_fallback,
@@ -46,7 +45,7 @@ from .forms import (
     ProcessoCapaEdicaoForm,
     ProcessoForm,
 )
-from .helpers import obter_contexto_edicao, processar_pdf_boleto
+from .helpers import obter_contexto_edicao
 
 logger = logging.getLogger(__name__)
 
@@ -54,13 +53,6 @@ PENDENCIA_ACAO_STATUS = {
     "resolver": "RESOLVIDO",
     "excluir": "EXCLUÍDO",
 }
-
-
-def _documento_eh_boleto_bancario(documento: DocumentoProcesso) -> bool:
-    """Indica se o tipo documental corresponde a BOLETO BANCÁRIO."""
-    if not documento.tipo:
-        return False
-    return normalize_text(documento.tipo.tipo_documento) == "BOLETO BANCARIO"
 
 
 def _mensagens_validacao_formset_documentos(documento_formset: DocumentoFormSet) -> list[str]:
@@ -91,16 +83,12 @@ def _status_bloqueia_gestao_fiscal(processo):
     if processo.em_contingencia:
         return False
 
-    if not processo.status:
-        return False
-
-    status_atual = (processo.status.opcao_status or "").upper()
-    return status_atual in {
-        ProcessoStatus.PAGO_EM_CONFERENCIA,
-        ProcessoStatus.PAGO_A_CONTABILIZAR,
-        ProcessoStatus.CONTABILIZADO_CONSELHO,
-        ProcessoStatus.APROVADO_PENDENTE_ARQUIVAMENTO,
-        ProcessoStatus.ARQUIVADO,
+    return processo.estado in {
+        EstadoProcesso.PAGO_EM_CONFERENCIA,
+        EstadoProcesso.PAGO_A_CONTABILIZAR,
+        EstadoProcesso.CONTABILIZADO_CONSELHO,
+        EstadoProcesso.APROVADO_PENDENTE_ARQUIVAMENTO,
+        EstadoProcesso.ARQUIVADO,
     }
 
 
@@ -211,7 +199,9 @@ def add_process_action(request: HttpRequest) -> HttpResponse:
 
     try:
         def mutator(processo_instancia):
-            processo_instancia.definir_status_inicial(trigger_a_empenhar)
+            # Com empenho, nasce em A EMPENHAR (estado inicial); sem, no estado de entrada do pagamento.
+            estado = None if trigger_a_empenhar else EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO
+            processo_instancia.iniciar_fluxo(request.user, estado=estado)
 
         processo = _salvar_processo_completo(processo_form, mutator_func=mutator)
         messages.success(
@@ -246,7 +236,7 @@ def editar_processo_capa_action(request: HttpRequest, pk: int) -> HttpResponse:
     confirmar_extra = request.POST.get("confirmar_extra_orcamentario") == "on"
     try:
         def _mutator(proc):
-            proc.converter_para_extraorcamentario(confirmar_extra)
+            proc.converter_para_extraorcamentario(request.user, confirmar_extra)
 
         processo_saved = _salvar_processo_completo(processo_form, mutator_func=_mutator)
         messages.success(request, f"Capa do Processo #{processo_saved.id} atualizada com sucesso!")
@@ -289,148 +279,15 @@ def editar_processo_documentos_action(request: HttpRequest, pk: int) -> HttpResp
         return redirect("pagamentos:processo_documentos_detail", pk=pk)
 
     try:
-        _salvar_formsets_em_transacao(documento_formset)
+        with transaction.atomic():
+            documento_formset.save()
+            reordenar_documentos(processo.documentos)
         messages.success(request, f"Documentos do Processo #{pk} atualizados com sucesso!")
         return _redirect_seguro_ou_fallback(request, next_url, "pagamentos:process_detail", pk)
     except (DatabaseError, TypeError, ValueError, OSError):
         logger.exception("Erro ao atualizar documentos do processo %s", pk)
         messages.error(request, "Erro interno ao salvar os documentos.")
         return redirect("pagamentos:processo_documentos_detail", pk=pk)
-
-
-@require_POST
-@permission_required("pagamentos.pode_editar_processos_pagamento", raise_exception=True)
-def extrair_codigo_barras_documento_action(request: HttpRequest, pk: int, documento_id: int) -> HttpResponse:
-    """Extrai e persiste o código de barras de um documento já anexado ao processo."""
-    processo, _, redirecionamento, _ = obter_contexto_edicao(request, pk)
-    if redirecionamento:
-        return redirecionamento
-
-    documento = get_object_or_404(DocumentoProcesso, id=documento_id, processo=processo)
-
-    if not _documento_eh_boleto_bancario(documento):
-        messages.warning(request, "Extração permitida apenas para documentos do tipo BOLETO BANCÁRIO.")
-        return redirect("pagamentos:processo_documentos_detail", pk=pk)
-
-    if not documento.arquivo:
-        messages.error(request, "Documento sem arquivo para extração de código de barras.")
-        return redirect("pagamentos:processo_documentos_detail", pk=pk)
-
-    try:
-        with documento.arquivo.open("rb") as arquivo_pdf:
-            dados = processar_pdf_boleto(arquivo_pdf) or {}
-        codigo_barras = (dados.get("codigo_barras") or "").strip()
-        if not codigo_barras:
-            messages.warning(request, "Não foi possível localizar linha digitável válida neste documento.")
-            return redirect("pagamentos:processo_documentos_detail", pk=pk)
-
-        with transaction.atomic():
-            boleto = Boleto_Bancario.objects.filter(pk=documento.pk).first()
-            if boleto is None:
-                boleto = Boleto_Bancario(
-                    pk=documento.pk,
-                    documentoprocesso_ptr=documento,
-                    processo=documento.processo,
-                    tipo=documento.tipo,
-                    ordem=documento.ordem,
-                    arquivo=documento.arquivo,
-                    imutavel=documento.imutavel,
-                    codigo_barras=codigo_barras,
-                )
-                boleto.save(force_insert=True)
-            else:
-                boleto.codigo_barras = codigo_barras
-                boleto.save(update_fields=["codigo_barras"])
-
-        messages.success(request, "Código de barras extraído com sucesso.")
-    except (PdfReadError, OSError, TypeError, ValueError):
-        logger.exception(
-            "Erro ao extrair código de barras do documento %s do processo %s",
-            documento_id,
-            pk,
-        )
-        messages.error(request, "Erro ao processar o PDF para extração do código de barras.")
-
-    return redirect("pagamentos:processo_documentos_detail", pk=pk)
-
-
-def _extrair_e_persistir_barcode(documento: DocumentoProcesso) -> bool:
-    """Extrai e persiste código de barras de um único DocumentoProcesso do tipo boleto.
-
-    Retorna True em caso de sucesso, False se não foi possível extrair ou salvar.
-    Não propaga exceções — o chamador decide como contabilizar.
-    """
-    if not documento.arquivo:
-        return False
-    try:
-        with documento.arquivo.open("rb") as arquivo_pdf:
-            dados = processar_pdf_boleto(arquivo_pdf) or {}
-        codigo_barras = (dados.get("codigo_barras") or "").strip()
-        if not codigo_barras:
-            return False
-        with transaction.atomic():
-            boleto = Boleto_Bancario.objects.filter(pk=documento.pk).first()
-            if boleto is None:
-                boleto = Boleto_Bancario(
-                    pk=documento.pk,
-                    documentoprocesso_ptr=documento,
-                    processo=documento.processo,
-                    tipo=documento.tipo,
-                    ordem=documento.ordem,
-                    arquivo=documento.arquivo,
-                    imutavel=documento.imutavel,
-                    codigo_barras=codigo_barras,
-                )
-                boleto.save(force_insert=True)
-            else:
-                boleto.codigo_barras = codigo_barras
-                boleto.save(update_fields=["codigo_barras"])
-        return True
-    except (PdfReadError, OSError, TypeError, ValueError):
-        logger.exception("Falha ao extrair código de barras do documento %s", documento.pk)
-        return False
-
-
-@require_POST
-@permission_required("pagamentos.pode_editar_processos_pagamento", raise_exception=True)
-def extrair_codigos_barras_lote_action(request: HttpRequest, pk: int) -> HttpResponse:
-    """Extrai e persiste códigos de barras de todos os documentos BOLETO BANCÁRIO do processo."""
-    processo, _, redirecionamento, _ = obter_contexto_edicao(request, pk)
-    if redirecionamento:
-        return redirecionamento
-
-    boletos = (
-        processo.documentos.select_related("tipo")
-        .filter(arquivo__isnull=False)
-        .exclude(arquivo="")
-    )
-    boletos = [doc for doc in boletos if _documento_eh_boleto_bancario(doc)]
-
-    total = len(boletos)
-    if total == 0:
-        messages.warning(request, "Nenhum documento do tipo BOLETO BANCÁRIO com arquivo encontrado neste processo.")
-        return redirect("pagamentos:processo_documentos_detail", pk=pk)
-
-    sucessos = sum(1 for doc in boletos if _extrair_e_persistir_barcode(doc))
-    falhas = total - sucessos
-
-    if falhas == 0:
-        messages.success(
-            request,
-            f"{total} boleto(s) processado(s): {sucessos} extraído(s) com sucesso, {falhas} falha(s).",
-        )
-    elif sucessos == 0:
-        messages.error(
-            request,
-            f"{total} boleto(s) processado(s): {sucessos} extraído(s) com sucesso, {falhas} falha(s).",
-        )
-    else:
-        messages.warning(
-            request,
-            f"{total} boleto(s) processado(s): {sucessos} extraído(s) com sucesso, {falhas} falha(s).",
-        )
-
-    return redirect("pagamentos:processo_documentos_detail", pk=pk)
 
 
 @require_POST

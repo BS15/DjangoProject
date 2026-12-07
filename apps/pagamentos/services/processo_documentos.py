@@ -7,7 +7,7 @@ from django.apps import apps
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 
-from apps.pagamentos.domain_models.processos import ProcessoStatus
+from apps.pagamentos.domain_models.processos import EstadoProcesso
 from apps.pagamentos.pdf_generators import FLUXO_DOCUMENT_REGISTRY
 from apps.pagamentos.services.integracoes.processo_relacionados import (
     gerar_documentos_relacionados_por_transicao,
@@ -87,13 +87,17 @@ def anexar_pdf_gerado_ao_processo(processo, pdf_bytes, nome_arquivo, tipo_docume
     )
     return True
 
-def gerar_e_anexar_documento_processo(processo, doc_type, obj, nome_arquivo, tipo_documento_nome, **kwargs):
-    """Gera PDF e anexa ao processo com proteção de duplicidade por nome."""
+def gerar_e_anexar_documento_processo(processo, doc_type, obj, nome_arquivo, tipo_documento_nome, *,
+                                      registry=None, **kwargs):
+    """Gera PDF e anexa ao processo com proteção de duplicidade por nome.
+
+    ``registry`` é o catálogo de geradores do domínio do documento (padrão: o do fluxo de pagamento).
+    """
     if _documento_automatico_ja_existe(processo, nome_arquivo):
         raise DocumentoGeradoDuplicadoError(
             f"Documento automático já existe no processo #{processo.id}: {nome_arquivo}"
         )
-    pdf_bytes = gerar_documento_bytes(doc_type, obj, FLUXO_DOCUMENT_REGISTRY, **kwargs)
+    pdf_bytes = gerar_documento_bytes(doc_type, obj, registry or FLUXO_DOCUMENT_REGISTRY, **kwargs)
     return anexar_pdf_gerado_ao_processo(processo, pdf_bytes, nome_arquivo, tipo_documento_nome)
 
 def gerar_anexo_por_tipo(processo, doc_type, obj, nome_arquivo, tipo_documento_nome, **kwargs):
@@ -118,7 +122,7 @@ def gerar_anexo_por_tipo(processo, doc_type, obj, nome_arquivo, tipo_documento_n
 def gerar_documentos_automaticos_processo(processo, status_anterior, novo_status):
     """Gera e anexa documentos automáticos conforme transição do processo."""
     try:
-        if novo_status == ProcessoStatus.A_PAGAR_AUTORIZADO:
+        if novo_status == EstadoProcesso.A_PAGAR_AUTORIZADO:
             gerar_anexo_por_tipo(
                 processo,
                 "autorizacao",
@@ -126,7 +130,7 @@ def gerar_documentos_automaticos_processo(processo, status_anterior, novo_status
                 f"Termo_Autorizacao_Proc_{processo.id}.pdf",
                 "TERMO DE AUTORIZAÇÃO DE PAGAMENTO",
             )
-        if novo_status == ProcessoStatus.CONTABILIZADO_CONSELHO:
+        if novo_status == EstadoProcesso.CONTABILIZADO_CONSELHO:
             gerar_anexo_por_tipo(
                 processo,
                 "contabilizacao",

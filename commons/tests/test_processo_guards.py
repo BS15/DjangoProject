@@ -2,7 +2,7 @@
 
 import pytest
 
-from apps.pagamentos.domain_models import ProcessoStatus
+from apps.pagamentos.domain_models import EstadoProcesso
 from commons.shared.processo_guards import is_processo_selado
 
 # --- is_processo_selado ---
@@ -14,7 +14,7 @@ def test_processo_none_nao_selado():
 
 @pytest.mark.django_db
 def test_processo_em_contingencia_nao_selado(processo_factory):
-    processo = processo_factory(status=ProcessoStatus.PAGO_EM_CONFERENCIA)
+    processo = processo_factory(status=EstadoProcesso.PAGO_EM_CONFERENCIA)
     processo.em_contingencia = True
     processo.save(update_fields=["em_contingencia"])
     assert is_processo_selado(processo) is False
@@ -22,43 +22,43 @@ def test_processo_em_contingencia_nao_selado(processo_factory):
 
 @pytest.mark.django_db
 def test_processo_pre_pagamento_nao_selado(processo_factory):
-    processo = processo_factory(status=ProcessoStatus.A_EMPENHAR)
+    processo = processo_factory(status=EstadoProcesso.A_EMPENHAR)
     assert is_processo_selado(processo) is False
 
 
 @pytest.mark.django_db
 def test_processo_aguardando_liquidacao_nao_selado(processo_factory):
-    processo = processo_factory(status=ProcessoStatus.AGUARDANDO_LIQUIDACAO)
+    processo = processo_factory(status=EstadoProcesso.AGUARDANDO_LIQUIDACAO)
     assert is_processo_selado(processo) is False
 
 
 @pytest.mark.django_db
 def test_processo_pago_em_conferencia_selado(processo_factory):
-    processo = processo_factory(status=ProcessoStatus.PAGO_EM_CONFERENCIA)
+    processo = processo_factory(status=EstadoProcesso.PAGO_EM_CONFERENCIA)
     assert is_processo_selado(processo) is True
 
 
 @pytest.mark.django_db
 def test_processo_pago_a_contabilizar_selado(processo_factory):
-    processo = processo_factory(status=ProcessoStatus.PAGO_A_CONTABILIZAR)
+    processo = processo_factory(status=EstadoProcesso.PAGO_A_CONTABILIZAR)
     assert is_processo_selado(processo) is True
 
 
 @pytest.mark.django_db
 def test_processo_contabilizado_selado(processo_factory):
-    processo = processo_factory(status=ProcessoStatus.CONTABILIZADO_CONSELHO)
+    processo = processo_factory(status=EstadoProcesso.CONTABILIZADO_CONSELHO)
     assert is_processo_selado(processo) is True
 
 
 @pytest.mark.django_db
 def test_processo_aprovado_pendente_arquivamento_selado(processo_factory):
-    processo = processo_factory(status=ProcessoStatus.APROVADO_PENDENTE_ARQUIVAMENTO)
+    processo = processo_factory(status=EstadoProcesso.APROVADO_PENDENTE_ARQUIVAMENTO)
     assert is_processo_selado(processo) is True
 
 
 @pytest.mark.django_db
 def test_processo_arquivado_selado(processo_factory):
-    processo = processo_factory(status=ProcessoStatus.ARQUIVADO)
+    processo = processo_factory(status=EstadoProcesso.ARQUIVADO)
     assert is_processo_selado(processo) is True
 
 

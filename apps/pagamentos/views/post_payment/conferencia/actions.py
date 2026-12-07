@@ -6,7 +6,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect
 from django.views.decorators.http import require_POST
 
-from apps.pagamentos.domain_models import Processo, ProcessoStatus
+from apps.pagamentos.domain_models import EstadoProcesso, Processo
 from apps.pagamentos.views.helpers import _aprovar_processo_view
 
 from .reviews import FILA_CONFERENCIA
@@ -26,7 +26,7 @@ def iniciar_conferencia_action(request: HttpRequest) -> HttpResponse:
     ids_validos = set(
         Processo.objects.filter(
             id__in=process_ids,
-            status__opcao_status__iexact=ProcessoStatus.PAGO_EM_CONFERENCIA,
+            estado=EstadoProcesso.PAGO_EM_CONFERENCIA,
         ).values_list("id", flat=True)
     )
     fila = [pid for pid in process_ids if pid in ids_validos]
@@ -51,8 +51,7 @@ def aprovar_conferencia_action(request: HttpRequest, pk: int) -> HttpResponse:
         request,
         pk,
         permission="pagamentos.operador_contas_a_pagar",
-        new_status=ProcessoStatus.PAGO_A_CONTABILIZAR,
-        status_origem=ProcessoStatus.PAGO_EM_CONFERENCIA,
+        transicao="conferir",
         fila=FILA_CONFERENCIA,
         success_message="Processo #{processo_id} confirmado na conferência e enviado para Contabilização!",
         redirect_to="pagamentos:conferencia_list",

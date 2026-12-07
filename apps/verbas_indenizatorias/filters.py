@@ -1,11 +1,13 @@
 """Filtros de listagem para o domínio de verbas indenizatórias."""
 
+import django_filters
 
 from apps.pagamentos.filters import (
     BaseStyledFilterSet,
     date_range_filter,
     icontains_filter,
 )
+from apps.verbas_indenizatorias.constants import EstadoVerba
 from apps.verbas_indenizatorias.models import (
     AuxilioRepresentacao,
     Diaria,
@@ -15,6 +17,10 @@ from apps.verbas_indenizatorias.models import (
 )
 
 
+def _filtro_estado():
+    return django_filters.ChoiceFilter(choices=EstadoVerba.choices, label='Status')
+
+
 class DiariaFilter(BaseStyledFilterSet):
     """Filtro para listagem de diárias com critérios operacionais."""
 
@@ -22,9 +28,11 @@ class DiariaFilter(BaseStyledFilterSet):
     data_saida = date_range_filter(label='Data Saída (De - Até)')
     cidade_destino__icontains = icontains_filter(field_name='cidade_destino', label='Destino')
 
+    estado = _filtro_estado()
+
     class Meta:
         model = Diaria
-        fields = ['beneficiario', 'status']
+        fields = ['beneficiario', 'estado']
 
 
 class ReembolsoFilter(BaseStyledFilterSet):
@@ -32,9 +40,11 @@ class ReembolsoFilter(BaseStyledFilterSet):
 
     numero_sequencial__icontains = icontains_filter(field_name='numero_sequencial', label='Nº Seq.')
 
+    estado = _filtro_estado()
+
     class Meta:
         model = ReembolsoCombustivel
-        fields = ['beneficiario', 'status']
+        fields = ['beneficiario', 'estado']
 
 
 class JetonFilter(BaseStyledFilterSet):
@@ -43,9 +53,11 @@ class JetonFilter(BaseStyledFilterSet):
     numero_sequencial__icontains = icontains_filter(field_name='numero_sequencial', label='Nº Seq.')
     reuniao__icontains = icontains_filter(field_name='reuniao', label='Reunião')
 
+    estado = _filtro_estado()
+
     class Meta:
         model = Jeton
-        fields = ['beneficiario', 'status']
+        fields = ['beneficiario', 'estado']
 
 
 class AuxilioFilter(BaseStyledFilterSet):
@@ -53,9 +65,11 @@ class AuxilioFilter(BaseStyledFilterSet):
 
     numero_sequencial__icontains = icontains_filter(field_name='numero_sequencial', label='N Seq.')
 
+    estado = _filtro_estado()
+
     class Meta:
         model = AuxilioRepresentacao
-        fields = ['beneficiario', 'status']
+        fields = ['beneficiario', 'estado']
 
 
 class TabelaValoresUnitariosFilter(BaseStyledFilterSet):

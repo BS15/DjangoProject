@@ -8,8 +8,7 @@ from django.utils import timezone
 
 from apps.cadastros.models import Credor
 from apps.verbas_indenizatorias.constants import (
-    STATUS_VERBA_APROVADA,
-    STATUS_VERBA_SOLICITADA,
+    EstadoVerba,
 )
 from apps.verbas_indenizatorias.models import Diaria
 from apps.verbas_indenizatorias.services.documentos import gerar_e_anexar_pcd_diaria
@@ -204,11 +203,11 @@ def confirmar_diarias_lote(preview_items, usuario):
 def confirmar_diarias_lote_com_modo(preview_items, usuario, solicitacao_assinada=False):
     """Cria diarias em lote no modo padrao ou no modo de solicitacao ja assinada."""
     resultados = {"sucessos": 0, "erros": [], "modo_solicitacao_assinada": bool(solicitacao_assinada)}
-    status_destino = STATUS_VERBA_APROVADA if solicitacao_assinada else STATUS_VERBA_SOLICITADA
+    estado_entrada = EstadoVerba.APROVADA if solicitacao_assinada else EstadoVerba.SOLICITADA
 
     for item in preview_items:
         try:
-            diaria = Diaria.objects.create(
+            diaria = Diaria(
                 beneficiario_id=item["beneficiario_id"],
                 proponente=usuario,
                 data_solicitacao=date.fromisoformat(item["data_solicitacao"]),
@@ -218,8 +217,9 @@ def confirmar_diarias_lote_com_modo(preview_items, usuario, solicitacao_assinada
                 cidade_destino=item.get("cidade_destino", ""),
                 objetivo=item.get("objetivo", ""),
                 tipo_solicitacao=item.get("tipo_solicitacao", "INICIAL"),
+                autorizada=bool(solicitacao_assinada),
             )
-            diaria.avancar_status(status_destino, autorizada=bool(solicitacao_assinada))
+            diaria.iniciar_fluxo(usuario, estado=estado_entrada)
             if solicitacao_assinada:
                 gerar_e_anexar_pcd_diaria(diaria, criador=usuario)
             resultados["sucessos"] += 1

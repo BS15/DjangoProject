@@ -4,10 +4,11 @@ from django.contrib.auth.decorators import permission_required
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
-from apps.pagamentos.domain_models import Processo, ProcessoStatus
+from apps.pagamentos.domain_models import Processo
 from apps.pagamentos.filters import AEmpenharFilter
 from apps.pagamentos.views.shared import apply_filterset
 from commons.shared.query_tools import obter_campo_ordenacao
+from commons.ui.fluxo import PROCESSO_PAGAMENTO, filtro_painel
 
 
 @require_GET
@@ -27,8 +28,8 @@ def a_empenhar_view(request):
         default_direcao="asc",
     )
 
-    processos_base = Processo.objects.filter(status__opcao_status__iexact=ProcessoStatus.A_EMPENHAR).select_related(
-        "credor", "status", "tipo_pagamento"
+    processos_base = Processo.objects.filter(filtro_painel(PROCESSO_PAGAMENTO, "a_empenhar")).select_related(
+        "credor", "tipo_pagamento"
     )
     meu_filtro = apply_filterset(request, AEmpenharFilter, processos_base)
 

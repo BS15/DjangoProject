@@ -186,14 +186,9 @@ def _processo_fila_detalhe_view(request, pk, *, permission, fila: FilaRevisao, t
 
 
 def _aprovar_processo_view(
-    request, pk, *, permission, new_status, success_message, redirect_to, status_origem, validar=None, fila=None
+    request, pk, *, permission, transicao, success_message, redirect_to, validar=None, fila=None
 ):
-    """Processa uma aprovação simples por view com troca de status segura.
-
-    Valida permissão, carrega o processo e delega a transição ao método de
-    domínio para garantir turnpike e auditoria. ``status_origem`` é obrigatório:
-    a ação só vale para processos na etapa correspondente (máquina de estados).
-    """
+    """Processa uma aprovação: executa ``transicao`` pelo motor (origem, papel, guardas, trilha)."""
     if request.method == "POST":
         if not request.user.has_perm(permission):
             raise PermissionDenied
@@ -202,9 +197,8 @@ def _aprovar_processo_view(
         try:
             processo = aprovar_processo_por_id(
                 processo_id=pk,
-                new_status=new_status,
+                transicao=transicao,
                 usuario=request.user,
-                status_origem=status_origem,
                 validar=validar,
             )
         except ValidationError as exc:
@@ -219,13 +213,11 @@ def _aprovar_processo_view(
 
 
 def _recusar_processo_view(
-    request, pk, *, permission, status_devolucao, error_message, redirect_to, status_origem, validar=None, fila=None
+    request, pk, *, permission, transicao, error_message, redirect_to, validar=None, fila=None
 ):
-    """Processa a recusa de um processo registrando a pendência correspondente.
+    """Processa a recusa: registra a pendência e executa a transição de devolução (``recusar_*``).
 
-    Em caso de formulário válido, cria a pendência e devolve o processo ao
-    estágio anterior definido para a etapa atual do fluxo. ``status_origem`` é
-    obrigatório: processos fora da etapa da ação não são devolvidos.
+    Processos fora da etapa da ação não são devolvidos (o motor confere a origem).
     """
     processo = get_object_or_404(Processo, id=pk)
     if request.method == "POST":
@@ -238,8 +230,7 @@ def _recusar_processo_view(
                     request_user=request.user,
                     processo=processo,
                     form=form,
-                    status_devolucao=status_devolucao,
-                    status_origem=status_origem,
+                    transicao=transicao,
                     validar=validar,
                 )
             except ValidationError as exc:

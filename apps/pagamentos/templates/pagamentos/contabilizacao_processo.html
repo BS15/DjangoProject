@@ -1,7 +1,7 @@
 {% extends "layouts/base_review.html" %}
-{% load static %}
+{% load static ui_documentos %}
 
-{% block title %}Contabilização — Processo #{{ processo.id }}{% endblock %}
+{% block page_title %}Contabilização — Processo #{{ processo.id }}{% endblock %}
 
 {% block review_topbar %}
 <div class="container-fluid px-3 pt-3">
@@ -11,7 +11,7 @@
 				<h4 class="mb-0 fw-bold"><i class="bi bi-calculator text-primary me-2"></i> Contabilização — Processo #{{ processo.id }}</h4>
 				<p class="text-muted mb-0">{{ processo.credor|default:"-" }} &mdash; R$ {{ processo.valor_liquido|default:"0,00" }}</p>
 			</div>
-			<span class="badge bg-info text-dark fs-6">{{ processo.status.opcao_status|default:"—" }}</span>
+			<span class="badge bg-info text-dark fs-6">{{ processo.rotulo_estado|default:"—" }}</span>
 		</div>
 	</div>
 
@@ -27,35 +27,8 @@
 {% endblock %}
 
 {% block document_viewer %}
-{% include "commons/partials/_documento_preview_widget.html" with form_prefix="reviewdocs" %}
-
-<div class="card shadow-sm border-0">
-	<div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
-		<h6 class="mb-0 fw-bold text-secondary"><i class="bi bi-paperclip"></i> Documentos do Processo</h6>
-		<div class="d-flex gap-2">
-			<a href="{% url 'pagamentos:processo_documentos_detail' pk=processo.id %}#doc-dropzone-documento" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-circle"></i> Adicionar</a>
-			<a href="{% url 'pagamentos:processo_documentos_detail' pk=processo.id %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil-square"></i> Editar</a>
-		</div>
-	</div>
-	<div class="card-body p-0">
-		<ul class="list-group list-group-flush">
-			{% for doc in processo.documentos.all %}
-			<li class="list-group-item d-flex justify-content-between align-items-center gap-2">
-				<div class="small text-truncate">
-					<strong>{{ doc.tipo|default:"Sem tipo" }}</strong><br>
-					<span class="text-muted">{{ doc.arquivo.name|default:"-" }}</span>
-				</div>
-				<div class="d-flex gap-1">
-					<button type="button" class="btn btn-sm btn-outline-secondary doc-preview-btn" data-doc-prefix="reviewdocs" data-doc-url="{% url 'pagamentos:arquivo_seguro_detail' 'processo' doc.id %}" data-doc-name="{{ doc.arquivo.name|default:'' }}" title="Pré-visualizar arquivo"><i class="bi bi-eye"></i></button>
-					<a href="{% url 'pagamentos:arquivo_seguro_detail' 'processo' doc.id %}" target="_blank" class="btn btn-sm btn-outline-secondary" title="Abrir em nova aba"><i class="bi bi-box-arrow-up-right"></i></a>
-				</div>
-			</li>
-			{% empty %}
-			<li class="list-group-item text-center text-muted">Nenhum documento anexado.</li>
-			{% endfor %}
-		</ul>
-	</div>
-</div>
+{% url 'pagamentos:processo_documentos_detail' pk=processo.id as url_docs %}
+{% documentos processo.documentos.all "processo" modo="revisao" titulo="Documentos do Processo" url_edicao=url_docs prefixo="reviewdocs" %}
 {% endblock %}
 
 {% block review_panel %}
@@ -66,7 +39,7 @@
 	<div class="card-body">
 		<dl class="row mb-0">
 			<dt class="col-sm-5">Credor</dt><dd class="col-sm-7">{{ processo.credor|default:"-" }}</dd>
-			<dt class="col-sm-5">Status</dt><dd class="col-sm-7">{{ processo.status.opcao_status|default:"-" }}</dd>
+			<dt class="col-sm-5">Status</dt><dd class="col-sm-7">{{ processo.rotulo_estado|default:"-" }}</dd>
 			<dt class="col-sm-5">Tipo de Pagamento</dt><dd class="col-sm-7">{{ processo.tipo_pagamento|default:"-" }}</dd>
 			<dt class="col-sm-5">Nº Nota de Empenho</dt><dd class="col-sm-7">{{ processo.n_nota_empenho|default:"-" }}</dd>
 			<dt class="col-sm-5">Data do Empenho</dt><dd class="col-sm-7">{{ processo.data_empenho|date:"d/m/Y"|default:"-" }}</dd>
@@ -90,12 +63,3 @@
 {% include "pagamentos/partials/_revisao_acoes.html" with aprovar_label="Confirmar Contabilização" recusar_label="Recusar" recusar_ajuda="O processo volta para a Conferência com a pendência registrada." %}
 {% endblock %}
 
-{% block extra_js %}
-{{ block.super }}
-<script src="{% static 'js/documento_preview_widget.js' %}"></script>
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-	new DocumentoPreviewWidget('reviewdocs');
-});
-</script>
-{% endblock %}

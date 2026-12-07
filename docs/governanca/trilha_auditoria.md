@@ -32,7 +32,7 @@ Principais pontos de logging:
 - `apps/pagamentos/views/support/signatures.py`
 - `apps/verbas_indenizatorias/services/processo_integration.py`
 
-A decisão de chamar `avancar_status(..., usuario=...)` em vez de atualizar o status diretamente reforça esse compromisso: cada transição é rastreada ao operador que a executou.
+O estado do processo só muda pelo motor de workflow (`processo.transicionar(<transição>, usuario)`). O motor recusa mudanças diretas: `save()` não altera `estado` fora de uma transição e `update(estado=...)` é bloqueado. Cada transição grava um `TransicaoRegistro` com o usuário, o papel, a origem, o destino e a justificativa, e o histórico (`simple_history`) atribui a mudança ao mesmo usuário. Assim, cada transição fica rastreada até o operador que a executou.
 
 ## Valor para compliance
 - Evidência temporal de decisão e execução.

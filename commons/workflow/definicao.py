@@ -7,14 +7,18 @@ Formato da definição (resumo; referência completa no plano, seção 4.2):
     modelo: pagamentos.Processo
     papeis:
       ordenador_despesa: {descricao: "...", grupos: ["ORDENADOR(A) DE DESPESA"], permissoes: []}
+    paineis:                       # telas de trabalho que agrupam estados (plano, seção 4.10.2)
+      <codigo>: {titulo, estados: [...], papel, url, icone, secao, menu}
     estados:
-      <codigo>: {rotulo, inicial, final, bloqueio, selado, marco, fila, tela, cor}
+      <codigo>: {rotulo, inicial, entrada, final, bloqueio, selado, marco, fila, tela, cor}
+                                   # entrada: estado em que um registro também pode nascer
     transicoes:
       <codigo>:
         de: <estado> | [<estado>, ...] | "*"
         para: <estado>
         papel: <papel>
         rotulo, quando, guardas, efeitos, exige_justificativa, em_lote, confirmacao, formulario
+        automatica: true           # só o sistema a executa (efeito de outro fluxo); dispensa papel
 
 Overlay (arquivo ``*.override.yaml``):
 
@@ -23,6 +27,7 @@ Overlay (arquivo ``*.override.yaml``):
     adicionar_estados / alterar_estados / remover_estados
     adicionar_transicoes / alterar_transicoes / remover_transicoes
     adicionar_guardas: {<transicao>: [ {<guarda>: {params}} ]}
+    adicionar_paineis / alterar_paineis / remover_paineis
     papeis: {<papel>: {grupos, permissoes, cargo_assinatura}}   # substitui o mapeamento
 """
 
@@ -41,6 +46,7 @@ from .registro import CATALOGO
 BLOQUEIOS = ("nenhum", "formulario", "somente_documentos", "total")
 TIPOS_CAMPO = ("texto", "texto_longo", "data", "valor", "escolha", "booleano", "anexo")
 TODOS = "*"
+CORES = ("primary", "secondary", "success", "danger", "warning", "info", "dark")
 
 
 # ---------------------------------------------------------------------------
@@ -75,6 +81,7 @@ class Estado:
     codigo: str
     rotulo: str
     inicial: bool = False
+    entrada: bool = False
     final: bool = False
     bloqueio: str = "nenhum"
     selado: bool = False
@@ -100,6 +107,7 @@ class Transicao:
     em_lote: bool = False
     confirmacao: str | None = None
     formulario: tuple[CampoFormulario, ...] = ()
+    automatica: bool = False
 
     def parte_de(self, estado: str) -> bool:
         """Indica se a transição pode partir de ``estado``."""
@@ -117,6 +125,26 @@ class Papel:
     cargo_assinatura: str = ""
 
 
+@dataclass(frozen=True)
+class Painel:
+    """Tela de trabalho sobre um ou mais estados: fila, contador e entrada na navegação.
+
+    ``papel`` decide quem vê o painel (permissões/grupos do papel; papel sem nenhum dos dois =
+    qualquer usuário autenticado, com o filtro de acesso feito pela própria tela). ``url`` é o nome
+    de rota da tela. ``menu: false`` mantém o painel fora da navegação (telas abertas a partir de
+    outra, como lançamento bancário).
+    """
+
+    codigo: str
+    titulo: str
+    estados: tuple[str, ...]
+    papel: str
+    url: str = ""
+    icone: str = ""
+    secao: str = ""
+    menu: bool = True
+
+
 @dataclass
 class Definicao:
     """Workflow carregado e validado. Imutável na prática depois de construído."""
@@ -128,10 +156,21 @@ class Definicao:
     transicoes: dict[str, Transicao]
     papeis: dict[str, Papel]
     origem_arquivos: list[str] = field(default_factory=list)
+    paineis: dict[str, Painel] = field(default_factory=dict)
 
     @property
     def estado_inicial(self) -> Estado:
         return next(e for e in self.estados.values() if e.inicial)
+
+    @property
+    def estados_de_entrada(self) -> list[Estado]:
+        """Estados em que um registro pode nascer: o inicial e os marcados com ``entrada``."""
+        return [e for e in self.estados.values() if e.inicial or e.entrada]
+
+    def estado_por_rotulo(self, rotulo: str) -> Estado | None:
+        """Estado cujo rótulo é ``rotulo`` (sem diferenciar maiúsculas); ponte com o status gravado."""
+        alvo = (rotulo or "").strip().upper()
+        return next((e for e in self.estados.values() if e.rotulo.upper() == alvo), None)
 
     def estados_com_marco(self, marco: str) -> list[Estado]:
         return [e for e in self.estados.values() if e.marco == marco]
@@ -246,7 +285,7 @@ def construir(dados: dict, *, origem: str = "<memória>") -> Definicao:
         if fila is True:
             fila = {}
         estados[codigo] = Estado(
-            codigo=codigo, rotulo=bruto.get("rotulo", codigo), inicial=bool(bruto.get("inicial")),
+            codigo=codigo, rotulo=bruto.get("rotulo", codigo), inicial=bool(bruto.get("inicial")), entrada=bool(bruto.get("entrada")),
             final=bool(bruto.get("final")), bloqueio=bloqueio, selado=bool(bruto.get("selado")),
             marco=bruto.get("marco"), fila=fila, tela=bruto.get("tela"), cor=bruto.get("cor"),
         )
@@ -265,9 +304,22 @@ def construir(dados: dict, *, origem: str = "<memória>") -> Definicao:
             exige_justificativa=bool(bruto.get("exige_justificativa")), em_lote=bool(bruto.get("em_lote")),
             confirmacao=bruto.get("confirmacao"),
             formulario=_formulario(bruto.get("formulario"), f"{ctx} > formulario", erros),
+            automatica=bool(bruto.get("automatica")),
         )
 
-    definicao = Definicao(nome, versao, dados.get("modelo", ""), estados, transicoes, papeis, [origem])
+    paineis = {}
+    for codigo, bruto in (dados.get("paineis") or {}).items():
+        bruto = bruto or {}
+        paineis[codigo] = Painel(
+            codigo=codigo, titulo=bruto.get("titulo", codigo), estados=tuple(_como_lista(bruto.get("estados"))),
+            papel=bruto.get("papel", ""), url=bruto.get("url", ""), icone=bruto.get("icone", ""),
+            secao=bruto.get("secao", ""), menu=bool(bruto.get("menu", True)),
+        )
+
+    modelo = dados.get("modelo", "")
+    if isinstance(modelo, list):  # workflow compartilhado por vários modelos
+        modelo = ", ".join(str(m) for m in modelo)
+    definicao = Definicao(nome, versao, modelo, estados, transicoes, papeis, [origem], paineis)
     erros += validar(definicao)
     if erros:
         raise DefinicaoInvalida(f"{nome or origem}@{versao or '?'}", erros)
@@ -322,6 +374,26 @@ def aplicar_overlay(base: dict, overlay: dict, *, origem: str = "<overlay>") -> 
             continue
         transicoes[codigo] = dict(transicoes[codigo] or {})
         transicoes[codigo]["guardas"] = _como_lista(transicoes[codigo].get("guardas")) + _como_lista(extras)
+
+    paineis = resultado.setdefault("paineis", {})
+    for codigo, dados in (overlay.get("adicionar_paineis") or {}).items():
+        if codigo in paineis:
+            erros.append(f"adicionar_paineis: '{codigo}' já existe (use alterar_paineis)")
+        paineis[codigo] = dados or {}
+    for codigo, mudancas in (overlay.get("alterar_paineis") or {}).items():
+        if codigo not in paineis:
+            erros.append(f"alterar_paineis: painel '{codigo}' não existe")
+            continue
+        paineis[codigo] = {**(paineis[codigo] or {}), **(mudancas or {})}
+    for codigo in _como_lista(overlay.get("remover_paineis")):
+        if codigo not in paineis:
+            erros.append(f"remover_paineis: painel '{codigo}' não existe")
+        else:
+            del paineis[codigo]
+    # Painéis que apontam para estados removidos pelo overlay perdem esses estados.
+    for dados in paineis.values():
+        if dados and "estados" in dados:
+            dados["estados"] = [e for e in _como_lista(dados["estados"]) if e in estados]
 
     papeis = resultado.setdefault("papeis", {})
     for codigo, mapeamento in (overlay.get("papeis") or {}).items():
@@ -385,6 +457,24 @@ def validar(definicao: Definicao) -> list[str]:
     if len(iniciais) != 1:
         erros.append(f"deve haver exatamente um estado inicial (encontrados: {iniciais or 'nenhum'})")
 
+    for e in estados.values():
+        if e.cor and e.cor not in CORES:
+            erros.append(f"estado '{e.codigo}': cor '{e.cor}' inválida (válidas: {', '.join(CORES)})")
+        if e.entrada and e.final:
+            erros.append(f"estado '{e.codigo}': estado final não pode ser de entrada")
+
+    for p in definicao.paineis.values():
+        ctx = f"painel '{p.codigo}'"
+        if not p.estados:
+            erros.append(f"{ctx}: 'estados' vazio")
+        for codigo in p.estados:
+            if codigo not in estados:
+                erros.append(f"{ctx}: estado '{codigo}' não existe")
+        if not p.papel:
+            erros.append(f"{ctx}: 'papel' é obrigatório")
+        elif p.papel not in definicao.papeis:
+            erros.append(f"{ctx}: papel '{p.papel}' não declarado em 'papeis'")
+
     for t in transicoes.values():
         ctx = f"transição '{t.codigo}'"
         if not t.origens:
@@ -396,9 +486,9 @@ def validar(definicao: Definicao) -> list[str]:
                 erros.append(f"{ctx}: parte do estado final '{o}'")
         if t.destino not in estados:
             erros.append(f"{ctx}: estado de destino '{t.destino or '?'}' não existe")
-        if not t.papel:
+        if not t.papel and not t.automatica:
             erros.append(f"{ctx}: 'papel' é obrigatório")
-        elif t.papel not in definicao.papeis:
+        elif t.papel and t.papel not in definicao.papeis:
             erros.append(f"{ctx}: papel '{t.papel}' não declarado em 'papeis'")
         erros += _validar_referencias(t.quando, CATALOGO.condicoes, "condição", f"{ctx} > quando")
         erros += _validar_referencias(t.guardas, CATALOGO.guardas, "guarda", f"{ctx} > guardas")
@@ -406,6 +496,8 @@ def validar(definicao: Definicao) -> list[str]:
         nomes = [c.nome for c in t.formulario]
         if len(nomes) != len(set(nomes)):
             erros.append(f"{ctx}: campos de formulário repetidos")
+        if t.automatica and (t.formulario or t.exige_justificativa or t.em_lote):
+            erros.append(f"{ctx}: transição automática não tem formulário, justificativa nem lote")
 
     if erros or len(iniciais) != 1:
         return erros  # as verificações de grafo abaixo dependem das referências válidas
@@ -431,9 +523,11 @@ def validar(definicao: Definicao) -> list[str]:
             continue
         for anterior in anteriores:
             evitar = {e.codigo for e in definicao.estados_com_marco(anterior)}
-            if inicial in evitar:
-                continue  # todo caminho começa pelo marco exigido
-            atalho = sorted(_alcancaveis(definicao, inicial, evitar) & alvos)
+            atalho = set()
+            for entrada in definicao.estados_de_entrada:
+                if entrada.codigo not in evitar:
+                    atalho |= _alcancaveis(definicao, entrada.codigo, evitar) & alvos
+            atalho = sorted(atalho)
             if atalho:
                 erros.append(
                     f"precedência de marcos violada: é possível chegar a {', '.join(atalho)} "

@@ -8,8 +8,8 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from apps.pagamentos.domain_models import (
-    STATUS_PROCESSO_PRE_AUTORIZACAO,
-    StatusProcesso,
+    ESTADOS_PROCESSO_PRE_AUTORIZACAO,
+    EstadoProcesso,
 )
 from commons.shared.text_tools import parse_brl_decimal
 
@@ -29,7 +29,7 @@ _CAMPOS_PERMITIDOS_CONTINGENCIA = {
 }
 
 _STATUS_CONTINGENCIA_FINAL = {"APROVADA", "REJEITADA"}
-_STATUS_PRE_AUTORIZACAO = set(STATUS_PROCESSO_PRE_AUTORIZACAO)
+_STATUS_PRE_AUTORIZACAO = set(ESTADOS_PROCESSO_PRE_AUTORIZACAO)
 
 logger = logging.getLogger(__name__)
 
@@ -43,9 +43,9 @@ def determinar_requisitos_contingencia(status_processo):
     - Pós-autorização e antes de aprovação final do conselho: Supervisor + Ordenador + revisão contábil
     - Após aprovação do conselho fiscal: Supervisor + Ordenador + Conselho + revisão contábil
     """
-    status_norm = (status_processo or "").upper().strip()
+    status_norm = status_processo or ""  # código do estado (EstadoProcesso)
 
-    if status_norm in {StatusProcesso.APROVADO_PENDENTE_ARQUIVAMENTO, StatusProcesso.ARQUIVADO}:
+    if status_norm in {EstadoProcesso.APROVADO_PENDENTE_ARQUIVAMENTO, EstadoProcesso.ARQUIVADO}:
         return True, True, True
 
     if status_norm in _STATUS_PRE_AUTORIZACAO:

@@ -4,11 +4,10 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from apps.pagamentos.domain_models import (
-    STATUS_PROCESSO_PAGOS_E_POSTERIORES,
+    ESTADOS_PROCESSO_PAGOS_E_POSTERIORES,
     CancelamentoProcessual,
     DevolucaoProcessual,
-    StatusChoicesProcesso,
-    StatusProcesso,
+    EstadoProcesso,
 )
 from commons.shared.views import (  # noqa: F401  (reexportado: extrator único, BUG-020)
     extrair_dados_devolucao_do_post,
@@ -16,25 +15,18 @@ from commons.shared.views import (  # noqa: F401  (reexportado: extrator único,
 
 
 def _status_processo(processo) -> str:
-    """Retorna o status textual do processo em maiúsculas, ou string vazia."""
-    if not processo or not processo.status:
-        return ""
-    return (processo.status.opcao_status or "").upper()
+    """Código do estado do processo (``EstadoProcesso``), ou string vazia."""
+    return processo.estado if processo else ""
 
 
 def _processo_pago_ou_posterior(processo) -> bool:
     """Retorna True quando o processo está em estágio pago ou posterior."""
-    return _status_processo(processo) in STATUS_PROCESSO_PAGOS_E_POSTERIORES
+    return _status_processo(processo) in ESTADOS_PROCESSO_PAGOS_E_POSTERIORES
 
 
-def _set_processo_cancelado(processo):
-    """Altera o status do processo para CANCELADO_ANULADO."""
-    status_cancelado, _ = StatusChoicesProcesso.objects.get_or_create(
-        opcao_status__iexact=StatusProcesso.CANCELADO_ANULADO,
-        defaults={"opcao_status": StatusProcesso.CANCELADO_ANULADO},
-    )
-    processo.status = status_cancelado
-    processo.save(update_fields=["status"])
+def _set_processo_cancelado(processo, usuario, justificativa, *, transicao="cancelar"):
+    """Cancela o processo pelo motor (``cancelar`` ou, vindo de verba/suprimento, ``cancelar_por_vinculo``)."""
+    processo.transicionar(transicao, usuario, justificativa=justificativa.strip())
 
 
 def _validar_justificativa(justificativa: str):
@@ -74,9 +66,9 @@ def _criar_devolucao(processo, dados_devolucao: dict, motivo_padrao: str):
 def _validar_processo_cancelavel(processo):
     """pagamentos.md §3/§18: cancelamento só para processo não arquivado e ainda não cancelado."""
     status = _status_processo(processo)
-    if status == StatusProcesso.ARQUIVADO:
+    if status == EstadoProcesso.ARQUIVADO:
         raise ValidationError(f"Processo #{processo.pk} está arquivado e não pode ser cancelado.")
-    if status == StatusProcesso.CANCELADO_ANULADO:
+    if status == EstadoProcesso.CANCELADO_ANULADO:
         raise ValidationError(f"Processo #{processo.pk} já está cancelado.")
 
 
@@ -89,7 +81,7 @@ def registrar_cancelamento_processo(processo, justificativa: str, usuario, dados
 
     with transaction.atomic():
         # Revalida sob lock: duas submissões simultâneas não podem gerar dois cancelamentos.
-        processo = type(processo).objects.select_for_update().select_related("status").get(pk=processo.pk)
+        processo = type(processo).objects.select_for_update().get(pk=processo.pk)
         _validar_processo_cancelavel(processo)
         if _processo_pago_ou_posterior(processo) != processo_pago:
             raise ValidationError("O status do processo mudou durante o cancelamento. Tente novamente.")
@@ -99,7 +91,7 @@ def registrar_cancelamento_processo(processo, justificativa: str, usuario, dados
                 dados_devolucao,
                 motivo_padrao=f"Devolução referente ao cancelamento do Processo #{processo.pk}.",
             )
-        _set_processo_cancelado(processo)
+        _set_processo_cancelado(processo, usuario, justificativa)
         CancelamentoProcessual.objects.create(
             processo=processo,
             tipo=CancelamentoProcessual.TIPO_PROCESSO,
@@ -110,9 +102,10 @@ def registrar_cancelamento_processo(processo, justificativa: str, usuario, dados
 
 def verba_esta_paga(verba) -> bool:
     """Verba paga = marcada como PAGA ou contida em processo já baixado (pago ou posterior)."""
-    status = ((getattr(getattr(verba, "status", None), "status_choice", "") or "").upper())
+    from apps.verbas_indenizatorias.constants import EstadoVerba
+
     processo = getattr(verba, "processo", None)
-    return status == "PAGA" or (processo is not None and _processo_pago_ou_posterior(processo))
+    return verba.estado == EstadoVerba.PAGA or (processo is not None and _processo_pago_ou_posterior(processo))
 
 
 def _tipo_e_campo_cancelamento(verba):
@@ -136,33 +129,25 @@ def _tipo_e_campo_cancelamento(verba):
     raise ValidationError("Tipo de verba não suportado para cancelamento.")
 
 
-def _validar_status_cancelavel(verba, status_verba: str):
-    """Recusa verba já cancelada ou rejeitada; diária passa pelo turnpike completo."""
-    from apps.verbas_indenizatorias.constants import (
-        STATUS_VERBA_CANCELADA,
-        STATUS_VERBA_REJEITADA,
-    )
-    from apps.verbas_indenizatorias.models import Diaria
-    from apps.verbas_indenizatorias.validators import verificar_turnpike_diaria
+def _validar_status_cancelavel(verba):
+    """Recusa verba cujo estado não admite a transição ``cancelar`` (cancelada ou rejeitada)."""
+    from apps.verbas_indenizatorias.constants import EstadoVerba
+    from commons.workflow.api import get_workflow
 
-    if status_verba == STATUS_VERBA_CANCELADA:
+    if verba.estado == EstadoVerba.CANCELADO:
         raise ValidationError("A verba já está cancelada.")
-    if isinstance(verba, Diaria):
-        erros = verificar_turnpike_diaria(verba, status_verba, STATUS_VERBA_CANCELADA)
-        if erros:
-            raise ValidationError(erros)
-    elif status_verba == STATUS_VERBA_REJEITADA:
+    if verba.estado == EstadoVerba.REJEITADA:
         raise ValidationError("Verba rejeitada não pode ser cancelada.")
+    if not get_workflow(verba).definicao.transicoes["cancelar"].parte_de(verba.estado):
+        raise ValidationError(f"Verba em {verba.rotulo_estado} não pode ser cancelada.")
 
 
-def _definir_status_cancelado(verba, **kwargs):
-    """Diária usa o turnpike (avancar_status); as demais verbas, definir_status."""
-    from apps.verbas_indenizatorias.constants import STATUS_VERBA_CANCELADA
-
-    if hasattr(verba, "avancar_status"):
-        verba.avancar_status(STATUS_VERBA_CANCELADA, **kwargs)
-    else:
-        verba.definir_status(STATUS_VERBA_CANCELADA, **kwargs)
+def _definir_status_cancelado(verba, usuario, justificativa, *, autorizada=None):
+    """Cancela a verba pelo motor; sem pagamento, ``autorizada`` volta a falso."""
+    verba.transicionar("cancelar", usuario, justificativa=justificativa)
+    if autorizada is not None and hasattr(verba, "autorizada") and verba.autorizada != autorizada:
+        verba.autorizada = autorizada
+        verba.save(update_fields=["autorizada"])
 
 
 def _processo_sem_itens_de_verba(processo) -> bool:
@@ -196,8 +181,7 @@ def cancelar_verba(verba, justificativa: str, usuario, dados_devolucao: dict | N
     _validar_justificativa(justificativa)
     tipo_cancelamento, campo_verba = _tipo_e_campo_cancelamento(verba)
 
-    status_verba = ((getattr(getattr(verba, "status", None), "status_choice", "") or "").upper())
-    _validar_status_cancelavel(verba, status_verba)
+    _validar_status_cancelavel(verba)
 
     processo = getattr(verba, "processo", None)
     verba_paga = verba_esta_paga(verba)
@@ -219,15 +203,15 @@ def cancelar_verba(verba, justificativa: str, usuario, dados_devolucao: dict | N
                 motivo_padrao=f"Devolução referente ao cancelamento da verba {identificador} após o pagamento.",
             )
             # Vínculo e ``autorizada`` são preservados: o pagamento aconteceu e segue no total do processo.
-            _definir_status_cancelado(verba)
+            _definir_status_cancelado(verba, usuario, justificativa)
         else:
             if processo:
                 verba.processo = None
                 verba.save(update_fields=["processo"])
                 recalcular_totais_processo_verbas(processo)
                 if _processo_sem_itens_de_verba(processo):
-                    _set_processo_cancelado(processo)
-            _definir_status_cancelado(verba, autorizada=False)
+                    _set_processo_cancelado(processo, usuario, justificativa, transicao="cancelar_por_vinculo")
+            _definir_status_cancelado(verba, usuario, justificativa, autorizada=False)
 
         CancelamentoProcessual.objects.create(
             processo=processo,
@@ -252,8 +236,8 @@ def cancelar_suprimento(suprimento, justificativa: str, usuario, dados_devolucao
     _validar_dados_devolucao(dados_devolucao, suprimento_pago, "Suprimento de fundos")
 
     status_cancelado, _ = StatusChoicesSuprimentoDeFundos.objects.get_or_create(
-        status_choice__iexact=StatusProcesso.CANCELADO_ANULADO,
-        defaults={"status_choice": StatusProcesso.CANCELADO_ANULADO},
+        status_choice__iexact=EstadoProcesso.CANCELADO_ANULADO.label,
+        defaults={"status_choice": EstadoProcesso.CANCELADO_ANULADO.label},
     )
 
     with transaction.atomic():
@@ -263,7 +247,7 @@ def cancelar_suprimento(suprimento, justificativa: str, usuario, dados_devolucao
                 dados_devolucao,
                 motivo_padrao=f"Devolução referente ao cancelamento do Suprimento #{suprimento.pk}.",
             )
-        _set_processo_cancelado(processo)
+        _set_processo_cancelado(processo, usuario, justificativa, transicao="cancelar_por_vinculo")
         suprimento.status = status_cancelado
         suprimento.save(update_fields=["status"])
         CancelamentoProcessual.objects.create(

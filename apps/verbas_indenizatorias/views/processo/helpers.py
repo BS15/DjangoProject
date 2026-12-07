@@ -171,6 +171,7 @@ def _montar_cards_documentos_verba(*, diarias, reembolsos, jetons, auxilios):
         {
             "queryset": diarias,
             "titulo": "Diária",
+            "chave_download": "verba_diaria_comprov",
             "gerenciar_url": "verbas_indenizatorias:diaria_detail",
             "border_class": "border-primary",
             "btn_class": "btn-outline-primary",
@@ -179,6 +180,7 @@ def _montar_cards_documentos_verba(*, diarias, reembolsos, jetons, auxilios):
         {
             "queryset": reembolsos,
             "titulo": "Reembolso",
+            "chave_download": "verba_reembolso_doc",
             "gerenciar_url": "verbas_indenizatorias:reembolso_detail",
             "border_class": "border-success",
             "btn_class": "btn-outline-success",
@@ -187,6 +189,7 @@ def _montar_cards_documentos_verba(*, diarias, reembolsos, jetons, auxilios):
         {
             "queryset": jetons,
             "titulo": "Jeton",
+            "chave_download": "verba_jeton_doc",
             "gerenciar_url": "verbas_indenizatorias:jeton_detail",
             "border_class": "border-warning",
             "btn_class": "btn-outline-warning",
@@ -195,6 +198,7 @@ def _montar_cards_documentos_verba(*, diarias, reembolsos, jetons, auxilios):
         {
             "queryset": auxilios,
             "titulo": "Auxílio",
+            "chave_download": "verba_auxilio_doc",
             "gerenciar_url": "verbas_indenizatorias:auxilio_detail",
             "border_class": "border-info",
             "btn_class": "btn-outline-info",
@@ -216,6 +220,7 @@ def _montar_cards_documentos_verba(*, diarias, reembolsos, jetons, auxilios):
                     "titulo": f"{cfg['titulo']} #{item.id} - {getattr(item.beneficiario, 'nome', '-')}",
                     "gerenciar_url": reverse(cfg["gerenciar_url"], kwargs={"pk": item.id}),
                     "documentos": documentos,
+                    "chave_download": cfg["chave_download"],
                     "border_class": cfg["border_class"],
                     "btn_class": cfg["btn_class"],
                 }
@@ -231,10 +236,10 @@ def _montar_contexto_processo_verbas(processo, *, processo_form=None, pendencia_
     """Monta contexto consolidado usado no hub e spokes de verbas."""
     totais = _calcular_totais_verbas(processo)
 
-    diarias = Diaria.objects.filter(processo=processo).select_related("beneficiario", "status").prefetch_related("prestacao_contas__documentos__tipo")
-    reembolsos = ReembolsoCombustivel.objects.filter(processo=processo).select_related("beneficiario", "status").prefetch_related("documentos__tipo")
-    jetons = Jeton.objects.filter(processo=processo).select_related("beneficiario", "status").prefetch_related("documentos__tipo")
-    auxilios = AuxilioRepresentacao.objects.filter(processo=processo).select_related("beneficiario", "status").prefetch_related("documentos__tipo")
+    diarias = Diaria.objects.filter(processo=processo).select_related("beneficiario").prefetch_related("prestacao_contas__documentos__tipo")
+    reembolsos = ReembolsoCombustivel.objects.filter(processo=processo).select_related("beneficiario").prefetch_related("documentos__tipo")
+    jetons = Jeton.objects.filter(processo=processo).select_related("beneficiario").prefetch_related("documentos__tipo")
+    auxilios = AuxilioRepresentacao.objects.filter(processo=processo).select_related("beneficiario").prefetch_related("documentos__tipo")
 
     # Um processo pode ter mais de um tipo de verba quando a instalação permite
     # (VERBAS_PERMITIR_TIPOS_MISTOS_NO_PROCESSO); a tela mostra todos os presentes.

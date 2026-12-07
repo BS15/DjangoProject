@@ -6,25 +6,26 @@ from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
 from apps.pagamentos.domain_models import (
-    STATUS_PROCESSO_CONTAS_A_PAGAR,
     PendenciaProcessual,
     Processo,
 )
+from apps.pagamentos.ui import CONTAS_A_PAGAR
 from apps.pagamentos.views.helpers import (
     _aplicar_filtros_contas_a_pagar,
     _gerar_agrupamentos_contas_a_pagar,
 )
 from apps.retencoes.models import RetencaoImposto
 from commons.shared.query_tools import obter_campo_ordenacao
+from commons.ui.fluxo import PROCESSO_PAGAMENTO, filtro_painel
 
-STATUSES_CONTAS_A_PAGAR = list(STATUS_PROCESSO_CONTAS_A_PAGAR)
+PAINEL = "contas_a_pagar"  # estados vêm de workflows/processo_pagamento.yaml
 
 
 @require_GET
 @permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
 def contas_a_pagar(request):
     """Renderiza a fila de contas a pagar com facetas, filtros e ordenacao."""
-    processos_base = Processo.objects.filter(status__opcao_status__in=STATUSES_CONTAS_A_PAGAR)
+    processos_base = Processo.objects.filter(filtro_painel(PROCESSO_PAGAMENTO, PAINEL))
     agrupamentos = _gerar_agrupamentos_contas_a_pagar(processos_base)
 
     data_selecionada = request.GET.get("data")
@@ -36,14 +37,7 @@ def contas_a_pagar(request):
 
     order_field = obter_campo_ordenacao(
         request,
-        campos_permitidos={
-            "id": "id",
-            "data_vencimento": "data_vencimento",
-            "credor": "credor__nome",
-            "valor_liquido": "valor_liquido",
-            "status": "status__opcao_status",
-            "tipo_pagamento": "tipo_pagamento__tipo_pagamento",
-        },
+        campos_permitidos=CONTAS_A_PAGAR.campos_ordenacao,
         default_ordem="id",
         default_direcao="asc",
     )
@@ -53,10 +47,11 @@ def contas_a_pagar(request):
     lista_processos = qs_filtrada.annotate(
         has_pendencias=Exists(PendenciaProcessual.objects.filter(processo=OuterRef("pk"))),
         has_retencoes=Exists(RetencaoImposto.objects.filter(nota_fiscal__processo=OuterRef("pk"))),
-    ).order_by(order_field)
+    ).select_related("credor", "tipo_pagamento").order_by(order_field)
 
     context = {
         **agrupamentos,
+        "spec": CONTAS_A_PAGAR,
         "lista_processos": lista_processos,
         "data_selecionada": data_selecionada,
         "forma_selecionada": forma_selecionada,
@@ -70,4 +65,4 @@ def contas_a_pagar(request):
     return render(request, "pagamentos/contas_a_pagar.html", context)
 
 
-__all__ = ["STATUSES_CONTAS_A_PAGAR", "contas_a_pagar"]
+__all__ = ["contas_a_pagar"]

@@ -4,7 +4,7 @@ from django.contrib.auth.decorators import permission_required
 from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, render
 
-from apps.pagamentos.domain_models import Processo, ProcessoStatus
+from apps.pagamentos.domain_models import EstadoProcesso, Processo
 from apps.pagamentos.filters import ProcessoFilter
 from apps.pagamentos.views.pre_payment.helpers import regras_edicao_processo
 from apps.retencoes.models import DocumentoFiscal, RetencaoImposto
@@ -14,7 +14,7 @@ from apps.retencoes.models import DocumentoFiscal, RetencaoImposto
 def home_page(request):
     """Painel principal com listagem filtrada de processos."""
     meu_filtro = ProcessoFilter(request.GET, queryset=Processo.objects.select_related(
-        "status", "credor"
+        "credor"
     ).order_by("-id"))
     return render(request, "pagamentos/home.html", {
         "meu_filtro": meu_filtro,
@@ -29,10 +29,7 @@ def _montar_spokes_hub(user, processo):
     pode_operar = user.has_perm("pagamentos.operador_contas_a_pagar")
     edicao_liberada = pode_editar and not regras["bloqueado"] and not regras["verbas"]
     edicao_completa = edicao_liberada and not regras["somente_documentos"]
-    cancelado = (
-        processo.status is not None
-        and (processo.status.opcao_status or "").upper() == ProcessoStatus.CANCELADO_ANULADO
-    )
+    cancelado = processo.estado == EstadoProcesso.CANCELADO_ANULADO
     return {
         "capa": edicao_completa,
         "documentos": edicao_liberada,
@@ -50,7 +47,7 @@ def _montar_spokes_hub(user, processo):
 def process_detail_view(request, pk):
     """Hub do processo: estado consolidado e cartões das spokes permitidas ao usuário."""
     processo = get_object_or_404(
-        Processo.objects.select_related("status", "credor", "tipo_pagamento"), id=pk
+        Processo.objects.select_related("credor", "tipo_pagamento"), id=pk
     )
     documentos_qs = processo.documentos.select_related("tipo").all().order_by("ordem", "id")
     pendencias_qs = processo.pendencias.select_related("tipo", "status").all().order_by("id")
@@ -80,7 +77,7 @@ def process_detail_view(request, pk):
         "retencoes_page": retencoes_page,
         # pagamentos.md §9: AGUARDANDO LIQUIDAÇÃO → A PAGAR - PENDENTE AUTORIZAÇÃO (BUG-056).
         "pode_avancar_para_pagamento": (
-            (processo.status.opcao_status if processo.status else "").upper() == ProcessoStatus.AGUARDANDO_LIQUIDACAO
+            processo.estado == EstadoProcesso.AGUARDANDO_LIQUIDACAO
             and request.user.has_perm("pagamentos.operador_contas_a_pagar")
         ),
     })

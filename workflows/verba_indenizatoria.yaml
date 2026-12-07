@@ -1,0 +1,125 @@
+# Workflow das verbas indenizatórias — versão 1.
+#
+# Compartilhado por Diaria, ReembolsoCombustivel, Jeton e AuxilioRepresentacao: cada modelo herda
+# ObjetoComWorkflow com WORKFLOW = "verba_indenizatoria", e o estado gravado é o código abaixo.
+# O grafo é o de docs/fluxos/diarias.md. As diferenças por tipo ficam em `quando: verba_e_diaria`:
+#   - só a diária passa por "enviada para pagamento" (o agrupamento e o vínculo a levam até lá);
+#   - jeton, reembolso e auxílio são vinculados ao processo pelo próprio cadastro, em qualquer
+#     etapa, e por isso são pagos a partir de qualquer estado anterior ao pagamento.
+# Os blocos de domínio estão em apps/verbas_indenizatorias/workflow_regras.py.
+
+workflow: verba_indenizatoria
+versao: 1
+modelo:
+  - verbas_indenizatorias.Diaria
+  - verbas_indenizatorias.ReembolsoCombustivel
+  - verbas_indenizatorias.Jeton
+  - verbas_indenizatorias.AuxilioRepresentacao
+
+papeis:
+  gestor_verbas:
+    descricao: >-
+      Gestão das verbas (solicitar, autorizar, rejeitar, cancelar). As telas ainda exigem a
+      permissão do tipo de verba; o papel reúne as quatro.
+    permissoes: [verbas_indenizatorias.pode_gerenciar_diarias, verbas_indenizatorias.pode_gerenciar_reembolsos,
+                 verbas_indenizatorias.pode_gerenciar_jetons, verbas_indenizatorias.pode_gerenciar_auxilios]
+  revisor_verbas:
+    descricao: Revisão operacional da solicitação aprovada (contas a pagar).
+    permissoes: [pagamentos.operador_contas_a_pagar]
+  vinculador_verbas:
+    descricao: Agrupa verbas revisadas em processo e vincula ou desvincula diárias.
+    permissoes: [verbas_indenizatorias.pode_agrupar_verbas, pagamentos.operador_contas_a_pagar]
+  ordenador_despesa:
+    descricao: Autoridade que autoriza a concessão; assina a PCD e a SCD.
+    cargo_assinatura: Presidente
+
+estados:
+  rascunho:
+    rotulo: RASCUNHO
+    inicial: true
+    cor: secondary
+  solicitada:
+    rotulo: SOLICITADA
+    entrada: true  # importação de diárias (modo padrão)
+    cor: warning
+  aprovada:
+    rotulo: APROVADA
+    entrada: true  # diária com solicitação já assinada e importação (modo já assinada)
+    cor: info
+  revisada:
+    rotulo: REVISADA
+    cor: primary
+  enviada_pagamento:
+    rotulo: ENVIADA PARA PAGAMENTO
+    cor: primary
+  paga:
+    rotulo: PAGA
+    cor: success
+  rejeitada:
+    rotulo: REJEITADA
+    final: true
+    cor: danger
+  cancelado:
+    rotulo: CANCELADO / ANULADO
+    final: true
+    cor: danger
+
+transicoes:
+  solicitar:
+    de: rascunho
+    para: solicitada
+    papel: gestor_verbas
+    rotulo: Solicitar autorização
+    efeitos:
+      - definir_autorizada: {valor: false}
+  autorizar:
+    # Diária: só o proponente autoriza; a tela confere (o motor não recebe o usuário nas guardas).
+    de: solicitada
+    para: aprovada
+    papel: gestor_verbas
+    rotulo: Autorizar
+    efeitos:
+      - definir_autorizada: {valor: true}
+  rejeitar:
+    # Previsto no grafo; ainda sem tela.
+    de: solicitada
+    para: rejeitada
+    papel: gestor_verbas
+    rotulo: Rejeitar
+    exige_justificativa: true
+  revisar:
+    de: aprovada
+    para: revisada
+    papel: revisor_verbas
+    rotulo: Aprovar revisão operacional
+  enviar_para_pagamento:
+    de: revisada
+    para: enviada_pagamento
+    papel: vinculador_verbas
+    rotulo: Vincular a processo de pagamento
+    quando:
+      - verba_e_diaria: {}
+  retornar_para_revisada:
+    de: enviada_pagamento
+    para: revisada
+    papel: vinculador_verbas
+    rotulo: Desvincular do processo
+  pagar:
+    # Disparada pelo processo ao entrar em PAGO (efeito pagar_verbas_vinculadas).
+    de: enviada_pagamento
+    para: paga
+    automatica: true
+    rotulo: Marcar como paga
+  pagar_vinculo_direto:
+    de: [rascunho, solicitada, aprovada, revisada]
+    para: paga
+    automatica: true
+    rotulo: Marcar como paga (vínculo pelo cadastro)
+    quando:
+      - verba_nao_e_diaria: {}
+  cancelar:
+    de: [rascunho, solicitada, aprovada, revisada, enviada_pagamento, paga]
+    para: cancelado
+    papel: gestor_verbas
+    rotulo: Cancelar
+    exige_justificativa: true

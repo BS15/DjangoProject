@@ -5,7 +5,7 @@ from django.db.models import Count
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_GET
 
-from apps.pagamentos.domain_models import Processo, ProcessoStatus, ReuniaoConselho
+from apps.pagamentos.domain_models import EstadoProcesso, Processo, ReuniaoConselho
 from apps.pagamentos.forms import PendenciaForm
 from commons.shared.query_tools import resolver_parametros_ordenacao
 
@@ -43,7 +43,7 @@ def montar_pauta_reuniao_view(request, reuniao_id):
 
     processos_na_pauta = reuniao.processos_em_pauta.all().order_by("data_pagamento")
     processos_elegiveis = Processo.objects.filter(
-        status__opcao_status__iexact=ProcessoStatus.CONTABILIZADO_CONSELHO,
+        estado=EstadoProcesso.CONTABILIZADO_CONSELHO,
         reuniao_conselho__isnull=True,
     ).order_by("data_pagamento")
 

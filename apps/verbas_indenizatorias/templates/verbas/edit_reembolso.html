@@ -1,12 +1,13 @@
 {% extends "layouts/base_detail.html" %}
+{% load ui_documentos %}
 
-{% block title %}Gerenciar Reembolso #{{ reembolso.id }}{% endblock %}
+{% block page_title %}Gerenciar Reembolso #{{ reembolso.id }}{% endblock %}
 
 {% block detail_header %}
 <div class="d-flex justify-content-between align-items-center">
     <div>
         <h2><i class="bi bi-receipt text-info"></i> Reembolso #{{ reembolso.id }}</h2>
-        <p class="text-muted mb-0">Beneficiário: <strong>{{ reembolso.beneficiario.nome|upper }}</strong> | Status: <span class="badge bg-secondary">{{ reembolso.status|default:"RASCUNHO" }}</span></p>
+        <p class="text-muted mb-0">Beneficiário: <strong>{{ reembolso.beneficiario.nome|upper }}</strong> | Status: <span class="badge bg-secondary">{{ reembolso.rotulo_estado|default:"RASCUNHO" }}</span></p>
     </div>
     <div>
         <a href="{% url 'verbas_indenizatorias:reembolsos_list' %}" class="btn btn-outline-secondary">Voltar</a>
@@ -36,39 +37,9 @@
                 <h5 class="card-title mb-0"><i class="bi bi-paperclip"></i> Notas Fiscais e Recibos</h5>
             </div>
             <div class="card-body">
-                {% if not reembolso.status or reembolso.status.status_choice == 'RASCUNHO' %}
-                <form method="post" action="{% url 'verbas_indenizatorias:registrar_comprovante_reembolso_action' reembolso.id %}" enctype="multipart/form-data" class="mb-4 bg-light p-3 rounded">
-                    {% csrf_token %}
-                    <div class="row align-items-end">
-                        <div class="col-md-7">
-                            <label class="form-label">Anexar Comprovante (PDF/Imagem)</label>
-                            <input type="file" name="arquivo" class="form-control" required>
-                        </div>
-                        <div class="col-md-5">
-                            <label class="form-label">Tipo de comprovante</label>
-                            <select name="tipo_comprovante" class="form-select" required>
-                                <option value="">Selecione...</option>
-                                {% for tipo in tipos_documento %}
-                                <option value="{{ tipo.id }}">{{ tipo.tipo_de_documento }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                    </div>
-                    <div class="text-end mt-3">
-                        <button type="submit" class="btn btn-outline-info"><i class="bi bi-upload"></i> Enviar</button>
-                    </div>
-                </form>
-                {% endif %}
+                {% include "verbas/partials/_botao_documentos_verba.html" with url_documentos="verbas_indenizatorias:reembolso_documentos_detail" verba=reembolso %}
 
-                <ul class="list-group list-group-flush">
-                    {% for doc in comprovantes %}
-                    <li class="list-group-item d-flex justify-content-between align-items-center">
-                        <a href="{% url 'pagamentos:arquivo_seguro_detail' 'verba_reembolso_doc' doc.id %}" target="_blank" class="text-decoration-none"><i class="bi bi-file-earmark text-danger"></i> {{ doc.arquivo.name }}</a>
-                    </li>
-                    {% empty %}
-                    <li class="list-group-item text-center text-muted">Nenhum comprovante anexado. A solicitação não poderá avançar.</li>
-                    {% endfor %}
-                </ul>
+                {% documentos comprovantes "verba_reembolso_doc" modo="lista" vazio="Nenhum comprovante anexado. A solicitação não poderá avançar." %}
             </div>
         </div>
     </div>
@@ -76,21 +47,21 @@
 {% endblock %}
 
 {% block detail_actions %}
-{% if not reembolso.status or reembolso.status.status_choice == 'RASCUNHO' %}
+{% if reembolso.estado == 'rascunho' %}
 <form method="post" action="{% url 'verbas_indenizatorias:solicitar_autorizacao_reembolso_action' reembolso.id %}">
     {% csrf_token %}
     <button type="submit" class="btn btn-info w-100 text-white"><i class="bi bi-send"></i> Solicitar Autorização</button>
 </form>
 {% endif %}
 
-{% if reembolso.status and reembolso.status.status_choice == 'SOLICITADA' and pode_autorizar %}
+{% if reembolso.estado == 'solicitada' and pode_autorizar %}
 <form method="post" action="{% url 'verbas_indenizatorias:autorizar_reembolso_action' reembolso.id %}">
     {% csrf_token %}
     <button type="submit" class="btn btn-success w-100"><i class="bi bi-check-circle"></i> Autorizar Pagamento</button>
 </form>
 {% endif %}
 
-{% if not reembolso.status or reembolso.status.status_choice != 'PAGA' and reembolso.status.status_choice != 'CANCELADO / ANULADO' %}
+{% if reembolso.estado != 'paga' and reembolso.estado != 'cancelado' %}
 <a href="{% url 'verbas_indenizatorias:cancelar_reembolso_spoke' reembolso.id %}" class="btn btn-outline-danger w-100 btn-sm mt-2"><i class="bi bi-x-circle"></i> Cancelar</a>
 {% endif %}
 {% endblock %}

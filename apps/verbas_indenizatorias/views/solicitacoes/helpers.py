@@ -24,7 +24,7 @@ def resumo_solicitacao(tipo_verba, solicitacao):
         "tipo_verba": tipo_verba,
         "tipo_label": _SOLICITACAO_LABELS[tipo_verba],
         "beneficiario_nome": getattr(solicitacao.beneficiario, "nome", "-"),
-        "status": solicitacao.status,
+        "rotulo_estado": solicitacao.rotulo_estado,
         "referencia": referencia,
         "valor_total": solicitacao.valor_total,
     }

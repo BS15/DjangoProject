@@ -14,7 +14,7 @@ from apps.pagamentos.views.shared import render_filtered_list
 def painel_pendencias_view(request: HttpRequest) -> HttpResponse:
     """Painel de pendências vinculadas a processos."""
     queryset_base = Pendencia.objects.select_related(
-        "processo", "status", "tipo", "processo__credor", "processo__status"
+        "processo", "status", "tipo", "processo__credor"
     ).all().order_by("-id")
     return render_filtered_list(
         request,

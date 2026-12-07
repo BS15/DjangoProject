@@ -3,7 +3,7 @@ from decimal import Decimal
 import pytest
 from django.core.exceptions import ValidationError
 
-from apps.pagamentos.domain_models import Contingencia, ProcessoStatus
+from apps.pagamentos.domain_models import Contingencia, EstadoProcesso
 from apps.pagamentos.views.helpers.contingencias import (
     aplicar_aprovacao_contingencia,
     normalizar_dados_propostos_contingencia,
@@ -15,13 +15,13 @@ from apps.pagamentos.views.pre_payment.cadastro.actions import (
 
 @pytest.mark.django_db
 def test_bloqueio_pos_pagamento_ativa_guard_de_gestao_fiscal(processo_factory):
-    processo = processo_factory(status=ProcessoStatus.PAGO_EM_CONFERENCIA)
+    processo = processo_factory(status=EstadoProcesso.PAGO_EM_CONFERENCIA)
     assert _status_bloqueia_gestao_fiscal(processo) is True
 
 
 @pytest.mark.django_db
 def test_bypass_direto_por_payload_deveria_ser_bloqueado_no_dominio(processo_factory):
-    processo = processo_factory(status=ProcessoStatus.PAGO_EM_CONFERENCIA)
+    processo = processo_factory(status=EstadoProcesso.PAGO_EM_CONFERENCIA)
     payload_espurio = {
         "valor_liquido": Decimal("1.00"),
         "detalhamento": "MUTACAO_DIRETA_ESPURIA",
@@ -37,7 +37,7 @@ def test_bypass_direto_por_payload_deveria_ser_bloqueado_no_dominio(processo_fac
 
 @pytest.mark.django_db
 def test_bloqueio_pos_pagamento_libera_fluxo_quando_em_contingencia(processo_factory):
-    processo = processo_factory(status=ProcessoStatus.PAGO_EM_CONFERENCIA)
+    processo = processo_factory(status=EstadoProcesso.PAGO_EM_CONFERENCIA)
     processo.em_contingencia = True
     processo.save(update_fields=["em_contingencia"])
     assert _status_bloqueia_gestao_fiscal(processo) is False
@@ -49,7 +49,7 @@ def test_contingencia_aprovada_requer_coerencia_com_comprovantes(
     add_comprovante,
     user_factory,
 ):
-    processo = processo_factory(status=ProcessoStatus.PAGO_EM_CONFERENCIA)
+    processo = processo_factory(status=EstadoProcesso.PAGO_EM_CONFERENCIA)
     processo.valor_liquido = Decimal("100.00")
     processo.save(update_fields=["valor_liquido"])
     add_comprovante(processo, valor_pago=Decimal("100.00"))
@@ -72,7 +72,7 @@ def test_contingencia_agressiva_aborta_na_raiz_quando_novo_valor_nao_fecha_com_c
     add_comprovante,
     user_factory,
 ):
-    processo = processo_factory(status=ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE)
+    processo = processo_factory(status=EstadoProcesso.LANCADO_AGUARDANDO_COMPROVANTE)
     processo.valor_liquido = Decimal("100.00")
     processo.save(update_fields=["valor_liquido"])
     add_comprovante(processo, valor_pago=Decimal("100.00"))

@@ -57,7 +57,7 @@ def painel_devolucoes_diarias_view(request):
 @permission_required("verbas_indenizatorias.pode_gerenciar_diarias", raise_exception=True)
 def registrar_devolucao_diaria_view(request, pk):
     """Formulario para registrar devolucao de diaria."""
-    diaria = get_object_or_404(Diaria.objects.select_related("beneficiario", "status"), pk=pk)
+    diaria = get_object_or_404(Diaria.objects.select_related("beneficiario"), pk=pk)
     form = DevolucaoDiariaForm()
     return render(
         request,

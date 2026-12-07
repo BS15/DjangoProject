@@ -10,7 +10,7 @@ from decimal import Decimal
 import pytest
 from django.urls import reverse
 
-from apps.pagamentos.domain_models import ProcessoStatus
+from apps.pagamentos.domain_models import EstadoProcesso
 from tests.e2e.conftest import abrir_pagina
 
 pytestmark = pytest.mark.django_db
@@ -34,7 +34,7 @@ def _comprovante(pagina, credor, valor, numero):
 @pytest.fixture
 def painel(personas, builder):
     """Renderiza o painel (operador real, um processo aguardando comprovante) e o abre no Chromium."""
-    processo = builder.em_status(ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE, com_lastro=False)
+    processo = builder.em_status(EstadoProcesso.LANCADO_AGUARDANDO_COMPROVANTE, com_lastro=False)
     resposta = personas["operador"].get(reverse("pagamentos:painel_comprovantes"))
     assert resposta.status_code == 200
     respostas = {

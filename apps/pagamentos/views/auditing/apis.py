@@ -37,7 +37,7 @@ def api_processo_detalhes(request):
 
     try:
         processo = Processo.objects.select_related(
-            "credor", "forma_pagamento", "tipo_pagamento", "conta", "status", "tag"
+            "credor", "forma_pagamento", "tipo_pagamento", "conta", "tag"
         ).get(pk=processo_id)
     except Processo.DoesNotExist:
         return JsonResponse({"sucesso": False, "erro": f"Processo #{processo_id} não encontrado."}, status=404)

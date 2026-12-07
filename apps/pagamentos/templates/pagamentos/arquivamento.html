@@ -1,4 +1,5 @@
 {% extends "layouts/base_list.html" %}
+{% load ui_listas %}
 
 {% block page_title %}Arquivamento{% endblock %}
 
@@ -30,39 +31,8 @@
 </div>
 {% endblock %}
 
-{% block table_headers %}
-<th data-campo="id"># ID</th>
-<th data-campo="empenho">Empenho</th>
-<th data-campo="credor">Credor</th>
-<th data-campo="data_pagamento">Data Pag.</th>
-<th class="text-end pe-4" data-campo="valor_liquido">Valor</th>
-<th class="text-center no-sort">Acesso ao Processo</th>
-{% endblock %}
-
-{% block table_rows %}
-{% for processo in processos_arquivados %}
-<tr>
-	<td class="fw-bold text-muted">#{{ processo.id }}</td>
-	<td>{{ processo.n_nota_empenho|default:"-" }}</td>
-	<td class="fw-medium">{{ processo.credor|truncatechars:40 }}</td>
-	<td>{{ processo.data_pagamento|date:"d/m/Y"|default:"-" }}</td>
-	<td class="text-end pe-4 fw-bold text-dark">R$ {{ processo.valor_liquido|floatformat:2 }}</td>
-	<td class="text-center">
-		{% if processo.arquivo_final %}
-			<a href="{{ processo.arquivo_final.url }}" target="_blank" class="btn btn-sm btn-danger fw-bold shadow-sm">
-				<i class="bi bi-file-earmark-pdf-fill"></i> Baixar Processo Integral
-			</a>
-		{% else %}
-			<span class="badge bg-secondary">Arquivado no formato antigo</span>
-		{% endif %}
-	</td>
-</tr>
-{% empty %}
-<tr>
-	<td colspan="6" class="text-center py-5 text-muted">Nenhum processo encontrado com os filtros aplicados.</td>
-</tr>
-{% endfor %}
-{% endblock %}
+{% block table_headers %}{% lista_cabecalho spec %}{% endblock %}
+{% block table_rows %}{% lista_linhas spec processos_arquivados %}{% endblock %}
 
 {% block table_footer %}
 <div class="p-2 text-end text-muted small border-top">
@@ -89,43 +59,10 @@
 		<div class="table-responsive">
 			<table class="table table-hover table-striped mb-0 align-middle">
 				<thead class="table-light">
-					<tr>
-						<th># ID</th>
-						<th>Empenho</th>
-						<th>Credor</th>
-						<th>Data Pag.</th>
-						<th class="text-end pe-4">Valor</th>
-						<th class="text-center">Ações</th>
-					</tr>
+					<tr>{% lista_cabecalho spec_pendentes %}</tr>
 				</thead>
 				<tbody>
-					{% for processo in processos_pendentes %}
-					<tr>
-						<td class="fw-bold text-muted">#{{ processo.id }}</td>
-						<td>{{ processo.n_nota_empenho|default:"-" }}</td>
-						<td class="fw-medium">{{ processo.credor|truncatechars:40 }}</td>
-						<td>{{ processo.data_pagamento|date:"d/m/Y"|default:"-" }}</td>
-						<td class="text-end pe-4 fw-bold text-dark">R$ {{ processo.valor_liquido|floatformat:2 }}</td>
-						<td class="text-center d-flex justify-content-center gap-1">
-							{% if pode_interagir %}
-							<a href="{% url 'pagamentos:arquivar_processo_detail' pk=processo.id %}" class="btn btn-sm btn-outline-secondary fw-bold shadow-sm">
-								<i class="bi bi-search"></i> Revisar
-							</a>
-							<form method="POST" action="{% url 'pagamentos:arquivar_processo_detail' pk=processo.id %}" onsubmit="return confirm('ATENÇÃO: O processo será unificado em um PDF blindado. Confirmar o arquivamento definitivo?');">
-								{% csrf_token %}
-								<button type="submit" class="btn btn-sm btn-dark fw-bold shadow-sm"><i class="bi bi-folder-check"></i> Arquivar e Unificar</button>
-							</form>
-							{% endif %}
-						</td>
-					</tr>
-					{% empty %}
-					<tr>
-						<td colspan="6" class="text-center py-5 text-muted">
-							<i class="bi bi-check2-all fs-2 d-block mb-2 text-success"></i>
-							Nenhum processo pendente de arquivamento.
-						</td>
-					</tr>
-					{% endfor %}
+					{% lista_linhas spec_pendentes processos_pendentes pode_interagir=pode_interagir %}
 				</tbody>
 			</table>
 		</div>

@@ -3,18 +3,11 @@
 
 {% block page_heading %}Documentos do Processo #{{ processo.id }}{% endblock %}
 {% block page_subtitle %}Gerencie anexos com listagem, upload e pré-visualização padronizados.{% endblock %}
+{% block form_max_width %}1400px{% endblock %}
 {% block form_enctype %}multipart/form-data{% endblock %}
 
 {% block page_actions %}
 <div class="d-flex gap-2">
-{% if pode_interagir %}
-<form method="post" action="{% url 'pagamentos:extrair_codigos_barras_lote_action' pk=processo.id %}">
-    {% csrf_token %}
-    <button type="submit" class="btn btn-outline-primary btn-sm">
-        <i class="bi bi-upc-scan"></i> Extrair todos os boletos
-    </button>
-</form>
-{% endif %}
 <a href="{% url 'pagamentos:process_detail' pk=processo.id %}" class="btn btn-outline-secondary btn-sm">
     <i class="bi bi-arrow-left"></i> Voltar ao Hub
 </a>
@@ -49,7 +42,7 @@
 
 {% block extra_js %}
 {{ block.super }}
-<script src="{% static 'js/sortable_rows_manager.js' %}"></script>
+<script src="{% static 'vendor/sortablejs/Sortable.min.js' %}"></script>
 <script src="{% static 'js/documento_formset_manager.js' %}"></script>
 <script src="{% static 'js/documento_preview_widget.js' %}"></script>
 <script>

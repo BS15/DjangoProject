@@ -129,8 +129,6 @@ urlpatterns = [
     path('processo/<int:pk>/editar/capa/action/', pre_payment_cadastro_actions.editar_processo_capa_action, name='editar_processo_capa_action'),
     path('processo/<int:pk>/editar/documentos/', pre_payment_cadastro_panels.editar_processo_documentos_view, name='processo_documentos_detail'),
     path('processo/<int:pk>/editar/documentos/action/', pre_payment_cadastro_actions.editar_processo_documentos_action, name='editar_processo_documentos_action'),
-    path('processo/<int:pk>/editar/documentos/<int:documento_id>/extrair-codigo-barras/action/', pre_payment_cadastro_actions.extrair_codigo_barras_documento_action, name='extrair_codigo_barras_documento_action'),
-    path('processo/<int:pk>/editar/documentos/extrair-codigos-barras-lote/action/', pre_payment_cadastro_actions.extrair_codigos_barras_lote_action, name='extrair_codigos_barras_lote_action'),
     path('processo/<int:pk>/editar/pendencias/', pre_payment_cadastro_panels.editar_processo_pendencias_view, name='processo_pendencias_detail'),
     path('processo/<int:pk>/editar/pendencias/action/', pre_payment_cadastro_actions.editar_processo_pendencias_action, name='editar_processo_pendencias_action'),
     path('processo/<int:pk>/editar/fiscais/', pre_payment_cadastro_panels.documentos_fiscais_view, name='processo_fiscais_detail'),
@@ -212,6 +210,7 @@ urlpatterns = [
     path('processos/lancamento-bancario/', payment_lancamento_panels.lancamento_bancario, name='lancamento_bancario_list'),
     path('processos/marcar-lancado/action/', payment_lancamento_actions.marcar_como_lancado_action, name='marcar_como_lancado_action'),
     path('processos/desmarcar-lancamento/action/', payment_lancamento_actions.desmarcar_lancamento_action, name='desmarcar_lancamento_action'),
+    path('processos/lancamento-bancario/extrair-codigos-barras/action/', payment_lancamento_actions.extrair_codigos_barras_lancamento_action, name='extrair_codigos_barras_lancamento_action'),
     path('api/processo/<int:processo_id>/documentos/', pagamentos_auditing_views.api_documentos_processo, name='api_documentos_processo'),
     path('auditoria/', pagamentos_auditing_views.auditoria_view, name='auditoria_list'),
 

@@ -25,7 +25,6 @@ __all__ = [
     "editar_processo_documentos_view",
     "editar_processo_pendencias_action",
     "editar_processo_pendencias_view",
-    "extrair_codigos_barras_lote_action",
     "processar_pdf_boleto",
 ]
 

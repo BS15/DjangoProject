@@ -36,30 +36,30 @@ from apps.pagamentos.domain_models import (
     ComprovanteDePagamento,
     DocumentoOrcamentario,
     DocumentoProcesso,
+    EstadoProcesso,
     FormasDePagamento,
     Processo,
-    ProcessoStatus,
     ReuniaoConselho,
-    StatusChoicesProcesso,
     TiposDeDocumento,
     TiposDePagamento,
 )
+from commons.workflow.carga import posicionar
 
 # ---------------------------------------------------------------------------
 # Ordem canônica da esteira (docs/fluxos/pagamentos.md §1)
 # ---------------------------------------------------------------------------
 ESTEIRA_FELIZ = [
-    ProcessoStatus.A_EMPENHAR,
-    ProcessoStatus.AGUARDANDO_LIQUIDACAO,
-    ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO,
-    ProcessoStatus.A_PAGAR_ENVIADO_PARA_AUTORIZACAO,
-    ProcessoStatus.A_PAGAR_AUTORIZADO,
-    ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE,
-    ProcessoStatus.PAGO_EM_CONFERENCIA,
-    ProcessoStatus.PAGO_A_CONTABILIZAR,
-    ProcessoStatus.CONTABILIZADO_CONSELHO,
-    ProcessoStatus.APROVADO_PENDENTE_ARQUIVAMENTO,
-    ProcessoStatus.ARQUIVADO,
+    EstadoProcesso.A_EMPENHAR,
+    EstadoProcesso.AGUARDANDO_LIQUIDACAO,
+    EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO,
+    EstadoProcesso.A_PAGAR_ENVIADO_PARA_AUTORIZACAO,
+    EstadoProcesso.A_PAGAR_AUTORIZADO,
+    EstadoProcesso.LANCADO_AGUARDANDO_COMPROVANTE,
+    EstadoProcesso.PAGO_EM_CONFERENCIA,
+    EstadoProcesso.PAGO_A_CONTABILIZAR,
+    EstadoProcesso.CONTABILIZADO_CONSELHO,
+    EstadoProcesso.APROVADO_PENDENTE_ARQUIVAMENTO,
+    EstadoProcesso.ARQUIVADO,
 ]
 
 # Grupos canônicos (setup_headstart) -> nome curto da persona
@@ -87,9 +87,31 @@ def pdf_upload(nome: str = "documento.pdf") -> SimpleUploadedFile:
 
 
 def status_de(processo: Processo) -> str:
-    """Status atual do processo lido do banco (sempre fresco)."""
+    """Estado atual do processo (código ``EstadoProcesso``) lido do banco (sempre fresco)."""
     processo.refresh_from_db()
-    return (processo.status.opcao_status or "").upper()
+    return processo.estado
+
+
+def transicao_para(processo: Processo, destino: str) -> str:
+    """Código da transição do fluxo feliz que leva ``processo`` (no estado atual) a ``destino``.
+
+    Ignora as de cancelamento (levam a ``cancelado_anulado`` de qualquer etapa) e as cuja condição
+    ``quando`` não vale para o processo.
+    """
+    from commons.workflow.api import get_workflow
+
+    wf = get_workflow(processo)
+    candidatas = [
+        t.codigo for t in wf.definicao.transicoes_de(processo.estado)
+        if t.destino == destino and not t.codigo.startswith("cancelar") and wf._condicoes_ok(processo, t.quando)
+    ]
+    assert len(candidatas) == 1, f"{processo.estado} -> {destino}: transições {candidatas}"
+    return candidatas[0]
+
+
+def avancar(processo: Processo, destino: str, usuario, **kwargs):
+    """Executa pelo motor a transição que leva ``processo`` a ``destino``."""
+    return processo.transicionar(transicao_para(processo, destino), usuario, **kwargs)
 
 
 def mensagens(response) -> list[str]:
@@ -222,13 +244,6 @@ class ProcessoBuilder:
 
     # -- catálogos ---------------------------------------------------------
     @staticmethod
-    def status_obj(nome: str):
-        obj, _ = StatusChoicesProcesso.objects.get_or_create(
-            opcao_status__iexact=nome, defaults={"opcao_status": nome}
-        )
-        return obj
-
-    @staticmethod
     def tipo_pagamento(nome: str = "CONTAS FIXAS"):
         obj, _ = TiposDePagamento.objects.get_or_create(tipo_pagamento=nome)
         return obj
@@ -306,19 +321,20 @@ class ProcessoBuilder:
         )
 
     # -- construção ----------------------------------------------------------
-    def criar(self, status=ProcessoStatus.A_EMPENHAR, *, tipo="CONTAS FIXAS", forma="PIX",
+    def criar(self, status=EstadoProcesso.A_EMPENHAR, *, tipo="CONTAS FIXAS", forma="PIX",
               valor=Decimal("1000.00"), **extra):
-        return Processo.objects.create(
+        """Processo já no estado ``status`` (código), gravado por carga direta, sem transição."""
+        processo = Processo(
             credor=extra.pop("credor", None) or self.credor(),
             valor_bruto=valor,
             valor_liquido=valor,
             forma_pagamento=self.forma_pagamento(forma),
             tipo_pagamento=self.tipo_pagamento(tipo),
-            status=self.status_obj(status),
             data_vencimento=date(2026, 3, 1),
             data_pagamento=date(2026, 2, 1),
             **extra,
         )
+        return posicionar(processo, status)
 
     def em_status(self, status, *, com_lastro=True, reuniao=None, **kwargs):
         """Processo em ``status`` com o lastro que as etapas anteriores teriam produzido."""
@@ -329,11 +345,11 @@ class ProcessoBuilder:
         # Lastro necessário para o turnpike de saída da etapa atual também é incluído,
         # para que a "próxima transição" do fluxo feliz seja possível.
         self.documento_orcamentario(processo)
-        if idx >= ESTEIRA_FELIZ.index(ProcessoStatus.AGUARDANDO_LIQUIDACAO):
+        if idx >= ESTEIRA_FELIZ.index(EstadoProcesso.AGUARDANDO_LIQUIDACAO):
             self.nota_fiscal(processo)
-        if idx >= ESTEIRA_FELIZ.index(ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE):
+        if idx >= ESTEIRA_FELIZ.index(EstadoProcesso.LANCADO_AGUARDANDO_COMPROVANTE):
             self.comprovante(processo)
-        if idx >= ESTEIRA_FELIZ.index(ProcessoStatus.CONTABILIZADO_CONSELHO):
+        if idx >= ESTEIRA_FELIZ.index(EstadoProcesso.CONTABILIZADO_CONSELHO):
             processo.reuniao_conselho = reuniao or self.reuniao()
             processo.save(update_fields=["reuniao_conselho"])
         return processo

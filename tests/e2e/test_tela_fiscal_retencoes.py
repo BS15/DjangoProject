@@ -17,7 +17,7 @@ from decimal import Decimal
 import pytest
 from django.urls import reverse
 
-from apps.pagamentos.domain_models import ProcessoStatus
+from apps.pagamentos.domain_models import EstadoProcesso
 from apps.retencoes.models import CodigosImposto, DocumentoFiscal, RetencaoImposto
 from tests.e2e.conftest import abrir_pagina
 
@@ -39,7 +39,7 @@ def cenario(builder, persona_factory):
     codigo, _ = CodigosImposto.objects.get_or_create(
         codigo="1708", defaults={"aliquota": Decimal("1.50"), "regra_competencia": "emissao"}
     )
-    processo = builder.criar(ProcessoStatus.A_EMPENHAR, valor=Decimal("1000.00"))
+    processo = builder.criar(EstadoProcesso.A_EMPENHAR, valor=Decimal("1000.00"))
     documento = builder.anexar(processo, "NOTA FISCAL (NF)")
     editor = persona_factory("editor_fiscal", grupos=["FUNCIONARIO(A) CONTAS A PAGAR"])
     return {

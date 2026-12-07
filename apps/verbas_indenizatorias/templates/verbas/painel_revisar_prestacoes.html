@@ -24,6 +24,7 @@
         <option value="">Todos</option>
         <option value="{{ status_aberta }}" {% if filtro_status == status_aberta %}selected{% endif %}>ABERTA</option>
         <option value="{{ status_encerrada }}" {% if filtro_status == status_encerrada %}selected{% endif %}>ENCERRADA</option>
+        <option value="{{ status_aceita }}" {% if filtro_status == status_aceita %}selected{% endif %}>ACEITA</option>
     </select>
 </div>
 <div class="col-md-3">
@@ -59,8 +60,8 @@
     <td>{{ prestacao.diaria.beneficiario.nome }}</td>
     <td>{{ prestacao.diaria.data_saida|date:"d/m/Y" }} a {{ prestacao.diaria.data_retorno|date:"d/m/Y" }}</td>
     <td>
-        {% if prestacao.status == status_encerrada %}
-        <span class="badge bg-success">ENCERRADA</span>
+        {% if prestacao.estado != status_aberta %}
+        <span class="badge bg-success">{{ prestacao.rotulo_estado }}</span>
         {% else %}
         <span class="badge bg-warning text-dark">ABERTA</span>
         {% endif %}

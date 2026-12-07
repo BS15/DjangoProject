@@ -15,16 +15,14 @@ from django.dispatch import receiver
 from django.utils import timezone
 from simple_history.models import HistoricalRecords
 
-from apps.verbas_indenizatorias.constants import (
-    STATUS_VERBA_CANCELADA,
-    STATUS_VERBA_REJEITADA,
-)
+from apps.verbas_indenizatorias.constants import EstadoVerba
 from apps.verbas_indenizatorias.validators import (
     validar_vinculo_inicial_em_processo_selado as _validar_vinculo_inicial_em_processo_selado,
 )
 from commons.shared.models import DocumentoBase
 from commons.shared.processo_guards import is_processo_selado as _is_processo_selado
 from commons.shared.storage_utils import _delete_file
+from commons.workflow.models import ObjetoComWorkflow, WorkflowQuerySet
 
 
 def _expandir_update_fields(update_fields, campos_sensiveis):
@@ -39,7 +37,7 @@ def _expandir_update_fields(update_fields, campos_sensiveis):
     return expandido & campos_sensiveis
 
 
-class SealedMutationQuerySet(models.QuerySet):
+class SealedMutationQuerySet(WorkflowQuerySet):
     """Bloqueia mutações em massa que contornam save/clean do domínio."""
 
     def update(self, **kwargs):
@@ -64,43 +62,19 @@ class SealedMutationQuerySet(models.QuerySet):
         )
 
 
-class StatusChoicesVerbasIndenizatorias(models.Model):
-    """Catálogo de estados de verbas indenizatórias."""
+class VerbaComWorkflow(ObjetoComWorkflow):
+    """Base das verbas indenizatórias: ciclo de vida no workflow ``verba_indenizatoria``.
 
-    status_choice = models.CharField(max_length=100, unique=True)
+    ``estado`` (código do estado) só muda por ``transicionar``. Verba nova salva sem estado nasce
+    em ``rascunho``; outro estado de entrada (``solicitada``, ``aprovada``) vem de
+    ``iniciar_fluxo(usuario, estado=...)``.
+    """
 
-    is_active = models.BooleanField(default=True)
-
-    def __str__(self):
-        """Retorna o texto do status."""
-        return f"{self.status_choice}"
-
-
-class StatusVerbaDomainMixin(models.Model):
-    """Comportamento de domínio para transição de status de verbas indenizatórias."""
+    WORKFLOW = "verba_indenizatoria"
+    INICIAR_AO_CRIAR = True
 
     class Meta:
         abstract = True
-
-    def definir_status(self, novo_status_str, autorizada=None):
-        """Define status de forma canônica e opcionalmente sincroniza autorização."""
-        status_str = (novo_status_str or "").strip().upper()
-        if not status_str:
-            raise DjangoValidationError({"status": "Status inválido para transição."})
-
-        novo_status, _ = StatusChoicesVerbasIndenizatorias.objects.get_or_create(
-            status_choice__iexact=status_str,
-            defaults={"status_choice": status_str},
-        )
-
-        update_fields = ["status"]
-        self.status = novo_status
-
-        if hasattr(self, "autorizada") and autorizada is not None:
-            self.autorizada = bool(autorizada)
-            update_fields.append("autorizada")
-
-        self.save(update_fields=update_fields)
 
 
 class MeiosDeTransporte(models.Model):
@@ -183,7 +157,7 @@ class Tabela_Valores_Unitarios_Verbas_Indenizatorias(models.Model):
         ]
 
 
-class Diaria(StatusVerbaDomainMixin, models.Model):
+class Diaria(VerbaComWorkflow):
     """Solicitação/execução de diária com cálculo automático de valor."""
 
     TIPO_SOLICITACAO = [
@@ -219,7 +193,6 @@ class Diaria(StatusVerbaDomainMixin, models.Model):
     valor_total = models.DecimalField("Valor Total (R$)", max_digits=12, decimal_places=2, blank=True, null=True)
     meio_de_transporte = models.ForeignKey('MeiosDeTransporte', on_delete=models.PROTECT, blank=True, null=True,
                                            verbose_name="Meio de Transporte")
-    status = models.ForeignKey('StatusChoicesVerbasIndenizatorias', on_delete=models.PROTECT, blank=True, null=True)
     autorizada = models.BooleanField("Autorizada", default=False)
     numero_siscac = models.CharField("Nº SISCAC", max_length=20, unique=True, null=True, blank=True)
 
@@ -268,10 +241,7 @@ class Diaria(StatusVerbaDomainMixin, models.Model):
                     beneficiario_id=self.beneficiario_id,
                     data_saida__lte=self.data_retorno,
                     data_retorno__gte=self.data_saida,
-                ).exclude(
-                    models.Q(status__status_choice__iexact=STATUS_VERBA_CANCELADA)
-                    | models.Q(status__status_choice__iexact=STATUS_VERBA_REJEITADA)
-                )
+                ).exclude(estado__in=(EstadoVerba.CANCELADO, EstadoVerba.REJEITADA))
                 if self.pk:
                     qs = qs.exclude(pk=self.pk)
                 if qs.exists():
@@ -416,19 +386,6 @@ class Diaria(StatusVerbaDomainMixin, models.Model):
         self._enforce_domain_seal()
         return super().delete(*args, **kwargs)
 
-    def avancar_status(self, novo_status_str, autorizada=None):
-        """Avança status da diária com validação de turnpike específico."""
-        from django.core.exceptions import ValidationError
-
-        from apps.verbas_indenizatorias.validators import verificar_turnpike_diaria
-
-        status_anterior = self.status.status_choice if self.status else ''
-        erros = verificar_turnpike_diaria(self, status_anterior, novo_status_str)
-
-        if erros:
-            raise ValidationError(' '.join(erros))
-        self.definir_status(novo_status_str, autorizada=autorizada)
-
     def __str__(self):
         """Retorna identificação textual da diária."""
         return f"Diária {self.numero_siscac} - {self.beneficiario}"
@@ -465,22 +422,26 @@ class DocumentoDiaria(DocumentoBase):
     history = HistoricalRecords()
 
 
-class PrestacaoContasDiaria(models.Model):
-    """Prestação de contas da diária com ciclo de abertura e encerramento."""
+class PrestacaoContasDiaria(ObjetoComWorkflow):
+    """Prestação de contas da diária: workflow ``prestacao_contas`` (aberta → encerrada → aceita)."""
 
-    STATUS_ABERTA = "ABERTA"
-    STATUS_ENCERRADA = "ENCERRADA"
-    STATUS_CHOICES = [
-        (STATUS_ABERTA, "Aberta"),
-        (STATUS_ENCERRADA, "Encerrada"),
-    ]
+    WORKFLOW = "prestacao_contas"
+    INICIAR_AO_CRIAR = True
+
+    ESTADO_ABERTA = "aberta"
+    ESTADO_ENCERRADA = "encerrada"
+    ESTADO_ACEITA = "aceita"
 
     diaria = models.OneToOneField('Diaria', on_delete=models.PROTECT, related_name='prestacao_contas')
-    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=STATUS_ABERTA)
     criado_em = models.DateTimeField(auto_now_add=True)
     encerrado_em = models.DateTimeField(null=True, blank=True)
     encerrado_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='prestacoes_diaria_encerradas')
     history = HistoricalRecords()
+
+    @property
+    def aberta(self) -> bool:
+        """Ainda recebe comprovantes."""
+        return self.estado == self.ESTADO_ABERTA
 
 
 class DocumentoComprovacao(DocumentoBase):
@@ -585,7 +546,7 @@ class ContingenciaDiaria(models.Model):
         return f"Contingência #{self.pk} – Diária #{self.diaria_id} [{self.get_status_display()}]"
 
 
-class ReembolsoCombustivel(StatusVerbaDomainMixin, models.Model):
+class ReembolsoCombustivel(VerbaComWorkflow):
     """Registro de reembolso de combustível vinculado a diária/processo."""
 
     processo = models.ForeignKey('pagamentos.Processo', on_delete=models.CASCADE, related_name='reembolsos_combustivel', null=True,
@@ -606,7 +567,6 @@ class ReembolsoCombustivel(StatusVerbaDomainMixin, models.Model):
 
     valor_total = models.DecimalField("Valor do Reembolso (R$)", max_digits=12, decimal_places=2, validators=[MinValueValidator(0)])
     objetivo = models.CharField("Objetivo", max_length=200, blank=True, null=True)
-    status = models.ForeignKey('StatusChoicesVerbasIndenizatorias', on_delete=models.PROTECT, blank=True, null=True)
     history = HistoricalRecords()
     _CAMPOS_SENSIVEIS_POS_PAGAMENTO = {
         "processo_id",
@@ -718,7 +678,7 @@ class DocumentoReembolso(DocumentoBase):
     history = HistoricalRecords()
 
 
-class Jeton(StatusVerbaDomainMixin, models.Model):
+class Jeton(VerbaComWorkflow):
     """Pagamento de jeton para participação em reunião/sessão."""
 
     processo = models.ForeignKey('pagamentos.Processo', on_delete=models.CASCADE, related_name='jetons', null=True, blank=True)
@@ -731,7 +691,6 @@ class Jeton(StatusVerbaDomainMixin, models.Model):
     local_evento = models.CharField("Local do Evento", max_length=150, blank=True, null=True)
 
     valor_total = models.DecimalField("Valor Total (R$)", max_digits=12, decimal_places=2, validators=[MinValueValidator(0)])
-    status = models.ForeignKey('StatusChoicesVerbasIndenizatorias', on_delete=models.PROTECT, blank=True, null=True)
     history = HistoricalRecords()
     _CAMPOS_SENSIVEIS_POS_PAGAMENTO = {
         "processo_id",
@@ -815,7 +774,7 @@ class DocumentoJeton(DocumentoBase):
     history = HistoricalRecords()
 
 
-class AuxilioRepresentacao(StatusVerbaDomainMixin, models.Model):
+class AuxilioRepresentacao(VerbaComWorkflow):
     """Pagamento de auxílio representação para beneficiário elegível."""
 
     processo = models.ForeignKey('pagamentos.Processo', on_delete=models.CASCADE, related_name='auxilios_representacao', null=True,
@@ -830,7 +789,6 @@ class AuxilioRepresentacao(StatusVerbaDomainMixin, models.Model):
     local_evento = models.CharField("Local do Evento", max_length=150, blank=True, null=True)
 
     valor_total = models.DecimalField("Valor Total (R$)", max_digits=12, decimal_places=2, validators=[MinValueValidator(0)])
-    status = models.ForeignKey('StatusChoicesVerbasIndenizatorias', on_delete=models.PROTECT, blank=True, null=True)
     history = HistoricalRecords()
     _CAMPOS_SENSIVEIS_POS_PAGAMENTO = {
         "processo_id",

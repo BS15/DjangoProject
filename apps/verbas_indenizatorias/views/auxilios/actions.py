@@ -34,7 +34,11 @@ def add_auxilio_action(request):
 @permission_required("verbas_indenizatorias.pode_gerenciar_auxilios", raise_exception=True)
 def solicitar_autorizacao_auxilio_action(request, pk):
     auxilio = get_object_or_404(AuxilioRepresentacao, id=pk)
-    auxilio.definir_status("SOLICITADA")
+    try:
+        auxilio.transicionar("solicitar", request.user)
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        return redirect("verbas_indenizatorias:auxilio_detail", pk=auxilio.id)
     logger.info("mutation=solicitar_autorizacao_auxilio auxilio_id=%s user_id=%s", auxilio.id, request.user.pk)
     messages.success(request, "Solicitação de auxílio enviada para autorização.")
     return redirect("verbas_indenizatorias:auxilio_detail", pk=auxilio.id)
@@ -44,7 +48,11 @@ def solicitar_autorizacao_auxilio_action(request, pk):
 @permission_required("verbas_indenizatorias.pode_gerenciar_auxilios", raise_exception=True)
 def autorizar_auxilio_action(request, pk):
     auxilio = get_object_or_404(AuxilioRepresentacao, id=pk)
-    auxilio.definir_status("APROVADA")
+    try:
+        auxilio.transicionar("autorizar", request.user)
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        return redirect("verbas_indenizatorias:auxilio_detail", pk=auxilio.id)
     logger.info("mutation=autorizar_auxilio auxilio_id=%s user_id=%s", auxilio.id, request.user.pk)
     messages.success(request, "Auxílio autorizado com sucesso.")
     return redirect("verbas_indenizatorias:auxilio_detail", pk=auxilio.id)
@@ -58,7 +66,7 @@ def cancelar_auxilio_action(request, pk):
         messages.error(request, "A justificativa do cancelamento é obrigatória.")
         return redirect("verbas_indenizatorias:cancelar_auxilio_spoke", pk=pk)
 
-    auxilio = get_object_or_404(AuxilioRepresentacao.objects.select_related("processo__status"), id=pk)
+    auxilio = get_object_or_404(AuxilioRepresentacao.objects.select_related("processo"), id=pk)
     try:
         cancelar_verba(auxilio, justificativa, request.user, dados_devolucao=extrair_dados_devolucao_do_post(request))
     except ValidationError as exc:

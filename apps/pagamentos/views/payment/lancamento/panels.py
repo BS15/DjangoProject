@@ -6,9 +6,8 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET
 
 from apps.pagamentos.domain_models import (
+    EstadoProcesso,
     Processo,
-    ProcessoStatus,
-    StatusChoicesProcesso,
 )
 from apps.pagamentos.views.helpers import (
     _build_detalhes_pagamento,
@@ -26,22 +25,15 @@ def lancamento_bancario(request):
         messages.warning(request, "Nenhum processo foi selecionado.")
         return redirect("pagamentos:contas_a_pagar_list")
 
-    status_autorizado = StatusChoicesProcesso.objects.filter(
-        opcao_status__iexact=ProcessoStatus.A_PAGAR_AUTORIZADO
-    ).first()
-    status_lancado = StatusChoicesProcesso.objects.filter(
-        opcao_status__iexact=ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE
-    ).first()
-
     processos_qs = (
         Processo.objects.filter(id__in=ids)
-        .select_related("forma_pagamento", "tipo_pagamento", "conta", "credor__conta", "status")
+        .select_related("forma_pagamento", "tipo_pagamento", "conta", "credor__conta")
         .prefetch_related("documentos")
         .order_by("forma_pagamento__forma_pagamento", "id")
     )
 
-    a_pagar_qs = processos_qs.filter(status=status_autorizado) if status_autorizado else processos_qs.none()
-    lancados_qs = processos_qs.filter(status=status_lancado) if status_lancado else processos_qs.none()
+    a_pagar_qs = processos_qs.filter(estado=EstadoProcesso.A_PAGAR_AUTORIZADO)
+    lancados_qs = processos_qs.filter(estado=EstadoProcesso.LANCADO_AGUARDANDO_COMPROVANTE)
 
     processos_a_pagar, totais_a_pagar = _build_detalhes_pagamento(a_pagar_qs)
     processos_lancados, totais_lancados = _build_detalhes_pagamento(lancados_qs)
