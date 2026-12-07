@@ -1,12 +1,15 @@
 {% extends "layouts/base_list.html" %}
+{% load ui_listas %}
 
 {% block page_title %}Lista de Diárias{% endblock %}
 {% block page_heading %}Gestão de Diárias{% endblock %}
 {% block page_subtitle %}Acompanhe e organize solicitações de diárias em uma única fila.{% endblock %}
 
 {% block page_actions %}
-<button type="submit" form="form-agrupar" class="btn btn-warning btn-sm fw-bold" onclick="return confirm('Gerar um novo processo com as diárias selecionadas?');">
+<button type="submit" form="form-agrupar" class="btn btn-warning btn-sm fw-bold" data-lote-acao="diarias"
+        data-lote-confirmar="Gerar um novo processo com as diárias selecionadas?" disabled>
     <i class="bi bi-boxes"></i> Agrupar para Pagamento
+    <span class="badge bg-light text-dark ms-1" data-lote-contador="diarias">0</span>
 </button>
 <a href="{% url 'verbas_indenizatorias:diaria_create' %}" class="btn btn-success btn-sm fw-bold"><i class="bi bi-plus-circle"></i> Nova Diária</a>
 <a href="{% url 'verbas_indenizatorias:diaria_assinada_create' %}" class="btn btn-info btn-sm fw-bold"><i class="bi bi-file-earmark-check"></i> Nova Diária (Solicitação Assinada)</a>
@@ -37,60 +40,9 @@
     {% csrf_token %}
 {% endblock %}
 
-{% block table_headers %}
-<th class="text-center no-sort" style="width: 40px;"><input class="form-check-input" type="checkbox" id="checkAll"></th>
-<th data-campo="numero_siscac">Nº SISCAC</th>
-<th data-campo="status">Status</th>
-<th data-campo="beneficiario">Beneficiário</th>
-<th data-campo="data_saida">Trecho / Período</th>
-<th data-campo="valor_total">Valor Total</th>
-<th class="text-center" data-campo="processo">Processo</th>
-<th class="text-center no-sort">Gerenciar</th>
-{% endblock %}
+{% block table_headers %}{% lista_cabecalho spec lote="diarias" %}{% endblock %}
 
-{% block table_rows %}
-{% for reg in diarias %}
-<tr>
-    <td class="text-center">
-        {% if not reg.processo and reg.status and reg.status.status_choice|upper == 'REVISADA' %}
-            <input class="form-check-input check-item" type="checkbox" name="verbas_selecionadas" value="{{ reg.id }}">
-        {% elif not reg.processo %}
-            <i class="bi bi-hourglass-split text-muted small" title="Aguardando revisão de contas a pagar"></i>
-        {% else %}
-            <i class="bi bi-lock text-muted small" title="Já agrupado"></i>
-        {% endif %}
-    </td>
-    <td class="fw-bold">{{ reg.numero_siscac }}</td>
-    <td><span class="badge bg-secondary">{{ reg.status|default:"Em Aberto" }}</span></td>
-    <td>{{ reg.beneficiario.nome|default:"---" }}</td>
-    <td>
-        {{ reg.cidade_origem }} <i class="bi bi-arrow-right small text-muted"></i> {{ reg.cidade_destino }}<br>
-        <small class="text-muted">{{ reg.data_saida|date:"d/m/y" }} a {{ reg.data_retorno|date:"d/m/y" }}</small>
-    </td>
-    <td class="text-success fw-bold">R$ {{ reg.valor_total }}</td>
-    <td class="text-center">
-        {% if reg.processo %}
-            <a href="{% url 'verbas_indenizatorias:processo_verbas_detail' pk=reg.processo.id %}" class="btn btn-sm btn-outline-info"><i class="bi bi-folder2-open"></i> #{{ reg.processo.id }}</a>
-        {% else %}
-            <span class="text-warning small"><i class="bi bi-exclamation-triangle"></i> S/ Proc.</span>
-        {% endif %}
-    </td>
-    <td class="text-center">
-        <a href="{% url 'verbas_indenizatorias:diaria_detail' pk=reg.id %}" class="btn btn-sm btn-outline-primary py-0" title="Gerenciar">
-            <i class="bi bi-gear"></i>
-        </a>
-        {% if processos_vinculaveis and not reg.processo %}
-        <button type="button" class="btn btn-sm btn-outline-success py-0" data-bs-toggle="modal" data-bs-target="#modalVincularDiaria{{ reg.id }}" aria-label="Vincular diária {{ reg.id }} a processo existente">
-            <i class="bi bi-link-45deg"></i>
-            <span class="visually-hidden">Vincular diária {{ reg.id }}</span>
-        </button>
-        {% endif %}
-    </td>
-</tr>
-{% empty %}
-<tr><td colspan="8" class="text-center text-muted py-4">Nenhuma diária encontrada.</td></tr>
-{% endfor %}
-{% endblock %}
+{% block table_rows %}{% lista_linhas spec diarias lote="diarias" %}{% endblock %}
 
 {% block batch_form_close %}
 </form>
@@ -131,21 +83,4 @@
 {% endif %}
 {% endfor %}
 {% endif %}
-{% endblock %}
-
-{% block extra_js %}
-{{ block.super }}
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    var checkAll = document.getElementById('checkAll');
-    if (!checkAll) {
-        return;
-    }
-    checkAll.addEventListener('change', function() {
-        document.querySelectorAll('.check-item').forEach(function (checkbox) {
-            checkbox.checked = checkAll.checked;
-        });
-    });
-});
-</script>
 {% endblock %}

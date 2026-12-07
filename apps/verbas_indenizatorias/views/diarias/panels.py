@@ -16,6 +16,7 @@ from apps.verbas_indenizatorias.models import Diaria, PrestacaoContasDiaria
 from apps.verbas_indenizatorias.services.autorizacao_diarias import (
     listar_diarias_pendentes_para_proponente,
 )
+from apps.verbas_indenizatorias.ui import DIARIAS
 from commons.shared.query_tools import resolver_parametros_ordenacao
 
 from ..shared.registry import _get_tipos_documento_verbas
@@ -43,7 +44,7 @@ def _processos_vinculaveis_queryset():
 @permission_required("verbas_indenizatorias.pode_visualizar_verbas", raise_exception=True)
 def diarias_list_view(request):
     queryset = Diaria.objects.select_related("beneficiario", "status", "processo").order_by("-id")
-    extra_context = {}
+    extra_context = {"spec": DIARIAS}
     if _pode_gerenciar_vinculo_diaria(request.user):
         extra_context["processos_vinculaveis"] = _processos_vinculaveis_queryset()
 
@@ -55,14 +56,7 @@ def diarias_list_view(request):
         items_key='diarias',
         filter_key='filter',
         extra_context=extra_context,
-        sort_fields={
-            'numero_siscac': 'numero_siscac',
-            'status': 'status__status_choice',
-            'beneficiario': 'beneficiario__nome',
-            'data_saida': 'data_saida',
-            'valor_total': 'valor_total',
-            'processo': 'processo__id',
-        },
+        sort_fields=DIARIAS.campos_ordenacao,
         default_ordem='numero_siscac',
         default_direcao='desc',
         tie_breaker='-id',

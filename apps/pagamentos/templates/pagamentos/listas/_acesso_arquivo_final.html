@@ -1,5 +1,5 @@
 {% if item.arquivo_final %}
-<a href="{{ item.arquivo_final.url }}" target="_blank" class="btn btn-sm btn-danger fw-bold shadow-sm">
+<a href="{% url 'pagamentos:arquivo_seguro_detail' 'processo_arquivo_final' item.pk %}" target="_blank" rel="noopener" class="btn btn-sm btn-danger fw-bold shadow-sm">
     <i class="bi bi-file-earmark-pdf-fill"></i> Baixar Processo Integral
 </a>
 {% else %}

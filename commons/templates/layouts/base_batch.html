@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block content %}
 <div class="container-fluid mt-4 mb-5">
@@ -31,7 +32,8 @@
 
         {# ── Right column: batch form + table ──────────────────────────── #}
         {# NOTE: Every submit button inside this form should use the         #}
-        {#       HTML5 `formaction` attribute to route to the correct view.  #}
+        {#       HTML5 `formaction` attribute to route to the correct view,   #}
+        {#       and data-lote-acao="lote" to stay disabled without selection. #}
         <div class="col-lg-9">
             <form id="batchForm" method="post">
                 {% csrf_token %}
@@ -54,10 +56,11 @@
                 </div>
                 {# ── Sticky bottom action bar ──────────────────────────── #}
                 <div class="position-sticky bottom-0 bg-white border-top shadow-sm px-3 py-2 mt-3 d-flex align-items-center gap-2">
-                    <div class="form-check me-2">
-                        <input type="checkbox" class="form-check-input" id="batchCheckAll">
-                        <label class="form-check-label fw-bold" for="batchCheckAll">Selecionar Todos</label>
+                    <div class="form-check me-2 text-nowrap">
+                        <input type="checkbox" class="form-check-input" id="lote-mestre-barra" data-lote-mestre="lote">
+                        <label class="form-check-label fw-bold" for="lote-mestre-barra">Selecionar Todos</label>
                     </div>
+                    <span class="badge bg-secondary me-2 text-nowrap"><span data-lote-contador="lote">0</span> selecionado(s)</span>
                     {% block batch_actions %}{% endblock %}
                 </div>
             </form>
@@ -69,32 +72,8 @@
 </div>
 {% endblock content %}
 
-{# ── Select-All master checkbox JavaScript ──────────────────────────────── #}
+{# Seleção em lote: grupo "lote" (checkboxes data-lote-item="lote", botões data-lote-acao="lote"). #}
 {% block extra_js %}
-<script>
-(function () {
-    'use strict';
-    var masterCb = document.getElementById('batchCheckAll');
-    if (!masterCb) return;
-
-    var getItems = function () {
-        return Array.from(document.querySelectorAll('.batch-item-check'));
-    };
-
-    masterCb.addEventListener('change', function () {
-        var items = getItems();
-        items.forEach(function (item) {
-            item.checked = masterCb.checked;
-        });
-    });
-
-    var items = getItems();
-    items.forEach(function (item) {
-        item.addEventListener('change', function () {
-            var allChecked = items.every(function (i) { return i.checked; });
-            masterCb.checked = allChecked;
-        });
-    });
-})();
-</script>
+<script src="{% static 'js/ui/selecao_lote.js' %}"></script>
+<script src="{% static 'js/ui/ordenacao.js' %}"></script>
 {% endblock %}

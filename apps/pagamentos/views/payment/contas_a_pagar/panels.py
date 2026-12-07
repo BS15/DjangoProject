@@ -10,6 +10,7 @@ from apps.pagamentos.domain_models import (
     PendenciaProcessual,
     Processo,
 )
+from apps.pagamentos.ui import CONTAS_A_PAGAR
 from apps.pagamentos.views.helpers import (
     _aplicar_filtros_contas_a_pagar,
     _gerar_agrupamentos_contas_a_pagar,
@@ -36,14 +37,7 @@ def contas_a_pagar(request):
 
     order_field = obter_campo_ordenacao(
         request,
-        campos_permitidos={
-            "id": "id",
-            "data_vencimento": "data_vencimento",
-            "credor": "credor__nome",
-            "valor_liquido": "valor_liquido",
-            "status": "status__opcao_status",
-            "tipo_pagamento": "tipo_pagamento__tipo_pagamento",
-        },
+        campos_permitidos=CONTAS_A_PAGAR.campos_ordenacao,
         default_ordem="id",
         default_direcao="asc",
     )
@@ -53,10 +47,11 @@ def contas_a_pagar(request):
     lista_processos = qs_filtrada.annotate(
         has_pendencias=Exists(PendenciaProcessual.objects.filter(processo=OuterRef("pk"))),
         has_retencoes=Exists(RetencaoImposto.objects.filter(nota_fiscal__processo=OuterRef("pk"))),
-    ).order_by(order_field)
+    ).select_related("credor", "status", "tipo_pagamento").order_by(order_field)
 
     context = {
         **agrupamentos,
+        "spec": CONTAS_A_PAGAR,
         "lista_processos": lista_processos,
         "data_selecionada": data_selecionada,
         "forma_selecionada": forma_selecionada,

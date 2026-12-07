@@ -37,6 +37,8 @@ class Coluna:
     classe: str = ""
     vazio: str = "-"
     template: str = ""
+    truncar: int = 0
+    """Corta textos longos em ``truncar`` caracteres (tipo ``texto``); 0 desliga."""
     chave: str = ""
     """Nome do parâmetro ``?ordem=`` desta coluna; padrão: ``campo`` com ``.`` trocado por ``__``."""
 
@@ -45,6 +47,12 @@ class Coluna:
             raise ValueError(f"Coluna '{self.campo}': tipo '{self.tipo}' inválido; use um de {TIPOS_COLUNA}.")
         if self.tipo == "template" and not self.template:
             raise ValueError(f"Coluna '{self.campo}': tipo 'template' exige o parâmetro template.")
+
+    @property
+    def classe_cabecalho(self) -> str:
+        """Só alinhamento e espaçamento passam ao ``<th>``: cores e pesos são da célula."""
+        prefixos = ("text-start", "text-center", "text-end", "text-nowrap", "ps-", "pe-", "px-")
+        return " ".join(c for c in self.classe.split() if c.startswith(prefixos))
 
     @property
     def ordenavel(self) -> bool:

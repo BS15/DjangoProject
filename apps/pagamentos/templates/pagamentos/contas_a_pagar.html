@@ -1,4 +1,5 @@
 {% extends "layouts/base_batch.html" %}
+{% load ui_listas %}
 
 {# --- Strict 3-tier: all content in blocks, no direct HTML outside blocks --- #}
 
@@ -109,83 +110,29 @@
 
 {% endblock filter_form %}
 
-{# ── Table headers (with master checkbox) ────────────────────────────── #}
-{% block table_headers %}
-{% if pode_interagir %}
-<th class="text-center" style="width: 40px;">
-	<input type="checkbox" class="form-check-input" id="batchCheckAll">
-</th>
-{% endif %}
-<th><a href="#" class="sort-header text-decoration-none text-white" data-campo="id"># ID {% if ordem == 'id' %}<i class="bi bi-sort-{% if direcao == 'asc' %}up{% else %}down{% endif %}-alt"></i>{% else %}<i class="bi bi-sort-alt opacity-50"></i>{% endif %}</a></th>
-<th><a href="#" class="sort-header text-decoration-none text-white" data-campo="data_vencimento">Vencimento {% if ordem == 'data_vencimento' %}<i class="bi bi-sort-{% if direcao == 'asc' %}up{% else %}down{% endif %}-alt"></i>{% else %}<i class="bi bi-sort-alt opacity-50"></i>{% endif %}</a></th>
-<th><a href="#" class="sort-header text-decoration-none text-white" data-campo="credor">Credor {% if ordem == 'credor' %}<i class="bi bi-sort-{% if direcao == 'asc' %}alpha-up{% else %}alpha-down{% endif %}"></i>{% else %}<i class="bi bi-sort-alt opacity-50"></i>{% endif %}</a></th>
-<th><a href="#" class="sort-header text-decoration-none text-white" data-campo="status">Status {% if ordem == 'status' %}<i class="bi bi-sort-{% if direcao == 'asc' %}alpha-up{% else %}alpha-down{% endif %}"></i>{% else %}<i class="bi bi-sort-alt opacity-50"></i>{% endif %}</a></th>
-<th><a href="#" class="sort-header text-decoration-none text-white" data-campo="tipo_pagamento">Tipo de Pagamento {% if ordem == 'tipo_pagamento' %}<i class="bi bi-sort-{% if direcao == 'asc' %}alpha-up{% else %}alpha-down{% endif %}"></i>{% else %}<i class="bi bi-sort-alt opacity-50"></i>{% endif %}</a></th>
-<th class="text-end pe-4"><a href="#" class="sort-header text-decoration-none text-white" data-campo="valor_liquido">Valor Líquido {% if ordem == 'valor_liquido' %}<i class="bi bi-sort-{% if direcao == 'asc' %}up{% else %}down{% endif %}-alt"></i>{% else %}<i class="bi bi-sort-alt opacity-50"></i>{% endif %}</a></th>
-<th>Ação</th>
-{% endblock %}
+{% block table_headers %}{% lista_cabecalho spec lote="lote" pode_interagir=pode_interagir %}{% endblock %}
 
-{# ── Table rows (checkboxes bound to processo_ids) ────────────────────── #}
-{% block table_rows %}
-{% for processo in lista_processos %}
-<tr>
-	{% if pode_interagir %}
-	<td class="text-center">
-		<input type="checkbox" name="processos_selecionados" value="{{ processo.id }}" class="form-check-input batch-item-check">
-	</td>
-	{% endif %}
-	<td class="fw-bold text-muted">#{{ processo.id }}</td>
-	<td class="fw-medium text-primary">{{ processo.data_vencimento|date:"d/m/Y"|default:"-" }}</td>
-	<td class="fw-medium">{{ processo.credor|truncatechars:35 }}</td>
-	<td>
-		<span class="badge bg-primary px-2 py-1">{{ processo.status|default:"-" }}</span>
-		{% if processo.has_retencoes %}
-			<span class="badge bg-warning text-dark px-2 py-1 ms-1" title="Possui retenções de impostos">Retenções</span>
-		{% endif %}
-		{% if processo.has_pendencias %}
-			<span class="badge bg-danger px-2 py-1 ms-1" title="Possui pendências">Pendências</span>
-		{% endif %}
-	</td>
-	<td>{{ processo.tipo_pagamento|default:"-" }}</td>
-	<td class="text-end pe-4 fw-bold text-dark">{{ processo.valor_liquido|br_currency_pendente }}</td>
-	<td>
-		<button type="button" class="btn btn-sm btn-primary fw-bold shadow-sm btn-preview"
-				data-processo-id="{{ processo.id }}"
-				title="Pré-visualizar Documentos">
-			<i class="bi bi-eye"></i> Preview
-		</button>
-		<a href="{% url 'pagamentos:process_detail' pk=processo.id %}" target="_blank" class="btn btn-sm btn-outline-primary"><i class="bi bi-eye"></i></a>
-	</td>
-</tr>
-{% empty %}
-<tr>
-	<td colspan="8" class="text-center py-5 text-muted">
-		<i class="bi bi-inbox fs-2 d-block mb-2"></i>
-		Nenhum processo pendente nesta data.
-	</td>
-</tr>
-{% endfor %}
-{% endblock %}
+{% block table_rows %}{% lista_linhas spec lista_processos lote="lote" pode_interagir=pode_interagir %}{% endblock %}
 
 {# ── Sticky batch action bar ──────────────────────────────────────────── #}
 {% block batch_actions %}
 {% if pode_interagir %}
 <button type="submit"
 		formaction="{% url 'pagamentos:enviar_para_autorizacao_action' %}"
-		class="btn btn-primary fw-bold shadow-sm"
-		onclick="return confirm('Enviar os processos selecionados para a mesa do Ordenador de Despesa?');">
+		class="btn btn-primary fw-bold shadow-sm" data-lote-acao="lote" disabled
+		data-lote-confirmar="Enviar os processos selecionados para a mesa do Ordenador de Despesa?">
 	<i class="bi bi-send-check"></i> Enviar para Autorização
 </button>
 {% endif %}
 
-<button type="button" class="btn btn-info text-white fw-bold shadow-sm" id="btn-visualizar-pagamentos">
+<button type="button" class="btn btn-info text-white fw-bold shadow-sm" id="btn-visualizar-pagamentos" data-lote-acao="lote" disabled>
 	<i class="bi bi-eye"></i> Visualizar Dados de Pagamento
 </button>
 
 <button type="submit"
 		formaction="{% url 'pagamentos:separar_para_lancamento_bancario_action' %}"
-		class="btn btn-warning fw-bold shadow-sm"
-		onclick="return confirm('Separar os processos selecionados para lançamento bancário?');">
+		class="btn btn-warning fw-bold shadow-sm" data-lote-acao="lote" disabled
+		data-lote-confirmar="Separar os processos selecionados para lançamento bancário?">
 	<i class="bi bi-bank"></i> Separar para Lançamento Bancário
 </button>
 {% endblock %}
@@ -229,50 +176,15 @@
 </div>
 {% endblock %}
 
-{# ── JavaScript: sort headers, batch validation, visualizar pagamentos ─── #}
+{# ── JavaScript: visualizar dados de pagamento (ordenação e seleção vêm do layout) ─── #}
 {% block extra_js %}
 {{ block.super }}
 <script>
-const sortOrdemAtual    = "{{ ordem }}";
-const sortDirecaoAtual  = "{{ direcao }}";
-
 document.addEventListener('DOMContentLoaded', function () {
 	const barcodeApiBase = "{% url 'pagamentos:api_extrair_codigos_barras_processo' pk=0 %}".replace('/0/', '/');
 
 	// ------------------------------------------------------------------
-	// 1. SORTABLE HEADERS
-	// ------------------------------------------------------------------
-	document.querySelectorAll('.sort-header').forEach(function (link) {
-		link.addEventListener('click', function (e) {
-			e.preventDefault();
-			const campo  = this.getAttribute('data-campo');
-			const params = new URLSearchParams(window.location.search);
-			if (params.get('ordem') === campo) {
-				params.set('direcao', params.get('direcao') === 'asc' ? 'desc' : 'asc');
-			} else {
-				params.set('ordem', campo);
-				params.set('direcao', 'asc');
-			}
-			window.location.href = '?' + params.toString();
-		});
-	});
-
-	// ------------------------------------------------------------------
-	// 2. BATCH FORM: require at least one item selected before submit
-	// ------------------------------------------------------------------
-	const batchForm = document.getElementById('batchForm');
-	if (batchForm) {
-		batchForm.addEventListener('submit', function (e) {
-			const checked = document.querySelectorAll('input[name="processos_selecionados"]:checked');
-			if (checked.length === 0) {
-				e.preventDefault();
-				alert('Selecione pelo menos um processo antes de executar esta ação.');
-			}
-		});
-	}
-
-	// ------------------------------------------------------------------
-	// 3. VISUALIZAR DADOS DE PAGAMENTO
+	// VISUALIZAR DADOS DE PAGAMENTO
 	// ------------------------------------------------------------------
 	const btnVisualizar = document.getElementById('btn-visualizar-pagamentos');
 	if (btnVisualizar) {

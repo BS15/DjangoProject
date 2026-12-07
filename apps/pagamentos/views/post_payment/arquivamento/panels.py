@@ -6,7 +6,7 @@ from django.views.decorators.http import require_GET
 
 from apps.pagamentos.domain_models import Processo, ProcessoStatus
 from apps.pagamentos.filters import ArquivamentoFilter
-from apps.pagamentos.ui import ARQUIVADOS
+from apps.pagamentos.ui import ARQUIVADOS, ARQUIVAMENTO_PENDENTES
 from apps.pagamentos.views.shared import apply_filterset
 from commons.shared.query_tools import resolver_parametros_ordenacao
 
@@ -17,7 +17,7 @@ def painel_arquivamento_view(request):
     """Exibe painel de arquivamento com pendentes e historico arquivado."""
     processos_pendentes = Processo.objects.filter(
         status__opcao_status__iexact=ProcessoStatus.APROVADO_PENDENTE_ARQUIVAMENTO
-    ).order_by("data_pagamento")
+    ).select_related("credor").order_by("data_pagamento")
 
     arquivados_qs = Processo.objects.filter(status__opcao_status__iexact=ProcessoStatus.ARQUIVADO)
 
@@ -35,6 +35,7 @@ def painel_arquivamento_view(request):
         "pagamentos/arquivamento.html",
         {
             "spec": ARQUIVADOS,
+            "spec_pendentes": ARQUIVAMENTO_PENDENTES,
             "processos_pendentes": processos_pendentes,
             "processos_arquivados": processos_arquivados,
             "processos_arquivados_count": processos_arquivados.count(),

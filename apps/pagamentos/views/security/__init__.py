@@ -15,6 +15,7 @@ from apps.pagamentos.models import (
     DevolucaoProcessual,
     DocumentoOrcamentarioProcessual,
     DocumentoProcesso,
+    Processo,
     RegistroAcessoArquivoProcessual,
 )
 from apps.suprimentos.models import DespesaSuprimento, PrestacaoContasSuprimento
@@ -33,6 +34,9 @@ def _resolve_documento(tipo_documento, documento_id):
     if tipo_documento == "processo":
         documento = get_object_or_404(DocumentoProcesso, id=documento_id)
         return documento, documento.processo
+    if tipo_documento == "processo_arquivo_final":
+        processo = get_object_or_404(Processo, id=documento_id)
+        return processo, processo
     if tipo_documento == "orcamentario":
         documento = get_object_or_404(DocumentoOrcamentarioProcessual, id=documento_id)
         return documento, documento.processo
@@ -92,6 +96,9 @@ def _has_access(user, tipo_documento, objeto_pai):
 
         return _pode_acessar_prestacao(user, objeto_pai)
 
+    if tipo_documento == "processo_arquivo_final" and user.has_perm("pagamentos.pode_arquivar"):
+        return True
+
     if tipo_documento in ("assinatura_rascunho", "assinatura_assinado"):
         assinatura = objeto_pai
         return assinatura.criador == user or user.has_perm("pagamentos.operador_contas_a_pagar")
@@ -105,6 +112,8 @@ def _get_arquivo(documento, tipo_documento):
         return getattr(documento, "arquivo", None)
     if tipo_documento == "assinatura_assinado":
         return getattr(documento, "arquivo_assinado", None)
+    if tipo_documento == "processo_arquivo_final":
+        return getattr(documento, "arquivo_final", None)
     return (
         getattr(documento, "arquivo", None)
         or getattr(documento, "comprovante", None)

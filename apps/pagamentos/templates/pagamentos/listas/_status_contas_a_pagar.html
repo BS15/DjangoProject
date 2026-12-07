@@ -1,0 +1,3 @@
+{% load ui_listas %}{% status_badge item "-" %}
+{% if item.has_retencoes %}<span class="badge bg-warning text-dark ms-1" title="Possui retenções de impostos">Retenções</span>{% endif %}
+{% if item.has_pendencias %}<span class="badge bg-danger ms-1" title="Possui pendências">Pendências</span>{% endif %}

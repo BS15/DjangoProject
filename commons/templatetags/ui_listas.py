@@ -14,6 +14,7 @@ Seleção em lote: os checkboxes recebem ``data-lote-item="<grupo>"`` e o mestre
 
 from django import template
 from django.utils.html import format_html
+from django.utils.text import Truncator
 
 from commons.shared.text_tools import format_br_date, format_brl_currency
 from commons.ui.listas import ListaSpec
@@ -38,6 +39,8 @@ def _celula(coluna, item):
     texto = ""
     if coluna.tipo in ("texto", "id"):
         texto = "" if valor in (None, "") else str(valor)
+        if texto and coluna.truncar:
+            texto = Truncator(texto).chars(coluna.truncar)
     elif coluna.tipo == "data":
         texto = format_br_date(valor) if valor else ""
     elif coluna.tipo == "moeda":
@@ -61,16 +64,16 @@ def lista_linhas(context, spec: ListaSpec, itens, lote="", pode_interagir=True):
             "bloqueio": bloqueio,
         })
     total_colunas = len(spec.colunas) + (1 if lote and pode_interagir else 0) + (1 if spec.tem_acoes else 0)
-    return {
+    # Os partials de coluna/ações enxergam o contexto da página (ex.: listas para modais).
+    contexto = context.flatten()
+    contexto.update({
         "spec": spec,
         "linhas": linhas,
         "lote": lote if pode_interagir else "",
         "pode_interagir": pode_interagir,
         "total_colunas": total_colunas,
-        "request": context.get("request"),
-        "perms": context.get("perms"),
-        "csrf_token": context.get("csrf_token"),
-    }
+    })
+    return contexto
 
 
 @register.inclusion_tag("ui/lista/_filtros_rapidos.html", takes_context=True)

@@ -444,10 +444,23 @@ JavaScript `checkAll` copiado em cada template foi removido. [Template Tiers](te
 foi reescrito com os layouts e blocos reais. Testes: `commons/tests/test_ui_listas.py` e
 `tests/e2e/test_selecao_lote.py`.
 
-Ficaram para depois: a tabela de pendências do arquivamento, as listas de diárias e suprimentos
-e as filas de `base_batch` (contas a pagar, lançamento), que têm células e ações mais
-específicas; o link direto para `arquivo_final.url` no arquivamento, que deveria passar pelo
-download seguro.
+**Cobertura das listagens (complemento do passo 3): concluída para as filas principais.** Também
+usam o componente: diárias (com o botão de vincular a processo existente como partial de ações),
+suprimentos, a tabela de pendências do arquivamento e contas a pagar. `base_batch.html` passou
+a usar a mesma seleção em lote (grupo `lote`, mestre na barra fixa e no cabeçalho sincronizados,
+contador e botões desabilitados sem seleção) e a mesma ordenação por cabeçalho
+(`commons/static/js/ui/ordenacao.js`, extraída de `base_list.html`); some o `id="batchCheckAll"`
+duplicado. Os partials de coluna e de ações enxergam o contexto da página. O processo integral
+arquivado agora é baixado pelo download seguro (chave `processo_arquivo_final`, permitido a quem
+tem `pode_arquivar`), não mais pelo `/media/` direto. Testes:
+`apps/pagamentos/tests/test_download_arquivo_final.py` e
+`tests/e2e/test_contas_a_pagar_lote.py`.
+
+Continuam sob medida, de propósito: lançamento bancário (um cartão por processo, com dados
+bancários e códigos de barras) e os painéis de revisão. Ainda em HTML próprio, candidatas à
+conversão quando forem tocadas: credores, tabela de valores unitários, painéis de pendências,
+contingências, devoluções, liquidações, auditoria, reuniões, painel de impostos e as filas de
+revisão de prestações e solicitações.
 
 ## 7. Decisões
 

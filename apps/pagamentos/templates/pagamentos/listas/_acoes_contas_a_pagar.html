@@ -1,0 +1,4 @@
+<button type="button" class="btn btn-sm btn-primary fw-bold shadow-sm btn-preview" data-processo-id="{{ item.pk }}" title="Pré-visualizar Documentos">
+	<i class="bi bi-eye"></i> Preview
+</button>
+<a href="{% url 'pagamentos:process_detail' pk=item.pk %}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary" title="Abrir processo"><i class="bi bi-box-arrow-up-right"></i></a>

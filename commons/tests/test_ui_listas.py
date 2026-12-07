@@ -107,3 +107,16 @@ def test_lista_vazia_ocupa_todas_as_colunas():
     # seleção + 6 colunas + ações
     assert 'colspan="8"' in html
     assert "Nenhum jeton encontrado." in html
+
+
+def test_cabecalho_recebe_so_alinhamento_da_coluna():
+    coluna = Coluna("v", "Valor", tipo="moeda", classe="text-end pe-4 fw-bold text-primary")
+    assert coluna.classe_cabecalho == "text-end pe-4"
+    html = _render("{% lista_cabecalho spec %}", spec=ListaSpec(nome="t", colunas=(coluna,)))
+    assert "text-primary" not in html
+
+
+def test_truncar_texto_longo():
+    spec = ListaSpec(nome="t", colunas=(Coluna("nome", "Nome", truncar=8),))
+    html = _render("{% lista_linhas spec itens %}", spec=spec, itens=[SimpleNamespace(pk=1, nome="Fornecedor Grande")])
+    assert "…" in html and "Grande" not in html

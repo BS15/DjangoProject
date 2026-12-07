@@ -67,3 +67,35 @@ ARQUIVADOS = ListaSpec(
     ),
     vazio="Nenhum processo encontrado com os filtros aplicados.",
 )
+
+ARQUIVAMENTO_PENDENTES = ListaSpec(
+    nome="arquivamento_pendentes",
+    colunas=(
+        Coluna("id", "# ID", tipo="id"),
+        Coluna("n_nota_empenho", "Empenho"),
+        Coluna("credor", "Credor", classe="fw-medium", truncar=40),
+        Coluna("data_pagamento", "Data Pag.", tipo="data"),
+        Coluna("valor_liquido", "Valor", tipo="moeda", classe="text-end pe-4"),
+    ),
+    acoes=(AcaoLinha("Revisar", "pagamentos:arquivar_processo_detail", "bi-search", "btn-outline-secondary shadow-sm"),),
+    acoes_template="pagamentos/listas/_acao_arquivar.html",
+    vazio="Nenhum processo pendente de arquivamento.",
+)
+
+CONTAS_A_PAGAR = ListaSpec(
+    nome="contas_a_pagar",
+    colunas=(
+        COL_ID,
+        Coluna("data_vencimento", "Vencimento", tipo="data", ordenar_por="data_vencimento",
+               classe="fw-medium text-primary"),
+        Coluna("credor", "Credor", ordenar_por="credor__nome", classe="fw-medium", truncar=35),
+        Coluna("status", "Status", tipo="template", ordenar_por="status__opcao_status",
+               template="pagamentos/listas/_status_contas_a_pagar.html"),
+        Coluna("tipo_pagamento", "Tipo de Pagamento", ordenar_por="tipo_pagamento__tipo_pagamento"),
+        Coluna("valor_liquido", "Valor Líquido", tipo="template", ordenar_por="valor_liquido",
+               classe="text-end pe-4 fw-bold", template="pagamentos/listas/_valor_pendente.html"),
+    ),
+    acoes_template="pagamentos/listas/_acoes_contas_a_pagar.html",
+    vazio="Nenhum processo pendente com os filtros selecionados.",
+    nome_lote="processos_selecionados",
+)
