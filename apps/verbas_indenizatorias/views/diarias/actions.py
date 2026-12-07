@@ -5,7 +5,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 from django.contrib import messages
-from django.contrib.auth.decorators import permission_required
+from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import HttpResponseForbidden
@@ -196,7 +196,7 @@ def solicitar_autorizacao_diaria_action(request, pk):
 
 
 @require_POST
-@permission_required('verbas_indenizatorias.pode_gerenciar_diarias', raise_exception=True)
+@permission_required('verbas_indenizatorias.pode_autorizar_diarias', raise_exception=True)
 def autorizar_diaria_action(request, pk):
     diaria = get_object_or_404(Diaria, id=pk)
     if diaria.proponente_id != request.user.id:
@@ -214,7 +214,7 @@ def autorizar_diaria_action(request, pk):
 
 
 @require_POST
-@permission_required('verbas_indenizatorias.pode_visualizar_verbas', raise_exception=True)
+@login_required
 def registrar_comprovante_action(request, pk):
     with transaction.atomic():
         diaria = get_object_or_404(Diaria.objects.select_for_update().select_related('beneficiario'), id=pk)
@@ -266,7 +266,7 @@ def registrar_comprovante_action(request, pk):
 
 
 @require_POST
-@permission_required('verbas_indenizatorias.pode_visualizar_verbas', raise_exception=True)
+@login_required
 def encerrar_prestacao_action(request, pk):
     with transaction.atomic():
         diaria = get_object_or_404(Diaria.objects.select_for_update().select_related('beneficiario'), id=pk)

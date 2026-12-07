@@ -11,9 +11,10 @@ modelo: verbas_indenizatorias.PrestacaoContasDiaria
 papeis:
   prestador:
     descricao: >-
-      Beneficiário da diária ou quem opera a prestação em nome dele. A tela confere se o usuário é
-      o beneficiário; o papel cobre o acesso ao módulo.
-    permissoes: [verbas_indenizatorias.pode_visualizar_verbas]
+      Beneficiário da diária ou quem opera a prestação em nome dele. Não depende de grupo: a tela
+      só deixa agir o usuário vinculado ao credor da diária ou quem tem permissão de operar,
+      visualizar ou analisar prestações.
+    qualquer_usuario: true
   analista_prestacao:
     descricao: Analisa e aceita a prestação de contas.
     permissoes: [verbas_indenizatorias.analisar_prestacao_contas]

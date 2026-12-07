@@ -177,6 +177,7 @@ GRUPOS_PERMISSOES = {
         "pagamentos.pode_arquivar",
         "suprimentos.pode_gerenciar_concessao_suprimento",
         "suprimentos.pode_gerir_prestacao_contas_suprimento",
+        "verbas_indenizatorias.pode_agrupar_verbas",
         "verbas_indenizatorias.analisar_prestacao_contas",
         "verbas_indenizatorias.pode_visualizar_verbas",
         "verbas_indenizatorias.visualizar_prestacao_contas",
@@ -189,14 +190,28 @@ GRUPOS_PERMISSOES = {
         "pagamentos.pode_arquivar",
         "suprimentos.pode_gerenciar_concessao_suprimento",
         "suprimentos.pode_gerir_prestacao_contas_suprimento",
+        "verbas_indenizatorias.pode_agrupar_verbas",
         "verbas_indenizatorias.analisar_prestacao_contas",
         "verbas_indenizatorias.pode_visualizar_verbas",
         "verbas_indenizatorias.visualizar_prestacao_contas",
         "retencoes.pode_visualizar_retencoes",
     ],
+    # Setor que cadastra e acompanha as verbas indenizatórias (secretaria/RH).
+    "GESTOR(A) DE DIÁRIAS": [
+        "verbas_indenizatorias.pode_visualizar_verbas",
+        "verbas_indenizatorias.pode_criar_diarias",
+        "verbas_indenizatorias.pode_gerenciar_diarias",
+        "verbas_indenizatorias.pode_importar_diarias",
+        "verbas_indenizatorias.pode_sincronizar_diarias_siscac",
+        "verbas_indenizatorias.pode_gerenciar_reembolsos",
+        "verbas_indenizatorias.pode_gerenciar_jetons",
+        "verbas_indenizatorias.pode_gerenciar_auxilios",
+    ],
     "ORDENADOR(A) DE DESPESA": [
         "pagamentos.pode_visualizar_processos_pagamento",
         "pagamentos.pode_autorizar_pagamento",
+        # Proponente de diárias (presidência/diretoria): autoriza as diárias em que for indicado.
+        "verbas_indenizatorias.pode_autorizar_diarias",
         "pagamentos.pode_aprovar_contingencia_ordenador",
     ],
     "CONTADOR(A)": [

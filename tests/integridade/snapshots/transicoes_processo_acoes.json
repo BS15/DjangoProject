@@ -238,7 +238,7 @@
     {
       "funcao": "apps/verbas_indenizatorias/views/diarias/actions.py::autorizar_diaria_action",
       "permissoes": [
-        "verbas_indenizatorias.pode_gerenciar_diarias"
+        "verbas_indenizatorias.pode_autorizar_diarias"
       ],
       "transicoes": [
         "autorizar"

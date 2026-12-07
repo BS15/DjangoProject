@@ -20,6 +20,12 @@ LIVRES_PARA_LOGADO = {
     "pagamentos:liquidacoes_list",
     "pagamentos:alternar_ateste_nota_action",  # fiscal da liquidação ou backoffice (testado em test_pagamentos_fluxo_feliz)
     "pagamentos:arquivo_seguro_detail",
+    # Prestação de contas de diária: beneficiário pelo vínculo com o credor (controle_acesso_contextual.md §1.1).
+    "verbas_indenizatorias:minha_prestacao_list",
+    "verbas_indenizatorias:prestacao_diaria_detail",
+    "verbas_indenizatorias:registrar_comprovante_action",
+    "verbas_indenizatorias:encerrar_prestacao_action",
+    "verbas_indenizatorias:termo_prestacao_contas_pdf",
 }
 
 # nome da rota -> BUG-ID (preenchido na triagem)

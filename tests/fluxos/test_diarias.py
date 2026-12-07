@@ -48,7 +48,7 @@ def gestor(persona_factory):
 
 @pytest.fixture
 def proponente(persona_factory):
-    return persona_factory("proponente", perms=["verbas_indenizatorias.pode_gerenciar_diarias"])
+    return persona_factory("proponente", perms=["verbas_indenizatorias.pode_gerenciar_diarias", "verbas_indenizatorias.pode_autorizar_diarias"])
 
 
 @pytest.fixture
@@ -140,8 +140,8 @@ class TestFluxoFelizDiaria:
 @pytest.mark.excecao
 class TestExcecoesDiaria:
     def test_somente_o_proponente_autoriza(self, nova_diaria, persona_factory):
-        """controle_acesso_contextual.md §1.2: mensagem de erro + redirect, sem 403/500."""
-        outro = persona_factory("outro", perms=["verbas_indenizatorias.pode_gerenciar_diarias"])
+        """Outro autorizador que não é o proponente: mensagem de erro + redirect, sem 403/500 (controle_acesso_contextual.md §1.2)."""
+        outro = persona_factory("outro", perms=["verbas_indenizatorias.pode_autorizar_diarias"])
         diaria = nova_diaria(STATUS_VERBA_SOLICITADA)
         resposta = outro.post(reverse("verbas_indenizatorias:autorizar_diaria_action", args=[diaria.pk]))
         assert _status(diaria) == STATUS_VERBA_SOLICITADA

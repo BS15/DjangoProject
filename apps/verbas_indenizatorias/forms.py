@@ -20,6 +20,20 @@ from apps.verbas_indenizatorias.models import (
 )
 
 
+def usuarios_proponentes():
+    """Usuários ativos que podem autorizar diárias (permissão direta, por grupo ou superusuário)."""
+    from django.contrib.auth.models import Permission, User
+    from django.db.models import Q
+
+    perm = Permission.objects.filter(
+        content_type__app_label="verbas_indenizatorias", codename="pode_autorizar_diarias"
+    ).first()
+    filtro = Q(is_superuser=True)
+    if perm:
+        filtro |= Q(user_permissions=perm) | Q(groups__permissions=perm)
+    return User.objects.filter(filtro, is_active=True).distinct().order_by("first_name", "username")
+
+
 class DiariaForm(forms.ModelForm):
     """Formulário de diárias com valor total calculável no servidor."""
 
@@ -47,6 +61,8 @@ class DiariaForm(forms.ModelForm):
         self.fields['diaria_inicial'].required = False
         self.fields['diaria_inicial'].queryset = Diaria.objects.none()
         self.fields['diaria_inicial'].help_text = 'Obrigatório apenas para complementação.'
+        self.fields['proponente'].queryset = usuarios_proponentes()
+        self.fields['proponente'].help_text = 'Quem autoriza a diária (usuários com permissão de autorizar diárias).'
 
         beneficiario_id = None
         if self.is_bound:

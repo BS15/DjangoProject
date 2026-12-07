@@ -21,6 +21,9 @@ Este documento mapeia todos os pontos de controle contextual que **não são** c
 | **Resposta ao negar** | `HttpResponseForbidden` |
 
 O credor-beneficiário acessa *apenas a sua própria* prestação de contas; operadores backoffice enxergam todas.
+As views da prestação (minhas prestações, detalhe, comprovantes, encerrar, termo) exigem só login: o
+beneficiário não precisa de grupo nem de `pode_visualizar_verbas`. O workflow `prestacao_contas` usa
+o papel `prestador` com `qualquer_usuario: true`, e a decisão fica com `_pode_acessar_prestacao`.
 
 ### 1.2 Autorização da diária pelo proponente
 
@@ -31,6 +34,8 @@ O credor-beneficiário acessa *apenas a sua própria* prestação de contas; ope
 | **Resposta ao negar** | `messages.error` + redirect (sem HTTP 403) |
 
 Somente o próprio proponente registrado na diária pode assinar a autorização. Não há permissão de backoffice que substitua esse vínculo.
+O decorator exige `verbas_indenizatorias.pode_autorizar_diarias` (grupo `ORDENADOR(A) DE DESPESA`), e só
+usuários com essa permissão aparecem como proponente no cadastro da diária.
 
 ### 1.3 Gerenciamento de vínculo diária–processo
 
