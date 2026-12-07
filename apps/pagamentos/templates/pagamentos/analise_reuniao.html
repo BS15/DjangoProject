@@ -147,7 +147,9 @@
 			}
 		});
 
-		bar.style.display = n > 0 ? 'flex' : 'none';
+		// A barra tem .d-flex (display: flex !important): style.display não a esconde.
+		bar.classList.toggle('d-flex', n > 0);
+		bar.classList.toggle('d-none', n === 0);
 	}
 
 	rowChecks.forEach(function (cb) {
@@ -164,6 +166,8 @@
 		if (selectAll) selectAll.checked = false;
 		updateBar();
 	});
+
+	updateBar();  // estado inicial: sem seleção, a barra "Iniciar Revisão" fica oculta
 })();
 </script>
 {% endblock %}

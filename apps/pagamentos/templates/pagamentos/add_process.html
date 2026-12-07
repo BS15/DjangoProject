@@ -14,6 +14,8 @@ Cadastre a capa inicial. Documentos, fiscais e pendências serão informados nas
 </a>
 {% endblock %}
 
+{% block form_enctype %}multipart/form-data{% endblock %}
+
 {% block form_action %}{% url 'pagamentos:add_process_action' %}{% endblock %}
 
 {% block form_fields %}
@@ -90,6 +92,14 @@ Cadastre a capa inicial. Documentos, fiscais e pendências serão informados nas
 	<div class="col-md-4"><label class="form-label">Tag</label>{{ processo_form.tag }}</div>
 </div>
 
+<div class="row g-3 mt-1">
+	<div class="col-md-8">
+		<label class="form-label" for="{{ processo_form.siscac_file.id_for_label }}">PDF do SISCAC (documento orçamentário)</label>
+		{{ processo_form.siscac_file }}
+		<div class="form-text">Obrigatório quando a nota de empenho é informada. O PDF é anexado como documento orçamentário do processo.</div>
+	</div>
+</div>
+
 <div class="alert alert-light border small mt-3 mb-0">
 	<i class="bi bi-info-circle me-1"></i>
 	Os valores bruto e líquido são calculados a partir dos documentos fiscais e retenções informados na
@@ -127,6 +137,7 @@ document.addEventListener("DOMContentLoaded", function () {
 		document.getElementById("{{ processo_form.n_nota_empenho.id_for_label }}"),
 		document.getElementById("{{ processo_form.data_empenho.id_for_label }}"),
 		document.getElementById("{{ processo_form.ano_exercicio.id_for_label }}"),
+		document.getElementById("{{ processo_form.siscac_file.id_for_label }}"),
 	];
 
 	function atualizarCamposEmpenho() {

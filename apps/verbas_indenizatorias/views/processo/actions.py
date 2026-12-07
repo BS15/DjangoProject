@@ -134,9 +134,12 @@ def editar_processo_verbas_capa_action(request, pk):
     if not _pode_gerenciar_processo_verbas_da_entidade(request.user, processo):
         raise PermissionDenied("Acesso negado para edição deste processo de verbas.")
     data = _montar_post_capa_com_campos_canonicos(request, processo)
-    processo_form = ProcessoForm(data, instance=processo, prefix="processo")
+    processo_form = ProcessoForm(data, request.FILES, instance=processo, prefix="processo")
 
     if not processo_form.is_valid():
+        for field_errors in processo_form.errors.values():
+            for err in field_errors:
+                messages.error(request, err)
         messages.error(request, "Verifique os erros na capa do processo.")
         return redirect("verbas_indenizatorias:processo_verbas_edit_capa", pk=pk)
 

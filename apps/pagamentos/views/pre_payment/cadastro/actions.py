@@ -186,7 +186,7 @@ def _atualizar_campos_nota(nota, body):
 @permission_required("pagamentos.pode_editar_processos_pagamento", raise_exception=True)
 def add_process_action(request: HttpRequest) -> HttpResponse:
     """Persiste a capa inicial do processo."""
-    processo_form = ProcessoForm(request.POST, prefix="processo")
+    processo_form = ProcessoForm(request.POST, request.FILES, prefix="processo")
     next_url = request.POST.get("next") or request.META.get("HTTP_REFERER", "")
     trigger_a_empenhar = request.POST.get("trigger_a_empenhar") == "on"
 
@@ -226,10 +226,13 @@ def editar_processo_capa_action(request: HttpRequest, pk: int) -> HttpResponse:
         messages.error(request, "Neste status, apenas documentos podem ser alterados. Use a tela específica de documentos.")
         return redirect("pagamentos:processo_documentos_detail", pk=pk)
 
-    processo_form = ProcessoCapaEdicaoForm(request.POST, instance=processo, prefix="processo")
+    processo_form = ProcessoCapaEdicaoForm(request.POST, request.FILES, instance=processo, prefix="processo")
     next_url = request.POST.get("next") or ""
 
     if not processo_form.is_valid():
+        for field_errors in processo_form.errors.values():
+            for err in field_errors:
+                messages.error(request, err)
         messages.error(request, "Verifique os erros na capa do processo.")
         return redirect("pagamentos:processo_capa_detail", pk=pk)
 

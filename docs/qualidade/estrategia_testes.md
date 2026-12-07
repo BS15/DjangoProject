@@ -45,6 +45,7 @@ Ao final da execução, o terminal lista cada `BUG-XXX` e se ele ainda reproduz.
 | Matriz de permissões | `tests/rbac/test_matriz_permissoes.py` | Para cada operação documentada, quais grupos canônicos podem/não podem executá-la (segregação de funções). |
 | Fluxos — Pagamentos | `tests/fluxos/test_pagamentos_fluxo_feliz.py`, `test_pagamentos_excecoes.py` | Esteira completa e cada etapa isolada; recusas, máquina de estados, turnpikes, selo de domínio, cancelamento, contingência, ateste contextual. |
 | Fluxos — Satélites | `tests/fluxos/test_suprimentos.py`, `test_diarias.py`, `test_retencoes.py` | Concessão/prestação/cancelamento de suprimento; ciclo da diária; agrupamento e recolhimento de retenções. |
+| Crawler de navegador | `tests/e2e/test_crawler_telas.py` | **Toda** tela GET (com e sem parâmetro, telas de processo e de diária em vários estados) abre no Chromium sem erro de JS, `console.error`, recurso 4xx/5xx ou sintaxe de template vazada, e aguenta cliques em todos os botões, abas, modais e submits sem erro de JS, 5xx ou 405; PDFs e planilhas sem erro HTTP. |
 | Navegador (e2e) | `tests/e2e/` | JavaScript dos templates, que o cliente de teste do Django não executa (ex.: painel de comprovantes — soma, filtros, payload, tolerância). |
 
 Infra de suporte: `tests/conftest.py` (personas, builder), `tests/integridade/rotas.py`
@@ -136,7 +137,46 @@ Como funcionam (`tests/e2e/conftest.py`, `abrir_pagina`):
   estáticos respondem 404. Sem live server: os testes rodam na transação normal do pytest-django;
 - erros de JavaScript (`pageerror`) e `alert()` são capturados; `confirm()` responde "OK".
 
-Escopo: só telas com lógica relevante em JS. Regras de negócio continuam sendo testadas no
+### Crawler de telas (`test_crawler_telas.py`)
+
+Abre cada rota GET como superusuário, com uma semente de dados (processos em toda a esteira,
+uma verba de cada tipo, suprimento, conta fixa, reunião). Aqui a rede **não** é simulada: as
+requisições da origem fictícia (inclusive `fetch` feito no carregamento) são respondidas pelo
+cliente de teste do Django no mesmo thread e na mesma transação, então o contrato entre o JS e o
+JSON real também é exercitado.
+
+Depois de carregar, o crawler clica em cada elemento clicável (botões, submits, abas, modais,
+checkboxes), inclusive nos que só aparecem após outro clique, até `LIMITE_CLIQUES` por tela.
+`confirm()` responde "OK" e as submissões vão ao Django de verdade (desfeitas no rollback do
+teste); só `/accounts/` é bloqueado, para não deslogar. Depois de um clique, 4xx é aceito
+(validação de formulário vazio), mas 5xx e 405 (botão com método errado) falham.
+
+- Rota nova sem parâmetro entra sozinha. Rota nova com parâmetro precisa de uma entrada em
+  `PARAMETROS_POR_ROTA` (o teste `test_toda_rota_com_parametro_tem_semente` cobra).
+- Defeito encontrado e ainda não corrigido: registre em `tests/known_bugs.py` e mapeie a rota em
+  `TELAS_COM_BUG_CONHECIDO`.
+- Sem acesso aos CDNs (Bootstrap, jQuery), aponte `E2E_CDN_DIR` para uma pasta com os arquivos
+  de mesmo nome.
+
+### Jornadas (`test_jornada_*.py`)
+
+Testes escritos à mão que preenchem, clicam e conferem o resultado (valor calculado, payload,
+estado gravado no banco) usando o mesmo navegador do crawler (`tests/e2e/navegador_django.py`):
+backend real, sem live server, rollback ao fim. Cobrem nova diária, fila A Empenhar (modal e
+extração do SISCAC), novo processo, painel de processos (preview, editar, ordenação), conselho
+(pauta e análise), hub da diária, novo credor, revisão de prestações e pendências de verbas.
+
+```python
+with navegador(persona.client) as nav:
+    pagina = nav.abrir(reverse("..."))
+    pagina.agir("descrição do passo", pagina.page.click, "#botao")  # erros ficam atribuídos ao passo
+    pagina.assert_sem_problemas()  # JS, console, 5xx, fetch 404/405
+```
+
+O teste pode usar o ORM enquanto o navegador está aberto. Cookies do cliente (sessão,
+`csrftoken`) chegam ao navegador; `confirm()`/`alert()` ficam em `pagina.visita.dialogos`.
+
+Escopo dos demais testes: só telas com lógica relevante em JS. Regras de negócio continuam sendo testadas no
 servidor, que é mais rápido e estável. Ao corrigir um defeito de JS, escreva o teste e confirme
 que ele **falha** contra o template antigo antes de considerá-lo regressão válida.
 
@@ -152,7 +192,8 @@ No job `e2e`, `E2E_OBRIGATORIO=1` transforma a falta do navegador em erro, para 
   `builder.em_status(<status de entrada>)` e afirmando o status de saída documentado.
 - **Nova permissão/operação:** adicione uma linha em `MATRIZ` (`test_matriz_permissoes.py`)
   com os perfis autorizados e a referência da doc.
-- **Nova rota:** já é coberta automaticamente por integridade, smoke e RBAC global.
+- **Nova rota:** já é coberta automaticamente por integridade, smoke, RBAC global e crawler de
+  navegador (com parâmetro, adicione a semente em `PARAMETROS_POR_ROTA`).
 - **Rota com acesso contextual por desenho** (sem `permission_required`, decisão por objeto):
   inclua em `SEM_PERMISSAO_POR_DESENHO` / `LIVRES_PARA_LOGADO` com comentário apontando a doc.
 

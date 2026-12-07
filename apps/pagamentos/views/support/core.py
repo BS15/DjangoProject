@@ -2,23 +2,41 @@
 
 from django.contrib.auth.decorators import permission_required
 from django.core.paginator import Paginator
+from django.db.models import Max
 from django.shortcuts import get_object_or_404, render
 
 from apps.pagamentos.domain_models import EstadoProcesso, Processo
 from apps.pagamentos.filters import ProcessoFilter
 from apps.pagamentos.views.pre_payment.helpers import regras_edicao_processo
 from apps.retencoes.models import DocumentoFiscal, RetencaoImposto
+from commons.shared.query_tools import resolver_parametros_ordenacao
+
+# Cabeçalhos ordenáveis de pagamentos/home.html (data-campo -> campo do ORM).
+CAMPOS_ORDENACAO_HOME = {
+    "id": "id",
+    "credor": "credor__nome",
+    "data_empenho": "data_empenho_ordem",
+    "status": "estado",
+    "tipo_pagamento": "tipo_pagamento__tipo_pagamento",
+    "valor_liquido": "valor_liquido",
+}
 
 
 @permission_required("pagamentos.pode_visualizar_processos_pagamento", raise_exception=True)
 def home_page(request):
     """Painel principal com listagem filtrada de processos."""
-    meu_filtro = ProcessoFilter(request.GET, queryset=Processo.objects.select_related(
-        "credor"
-    ).order_by("-id"))
+    ordem, direcao, order_field = resolver_parametros_ordenacao(request, CAMPOS_ORDENACAO_HOME)
+    queryset = (
+        Processo.objects.select_related("credor", "tipo_pagamento")
+        .annotate(data_empenho_ordem=Max("documentos_orcamentarios__data_empenho"))
+        .order_by(order_field, "-id")
+    )
+    meu_filtro = ProcessoFilter(request.GET, queryset=queryset)
     return render(request, "pagamentos/home.html", {
         "meu_filtro": meu_filtro,
         "lista_processos": meu_filtro.qs,
+        "ordem": ordem,
+        "direcao": direcao,
     })
 
 
