@@ -17,6 +17,7 @@ from apps.verbas_indenizatorias.models import (
     ReembolsoCombustivel,
     Tabela_Valores_Unitarios_Verbas_Indenizatorias,
     TrechoDiaria,
+    url_rota_google_maps,
 )
 
 
@@ -207,6 +208,12 @@ class ReembolsoForm(forms.ModelForm):
             'preco_combustivel': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.001', 'min': '0.001'}),
             'objetivo': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Em branco: o objetivo da diária'}),
         }
+        help_texts = {
+            'distancia_km': (
+                'Total de km rodados em veículo próprio (ida e volta), conforme consulta a serviço de '
+                'mapas (ex.: Google Maps) com as cidades dos trechos da diária.'
+            ),
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -214,6 +221,17 @@ class ReembolsoForm(forms.ModelForm):
         if self.instance.pk and self.instance.diaria_id:
             queryset = queryset | Diaria.objects.filter(pk=self.instance.diaria_id)
         self.fields['diaria'].queryset = queryset
+
+    def rotas_veiculo_proprio(self):
+        """Por diária elegível: trechos em veículo próprio e link de rota, para o operador consultar os km."""
+        rotas = {}
+        for diaria in self.fields['diaria'].queryset.prefetch_related('trechos__meio_de_transporte'):
+            trechos = [t for t in diaria.trechos.all() if t.meio_de_transporte and t.meio_de_transporte.gera_reembolso_combustivel]
+            rotas[str(diaria.pk)] = {
+                'trechos': [f"{t.origem} → {t.destino} ({t.data:%d/%m/%Y})" for t in trechos],
+                'url': url_rota_google_maps(trechos),
+            }
+        return rotas
 
 
 class JetonForm(forms.ModelForm):

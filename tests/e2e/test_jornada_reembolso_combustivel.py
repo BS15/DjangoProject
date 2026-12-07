@@ -29,6 +29,10 @@ def test_lanca_reembolso_a_partir_da_diaria(personas, diaria):
         page = pagina.page
         pagina.agir("lançar reembolso", page.click, "#card-reembolso-combustivel a")
         assert page.input_value("#id_diaria") == str(diaria.pk)
+        # km consultados pelo operador num serviço de mapas: a tela mostra os trechos e o link da rota.
+        assert page.is_visible("#rota-veiculo-proprio")
+        assert page.locator("#rota-trechos li").count() == 2
+        assert page.get_attribute("#rota-link", "href") == diaria.url_rota_veiculo_proprio()
 
         pagina.agir("número", page.fill, "#id_numero_sequencial", "RC-10/2026")
         pagina.agir("preço", page.fill, "#id_preco_combustivel", "6.349")

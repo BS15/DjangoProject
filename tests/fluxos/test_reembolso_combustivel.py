@@ -7,6 +7,7 @@ processo próprio (agrupamento de reembolsos revisados), não no processo da di�
 """
 
 from decimal import Decimal
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -14,6 +15,7 @@ from django.urls import reverse
 
 from apps.pagamentos.domain_models import EstadoProcesso
 from apps.verbas_indenizatorias.constants import EstadoVerba
+from apps.verbas_indenizatorias.forms import ReembolsoForm
 from apps.verbas_indenizatorias.models import (
     MeiosDeTransporte,
     ReembolsoCombustivel,
@@ -370,3 +372,50 @@ class TestTrechos:
         html = operador.get(reverse("verbas_indenizatorias:diaria_detail", args=[diaria.pk])).content.decode()
         assert 'id="card-roteiro"' in html
         assert reverse("verbas_indenizatorias:trechos_diaria_spoke", args=[diaria.pk]) in html
+
+
+class TestQuilometragemPeloOperador:
+    """Pedido do usuário (2026-12-07): a solicitação da diária não pede km; cada trecho só tem cidades,
+    data e meio. Os km do reembolso são informados pelo operador de contas a pagar, consultando um
+    serviço de mapas; o sistema oferece o link da rota dos trechos em veículo próprio."""
+
+    def test_solicitacao_e_trechos_nao_pedem_km(self):
+        from apps.verbas_indenizatorias.forms import DiariaForm, TrechoDiariaForm
+
+        for form in (DiariaForm, TrechoDiariaForm):
+            assert not [c for c in form.base_fields if "km" in c or "distancia" in c]
+        assert "distancia_km" in ReembolsoForm.base_fields
+
+    def test_rota_liga_os_trechos_de_veiculo_proprio(self, diaria):
+        url = diaria.url_rota_veiculo_proprio()
+        assert url.startswith("https://www.google.com/maps/dir/?api=1&")
+        consulta = parse_qs(urlparse(url).query)
+        assert consulta["origin"] == [diaria.cidade_origem]
+        assert consulta["destination"] == [diaria.cidade_origem]
+        assert consulta["waypoints"] == [diaria.cidade_destino]
+        assert consulta["travelmode"] == ["driving"]
+
+    def test_so_trechos_de_veiculo_proprio_entram_na_rota(self, diaria, aereo):
+        ida = diaria.trechos.order_by("ordem").first()
+        ida.meio_de_transporte = aereo
+        ida.save()
+        consulta = parse_qs(urlparse(diaria.url_rota_veiculo_proprio()).query)
+        assert consulta["origin"] == [diaria.cidade_destino]
+        assert consulta["destination"] == [diaria.cidade_origem]
+        assert "waypoints" not in consulta
+
+    def test_cadastro_mostra_trechos_e_link_da_rota(self, operador, diaria):
+        resposta = operador.get(reverse("verbas_indenizatorias:reembolso_create") + f"?diaria={diaria.pk}")
+        rota = resposta.context["form"].rotas_veiculo_proprio()[str(diaria.pk)]
+        assert rota["url"] == diaria.url_rota_veiculo_proprio()
+        assert len(rota["trechos"]) == 2
+        html = resposta.content.decode()
+        assert 'id="rotas-diarias"' in html and "Consultar distância no Google Maps" in html
+        assert "serviço de mapas" in html
+
+    def test_detalhe_do_reembolso_tem_link_para_conferir(self, operador, diaria):
+        _cadastrar(operador, diaria)
+        reembolso = ReembolsoCombustivel.objects.get()
+        html = operador.get(reverse("verbas_indenizatorias:reembolso_detail", args=[reembolso.pk])).content.decode()
+        assert "Conferir distância no Google Maps" in html
+        assert "https://www.google.com/maps/dir/?api=1&amp;" in html

@@ -303,6 +303,7 @@ Para o fluxo financeiro após agrupamento e pagamento, veja [Fluxo: Pagamentos](
 ### Trechos (modelo SCDP)
 
 Cada diária tem um roteiro em trechos (`TrechoDiaria`: ordem, origem, destino, data, meio de transporte).
+A solicitação e os trechos **não pedem quilometragem**: só cidades, datas e meio de cada trecho.
 Ao salvar a diária pela primeira vez, o sistema cria **ida** (origem → destino, na saída) e **volta**
 (destino → origem, no retorno) com o meio informado. Quando a viagem combina meios diferentes (raro), os
 trechos são ajustados em *Diária → Roteiro → Ajustar trechos* até o pagamento. O PCD lista os meios do roteiro.
@@ -312,7 +313,9 @@ trechos são ajustados em *Diária → Roteiro → Ajustar trechos* até o pagam
 - Cabe em diária com **algum trecho** de meio marcado como veículo próprio
   (`MeiosDeTransporte.gera_reembolso_combustivel`).
 - O operador de contas a pagar informa o **preço médio da gasolina no estado** para o período (R$/L, 3 casas)
-  e o **km total** dos trechos de veículo próprio. O sistema calcula
+  e o **km total** dos trechos de veículo próprio, consultado em serviço de mapas: a tela do reembolso lista
+  esses trechos e abre a rota de carro no Google Maps (link `diaria.url_rota_veiculo_proprio()`, sem chave
+  de API); o detalhe do reembolso repete o link para conferência. O sistema calcula
   `valor = percentual × preço × km`, arredondado ao centavo. O percentual (20%,
   `VERBAS_PERCENTUAL_REEMBOLSO_COMBUSTIVEL`) fica gravado em cada reembolso.
 - O reembolso é vinculado a uma diária (obrigatório, um ativo por diária); beneficiário, período, cidades e
