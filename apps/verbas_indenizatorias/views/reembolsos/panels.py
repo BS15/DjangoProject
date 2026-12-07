@@ -35,13 +35,14 @@ def reembolsos_list_view(request):
 @permission_required("verbas_indenizatorias.pode_gerenciar_reembolsos", raise_exception=True)
 def add_reembolso_view(request):
     """Renderiza formulário de cadastro de novo reembolso."""
-    return render(request, "verbas/add_reembolso.html", {"form": ReembolsoForm()})
+    form = ReembolsoForm(initial={"diaria": request.GET.get("diaria")} if request.GET.get("diaria") else None)
+    return render(request, "verbas/add_reembolso.html", {"form": form})
 
 
 @permission_required("verbas_indenizatorias.pode_gerenciar_reembolsos", raise_exception=True)
 def gerenciar_reembolso_view(request, pk):
     """Renderiza painel de detalhes e gestão de um reembolso específico."""
-    reembolso = get_object_or_404(ReembolsoCombustivel.objects.select_related("beneficiario", "processo"), id=pk)
+    reembolso = get_object_or_404(ReembolsoCombustivel.objects.select_related("beneficiario", "processo", "diaria"), id=pk)
     comprovantes = reembolso.documentos.select_related("tipo").all()
     context = {
         "reembolso": reembolso,

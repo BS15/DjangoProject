@@ -39,6 +39,49 @@
     </div>
 </div>
 
+<div class="card shadow-sm mb-4" id="card-roteiro">
+    <div class="card-header bg-light d-flex justify-content-between align-items-center">
+        <h5 class="card-title mb-0"><i class="bi bi-signpost-split"></i> Roteiro</h5>
+        <a href="{% url 'verbas_indenizatorias:trechos_diaria_spoke' diaria.id %}" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-pencil"></i> {% if pode_editar_trechos %}Ajustar trechos{% else %}Ver trechos{% endif %}
+        </a>
+    </div>
+    <ul class="list-group list-group-flush">
+        {% for trecho in trechos %}
+        <li class="list-group-item d-flex justify-content-between">
+            <span>{{ trecho.origem }} → {{ trecho.destino }} <small class="text-muted">{{ trecho.data|date:"d/m/Y" }}</small></span>
+            <span class="badge {% if trecho.meio_de_transporte.gera_reembolso_combustivel %}bg-info{% else %}bg-light text-dark border{% endif %}">{{ trecho.meio_de_transporte|default:"Sem meio" }}</span>
+        </li>
+        {% empty %}
+        <li class="list-group-item text-muted">Nenhum trecho cadastrado.</li>
+        {% endfor %}
+    </ul>
+</div>
+
+{% if diaria.usa_veiculo_proprio %}
+<div class="card shadow-sm border-secondary mb-4" id="card-reembolso-combustivel">
+    <div class="card-header bg-light d-flex justify-content-between align-items-center">
+        <h5 class="card-title mb-0"><i class="bi bi-fuel-pump"></i> Reembolso de Combustível</h5>
+        {% if pode_lancar_reembolso %}
+        <a href="{% url 'verbas_indenizatorias:reembolso_create' %}?diaria={{ diaria.id }}" class="btn btn-sm btn-outline-info">
+            <i class="bi bi-plus-circle"></i> Lançar reembolso
+        </a>
+        {% endif %}
+    </div>
+    <div class="card-body">
+        {% for reembolso in reembolsos_combustivel %}
+        <p class="mb-1">
+            <a href="{% url 'verbas_indenizatorias:reembolso_detail' reembolso.id %}">#{{ reembolso.id }} – {{ reembolso.numero_sequencial }}</a>
+            <span class="badge bg-light text-dark border">{{ reembolso.rotulo_estado }}</span>
+            <span class="float-end">R$ {{ reembolso.valor_total|floatformat:2 }}</span>
+        </p>
+        {% empty %}
+        <p class="text-muted mb-0">Há trecho de veículo próprio: o beneficiário tem direito a reembolso de combustível. Nenhum lançado.</p>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
 <div class="card shadow-sm border-info mb-4">
     <div class="card-header bg-info text-white d-flex justify-content-between align-items-center">
         <h5 class="card-title mb-0"><i class="bi bi-paperclip"></i> Comprovantes Anexados</h5>

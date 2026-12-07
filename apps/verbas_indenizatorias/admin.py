@@ -24,9 +24,9 @@ from .models import (
 @admin.register(MeiosDeTransporte)
 class MeiosDeTransporteAdmin(admin.ModelAdmin):
     """Admin de meios de transporte usados em diárias."""
-    list_display = ('meio_de_transporte', 'is_active')
+    list_display = ('meio_de_transporte', 'gera_reembolso_combustivel', 'is_active')
     search_fields = ('meio_de_transporte',)
-    list_filter = ('is_active',)
+    list_filter = ('is_active', 'gera_reembolso_combustivel')
 
 
 class ComWorkflowAdmin(SimpleHistoryAdmin):

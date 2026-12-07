@@ -1,13 +1,13 @@
 {% extends "layouts/base_form.html" %}
 
-{% block page_title %}Nova Solicitação de Reembolso{% endblock %}
+{% block page_title %}Novo Reembolso de Combustível{% endblock %}
 
 {% block page_heading %}
-<i class="bi bi-receipt text-info"></i> Solicitar Reembolso
+<i class="bi bi-fuel-pump text-info"></i> Reembolso de Combustível
 {% endblock %}
 
 {% block page_subtitle %}
-Preencha os dados básicos da despesa. Os comprovantes fiscais deverão ser anexados na próxima etapa.
+Diária com veículo próprio: informe o preço médio da gasolina no estado para o período e os km rodados. O valor é calculado pelo sistema.
 {% endblock %}
 
 {% block page_actions %}
@@ -18,6 +18,34 @@ Preencha os dados básicos da despesa. Os comprovantes fiscais deverão ser anex
 
 {% block form_fields %}
 {{ form.as_p }}
+<div class="alert alert-info d-flex justify-content-between align-items-center mb-0" id="calculo-reembolso"
+     data-percentual="{{ form.instance.percentual_reembolso }}">
+    <span><i class="bi bi-calculator"></i> Valor = <strong>{{ form.instance.percentual_reembolso|floatformat:"-2" }}%</strong> × preço médio × km</span>
+    <strong class="fs-5" id="valor-reembolso-previsto">R$ –</strong>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+<script>
+(function () {
+    var caixa = document.getElementById('calculo-reembolso');
+    var preco = document.getElementById('id_preco_combustivel');
+    var km = document.getElementById('id_distancia_km');
+    var saida = document.getElementById('valor-reembolso-previsto');
+    var percentual = parseFloat(String(caixa.dataset.percentual).replace(',', '.'));
+    function atualizar() {
+        var p = parseFloat(String(preco.value).replace(',', '.'));
+        var k = parseFloat(String(km.value).replace(',', '.'));
+        if (isNaN(p) || isNaN(k)) { saida.textContent = 'R$ –'; return; }
+        var valor = Math.round(p * k * percentual) / 100;
+        saida.textContent = 'R$ ' + valor.toLocaleString('pt-BR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    }
+    preco.addEventListener('input', atualizar);
+    km.addEventListener('input', atualizar);
+    atualizar();
+})();
+</script>
 {% endblock %}
 
 {% block form_actions %}

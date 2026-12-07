@@ -150,6 +150,20 @@ def _definir_status_cancelado(verba, usuario, justificativa, *, autorizada=None)
         verba.save(update_fields=["autorizada"])
 
 
+def _validar_diaria_sem_reembolso_ativo(verba):
+    """Diária com reembolso de combustível ativo não é cancelada: o reembolso é cancelado antes."""
+    from apps.verbas_indenizatorias.models import ESTADOS_REEMBOLSO_INATIVOS, Diaria
+
+    if not isinstance(verba, Diaria):
+        return
+    ativo = verba.reembolsos_combustivel.exclude(estado__in=ESTADOS_REEMBOLSO_INATIVOS).first()
+    if ativo:
+        raise ValidationError(
+            f"A diária tem o reembolso de combustível #{ativo.pk} ({ativo.rotulo_estado}). "
+            "Cancele o reembolso antes de cancelar a diária."
+        )
+
+
 def _processo_sem_itens_de_verba(processo) -> bool:
     """True quando nenhuma verba (de qualquer tipo) continua vinculada ao processo."""
     return not (
@@ -182,6 +196,7 @@ def cancelar_verba(verba, justificativa: str, usuario, dados_devolucao: dict | N
     tipo_cancelamento, campo_verba = _tipo_e_campo_cancelamento(verba)
 
     _validar_status_cancelavel(verba)
+    _validar_diaria_sem_reembolso_ativo(verba)
 
     processo = getattr(verba, "processo", None)
     verba_paga = verba_esta_paga(verba)

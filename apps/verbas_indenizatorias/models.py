@@ -82,6 +82,11 @@ class MeiosDeTransporte(models.Model):
 
     meio_de_transporte = models.CharField(max_length=100, unique=True)
     is_active = models.BooleanField(default=True)
+    gera_reembolso_combustivel = models.BooleanField(
+        "Veículo próprio (gera reembolso de combustível)",
+        default=False,
+        help_text="Diárias com este meio de transporte dão direito a reembolso de combustível.",
+    )
 
     def __str__(self):
         """Retorna o nome do meio de transporte."""
@@ -340,6 +345,36 @@ class Diaria(VerbaComWorkflow):
             self.diaria_inicial = self
             super().save(update_fields=['diaria_inicial'])
 
+        if not self.trechos.exists():
+            self.criar_trechos_padrao()
+
+    def criar_trechos_padrao(self):
+        """Roteiro padrão: ida (origem → destino) na saída e volta na data de retorno, no meio informado."""
+        TrechoDiaria.objects.bulk_create([
+            TrechoDiaria(diaria=self, ordem=1, origem=self.cidade_origem, destino=self.cidade_destino,
+                         data=self.data_saida, meio_de_transporte=self.meio_de_transporte),
+            TrechoDiaria(diaria=self, ordem=2, origem=self.cidade_destino, destino=self.cidade_origem,
+                         data=self.data_retorno, meio_de_transporte=self.meio_de_transporte),
+        ])
+
+    @property
+    def descricao_meios_transporte(self):
+        """Meios do roteiro, na ordem dos trechos e sem repetição (ex.: "Aéreo / Veículo Próprio")."""
+        nomes = []
+        if self.pk:
+            for trecho in self.trechos.select_related("meio_de_transporte"):
+                nome = str(trecho.meio_de_transporte) if trecho.meio_de_transporte_id else None
+                if nome and nome not in nomes:
+                    nomes.append(nome)
+        if not nomes and self.meio_de_transporte_id:
+            nomes.append(str(self.meio_de_transporte))
+        return " / ".join(nomes)
+
+    @property
+    def usa_veiculo_proprio(self):
+        """Algum trecho foi feito com veículo próprio (dá direito a reembolso de combustível)."""
+        return self.trechos.filter(meio_de_transporte__gera_reembolso_combustivel=True).exists()
+
     def _enforce_domain_seal(self, update_fields=None):
         """Bloqueia alterações em campos sensíveis quando o processo está pós-pagamento."""
         if getattr(self, '_bypass_domain_seal', False):
@@ -415,6 +450,31 @@ class Diaria(VerbaComWorkflow):
                 name="diaria_valor_total_nao_negativo_chk",
             ),
         ]
+
+
+class TrechoDiaria(models.Model):
+    """Trecho do roteiro da diária (modelo SCDP): cada mudança de meio de transporte abre um trecho.
+
+    O caso comum tem dois trechos (ida e volta) criados com o meio informado na diária. Quando a
+    viagem combina meios diferentes (raro), os trechos são ajustados na tela da diária.
+    """
+
+    diaria = models.ForeignKey('Diaria', on_delete=models.CASCADE, related_name='trechos')
+    ordem = models.PositiveSmallIntegerField("Ordem", default=1)
+    origem = models.CharField("Origem", max_length=100)
+    destino = models.CharField("Destino", max_length=100)
+    data = models.DateField("Data")
+    meio_de_transporte = models.ForeignKey('MeiosDeTransporte', on_delete=models.PROTECT, null=True, blank=True,
+                                           verbose_name="Meio de Transporte")
+    history = HistoricalRecords()
+
+    class Meta:
+        ordering = ["diaria_id", "ordem", "id"]
+        verbose_name = "Trecho da diária"
+        verbose_name_plural = "Trechos da diária"
+
+    def __str__(self):
+        return f"{self.origem} → {self.destino} ({self.data:%d/%m/%Y}, {self.meio_de_transporte or 'sem meio'})"
 
 
 class DocumentoDiaria(DocumentoBase):
@@ -548,13 +608,45 @@ class ContingenciaDiaria(models.Model):
         return f"Contingência #{self.pk} – Diária #{self.diaria_id} [{self.get_status_display()}]"
 
 
+# Estados da diária que ainda admitem cadastrar reembolso de combustível para ela.
+_ESTADOS_DIARIA_ACEITAM_REEMBOLSO = {
+    EstadoVerba.RASCUNHO,
+    EstadoVerba.SOLICITADA,
+    EstadoVerba.APROVADA,
+    EstadoVerba.REVISADA,
+    EstadoVerba.ENVIADA_PAGAMENTO,
+}
+# Reembolsos que não contam mais (não ocupam a diária, não seguem o processo dela).
+ESTADOS_REEMBOLSO_INATIVOS = {EstadoVerba.CANCELADO, EstadoVerba.REJEITADA}
+
+
+def calcular_valor_reembolso_combustivel(preco_combustivel, distancia_km, percentual):
+    """Regra CRECI-SC: percentual (20%) do preço médio da gasolina × km rodados, em centavos."""
+    if preco_combustivel is None or distancia_km is None or percentual is None:
+        return None
+    valor = Decimal(preco_combustivel) * Decimal(distancia_km) * Decimal(percentual) / Decimal(100)
+    return valor.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def _percentual_reembolso_padrao():
+    from django.conf import settings
+
+    return Decimal(str(getattr(settings, "VERBAS_PERCENTUAL_REEMBOLSO_COMBUSTIVEL", "20")))
+
+
 class ReembolsoCombustivel(VerbaComWorkflow):
-    """Registro de reembolso de combustível vinculado a diária/processo."""
+    """Reembolso de combustível de uma diária feita com veículo próprio (regra CRECI-SC).
+
+    O operador de contas a pagar informa o preço médio da gasolina no estado para o período e os km
+    rodados; o sistema calcula ``valor_total`` = percentual (20%) × preço × km. Beneficiário, datas e
+    cidades vêm da diária. O pagamento é em processo próprio, pelo agrupamento de reembolsos revisados
+    (não no processo da diária).
+    """
 
     processo = models.ForeignKey('pagamentos.Processo', on_delete=models.CASCADE, related_name='reembolsos_combustivel', null=True,
                                  blank=True)
-    diaria = models.ForeignKey('Diaria', on_delete=models.CASCADE, related_name='reembolsos_combustivel', null=True,
-                               blank=True, verbose_name="Diária")
+    diaria = models.ForeignKey('Diaria', on_delete=models.PROTECT, related_name='reembolsos_combustivel',
+                               verbose_name="Diária")
     numero_sequencial = models.CharField("Número Sequencial", max_length=50)
     beneficiario = models.ForeignKey('cadastros.Credor', on_delete=models.PROTECT, limit_choices_to={'tipo': 'PF'},
                                      verbose_name="Beneficiário")
@@ -564,8 +656,19 @@ class ReembolsoCombustivel(VerbaComWorkflow):
     cidade_origem = models.CharField("Cidade de Origem", max_length=50)
     cidade_destino = models.CharField("Cidade(s) de Destino", max_length=100)
 
-    distancia_km = models.DecimalField("Distância Percorrida (KM)", max_digits=6, decimal_places=2, validators=[MinValueValidator(0.1)])
-    preco_combustivel = models.DecimalField("Preço Médio do Combustível (R$)", max_digits=5, decimal_places=2, validators=[MinValueValidator(0.01)])
+    distancia_km = models.DecimalField(
+        "Distância Percorrida (KM)", max_digits=7, decimal_places=2, validators=[MinValueValidator(Decimal("0.1"))],
+        help_text="Total dos trechos feitos com veículo próprio.",
+    )
+    preco_combustivel = models.DecimalField(
+        "Preço Médio da Gasolina no Estado (R$/L)", max_digits=6, decimal_places=3,
+        validators=[MinValueValidator(Decimal("0.001"))],
+        help_text="Preço médio no estado para o período da viagem.",
+    )
+    percentual_reembolso = models.DecimalField(
+        "Percentual sobre o Preço (%)", max_digits=5, decimal_places=2, default=_percentual_reembolso_padrao,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
 
     valor_total = models.DecimalField("Valor do Reembolso (R$)", max_digits=12, decimal_places=2, validators=[MinValueValidator(0)])
     objetivo = models.CharField("Objetivo", max_length=200, blank=True, null=True)
@@ -580,22 +683,68 @@ class ReembolsoCombustivel(VerbaComWorkflow):
         "cidade_destino",
         "distancia_km",
         "preco_combustivel",
+        "percentual_reembolso",
         "valor_total",
         "objetivo",
     }
     objects = SealedMutationQuerySet.as_manager()
 
     def _processo_referencia(self):
-        """Resolve o processo de referência via vínculo direto ou pela diária."""
-        if self.processo_id:
-            return self.processo
-        if self.diaria_id:
-            return self.diaria.processo
+        """O processo do próprio reembolso (pago em processo separado do da diária)."""
+        return self.processo if self.processo_id else None
+
+    def copiar_dados_da_diaria(self):
+        """Beneficiário, período, cidades e objetivo são os da diária."""
+        diaria = self.diaria
+        self.beneficiario_id = diaria.beneficiario_id
+        self.data_saida = diaria.data_saida
+        self.data_retorno = diaria.data_retorno
+        self.cidade_origem = diaria.cidade_origem
+        self.cidade_destino = diaria.cidade_destino
+        if not self.objetivo:
+            self.objetivo = (diaria.objetivo or "")[:200] or None
+
+    @property
+    def trechos_veiculo_proprio(self):
+        return self.diaria.trechos.filter(meio_de_transporte__gera_reembolso_combustivel=True)
+
+    def calcular_valor(self):
+        self.valor_total = calcular_valor_reembolso_combustivel(
+            self.preco_combustivel, self.distancia_km, self.percentual_reembolso
+        )
+        return self.valor_total
+
+    def _validar_diaria(self):
+        """Diária com trecho de veículo próprio, ainda não paga/cancelada, sem outro reembolso ativo."""
+        diaria = self.diaria
+        if not diaria.usa_veiculo_proprio:
+            return (
+                "Reembolso de combustível só cabe em diária com algum trecho feito de veículo próprio "
+                f"(a diária #{diaria.pk} não tem nenhum)."
+            )
+        if diaria.estado not in _ESTADOS_DIARIA_ACEITAM_REEMBOLSO:
+            return f"A diária #{diaria.pk} está {diaria.rotulo_estado} e não aceita reembolso de combustível."
+        outros = diaria.reembolsos_combustivel.exclude(estado__in=ESTADOS_REEMBOLSO_INATIVOS)
+        if self.pk:
+            outros = outros.exclude(pk=self.pk)
+        if outros.exists():
+            return f"A diária #{diaria.pk} já tem o reembolso de combustível #{outros.first().pk}."
         return None
 
     def clean(self):
-        """Valida datas e restrições de vinculação do reembolso."""
+        """Valida a diária, copia os dados da viagem e calcula o valor."""
         errors = {}
+        if self.diaria_id:
+            diaria_mudou = not self.pk or type(self).objects.filter(pk=self.pk).exclude(diaria_id=self.diaria_id).exists()
+            if diaria_mudou:
+                erro = self._validar_diaria()
+                if erro:
+                    errors["diaria"] = erro
+            self.copiar_dados_da_diaria()
+        if self.percentual_reembolso is None:
+            self.percentual_reembolso = _percentual_reembolso_padrao()
+        self.calcular_valor()
+
         processo_referencia = self._processo_referencia()
         if not self.pk:
             try:
@@ -638,7 +787,12 @@ class ReembolsoCombustivel(VerbaComWorkflow):
             )
 
     def save(self, *args, **kwargs):
-        """Aplica domain seal, valida e persiste o reembolso."""
+        """Aplica domain seal, copia os dados da diária, calcula o valor, valida e persiste."""
+        if self.diaria_id:
+            self.copiar_dados_da_diaria()
+        if self.percentual_reembolso is None:
+            self.percentual_reembolso = _percentual_reembolso_padrao()
+        self.calcular_valor()
         self._enforce_domain_seal(update_fields=kwargs.get("update_fields"))
         self.full_clean()
         return super().save(*args, **kwargs)

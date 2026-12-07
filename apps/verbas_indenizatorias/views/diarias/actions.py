@@ -389,3 +389,47 @@ def cancelar_diaria_action(request, pk):
     messages.warning(request, f'Diária #{diaria.numero_siscac} cancelada.')
     return redirect('verbas_indenizatorias:diaria_detail', pk=diaria.id)
 
+
+
+@require_POST
+@permission_required("verbas_indenizatorias.pode_gerenciar_diarias", raise_exception=True)
+def salvar_trechos_diaria_action(request, pk):
+    """Grava o roteiro em trechos. Diária com reembolso de combustível ativo mantém um trecho de veículo próprio."""
+    from django.shortcuts import render
+
+    from apps.verbas_indenizatorias.forms import TrechoDiariaFormSet
+    from apps.verbas_indenizatorias.models import ESTADOS_REEMBOLSO_INATIVOS
+    from apps.verbas_indenizatorias.views.diarias.panels import trechos_editaveis
+
+    with transaction.atomic():
+        diaria = get_object_or_404(Diaria.objects.select_for_update(), id=pk)
+        if not trechos_editaveis(diaria):
+            messages.error(request, f"A diária está {diaria.rotulo_estado}: o roteiro não pode mais ser alterado.")
+            return redirect("verbas_indenizatorias:diaria_detail", pk=pk)
+
+        formset = TrechoDiariaFormSet(request.POST, instance=diaria, prefix="trechos")
+        if formset.is_valid():
+            reembolso_ativo = diaria.reembolsos_combustivel.exclude(estado__in=ESTADOS_REEMBOLSO_INATIVOS).first()
+            restantes = [
+                f.cleaned_data for f in formset.forms
+                if f.cleaned_data and not f.cleaned_data.get("DELETE", False)
+            ]
+            tem_veiculo_proprio = any(
+                c.get("meio_de_transporte") and c["meio_de_transporte"].gera_reembolso_combustivel for c in restantes
+            )
+            if reembolso_ativo and not tem_veiculo_proprio:
+                erro = (
+                    f"A diária tem o reembolso de combustível #{reembolso_ativo.pk}: mantenha ao menos um "
+                    "trecho de veículo próprio ou cancele o reembolso antes."
+                )
+                formset._non_form_errors = formset.error_class([erro])
+            else:
+                formset.save()
+                logger.info("mutation=salvar_trechos_diaria diaria_id=%s user_id=%s", diaria.id, request.user.pk)
+                messages.success(request, "Roteiro da diária atualizado.")
+                return redirect("verbas_indenizatorias:diaria_detail", pk=pk)
+
+    messages.error(request, "Erro ao salvar o roteiro. Verifique os trechos.")
+    return render(request, "verbas/trechos_diaria_spoke.html", {
+        "diaria": diaria, "formset": formset, "editavel": True,
+    }, status=400)

@@ -15,6 +15,7 @@ from apps.verbas_indenizatorias.models import (
     ReembolsoCombustivel,
 )
 from commons.workflow.carga import posicionar
+from tests.fabricas_verbas import diaria_veiculo_proprio
 
 
 def _credor_pf():
@@ -30,15 +31,10 @@ def _novo_reembolso(processo, beneficiario):
     """Instancia ReembolsoCombustível não persistido vinculado ao processo informado."""
     return ReembolsoCombustivel(
         processo=processo,
-        beneficiario=beneficiario,
+        diaria=diaria_veiculo_proprio(beneficiario),
         numero_sequencial=f"R-{uuid.uuid4().hex[:6]}",
-        data_saida=date(2026, 4, 1),
-        data_retorno=date(2026, 4, 2),
-        cidade_origem="Florianopolis",
-        cidade_destino="Sao Jose",
-        distancia_km=Decimal("10.00"),
+        distancia_km=Decimal("50.00"),
         preco_combustivel=Decimal("6.00"),
-        valor_total=Decimal("60.00"),
     )
 
 
