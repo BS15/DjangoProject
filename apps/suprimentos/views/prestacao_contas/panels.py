@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from django.contrib.auth.decorators import permission_required
+from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, render
@@ -17,16 +17,29 @@ from apps.suprimentos.forms import DespesaSuprimentoForm, EnviarPrestacaoSuprime
 from apps.suprimentos.models import PrestacaoContasSuprimento, SuprimentoDeFundos
 from apps.suprimentos.ui import SUPRIMENTOS
 
-from ..helpers import _pode_acessar_suprimento, _suprimento_encerrado
+from ..helpers import (
+    _e_backoffice_suprimentos,
+    _e_suprido,
+    _pode_acessar_suprimento,
+    _prestacao_aberta,
+    _suprimento_encerrado,
+    _ve_suprimentos_alheios,
+)
 
 
 @require_GET
-@permission_required("suprimentos.acesso_backoffice", raise_exception=True)
+@login_required
 def painel_suprimentos_view(request: HttpRequest) -> HttpResponse:
-    """Exibe painel resumido com os suprimentos cadastrados."""
+    """Painel de suprimentos: o backoffice vê todos; o suprido, apenas os seus."""
+    queryset = SuprimentoDeFundos.objects.select_related("suprido", "status")
+    if not _ve_suprimentos_alheios(request.user):
+        # Acesso pelo vínculo credor.usuario: sem suprimento próprio, o painel é negado.
+        queryset = queryset.filter(suprido__usuario=request.user)
+        if not queryset.exists():
+            raise PermissionDenied
     return render_filtered_list(
         request,
-        queryset=SuprimentoDeFundos.objects.select_related("suprido", "status").all(),
+        queryset=queryset,
         filter_class=SuprimentoPainelFilter,
         template_name="suprimentos/suprimentos_list.html",
         items_key="suprimentos",
@@ -40,12 +53,13 @@ def painel_suprimentos_view(request: HttpRequest) -> HttpResponse:
 
 
 @require_GET
-@permission_required("suprimentos.pode_adicionar_despesas_suprimento", raise_exception=True)
+@login_required
 def gerenciar_suprimento_view(request: HttpRequest, pk: int) -> HttpResponse:
-    """Exibe detalhes operacionais read-only de um suprimento e suas despesas."""
-    suprimento: Any = get_object_or_404(SuprimentoDeFundos.objects.select_related("suprido"), id=pk)
-    is_backoffice = request.user.has_perm("suprimentos.pode_gerenciar_concessao_suprimento")
-    if not is_backoffice and not _pode_acessar_suprimento(request.user, suprimento):
+    """Hub do suprimento: o suprido acompanha e lança; o backoffice acompanha, revisa e cancela."""
+    suprimento: Any = get_object_or_404(SuprimentoDeFundos.objects.select_related("suprido", "status"), id=pk)
+    user = request.user
+    e_suprido = _e_suprido(user, suprimento)
+    if not e_suprido and not _e_backoffice_suprimentos(user):
         raise PermissionDenied
     despesas = suprimento.despesas.all().order_by("data", "id")
     prestacao = PrestacaoContasSuprimento.objects.filter(suprimento=suprimento).first()
@@ -55,15 +69,30 @@ def gerenciar_suprimento_view(request: HttpRequest, pk: int) -> HttpResponse:
             status=PrestacaoContasSuprimento.STATUS_ABERTA,
         )
 
-    pode_editar = (
+    prestacao_aberta = (
         not _suprimento_encerrado(suprimento)
         and prestacao.status == PrestacaoContasSuprimento.STATUS_ABERTA
     )
+    # Lançar despesa e enviar a prestação: só o suprido (vínculo credor.usuario).
+    pode_editar = prestacao_aberta and _pode_acessar_suprimento(user, suprimento)
+    status_choice = (suprimento.status.status_choice.upper() if suprimento.status else "")
 
     context: dict[str, Any] = {
         "suprimento": suprimento,
         "despesas": despesas,
         "pode_editar": pode_editar,
+        "prestacao_aberta": prestacao_aberta,
+        "pode_cancelar": (
+            user.has_perm("suprimentos.acesso_backoffice")
+            and user.has_perm("suprimentos.pode_gerenciar_concessao_suprimento")
+            and status_choice != "CANCELADO / ANULADO"
+        ),
+        "pode_registrar_devolucao": bool(suprimento.processo_id) and user.has_perm("pagamentos.operador_contas_a_pagar"),
+        "pode_revisar": (
+            prestacao.pk is not None
+            and prestacao.status == PrestacaoContasSuprimento.STATUS_ENVIADA
+            and user.has_perm("suprimentos.pode_gerir_prestacao_contas_suprimento")
+        ),
         "prestacao": prestacao,
         "form_enviar_prestacao": EnviarPrestacaoSuprimentoForm(),
         "STATUS_ABERTA": PrestacaoContasSuprimento.STATUS_ABERTA,
@@ -74,25 +103,30 @@ def gerenciar_suprimento_view(request: HttpRequest, pk: int) -> HttpResponse:
 
 
 @require_GET
-@permission_required("suprimentos.pode_gerenciar_concessao_suprimento", raise_exception=True)
+@permission_required(
+    ["suprimentos.acesso_backoffice", "suprimentos.pode_gerenciar_concessao_suprimento"], raise_exception=True
+)
 def cancelar_suprimento_spoke_view(request: HttpRequest, pk: int) -> HttpResponse:
     """Exibe spoke dedicada para cancelamento formal do suprimento."""
     suprimento: Any = get_object_or_404(SuprimentoDeFundos.objects.select_related("status", "processo"), id=pk)
+    from apps.pagamentos.domain_models import ESTADOS_PROCESSO_PAGOS_E_POSTERIORES
+
     status_choice = (getattr(getattr(suprimento, "status", None), "status_choice", "") or "").upper()
+    processo_pago = bool(suprimento.processo and suprimento.processo.estado in ESTADOS_PROCESSO_PAGOS_E_POSTERIORES)
     return render(request, "suprimentos/cancelar_suprimento_spoke.html", {
         "suprimento": suprimento,
-        "entidade_paga": status_choice == "ENCERRADO",
+        "entidade_paga": status_choice == "ENCERRADO" or processo_pago,
     })
 
 
 @require_GET
-@permission_required("suprimentos.pode_adicionar_despesas_suprimento", raise_exception=True)
+@login_required
 def adicionar_despesa_view(request: HttpRequest, pk: int) -> HttpResponse:
     """Exibe spoke dedicada para registro de nova despesa de suprimento."""
     suprimento: Any = get_object_or_404(SuprimentoDeFundos.objects.select_related("suprido"), id=pk)
     if not _pode_acessar_suprimento(request.user, suprimento):
         raise PermissionDenied
-    if _suprimento_encerrado(suprimento):
+    if _suprimento_encerrado(suprimento) or not _prestacao_aberta(suprimento):
         return render(
             request,
             "suprimentos/add_despesa_suprimento.html",
@@ -164,7 +198,11 @@ def revisar_prestacao_suprimento_view(request: HttpRequest, pk: int) -> HttpResp
         "prestacao": prestacao,
         "suprimento": suprimento,
         "despesas": despesas,
-        "pode_aprovar": prestacao.status == PrestacaoContasSuprimento.STATUS_ENVIADA,
+        "pode_aprovar": (
+            prestacao.status == PrestacaoContasSuprimento.STATUS_ENVIADA
+            and not _e_suprido(request.user, suprimento)
+            and prestacao.submetido_por_id != request.user.pk
+        ),
         "STATUS_ENVIADA": PrestacaoContasSuprimento.STATUS_ENVIADA,
     }
     return render(request, "suprimentos/revisar_prestacao_suprimento.html", context)

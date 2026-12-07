@@ -26,5 +26,6 @@ urlpatterns = [
     path('<int:pk>/despesas/adicionar/action/', suprimento_actions.adicionar_despesa_action, name='adicionar_despesa_action'),
     path('<int:pk>/prestacao/enviar/action/', suprimento_actions.enviar_prestacao_suprimento_action, name='enviar_prestacao_suprimento_action'),
     path('prestacoes/<int:pk>/aprovar/action/', suprimento_actions.aprovar_prestacao_suprimento_action, name='aprovar_prestacao_suprimento_action'),
+    path('prestacoes/<int:pk>/devolver/action/', suprimento_actions.devolver_prestacao_suprimento_action, name='devolver_prestacao_suprimento_action'),
     path('<int:pk>/cancelar/action/', suprimento_actions.cancelar_suprimento_action, name='cancelar_suprimento_action'),
 ]

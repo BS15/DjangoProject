@@ -59,40 +59,6 @@ class TestPosicionar:
 
 
 # ---------------------------------------------------------------------------
-# Encerramento da prestação de contas do suprimento
-# ---------------------------------------------------------------------------
-class TestEncerrarPrestacaoSuprimento:
-    @pytest.fixture
-    def gestor(self, persona_factory):
-        return persona_factory("gestor_sf", perms=["suprimentos.pode_gerir_prestacao_contas_suprimento"]).user
-
-    def test_leva_processo_de_suprimento_a_conferencia_sem_comprovante_bancario(self, builder, gestor):
-        processo = builder.criar(EstadoProcesso.A_PAGAR_AUTORIZADO, tipo="SUPRIMENTO DE FUNDOS")
-        processo.transicionar("encerrar_prestacao_suprimento", gestor)
-        assert status_de(processo) == EstadoProcesso.PAGO_EM_CONFERENCIA
-        assert _registros(processo)[-1] == (
-            "encerrar_prestacao_suprimento", "a_pagar_autorizado", "pago_em_conferencia",
-        )
-
-    def test_nao_vale_para_processo_que_nao_e_de_suprimento(self, builder, gestor):
-        processo = builder.criar(EstadoProcesso.A_PAGAR_AUTORIZADO)
-        with pytest.raises(TransicaoBloqueada):
-            processo.transicionar("encerrar_prestacao_suprimento", gestor)
-        assert status_de(processo) == EstadoProcesso.A_PAGAR_AUTORIZADO
-
-    def test_exige_papel_de_gestor_de_suprimentos(self, builder, personas):
-        processo = builder.criar(EstadoProcesso.A_PAGAR_AUTORIZADO, tipo="SUPRIMENTO DE FUNDOS")
-        with pytest.raises(TransicaoBloqueada):
-            processo.transicionar("encerrar_prestacao_suprimento", personas["sem_permissao"].user)
-        assert status_de(processo) == EstadoProcesso.A_PAGAR_AUTORIZADO
-
-    def test_processo_ja_pago_nao_e_origem(self, builder, gestor):
-        processo = builder.criar(EstadoProcesso.PAGO_A_CONTABILIZAR, tipo="SUPRIMENTO DE FUNDOS")
-        with pytest.raises(TransicaoBloqueada):
-            processo.transicionar("encerrar_prestacao_suprimento", gestor)
-
-
-# ---------------------------------------------------------------------------
 # Cancelamento do processo por verba ou suprimento cancelado
 # ---------------------------------------------------------------------------
 class TestCancelarPorVinculo:

@@ -15,6 +15,16 @@
 {% endblock %}
 
 {% block detail_body %}
+    {% if prestacao_aberta and prestacao.motivo_devolucao %}
+    <div class="alert alert-danger shadow-sm" role="alert" id="alerta-devolucao">
+        <h6 class="fw-bold mb-1"><i class="bi bi-arrow-counterclockwise"></i> Prestação devolvida para correção</h6>
+        <p class="mb-1">{{ prestacao.motivo_devolucao|linebreaksbr }}</p>
+        <small class="text-muted">
+            {% if prestacao.devolvido_por %}{{ prestacao.devolvido_por.get_full_name|default:prestacao.devolvido_por.username }}, {% endif %}{{ prestacao.devolvido_em|date:"d/m/Y H:i" }}.
+            Corrija as despesas e envie a prestação novamente.
+        </small>
+    </div>
+    {% endif %}
     {% if pode_editar %}
     <div class="card shadow-sm mb-4 border-primary">
         <div class="card-header bg-primary text-white">
@@ -112,21 +122,29 @@
                 {% if prestacao.submetido_em %}
                 <div class="text-muted mt-1">Enviada em {{ prestacao.submetido_em|date:"d/m/Y H:i" }}</div>
                 {% endif %}
+            {% elif prestacao.motivo_devolucao %}
+                <span class="badge bg-danger">Devolvida para correção</span>
             {% else %}
                 <span class="badge bg-secondary">Em Aberto</span>
             {% endif %}
         </div>
     </div>
 
-    {% if suprimento.processo %}
-        <a href="{% url 'pagamentos:registrar_devolucao_action' suprimento.processo.id %}" class="btn btn-outline-success btn-sm fw-bold w-100 mb-2">
+    {% if pode_registrar_devolucao %}
+        <a href="{% url 'pagamentos:devolucao_create' suprimento.processo.id %}" class="btn btn-outline-success btn-sm fw-bold w-100 mb-2">
             <i class="bi bi-arrow-return-left"></i> Registrar Devolução Manual
         </a>
     {% endif %}
 
-    {% if not suprimento.status or suprimento.status.status_choice != 'CANCELADO / ANULADO' %}
-        <a href="{% url 'suprimentos:cancelar_suprimento_action' suprimento.id %}" class="btn btn-outline-danger btn-sm fw-bold w-100 mb-2">
+    {% if pode_cancelar %}
+        <a href="{% url 'suprimentos:cancelar_suprimento_spoke' suprimento.id %}" class="btn btn-outline-danger btn-sm fw-bold w-100 mb-2">
             <i class="bi bi-x-circle"></i> Cancelar Suprimento
+        </a>
+    {% endif %}
+
+    {% if pode_revisar %}
+        <a href="{% url 'suprimentos:revisar_prestacao_detail' prestacao.id %}" class="btn btn-success btn-sm fw-bold w-100 mb-2">
+            <i class="bi bi-clipboard-check"></i> Revisar Prestação
         </a>
     {% endif %}
 
@@ -135,6 +153,10 @@
         <button type="button" class="btn btn-warning fw-bold w-100" data-bs-toggle="modal" data-bs-target="#modalEnviarPrestacao">
             <i class="bi bi-send-check"></i> Enviar Prestação
         </button>
+    {% elif prestacao_aberta %}
+        <span class="d-block text-center text-muted small">
+            <i class="bi bi-hourglass"></i> Prestação em aberto: aguardando o suprido
+        </span>
     {% elif prestacao.status == STATUS_ENVIADA %}
         <span class="d-block text-center text-warning fw-semibold small">
             <i class="bi bi-hourglass-split"></i> Aguardando revisão do operador
@@ -145,6 +167,7 @@
 {% endblock %}
 
 {% block extra_modals %}
+{% if pode_editar %}
 {# ============================================================ #}
 {# Modal: Enviar Prestação de Contas                            #}
 {# ============================================================ #}
@@ -183,6 +206,11 @@
                         </label>
                         {{ form_enviar_prestacao.comprovante_devolucao }}
                         <div class="form-text text-muted">{{ form_enviar_prestacao.comprovante_devolucao.help_text }}</div>
+                        {% if prestacao.comprovante_devolucao %}
+                        <div class="form-text text-success">
+                            <i class="bi bi-paperclip"></i> Já há um comprovante anexado no envio anterior; anexe outro só para substituí-lo.
+                        </div>
+                        {% endif %}
                     </div>
 
                     {# Data da devolução #}
@@ -231,4 +259,5 @@
         </div>
     </div>
 </div>
+{% endif %}
 {% endblock %}

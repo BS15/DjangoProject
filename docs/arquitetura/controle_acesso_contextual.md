@@ -64,7 +64,8 @@ Somente o próprio proponente registrado na diária pode assinar a autorização
 |---|---|
 | **Helper** | `apps/suprimentos/views/helpers.py` → `_pode_acessar_suprimento(user, suprimento)` |
 | **Views protegidas** | `prestacao_contas/panels.py` (painel e detalhe) · `prestacao_contas/actions.py` (lançar despesa, submeter prestação, excluir despesa) |
-| **Lógica** | `suprimento.suprido.usuario_id == user.pk`. Backoffice com `suprimentos.pode_gerenciar_concessao_suprimento` tem acesso independentemente. |
+| **Lógica** | `suprimento.suprido.usuario_id == user.pk`, **sem permissão no decorator** (como o beneficiário da diária): o suprido não precisa de grupo. Lançar despesa e enviar a prestação são só do suprido (o termo de fidedignidade é pessoal). O backoffice (`pode_gerenciar_concessao_suprimento` ou `pode_gerir_prestacao_contas_suprimento`) abre o hub para acompanhar, cancelar e revisar; o painel mostra todos ao backoffice e só os próprios ao suprido (403 a quem não tem nenhum). |
+| **Entrada após login** | Quem não tem `pagamentos.pode_visualizar_processos_pagamento` é redirecionado pela home: suprido → painel de suprimentos; beneficiário de diária → minhas prestações; demais → 403. |
 | **Resposta ao negar** | `raise PermissionDenied` |
 
 O suprido acessa *apenas o seu próprio* suprimento de fundos; não há visibilidade cruzada entre supridos.

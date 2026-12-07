@@ -30,9 +30,6 @@ papeis:
     permissoes: [verbas_indenizatorias.pode_gerenciar_diarias, verbas_indenizatorias.pode_gerenciar_reembolsos,
                  verbas_indenizatorias.pode_gerenciar_jetons, verbas_indenizatorias.pode_gerenciar_auxilios,
                  suprimentos.acesso_backoffice]
-  gestor_suprimentos:
-    descricao: Encerra a prestação de contas do suprimento de fundos.
-    permissoes: [suprimentos.pode_gerir_prestacao_contas_suprimento]
   arquivista:
     descricao: Arquivo.
     permissoes: [pagamentos.pode_arquivar]
@@ -176,7 +173,11 @@ transicoes:
     para: a_pagar_pendente_autorizacao
     papel: operador_contas_a_pagar
     guardas:
+      # O suprimento de fundos é adiantamento (Lei 4.320, art. 68): liquida-se pela concessão, sem
+      # nota fiscal; as notas das despesas chegam depois, na prestação de contas.
       - notas_fiscais_aptas: {}
+        exceto_se:
+          - campo_contem: {campo: tipo_pagamento.tipo_pagamento, texto: SUPRIMENTO}
   enviar_para_autorizacao:
     de: a_pagar_pendente_autorizacao
     para: a_pagar_enviado_autorizacao
@@ -229,23 +230,14 @@ transicoes:
     efeitos:
       - integrar_dominios_vinculados: {}
       - pagar_verbas_vinculadas: {}
-  encerrar_prestacao_suprimento:
-    # O suprimento é comprovado pela prestação de contas, não por comprovante bancário.
-    de: [a_empenhar, aguardando_liquidacao, a_pagar_pendente_autorizacao, a_pagar_enviado_autorizacao,
-         a_pagar_autorizado, lancado_aguardando_comprovante]
-    para: pago_em_conferencia
-    papel: gestor_suprimentos
-    rotulo: Encerrar prestação de contas do suprimento
-    quando:
-      - campo_contem: {campo: tipo_pagamento.tipo_pagamento, texto: SUPRIMENTO}
-    efeitos:
-      - integrar_dominios_vinculados: {}
-      - pagar_verbas_vinculadas: {}
   conferir:
     de: pago_em_conferencia
     para: pago_a_contabilizar
     papel: operador_contas_a_pagar
     em_lote: true
+    guardas:
+      # Suprimento: o processo é pago antes da aplicação; a conferência espera a prestação.
+      - prestacao_suprimento_encerrada: {}
     efeitos:
       - integrar_dominios_vinculados: {}
       - pagar_verbas_vinculadas: {}

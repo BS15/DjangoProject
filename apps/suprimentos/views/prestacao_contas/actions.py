@@ -4,7 +4,7 @@ import logging
 from typing import Any
 
 from django.contrib import messages
-from django.contrib.auth.decorators import permission_required
+from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse
@@ -18,13 +18,16 @@ from apps.pagamentos.services.cancelamentos import (
 from apps.suprimentos.forms import DespesaSuprimentoForm, EnviarPrestacaoSuprimentoForm
 from apps.suprimentos.models import PrestacaoContasSuprimento, SuprimentoDeFundos
 from apps.suprimentos.services.prestacao import (
+    devolver_prestacao_suprimento,
     encerrar_prestacao_suprimento,
     enviar_prestacao_suprimento,
     obter_ou_criar_prestacao_suprimento,
 )
 
 from ..helpers import (
+    _e_suprido,
     _pode_acessar_suprimento,
+    _prestacao_aberta,
     _suprimento_encerrado,
 )
 
@@ -32,7 +35,7 @@ logger = logging.getLogger(__name__)
 
 
 @require_POST
-@permission_required("suprimentos.pode_adicionar_despesas_suprimento", raise_exception=True)
+@login_required
 def adicionar_despesa_action(request: HttpRequest, pk: int) -> HttpResponse:
     """Registra manualmente uma despesa de suprimento a partir de dados do POST."""
     suprimento: Any = get_object_or_404(SuprimentoDeFundos.objects.select_related("suprido"), id=pk)
@@ -40,6 +43,9 @@ def adicionar_despesa_action(request: HttpRequest, pk: int) -> HttpResponse:
         raise PermissionDenied
     if _suprimento_encerrado(suprimento):
         messages.error(request, "Este suprimento já foi encerrado e não pode receber novas despesas.")
+        return redirect("suprimentos:suprimento_detail", pk=suprimento.id)
+    if not _prestacao_aberta(suprimento):
+        messages.error(request, "A prestação de contas já foi enviada: não é possível lançar novas despesas.")
         return redirect("suprimentos:suprimento_detail", pk=suprimento.id)
 
     form = DespesaSuprimentoForm(request.POST, request.FILES)
@@ -61,7 +67,7 @@ def adicionar_despesa_action(request: HttpRequest, pk: int) -> HttpResponse:
 
 
 @require_POST
-@permission_required("suprimentos.pode_adicionar_despesas_suprimento", raise_exception=True)
+@login_required
 def enviar_prestacao_suprimento_action(request: HttpRequest, pk: int) -> HttpResponse:
     """Registra o envio da prestação de contas pelo responsável pelo suprimento."""
     suprimento: Any = get_object_or_404(SuprimentoDeFundos.objects.select_related("suprido"), id=pk)
@@ -125,6 +131,10 @@ def aprovar_prestacao_suprimento_action(request: HttpRequest, pk: int) -> HttpRe
         messages.warning(request, "Esta prestação não está aguardando revisão.")
         return redirect("suprimentos:revisar_prestacao_detail", pk=prestacao.id)
 
+    # Segregação de funções: quem presta as contas (o suprido, ou quem enviou) não as aprova.
+    if _e_suprido(request.user, prestacao.suprimento) or prestacao.submetido_por_id == request.user.pk:
+        raise PermissionDenied("Quem prestou as contas não pode aprovar a própria prestação.")
+
     try:
         encerrar_prestacao_suprimento(prestacao, request.user)
     except ValidationError as exc:
@@ -146,7 +156,29 @@ def aprovar_prestacao_suprimento_action(request: HttpRequest, pk: int) -> HttpRe
 
 
 @require_POST
-@permission_required("suprimentos.acesso_backoffice", raise_exception=True)
+@permission_required("suprimentos.pode_gerir_prestacao_contas_suprimento", raise_exception=True)
+def devolver_prestacao_suprimento_action(request: HttpRequest, pk: int) -> HttpResponse:
+    """Revisor devolve a prestação ao suprido para correção, com o motivo."""
+    prestacao: Any = get_object_or_404(PrestacaoContasSuprimento.objects.select_related("suprimento__suprido"), pk=pk)
+
+    if _e_suprido(request.user, prestacao.suprimento) or prestacao.submetido_por_id == request.user.pk:
+        raise PermissionDenied("Quem prestou as contas não pode revisar a própria prestação.")
+
+    try:
+        devolver_prestacao_suprimento(prestacao, request.user, request.POST.get("motivo"))
+    except ValidationError as exc:
+        for msg in exc.messages:
+            messages.error(request, msg)
+        return redirect("suprimentos:revisar_prestacao_detail", pk=prestacao.id)
+
+    messages.warning(request, f"Prestação do suprimento #{prestacao.suprimento_id} devolvida ao suprido para correção.")
+    return redirect("suprimentos:revisar_prestacoes_list")
+
+
+@require_POST
+@permission_required(
+    ["suprimentos.acesso_backoffice", "suprimentos.pode_gerenciar_concessao_suprimento"], raise_exception=True
+)
 def cancelar_suprimento_action(request: HttpRequest, pk: int) -> HttpResponse:
     """Cancela suprimento com justificativa e registra trilha formal de cancelamento."""
     justificativa = (request.POST.get("justificativa") or "").strip()
@@ -175,5 +207,6 @@ __all__ = [
     "adicionar_despesa_action",
     "aprovar_prestacao_suprimento_action",
     "cancelar_suprimento_action",
+    "devolver_prestacao_suprimento_action",
     "enviar_prestacao_suprimento_action",
 ]

@@ -88,6 +88,22 @@ def notas_fiscais_aptas(obj):
     return erros
 
 
+@guarda("prestacao_suprimento_encerrada", "Suprimento de fundos vinculado com a prestação de contas já aprovada.")
+def prestacao_suprimento_encerrada(obj):
+    processo = obj
+    pendentes = [
+        suprimento.pk for suprimento in processo.suprimentos.select_related("status")
+        if (suprimento.status.status_choice.upper() if suprimento.status else "") not in {"ENCERRADO", "CANCELADO / ANULADO"}
+    ]
+    if pendentes:
+        ids = ", ".join(f"#{pk}" for pk in pendentes)
+        return [(
+            f"O suprimento de fundos {ids} ainda não teve a prestação de contas aprovada: a conferência "
+            "do processo só avança depois que a prestação for encerrada."
+        )]
+    return []
+
+
 @guarda("recolhimentos_impostos_completos", "Processo de impostos com relação, guia e comprovante por recolhimento.")
 def recolhimentos_impostos_completos(obj):
     processo = obj
