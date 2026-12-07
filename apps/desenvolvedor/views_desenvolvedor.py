@@ -38,6 +38,7 @@ from apps.pagamentos.domain_models import (
     TiposDeDocumento,
     TiposDePagamento,
 )
+from apps.pagamentos.forms import TIPOS_PAGAMENTO_RESERVADOS
 from apps.pagamentos.imports import download_template_csv_contas
 from apps.pagamentos.pdf_generators import FLUXO_DOCUMENT_REGISTRY
 from apps.retencoes.models import (
@@ -51,6 +52,9 @@ from apps.suprimentos.pdf_generators import SUPRIMENTOS_DOCUMENT_REGISTRY
 from apps.verbas_indenizatorias.constants import EstadoVerba
 from apps.verbas_indenizatorias.models import Diaria, MeiosDeTransporte
 from apps.verbas_indenizatorias.pdf_generators import VERBAS_DOCUMENT_REGISTRY
+from apps.verbas_indenizatorias.services.processo_integration import (
+    criar_processo_e_vincular_verbas,
+)
 from apps.verbas_indenizatorias.services.vinculos_diaria import (
     vincular_diaria_em_processo_existente,
 )
@@ -322,18 +326,39 @@ def _ensure_fake_lookup_tables():
         )
 
 
+# Estados que um processo fictício pode ocupar (workflows/processo_pagamento.yaml).
+_ESTADOS_PROCESSO_FAKE = [
+    EstadoProcesso.AGUARDANDO_LIQUIDACAO,
+    EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO,
+    EstadoProcesso.PAGO_EM_CONFERENCIA,
+    EstadoProcesso.ARQUIVADO,
+    EstadoProcesso.CANCELADO_ANULADO,
+]
+# Processos que nascem em A PAGAR - PENDENTE AUTORIZAÇÃO (estado de entrada do workflow) nunca passam
+# por empenho nem liquidação: recolhimento de impostos e extraorçamentários.
+_ESTADOS_PROCESSO_SEM_LIQUIDACAO = {EstadoProcesso.A_EMPENHAR, EstadoProcesso.AGUARDANDO_LIQUIDACAO}
+_TIPOS_PAGAMENTO_ENTRADA_DIRETA = {"IMPOSTOS"}
+
+
+def _estados_fake_para(processo):
+    """Estados que o processo fictício pode ocupar sem contrariar o fluxo pelo qual ele nasce."""
+    tipo = processo.tipo_pagamento.tipo_pagamento.upper() if processo.tipo_pagamento_id else ""
+    if processo.extraorcamentario or tipo in _TIPOS_PAGAMENTO_ENTRADA_DIRETA:
+        return [e for e in _ESTADOS_PROCESSO_FAKE if e not in _ESTADOS_PROCESSO_SEM_LIQUIDACAO]
+    return list(_ESTADOS_PROCESSO_FAKE)
+
+
+def _tipos_pagamento_avulsos():
+    """Tipos que um processo avulso pode ter: os reservados (verbas, suprimento) nascem só no módulo de origem."""
+    reservados = {t.upper() for t in TIPOS_PAGAMENTO_RESERVADOS}
+    return [t for t in TiposDePagamento.objects.all() if (t.tipo_pagamento or "").upper() not in reservados]
+
+
 def _create_fake_processos(n):
     """Cria ``n`` processos fictícios e retorna a quantidade criada."""
-    estados_fake = [
-        EstadoProcesso.AGUARDANDO_LIQUIDACAO,
-        EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO,
-        EstadoProcesso.PAGO_EM_CONFERENCIA,
-        EstadoProcesso.ARQUIVADO,
-        EstadoProcesso.CANCELADO_ANULADO,
-    ]
     tag_list = list(TagChoices.objects.all())
     forma_list = list(FormasDePagamento.objects.all())
-    tipo_list = list(TiposDePagamento.objects.all())
+    tipo_list = _tipos_pagamento_avulsos()
     contas = list(ContasBancarias.objects.all())
     credores = list(Credor.objects.all())
 
@@ -368,7 +393,7 @@ def _create_fake_processos(n):
             detalhamento=_fake_generator.sentence(nb_words=10)[:200],
             tag=random.choice(tag_list) if tag_list else None,
         )
-        posicionar(processo, random.choice(estados_fake))  # dado fictício: estado direto, sem transição
+        posicionar(processo, random.choice(_estados_fake_para(processo)))  # dado fictício: estado direto, sem transição
         _create_fake_documento_orcamentario(
             processo=processo,
             numero_nota_empenho=n_empenho,
@@ -529,9 +554,11 @@ def _create_fake_diarias(n, credores_pf, usuario=None):
     """Cria ``n`` diárias fictícias coerentes com o fluxo documentado (docs/fluxos/diarias.md).
 
     Cada diária nasce em RASCUNHO, SOLICITADA, APROVADA ou REVISADA, com ``autorizada`` coerente
-    com o estado. Só diárias REVISADAS são vinculadas, e apenas a processos de verbas em
-    pré-autorização, pelo serviço canônico ``vincular_diaria_em_processo_existente`` (que
-    recalcula os totais do processo e leva a diária a ENVIADA PARA PAGAMENTO). Retorna ``{"criadas", "vinculadas", "falhas"}``.
+    com o estado. Só diárias REVISADAS são vinculadas: ou agrupadas num processo de verbas novo
+    (``criar_processo_e_vincular_verbas``, a única origem de processos de verbas), ou somadas a um
+    processo de verbas em pré-autorização (``vincular_diaria_em_processo_existente``). Os dois
+    serviços recalculam os totais e levam a diária a ENVIADA PARA PAGAMENTO.
+    Retorna ``{"criadas", "vinculadas", "processos", "falhas"}``.
     """
     transportes = list(MeiosDeTransporte.objects.all())
     processos_vinculaveis = _processos_verbas_vinculaveis()
@@ -539,7 +566,7 @@ def _create_fake_diarias(n, credores_pf, usuario=None):
     cidades_origem = ["Brasília/DF", "São Paulo/SP", "Rio de Janeiro/RJ", "Belo Horizonte/MG"]
     cidades_destino = ["Manaus/AM", "Fortaleza/CE", "Salvador/BA", "Recife/PE", "Porto Alegre/RS", "Curitiba/PR"]
 
-    resultado = {"criadas": 0, "vinculadas": 0, "falhas": 0}
+    resultado = {"criadas": 0, "vinculadas": 0, "processos": 0, "falhas": 0}
     for _ in range(n):
         beneficiario = random.choice(credores_pf)
         ultima_diaria = (
@@ -594,7 +621,9 @@ def _create_fake_diarias(n, credores_pf, usuario=None):
             continue
         resultado["criadas"] += 1
 
-        if estado == EstadoVerba.REVISADA and processos_vinculaveis and random.random() < 0.5:
+        if estado != EstadoVerba.REVISADA or random.random() >= 0.5:
+            continue
+        if processos_vinculaveis and random.random() < 0.5:
             processo = random.choice(processos_vinculaveis)
             try:
                 vincular_diaria_em_processo_existente(diaria, processo, usuario)
@@ -606,6 +635,12 @@ def _create_fake_diarias(n, credores_pf, usuario=None):
                     processo.id,
                     exc,
                 )
+        else:
+            # Processo de verbas só nasce do agrupamento: valores vêm das diárias vinculadas.
+            processo, _falhas_pcd = criar_processo_e_vincular_verbas([diaria], "diaria", beneficiario, usuario)
+            processos_vinculaveis.append(processo)
+            resultado["vinculadas"] += 1
+            resultado["processos"] += 1
     return resultado
 
 
@@ -688,7 +723,8 @@ def gerar_dados_fake_view(request):
                 resultados["diarias"] = res["criadas"]
                 messages.success(
                     request,
-                    f"✔ {res['criadas']} diária(s) criada(s), {res['vinculadas']} vinculada(s) a processo de verbas.",
+                    f"✔ {res['criadas']} diária(s) criada(s), {res['vinculadas']} vinculada(s) a processo de verbas "
+                    f"({res['processos']} processo(s) de verbas agrupado(s)).",
                 )
                 if res["falhas"]:
                     messages.warning(
