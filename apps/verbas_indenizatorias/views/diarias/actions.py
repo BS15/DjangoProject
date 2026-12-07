@@ -103,6 +103,26 @@ def sair_revisao_prestacoes_action(request):
     return redirect('verbas_indenizatorias:revisar_prestacoes_list')
 
 
+def _render_form_diaria(request, form, action_url, solicitacao_assinada):
+    """Reapresenta o formulário com os erros e os dados digitados (o redirect os perdia)."""
+    from django.shortcuts import render
+
+    return render(request, 'verbas/add_diaria.html', {
+        'form': form,
+        'form_action_url': action_url,
+        'modo_solicitacao_assinada': solicitacao_assinada,
+    }, status=400)
+
+
+def _avisar_diaria_sem_valor(request, diaria):
+    if not diaria.valor_total:
+        messages.warning(
+            request,
+            'A diária ficou sem valor: o cargo do beneficiário não tem valor unitário na tabela de verbas. '
+            'Ela não passará da revisão operacional até ter valor.',
+        )
+
+
 def _salvar_diaria_base(form, criador=None, solicitacao_assinada=False):
     """Cria a diária no workflow: em rascunho, ou já aprovada quando a solicitação vem assinada."""
     diaria = form.save(commit=False)
@@ -121,7 +141,7 @@ def add_diaria_action(request):
     form = DiariaForm(request.POST)
     if not form.is_valid():
         messages.error(request, 'Erro ao salvar. Verifique os campos.')
-        return redirect('verbas_indenizatorias:diaria_create')
+        return _render_form_diaria(request, form, 'verbas_indenizatorias:add_diaria_action', False)
 
     with transaction.atomic():
         diaria = _salvar_diaria_base(form, criador=request.user)
@@ -130,6 +150,7 @@ def add_diaria_action(request):
         logger.info("mutation=add_diaria diaria_id=%s user_id=%s", diaria.id, request.user.pk)
 
     messages.success(request, 'Diária cadastrada com sucesso.')
+    _avisar_diaria_sem_valor(request, diaria)
     return redirect('verbas_indenizatorias:diaria_detail', pk=diaria.id)
 
 
@@ -139,7 +160,7 @@ def add_diaria_assinada_action(request):
     form = DiariaComSolicitacaoAssinadaForm(request.POST, request.FILES)
     if not form.is_valid():
         messages.error(request, 'Erro ao salvar diária com solicitação assinada. Verifique os campos.')
-        return redirect('verbas_indenizatorias:diaria_assinada_create')
+        return _render_form_diaria(request, form, 'verbas_indenizatorias:add_diaria_assinada_action', True)
 
     with transaction.atomic():
         diaria = _salvar_diaria_base(form, criador=request.user, solicitacao_assinada=True)
@@ -155,6 +176,7 @@ def add_diaria_assinada_action(request):
         request,
         'Diária cadastrada em modo solicitação já assinada, aprovada automaticamente e com PCD gerado.',
     )
+    _avisar_diaria_sem_valor(request, diaria)
     return redirect('verbas_indenizatorias:diaria_detail', pk=diaria.id)
 
 
@@ -202,7 +224,7 @@ def registrar_comprovante_action(request, pk):
         prestacao = obter_ou_criar_prestacao(diaria)
         if not prestacao.aberta:
             messages.error(request, 'A prestação de contas desta diária já foi encerrada.')
-            return _redirect_com_next(request, 'gerenciar_prestacao', pk=diaria.id)
+            return _redirect_com_next(request, 'verbas_indenizatorias:prestacao_diaria_detail', pk=diaria.id)
 
         comprovante_formset = ComprovanteDiariaFormSet(
             request.POST,
@@ -216,7 +238,7 @@ def registrar_comprovante_action(request, pk):
                 if form.errors:
                     for field, errors in form.errors.items():
                         messages.error(request, f"Erro no formulário: {field} - {', '.join(errors)}")
-            return _redirect_com_next(request, 'gerenciar_prestacao', pk=diaria.id)
+            return _redirect_com_next(request, 'verbas_indenizatorias:prestacao_diaria_detail', pk=diaria.id)
 
         try:
             # Validate file uploads before saving
@@ -228,7 +250,7 @@ def registrar_comprovante_action(request, pk):
                         erro = _validar_upload_documento(arquivo, tipo.id, obrigatorio=True)
                         if erro:
                             messages.error(request, erro)
-                            return _redirect_com_next(request, 'gerenciar_prestacao', pk=diaria.id)
+                            return _redirect_com_next(request, 'verbas_indenizatorias:prestacao_diaria_detail', pk=diaria.id)
 
             # Save all forms (including deletions, handled by formset)
             comprovante_formset.save()
@@ -238,9 +260,9 @@ def registrar_comprovante_action(request, pk):
         except (ValidationError, ValueError) as exc:
             error_msg = ' '.join(exc.messages) if hasattr(exc, 'messages') else str(exc)
             messages.error(request, f'Erro ao salvar comprovantes: {error_msg}')
-            return _redirect_com_next(request, 'gerenciar_prestacao', pk=diaria.id)
+            return _redirect_com_next(request, 'verbas_indenizatorias:prestacao_diaria_detail', pk=diaria.id)
 
-    return _redirect_com_next(request, 'gerenciar_prestacao', pk=diaria.id)
+    return _redirect_com_next(request, 'verbas_indenizatorias:prestacao_diaria_detail', pk=diaria.id)
 
 
 @require_POST
@@ -254,14 +276,14 @@ def encerrar_prestacao_action(request, pk):
         prestacao = obter_ou_criar_prestacao(diaria)
         if not prestacao.aberta:
             messages.info(request, 'A prestação de contas já está encerrada.')
-            return _redirect_com_next(request, 'gerenciar_prestacao', pk=diaria.id)
+            return _redirect_com_next(request, 'verbas_indenizatorias:prestacao_diaria_detail', pk=diaria.id)
 
         encerrar_prestacao(prestacao, request.user)
         gerar_e_anexar_termo_prestacao_diaria(diaria, request.user)
         logger.info("mutation=encerrar_prestacao_diaria diaria_id=%s prestacao_id=%s user_id=%s", diaria.id, prestacao.id, request.user.pk)
 
     messages.success(request, 'Prestação de contas encerrada com sucesso.')
-    return _redirect_com_next(request, 'gerenciar_prestacao', pk=diaria.id)
+    return _redirect_com_next(request, 'verbas_indenizatorias:prestacao_diaria_detail', pk=diaria.id)
 
 
 @require_POST
@@ -389,3 +411,47 @@ def cancelar_diaria_action(request, pk):
     messages.warning(request, f'Diária #{diaria.numero_siscac} cancelada.')
     return redirect('verbas_indenizatorias:diaria_detail', pk=diaria.id)
 
+
+
+@require_POST
+@permission_required("verbas_indenizatorias.pode_gerenciar_diarias", raise_exception=True)
+def salvar_trechos_diaria_action(request, pk):
+    """Grava o roteiro em trechos. Diária com reembolso de combustível ativo mantém um trecho de veículo próprio."""
+    from django.shortcuts import render
+
+    from apps.verbas_indenizatorias.forms import TrechoDiariaFormSet
+    from apps.verbas_indenizatorias.models import ESTADOS_REEMBOLSO_INATIVOS
+    from apps.verbas_indenizatorias.views.diarias.panels import trechos_editaveis
+
+    with transaction.atomic():
+        diaria = get_object_or_404(Diaria.objects.select_for_update(), id=pk)
+        if not trechos_editaveis(diaria):
+            messages.error(request, f"A diária está {diaria.rotulo_estado}: o roteiro não pode mais ser alterado.")
+            return redirect("verbas_indenizatorias:diaria_detail", pk=pk)
+
+        formset = TrechoDiariaFormSet(request.POST, instance=diaria, prefix="trechos")
+        if formset.is_valid():
+            reembolso_ativo = diaria.reembolsos_combustivel.exclude(estado__in=ESTADOS_REEMBOLSO_INATIVOS).first()
+            restantes = [
+                f.cleaned_data for f in formset.forms
+                if f.cleaned_data and not f.cleaned_data.get("DELETE", False)
+            ]
+            tem_veiculo_proprio = any(
+                c.get("meio_de_transporte") and c["meio_de_transporte"].gera_reembolso_combustivel for c in restantes
+            )
+            if reembolso_ativo and not tem_veiculo_proprio:
+                erro = (
+                    f"A diária tem o reembolso de combustível #{reembolso_ativo.pk}: mantenha ao menos um "
+                    "trecho de veículo próprio ou cancele o reembolso antes."
+                )
+                formset._non_form_errors = formset.error_class([erro])
+            else:
+                formset.save()
+                logger.info("mutation=salvar_trechos_diaria diaria_id=%s user_id=%s", diaria.id, request.user.pk)
+                messages.success(request, "Roteiro da diária atualizado.")
+                return redirect("verbas_indenizatorias:diaria_detail", pk=pk)
+
+    messages.error(request, "Erro ao salvar o roteiro. Verifique os trechos.")
+    return render(request, "verbas/trechos_diaria_spoke.html", {
+        "diaria": diaria, "formset": formset, "editavel": True,
+    }, status=400)

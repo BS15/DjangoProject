@@ -270,7 +270,9 @@ def _ensure_fake_lookup_tables():
         StatusChoicesRetencoes.objects.get_or_create(status_choice=s)
 
     for m in ["Veículo Próprio", "Transporte Público", "Aéreo"]:
-        MeiosDeTransporte.objects.get_or_create(meio_de_transporte=m)
+        MeiosDeTransporte.objects.update_or_create(
+            meio_de_transporte=m, defaults={"gera_reembolso_combustivel": m == "Veículo Próprio"}
+        )
 
     for cargo in ["Analista", "Assessor", "Diretor", "Técnico Administrativo"]:
         CargosFuncoes.objects.get_or_create(grupo="FUNCIONÁRIOS", cargo_funcao=cargo)

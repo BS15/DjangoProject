@@ -178,8 +178,8 @@ class PCDDocument(BasePDFDocument):
             leading=16,
             justify=True,
         )
-        if diaria.meio_de_transporte:
-            c.drawString(margin_left, y, f"Meio de Transporte:      {diaria.meio_de_transporte}")
+        if diaria.descricao_meios_transporte:
+            c.drawString(margin_left, y, f"Meio de Transporte:      {diaria.descricao_meios_transporte}")
             y -= 16
         y -= 8
 
@@ -366,7 +366,7 @@ class SCDDocument(BasePDFDocument):
         data_retorno = _format_date(getattr(diaria, "data_retorno", None))
         cidade_origem = _safe_text(getattr(diaria, "cidade_origem", None))
         cidade_destino = _safe_text(getattr(diaria, "cidade_destino", None))
-        meio_transporte = _safe_text(getattr(diaria, "meio_de_transporte", None))
+        meio_transporte = _safe_text(getattr(diaria, "descricao_meios_transporte", None))
 
         c.drawString(margin_left, y, f"Data da Solicitação: {data_solicitacao}")
         y -= 16

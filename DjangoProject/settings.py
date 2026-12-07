@@ -195,6 +195,11 @@ VERBAS_PERMITIR_TIPOS_MISTOS_NO_PROCESSO = os.getenv(
     'VERBAS_PERMITIR_TIPOS_MISTOS_NO_PROCESSO', 'False'
 ).lower() in ('true', '1', 'yes')
 
+# Reembolso de combustível (diária com veículo próprio): percentual do preço médio da gasolina
+# no estado para o período, multiplicado pelos km rodados. Regra CRECI-SC: 20%.
+# Cada reembolso grava o percentual usado no cálculo.
+VERBAS_PERCENTUAL_REEMBOLSO_COMBUSTIVEL = os.getenv('VERBAS_PERCENTUAL_REEMBOLSO_COMBUSTIVEL', '20')
+
 # ---------------------------------------------------------------------------
 # Institutional identity settings
 # ---------------------------------------------------------------------------

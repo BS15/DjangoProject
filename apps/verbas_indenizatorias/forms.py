@@ -16,6 +16,7 @@ from apps.verbas_indenizatorias.models import (
     PrestacaoContasDiaria,
     ReembolsoCombustivel,
     Tabela_Valores_Unitarios_Verbas_Indenizatorias,
+    TrechoDiaria,
 )
 
 
@@ -95,26 +96,108 @@ class DiariaComSolicitacaoAssinadaForm(DiariaForm):
         return arquivo
 
 
+class _DiariaReembolsoChoiceField(forms.ModelChoiceField):
+    def label_from_instance(self, obj):
+        periodo = f"{obj.data_saida:%d/%m/%Y} a {obj.data_retorno:%d/%m/%Y}"
+        numero = f"SISCAC {obj.numero_siscac}" if obj.numero_siscac else f"#{obj.pk}"
+        return f"Diária {numero} – {obj.beneficiario.nome} – {obj.cidade_origem} → {obj.cidade_destino} ({periodo})"
+
+
+def diarias_elegiveis_para_reembolso():
+    """Diárias com algum trecho de veículo próprio, ainda não pagas nem encerradas, sem reembolso ativo."""
+    from django.db.models import Exists, OuterRef
+
+    from apps.verbas_indenizatorias.models import (
+        _ESTADOS_DIARIA_ACEITAM_REEMBOLSO,
+        ESTADOS_REEMBOLSO_INATIVOS,
+    )
+
+    com_reembolso = ReembolsoCombustivel.objects.filter(diaria=OuterRef("pk")).exclude(
+        estado__in=ESTADOS_REEMBOLSO_INATIVOS
+    )
+    return (
+        Diaria.objects.select_related("beneficiario")
+        .filter(estado__in=_ESTADOS_DIARIA_ACEITAM_REEMBOLSO)
+        .filter(Exists(TrechoDiaria.objects.filter(
+            diaria=OuterRef("pk"), meio_de_transporte__gera_reembolso_combustivel=True
+        )))
+        .exclude(Exists(com_reembolso))
+        .order_by("-data_saida", "-id")
+    )
+
+
+class TrechoDiariaForm(forms.ModelForm):
+    class Meta:
+        model = TrechoDiaria
+        fields = ['ordem', 'origem', 'destino', 'data', 'meio_de_transporte']
+        widgets = {
+            'ordem': forms.NumberInput(attrs={'class': 'form-control form-control-sm', 'min': 1, 'style': 'width:5em'}),
+            'origem': forms.TextInput(attrs={'class': 'form-control form-control-sm'}),
+            'destino': forms.TextInput(attrs={'class': 'form-control form-control-sm'}),
+            'data': forms.DateInput(format='%Y-%m-%d', attrs={'class': 'form-control form-control-sm', 'type': 'date'}),
+            'meio_de_transporte': forms.Select(attrs={'class': 'form-select form-select-sm'}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['meio_de_transporte'].required = True
+
+
+class _TrechosBaseFormSet(forms.BaseInlineFormSet):
+    def clean(self):
+        super().clean()
+        if any(self.errors):
+            return
+        diaria = self.instance
+        validos = [
+            f for f in self.forms
+            if f.cleaned_data and not f.cleaned_data.get('DELETE', False)
+        ]
+        if not validos:
+            raise forms.ValidationError("A diária precisa de ao menos um trecho.")
+        for f in validos:
+            data = f.cleaned_data.get('data')
+            if data and not (diaria.data_saida <= data <= diaria.data_retorno):
+                f.add_error('data', 'Fora do período da diária '
+                            f'({diaria.data_saida:%d/%m/%Y} a {diaria.data_retorno:%d/%m/%Y}).')
+
+
+TrechoDiariaFormSet = inlineformset_factory(
+    Diaria, TrechoDiaria, form=TrechoDiariaForm, formset=_TrechosBaseFormSet,
+    extra=1, can_delete=True,
+)
+
+
 class ReembolsoForm(forms.ModelForm):
-    """Formulário de reembolso de combustível com dados de deslocamento."""
+    """Reembolso de combustível de uma diária com veículo próprio.
+
+    O operador informa o preço médio da gasolina no estado para o período e os km rodados; o valor
+    (percentual × preço × km) é calculado pelo modelo. Os dados da viagem vêm da diária.
+    """
+
+    diaria = _DiariaReembolsoChoiceField(
+        queryset=Diaria.objects.none(),
+        label="Diária (com trecho de veículo próprio)",
+        widget=forms.Select(attrs={'class': 'form-select'}),
+        help_text="Beneficiário, período e cidades são os da diária.",
+    )
 
     class Meta:
         model = ReembolsoCombustivel
-        fields = ['numero_sequencial', 'processo', 'diaria', 'beneficiario', 'data_saida', 'data_retorno', 'cidade_origem', 'cidade_destino', 'distancia_km', 'preco_combustivel', 'objetivo', 'valor_total']
+        fields = ['diaria', 'numero_sequencial', 'preco_combustivel', 'distancia_km', 'objetivo']
         widgets = {
             'numero_sequencial': forms.TextInput(attrs={'class': 'form-control'}),
-            'processo': forms.Select(attrs={'class': 'form-select'}),
-            'diaria': forms.Select(attrs={'class': 'form-select'}),
-            'beneficiario': forms.Select(attrs={'class': 'form-select'}),
-            'data_saida': forms.DateInput(format='%Y-%m-%d', attrs={'class': 'form-control', 'type': 'date'}),
-            'data_retorno': forms.DateInput(format='%Y-%m-%d', attrs={'class': 'form-control', 'type': 'date'}),
-            'cidade_origem': forms.TextInput(attrs={'class': 'form-control'}),
-            'cidade_destino': forms.TextInput(attrs={'class': 'form-control'}),
-            'distancia_km': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
-            'preco_combustivel': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.001'}),
-            'objetivo': forms.TextInput(attrs={'class': 'form-control'}),
-            'valor_total': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
+            'distancia_km': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'min': '0.1'}),
+            'preco_combustivel': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.001', 'min': '0.001'}),
+            'objetivo': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Em branco: o objetivo da diária'}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        queryset = diarias_elegiveis_para_reembolso()
+        if self.instance.pk and self.instance.diaria_id:
+            queryset = queryset | Diaria.objects.filter(pk=self.instance.diaria_id)
+        self.fields['diaria'].queryset = queryset
 
 
 class JetonForm(forms.ModelForm):

@@ -92,6 +92,8 @@ transicoes:
     para: revisada
     papel: revisor_verbas
     rotulo: Aprovar revisão operacional
+    guardas:
+      - verba_com_valor: {}
   enviar_para_pagamento:
     de: revisada
     para: enviada_pagamento

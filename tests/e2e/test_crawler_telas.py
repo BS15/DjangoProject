@@ -113,6 +113,7 @@ PARAMETROS_POR_ROTA: dict[str, dict[str, str]] = {
         for nome in (
             "verbas_indenizatorias:diaria_detail",
             "verbas_indenizatorias:vinculo_diaria_spoke",
+            "verbas_indenizatorias:trechos_diaria_spoke",
             "verbas_indenizatorias:devolucao_diaria_spoke",
             "verbas_indenizatorias:apostila_diaria_spoke",
             "verbas_indenizatorias:cancelar_diaria_spoke",
@@ -196,7 +197,9 @@ def _params_teste():
 # Semente de dados
 # ---------------------------------------------------------------------------
 def _diaria(builder, usuario, estado=EstadoVerba.APROVADA, processo=None, deslocamento=0):
-    meio, _ = MeiosDeTransporte.objects.get_or_create(meio_de_transporte="VEICULO PROPRIO")
+    meio, _ = MeiosDeTransporte.objects.update_or_create(
+        meio_de_transporte="VEICULO PROPRIO", defaults={"gera_reembolso_combustivel": True}
+    )
     saida = date(2026, 4, 1) + timedelta(days=30 * deslocamento)
     diaria = Diaria(
         processo=processo, beneficiario=builder.credor(tipo="PF"), proponente=usuario, criado_por=usuario,
@@ -247,9 +250,9 @@ def semente(builder, personas):
     s["diaria_solicitada"] = _diaria(builder, admin, EstadoVerba.SOLICITADA, deslocamento=3)
     diaria_paga = s[f"diaria@{EstadoVerba.PAGA}"]
     s["prestacao_diaria"] = PrestacaoContasDiaria.objects.get_or_create(diaria=diaria_paga)[0]
+    diaria_do_reembolso = _diaria(builder, admin, EstadoVerba.APROVADA, deslocamento=8)
     s["reembolso"] = _verba(
-        ReembolsoCombustivel, builder, data_saida=date(2026, 5, 1), data_retorno=date(2026, 5, 2),
-        cidade_origem="FLORIANOPOLIS", cidade_destino="JOINVILLE", distancia_km=Decimal(180),
+        ReembolsoCombustivel, builder, diaria=diaria_do_reembolso, distancia_km=Decimal(180),
         preco_combustivel=Decimal("6.20"),
     )
     s["jeton"] = _verba(Jeton, builder, reuniao="01/2026", data_evento=date(2026, 5, 3), local_evento="Sede")
