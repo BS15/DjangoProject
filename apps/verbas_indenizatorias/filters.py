@@ -63,7 +63,7 @@ class JetonFilter(BaseStyledFilterSet):
 class AuxilioFilter(BaseStyledFilterSet):
     """Filtro para auxílios de representação."""
 
-    numero_sequencial__icontains = icontains_filter(field_name='numero_sequencial', label='N Seq.')
+    numero_sequencial__icontains = icontains_filter(field_name='numero_sequencial', label='Nº Seq.')
 
     estado = _filtro_estado()
 
@@ -78,3 +78,10 @@ class TabelaValoresUnitariosFilter(BaseStyledFilterSet):
     class Meta:
         model = Tabela_Valores_Unitarios_Verbas_Indenizatorias
         fields = '__all__'
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        rotulos = {'tipo': 'Tipo de Verba', 'cargo_funcao': 'Cargo/Função', 'valor_unitario': 'Valor Unitário'}
+        for nome, rotulo in rotulos.items():
+            if nome in self.form.fields:
+                self.form.fields[nome].label = rotulo
