@@ -3,6 +3,8 @@
 Rotas montadas apenas com DEBUG=True; aqui usamos um URLconf que as monta explicitamente.
 """
 
+from decimal import Decimal
+
 import pytest
 from django.test import Client
 from django.urls import reverse
@@ -80,14 +82,13 @@ def test_gerador_cria_diarias_coerentes_com_o_fluxo(admin_client):
 @pytest.mark.parametrize(
     ("tipo", "extraorcamentario", "pode_liquidar"),
     [
-        ("VERBAS INDENIZATÓRIAS", False, False),
         ("IMPOSTOS", False, False),
         ("COMPRAS EVENTUAIS", True, False),
         ("COMPRAS EVENTUAIS", False, True),
     ],
 )
 def test_gerador_respeita_estado_de_entrada_do_processo(tipo, extraorcamentario, pode_liquidar):
-    """Verbas, impostos e extraorçamentários nascem em A PAGAR - PENDENTE AUTORIZAÇÃO: nunca liquidação."""
+    """Impostos e extraorçamentários nascem em A PAGAR - PENDENTE AUTORIZAÇÃO: nunca liquidação."""
     from apps.desenvolvedor.views_desenvolvedor import _estados_fake_para
     from apps.pagamentos.domain_models import EstadoProcesso, Processo, TiposDePagamento
 
@@ -100,7 +101,8 @@ def test_gerador_respeita_estado_de_entrada_do_processo(tipo, extraorcamentario,
     assert EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO in estados
 
 
-def test_gerador_nao_poe_processos_de_entrada_direta_em_liquidacao(admin_client):
+def test_gerador_respeita_origem_dos_processos(admin_client):
+    """Processos avulsos não usam tipos reservados nem pulam o estado de entrada do workflow."""
     from django.db.models import Q
 
     from apps.pagamentos.domain_models import EstadoProcesso, Processo
@@ -111,11 +113,36 @@ def test_gerador_nao_poe_processos_de_entrada_direta_em_liquidacao(admin_client)
     )
     assert resposta.status_code == 200
     assert Processo.objects.count() == 60
+    # Verbas e suprimento nascem só no módulo de origem (agrupamento / concessão do suprimento).
+    assert not Processo.objects.filter(
+        tipo_pagamento__tipo_pagamento__in=["VERBAS INDENIZATÓRIAS", "SUPRIMENTO DE FUNDOS"]
+    ).exists()
     entrada_direta = Processo.objects.filter(
-        Q(extraorcamentario=True)
-        | Q(tipo_pagamento__tipo_pagamento__in=["VERBAS INDENIZATÓRIAS", "IMPOSTOS"])
+        Q(extraorcamentario=True) | Q(tipo_pagamento__tipo_pagamento="IMPOSTOS")
     )
     assert entrada_direta.exists()
     assert not entrada_direta.filter(
         estado__in=[EstadoProcesso.A_EMPENHAR, EstadoProcesso.AGUARDANDO_LIQUIDACAO]
     ).exists()
+
+
+def test_gerador_cria_processos_de_verbas_so_por_agrupamento(admin_client):
+    """Todo processo de verbas gerado vem do agrupamento: tem diárias e valor igual à soma delas."""
+    from django.db.models import Sum
+
+    from apps.pagamentos.domain_models import EstadoProcesso, Processo
+
+    resposta = admin_client.post(
+        reverse("desenvolvedor:gerar_dados_fake_list"),
+        {"n_processos": 0, "n_documentos": 0, "n_retencoes": 0, "n_diarias": 40},
+    )
+    assert resposta.status_code == 200
+    processos = Processo.objects.filter(tipo_pagamento__tipo_pagamento="VERBAS INDENIZATÓRIAS")
+    assert processos.exists()
+    for processo in processos:
+        diarias = Diaria.objects.filter(processo=processo)
+        assert diarias.exists()
+        total = diarias.aggregate(t=Sum("valor_total"))["t"] or Decimal(0)
+        assert processo.valor_bruto == total
+        assert processo.valor_liquido == total
+        assert processo.estado == EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO
