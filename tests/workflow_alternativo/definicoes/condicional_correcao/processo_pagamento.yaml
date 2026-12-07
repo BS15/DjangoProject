@@ -1,0 +1,135 @@
+# Cenário C — triagem com desvios condicionais (valor alto → controle interno; extraorçamentário
+# pula o empenho) e devolução para correção a partir de QUALQUER estado ("*"). Papéis misturam
+# permissão Django e grupo.
+workflow: processo_pagamento
+versao: 1
+modelo: pagamentos.Processo
+
+papeis:
+  protocolo:
+    descricao: Recebe e tria o pedido.
+    permissoes: [pagamentos.operador_contas_a_pagar]
+  controle_interno:
+    descricao: Analisa despesas acima da alçada.
+    grupos: ["CONTROLE INTERNO"]
+  ordenador_despesa:
+    permissoes: [pagamentos.pode_autorizar_pagamento]
+  tesouraria:
+    grupos: ["TESOURARIA"]
+
+estados:
+  protocolado:
+    rotulo: PROTOCOLADO
+    inicial: true
+    cor: secondary
+  triagem:
+    rotulo: EM TRIAGEM
+    cor: info
+  em_correcao:
+    rotulo: DEVOLVIDO PARA CORREÇÃO
+    cor: warning
+  analise_controle_interno:
+    rotulo: ANÁLISE DO CONTROLE INTERNO
+    bloqueio: somente_documentos
+    cor: warning
+  aguardando_empenho:
+    rotulo: AGUARDANDO EMPENHO
+    cor: warning
+  liquidado:
+    rotulo: LIQUIDADO
+    bloqueio: formulario
+    cor: primary
+  autorizado:
+    rotulo: AUTORIZADO
+    bloqueio: somente_documentos
+    cor: primary
+  pago:
+    rotulo: PAGO
+    final: true
+    selado: true
+    bloqueio: total
+    cor: success
+  indeferido:
+    rotulo: INDEFERIDO
+    final: true
+    bloqueio: total
+    cor: danger
+
+paineis:
+  triagem:
+    titulo: Triagem
+    estados: [protocolado, triagem, em_correcao]
+    papel: protocolo
+    url: pagamentos:a_empenhar_list
+    secao: pre_pagamento
+  controle_interno:
+    titulo: Controle Interno
+    estados: [analise_controle_interno]
+    papel: controle_interno
+    url: pagamentos:liquidacoes_list
+    secao: controle
+  autorizacao:
+    titulo: Autorização
+    estados: [liquidado]
+    papel: ordenador_despesa
+    url: pagamentos:painel_autorizacao
+    secao: pagamento
+
+transicoes:
+  triar:
+    de: protocolado
+    para: triagem
+    papel: protocolo
+  encaminhar_controle_interno:
+    de: triagem
+    para: analise_controle_interno
+    papel: protocolo
+    quando:
+      - campo_maior_que: {campo: valor_liquido, limite: 50000}
+  encaminhar_orcamentario:
+    de: triagem
+    para: aguardando_empenho
+    papel: protocolo
+    quando:
+      - campo_igual: {campo: extraorcamentario, valor: false}
+  encaminhar_extraorcamentario:
+    de: triagem
+    para: liquidado
+    papel: protocolo
+    quando:
+      - campo_igual: {campo: extraorcamentario, valor: true}
+  aprovar_controle:
+    de: analise_controle_interno
+    para: aguardando_empenho
+    papel: controle_interno
+  empenhar:
+    de: aguardando_empenho
+    para: liquidado
+    papel: protocolo
+    guardas:
+      - documento_orcamentario_valido: {}
+  autorizar:
+    de: liquidado
+    para: autorizado
+    papel: ordenador_despesa
+    em_lote: true
+  pagar:
+    de: autorizado
+    para: pago
+    papel: tesouraria
+    guardas:
+      - exige_documento_do_tipo: {tipo_documento: COMPROVANTE DE PAGAMENTO}
+  solicitar_correcao:
+    de: "*"
+    para: em_correcao
+    papel: controle_interno
+    exige_justificativa: true
+  reenviar:
+    de: em_correcao
+    para: triagem
+    papel: protocolo
+  indeferir:
+    de: [triagem, analise_controle_interno, em_correcao]
+    para: indeferido
+    papel: controle_interno
+    exige_justificativa: true

@@ -1,0 +1,80 @@
+# Cenário D — duas análises "paralelas" (jurídica e contábil) antes do pagamento. O motor tem um
+# único estado por registro: os pareceres viram auto-transições (em_analise → em_analise) com
+# formulário, e a conclusão deveria exigir os dois pareceres.
+workflow: processo_pagamento
+versao: 1
+modelo: pagamentos.Processo
+
+papeis:
+  cadastrador:
+    permissoes: [pagamentos.operador_contas_a_pagar]
+  juridico:
+    grupos: ["ASSESSORIA JURÍDICA"]
+  contabilidade:
+    permissoes: [pagamentos.pode_contabilizar]
+  ordenador_despesa:
+    permissoes: [pagamentos.pode_autorizar_pagamento]
+
+estados:
+  cadastrado:
+    rotulo: CADASTRADO
+    inicial: true
+  em_analise:
+    rotulo: EM ANÁLISE (JURÍDICA E CONTÁBIL)
+    bloqueio: somente_documentos
+    cor: warning
+  analisado:
+    rotulo: ANALISADO
+    bloqueio: somente_documentos
+    cor: info
+  pago:
+    rotulo: PAGO
+    final: true
+    selado: true
+    bloqueio: total
+    cor: success
+  cancelado:
+    rotulo: CANCELADO
+    final: true
+    bloqueio: total
+    cor: danger
+
+paineis:
+  analises:
+    titulo: Análises
+    estados: [em_analise]
+    papel: juridico
+    url: pagamentos:conferencia_list
+
+transicoes:
+  enviar_para_analise:
+    de: cadastrado
+    para: em_analise
+    papel: cadastrador
+  parecer_juridico:
+    de: em_analise
+    para: em_analise
+    papel: juridico
+    formulario:
+      - {campo: parecer, tipo: texto_longo, obrigatorio: true, rotulo: Parecer jurídico}
+      - {campo: favoravel, tipo: booleano}
+  parecer_contabil:
+    de: em_analise
+    para: em_analise
+    papel: contabilidade
+    formulario:
+      - {campo: parecer, tipo: texto_longo, obrigatorio: true, rotulo: Parecer contábil}
+  concluir_analise:
+    de: em_analise
+    para: analisado
+    papel: ordenador_despesa
+    # Não há guarda que consulte a trilha (TransicaoRegistro): nada impede concluir sem pareceres.
+  pagar:
+    de: analisado
+    para: pago
+    papel: cadastrador
+  cancelar:
+    de: [cadastrado, em_analise, analisado]
+    para: cancelado
+    papel: cadastrador
+    exige_justificativa: true
