@@ -10,7 +10,11 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.urls import reverse
 
-from apps.pagamentos.domain_models import Boleto_Bancario, ProcessoStatus, StatusChoicesProcesso
+from apps.pagamentos.domain_models import (
+    Boleto_Bancario,
+    ProcessoStatus,
+    StatusChoicesProcesso,
+)
 from apps.pagamentos.services import codigo_barras
 from apps.pagamentos.tests.test_editar_processo_documentos_actions import (
     _add_documento,
