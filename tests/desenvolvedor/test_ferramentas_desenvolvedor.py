@@ -79,21 +79,13 @@ def test_gerador_cria_diarias_coerentes_com_o_fluxo(admin_client):
             assert d.autorizada == (status in {EstadoVerba.APROVADA, EstadoVerba.REVISADA})
 
 
-@pytest.mark.parametrize(
-    ("tipo", "extraorcamentario", "pode_liquidar"),
-    [
-        ("IMPOSTOS", False, False),
-        ("COMPRAS EVENTUAIS", True, False),
-        ("COMPRAS EVENTUAIS", False, True),
-    ],
-)
-def test_gerador_respeita_estado_de_entrada_do_processo(tipo, extraorcamentario, pode_liquidar):
-    """Impostos e extraorçamentários nascem em A PAGAR - PENDENTE AUTORIZAÇÃO: nunca liquidação."""
+@pytest.mark.parametrize(("extraorcamentario", "pode_liquidar"), [(True, False), (False, True)])
+def test_gerador_respeita_estado_de_entrada_do_processo(extraorcamentario, pode_liquidar):
+    """Extraorçamentários nascem em A PAGAR - PENDENTE AUTORIZAÇÃO: nunca liquidação."""
     from apps.desenvolvedor.views_desenvolvedor import _estados_fake_para
-    from apps.pagamentos.domain_models import EstadoProcesso, Processo, TiposDePagamento
+    from apps.pagamentos.domain_models import EstadoProcesso, Processo
 
-    tipo_obj, _ = TiposDePagamento.objects.get_or_create(tipo_pagamento=tipo)
-    processo = Processo(tipo_pagamento=tipo_obj, extraorcamentario=extraorcamentario)
+    processo = Processo(extraorcamentario=extraorcamentario)
 
     estados = _estados_fake_para(processo)
     assert EstadoProcesso.A_EMPENHAR not in estados
@@ -103,8 +95,6 @@ def test_gerador_respeita_estado_de_entrada_do_processo(tipo, extraorcamentario,
 
 def test_gerador_respeita_origem_dos_processos(admin_client):
     """Processos avulsos não usam tipos reservados nem pulam o estado de entrada do workflow."""
-    from django.db.models import Q
-
     from apps.pagamentos.domain_models import EstadoProcesso, Processo
 
     resposta = admin_client.post(
@@ -113,15 +103,13 @@ def test_gerador_respeita_origem_dos_processos(admin_client):
     )
     assert resposta.status_code == 200
     assert Processo.objects.count() == 60
-    # Verbas e suprimento nascem só no módulo de origem (agrupamento / concessão do suprimento).
+    # Verbas, suprimento e impostos nascem só no módulo de origem.
     assert not Processo.objects.filter(
-        tipo_pagamento__tipo_pagamento__in=["VERBAS INDENIZATÓRIAS", "SUPRIMENTO DE FUNDOS"]
+        tipo_pagamento__tipo_pagamento__in=["VERBAS INDENIZATÓRIAS", "SUPRIMENTO DE FUNDOS", "IMPOSTOS"]
     ).exists()
-    entrada_direta = Processo.objects.filter(
-        Q(extraorcamentario=True) | Q(tipo_pagamento__tipo_pagamento="IMPOSTOS")
-    )
-    assert entrada_direta.exists()
-    assert not entrada_direta.filter(
+    extraorcamentarios = Processo.objects.filter(extraorcamentario=True)
+    assert extraorcamentarios.exists()
+    assert not extraorcamentarios.filter(
         estado__in=[EstadoProcesso.A_EMPENHAR, EstadoProcesso.AGUARDANDO_LIQUIDACAO]
     ).exists()
 
@@ -146,3 +134,20 @@ def test_gerador_cria_processos_de_verbas_so_por_agrupamento(admin_client):
         assert processo.valor_bruto == total
         assert processo.valor_liquido == total
         assert processo.estado == EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO
+
+
+@pytest.mark.parametrize("tipo", ["VERBAS INDENIZATÓRIAS", "SUPRIMENTO DE FUNDOS", "IMPOSTOS"])
+def test_cadastro_manual_nao_oferece_tipos_reservados(tipo, builder):
+    """Tipos reservados só nascem no módulo de origem; o processo que já é do tipo continua com ele."""
+    from apps.pagamentos.domain_models import EstadoProcesso, TiposDePagamento
+    from apps.pagamentos.forms import ProcessoForm
+
+    reservado, _ = TiposDePagamento.objects.get_or_create(tipo_pagamento=tipo)
+    comum, _ = TiposDePagamento.objects.get_or_create(tipo_pagamento="COMPRAS EVENTUAIS")
+
+    opcoes = ProcessoForm().fields["tipo_pagamento"].queryset
+    assert comum in opcoes
+    assert reservado not in opcoes
+
+    existente = builder.criar(EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO, tipo=tipo)
+    assert reservado in ProcessoForm(instance=existente).fields["tipo_pagamento"].queryset

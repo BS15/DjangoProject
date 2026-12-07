@@ -334,22 +334,21 @@ _ESTADOS_PROCESSO_FAKE = [
     EstadoProcesso.ARQUIVADO,
     EstadoProcesso.CANCELADO_ANULADO,
 ]
-# Processos que nascem em A PAGAR - PENDENTE AUTORIZAÇÃO (estado de entrada do workflow) nunca passam
-# por empenho nem liquidação: recolhimento de impostos e extraorçamentários.
 _ESTADOS_PROCESSO_SEM_LIQUIDACAO = {EstadoProcesso.A_EMPENHAR, EstadoProcesso.AGUARDANDO_LIQUIDACAO}
-_TIPOS_PAGAMENTO_ENTRADA_DIRETA = {"IMPOSTOS"}
 
 
 def _estados_fake_para(processo):
-    """Estados que o processo fictício pode ocupar sem contrariar o fluxo pelo qual ele nasce."""
-    tipo = processo.tipo_pagamento.tipo_pagamento.upper() if processo.tipo_pagamento_id else ""
-    if processo.extraorcamentario or tipo in _TIPOS_PAGAMENTO_ENTRADA_DIRETA:
+    """Estados que o processo fictício pode ocupar sem contrariar o fluxo pelo qual ele nasce.
+
+    Extraorçamentários nascem em A PAGAR - PENDENTE AUTORIZAÇÃO: nunca passam por empenho nem liquidação.
+    """
+    if processo.extraorcamentario:
         return [e for e in _ESTADOS_PROCESSO_FAKE if e not in _ESTADOS_PROCESSO_SEM_LIQUIDACAO]
     return list(_ESTADOS_PROCESSO_FAKE)
 
 
 def _tipos_pagamento_avulsos():
-    """Tipos que um processo avulso pode ter: os reservados (verbas, suprimento) nascem só no módulo de origem."""
+    """Tipos que um processo avulso pode ter: os reservados (verbas, suprimento, impostos) nascem só no módulo de origem."""
     reservados = {t.upper() for t in TIPOS_PAGAMENTO_RESERVADOS}
     return [t for t in TiposDePagamento.objects.all() if (t.tipo_pagamento or "").upper() not in reservados]
 

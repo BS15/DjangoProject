@@ -21,7 +21,10 @@ from apps.retencoes.models import DadosContribuinte
 
 SUPRIMENTO_DE_FUNDOS = 'SUPRIMENTO DE FUNDOS'
 VERBAS_INDENIZATORIAS = 'VERBAS INDENIZATÓRIAS'
-TIPOS_PAGAMENTO_RESERVADOS = (SUPRIMENTO_DE_FUNDOS, VERBAS_INDENIZATORIAS)
+IMPOSTOS = 'IMPOSTOS'
+# Tipos que nascem só no módulo de origem: concessão do suprimento, agrupamento de verbas e
+# agrupamento de retenções em recolhimento (apps/retencoes/services/impostos.py).
+TIPOS_PAGAMENTO_RESERVADOS = (SUPRIMENTO_DE_FUNDOS, VERBAS_INDENIZATORIAS, IMPOSTOS)
 
 
 class SubtipoPagamentoSelect(forms.Select):
@@ -108,7 +111,7 @@ class ProcessoForm(forms.ModelForm):
             self.fields['credor'].widget.attrs['class'] = self.fields['credor'].widget.attrs.get('class', '') + ' bg-light'
             self.fields['credor'].required = False
 
-        # Tipos reservados nascem só no módulo de origem (suprimentos, agrupamento de verbas):
+        # Tipos reservados nascem só no módulo de origem (suprimentos, verbas, recolhimento de impostos):
         # não podem ser escolhidos na capa, salvo pelo processo que já é daquele tipo.
         tipo_atual = ''
         if self.instance and self.instance.pk and self.instance.tipo_pagamento:
