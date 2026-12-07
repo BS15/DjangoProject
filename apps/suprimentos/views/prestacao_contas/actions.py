@@ -24,7 +24,9 @@ from apps.suprimentos.services.prestacao import (
 )
 
 from ..helpers import (
+    _e_suprido,
     _pode_acessar_suprimento,
+    _prestacao_aberta,
     _suprimento_encerrado,
 )
 
@@ -40,6 +42,9 @@ def adicionar_despesa_action(request: HttpRequest, pk: int) -> HttpResponse:
         raise PermissionDenied
     if _suprimento_encerrado(suprimento):
         messages.error(request, "Este suprimento já foi encerrado e não pode receber novas despesas.")
+        return redirect("suprimentos:suprimento_detail", pk=suprimento.id)
+    if not _prestacao_aberta(suprimento):
+        messages.error(request, "A prestação de contas já foi enviada: não é possível lançar novas despesas.")
         return redirect("suprimentos:suprimento_detail", pk=suprimento.id)
 
     form = DespesaSuprimentoForm(request.POST, request.FILES)
@@ -125,6 +130,10 @@ def aprovar_prestacao_suprimento_action(request: HttpRequest, pk: int) -> HttpRe
         messages.warning(request, "Esta prestação não está aguardando revisão.")
         return redirect("suprimentos:revisar_prestacao_detail", pk=prestacao.id)
 
+    # Segregação de funções: quem presta as contas (o suprido, ou quem enviou) não as aprova.
+    if _e_suprido(request.user, prestacao.suprimento) or prestacao.submetido_por_id == request.user.pk:
+        raise PermissionDenied("Quem prestou as contas não pode aprovar a própria prestação.")
+
     try:
         encerrar_prestacao_suprimento(prestacao, request.user)
     except ValidationError as exc:
@@ -146,7 +155,9 @@ def aprovar_prestacao_suprimento_action(request: HttpRequest, pk: int) -> HttpRe
 
 
 @require_POST
-@permission_required("suprimentos.acesso_backoffice", raise_exception=True)
+@permission_required(
+    ["suprimentos.acesso_backoffice", "suprimentos.pode_gerenciar_concessao_suprimento"], raise_exception=True
+)
 def cancelar_suprimento_action(request: HttpRequest, pk: int) -> HttpResponse:
     """Cancela suprimento com justificativa e registra trilha formal de cancelamento."""
     justificativa = (request.POST.get("justificativa") or "").strip()

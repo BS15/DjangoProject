@@ -642,7 +642,9 @@ Concluída, exceto os passos 8 e 9. `Processo` herda `ObjetoComWorkflow`
   extraorçamentário, o agrupamento de verbas e o de impostos. `Processo.objects.create(estado=...)`
   chama `iniciar_fluxo` e registra o início na trilha.
 - **Transições novas**:
-  - `encerrar_prestacao_suprimento`: papel `gestor_suprimentos`, só para processos de suprimento;
+  - `encerrar_prestacao_suprimento`: papel `gestor_suprimentos`, só para processos de suprimento
+    (removida em 2026-12: o suprimento passou a ser pago pela esteira normal antes da prestação, e
+    `conferir` ganhou a guarda `prestacao_suprimento_encerrada`; ver docs/fluxos/suprimento_fundos.md);
   - `cancelar_por_vinculo`: papel `cancelamento_vinculado`, usado quando cancelar a última verba ou
     o suprimento cancela o processo.
 

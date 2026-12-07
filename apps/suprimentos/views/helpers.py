@@ -8,20 +8,40 @@ from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
 
-from apps.pagamentos.domain_models import ESTADOS_PROCESSO_PAGOS_E_POSTERIORES
 from apps.suprimentos.models import DespesaSuprimento, StatusChoicesSuprimentoDeFundos
 from commons.shared.text_tools import parse_brl_decimal
 
 
 def _suprimento_encerrado(suprimento: Any) -> bool:
-    """Indica se o suprimento está em status final de encerramento."""
-    return bool(suprimento.status and suprimento.status.status_choice.upper() == "ENCERRADO")
+    """Indica se o suprimento está fechado (encerrado ou cancelado) e não aceita mais lançamentos."""
+    status = (suprimento.status.status_choice.upper() if suprimento.status else "")
+    return status in {"ENCERRADO", "CANCELADO / ANULADO"}
+
+
+def _e_suprido(user: Any, suprimento: Any) -> bool:
+    """Indica se ``user`` é o usuário vinculado ao credor suprido do suprimento."""
+    suprido = getattr(suprimento, "suprido", None)
+    return bool(suprido and getattr(suprido, "usuario_id", None) and suprido.usuario_id == user.pk)
+
+
+def _e_backoffice_suprimentos(user: Any) -> bool:
+    """Backoffice de suprimentos: quem concede ou revisa prestações (controle_acesso_contextual.md §3.1)."""
+    return user.has_perm("suprimentos.pode_gerenciar_concessao_suprimento") or user.has_perm(
+        "suprimentos.pode_gerir_prestacao_contas_suprimento"
+    )
 
 
 def _pode_acessar_suprimento(user: Any, suprimento: Any) -> bool:
-    """Retorna True apenas para o suprido vinculado ao suprimento."""
-    suprido = getattr(suprimento, "suprido", None)
-    return bool(suprido and getattr(suprido, "usuario_id", None) and suprido.usuario_id == user.pk)
+    """Suprido do próprio suprimento ou backoffice com gestão de concessão."""
+    return _e_suprido(user, suprimento) or user.has_perm("suprimentos.pode_gerenciar_concessao_suprimento")
+
+
+def _prestacao_aberta(suprimento: Any) -> bool:
+    """Despesas e envio só enquanto a prestação não foi enviada nem encerrada (suprimento_fundos.md §3)."""
+    from apps.suprimentos.models import PrestacaoContasSuprimento
+
+    prestacao = PrestacaoContasSuprimento.objects.filter(suprimento=suprimento).first()
+    return prestacao is None or prestacao.status == PrestacaoContasSuprimento.STATUS_ABERTA
 
 
 def _salvar_despesa_manual(
@@ -57,16 +77,14 @@ def _salvar_despesa_manual(
     )
 
 
-def _atualizar_status_apos_fechamento(suprimento: Any, usuario=None) -> None:
-    """Encerra o suprimento e leva o processo vinculado à conferência (transição do workflow).
+def _atualizar_status_apos_fechamento(suprimento, usuario=None) -> None:
+    """Encerra o suprimento depois da prestação aprovada.
 
-    Processo já pago (em conferência ou adiante) não volta: a prestação só encerra o suprimento.
+    O processo vinculado já foi pago (crédito no cartão do suprido) antes da aplicação dos recursos;
+    ele aguarda em "Pago - Em Conferência", e a guarda ``prestacao_suprimento_encerrada`` libera a
+    conferência quando o suprimento fica ENCERRADO.
     """
     with transaction.atomic():
-        processo = suprimento.processo
-        if processo and processo.estado not in ESTADOS_PROCESSO_PAGOS_E_POSTERIORES:
-            processo.transicionar("encerrar_prestacao_suprimento", usuario)
-
         status_encerrado, _ = StatusChoicesSuprimentoDeFundos.objects.get_or_create(status_choice="ENCERRADO")
         suprimento.status = status_encerrado
         suprimento.save(update_fields=["status"])

@@ -37,8 +37,9 @@ ATUALIZAR = os.environ.get("ATUALIZAR_SNAPSHOTS") == "1"
 CENARIOS = ("sem_lastro", "lastro_da_etapa", "lastro_completo")
 
 # Transições cujo caminho antigo gravava o status direto, sem passar pelo turnpike: não herdam
-# os bloqueios dele. O fechamento da prestação de suprimento já não exigia comprovante bancário.
-SEM_TURNPIKE_ANTIGO = {"encerrar_prestacao_suprimento"}
+# os bloqueios dele. (A única, encerrar_prestacao_suprimento, saiu do workflow em 2026-12: o
+# suprimento é pago pela esteira normal antes da prestação de contas.)
+SEM_TURNPIKE_ANTIGO: set[str] = set()
 
 
 def _normalizar(msg: str) -> str:

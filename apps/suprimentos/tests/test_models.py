@@ -144,13 +144,24 @@ class TestDespesaSuprimentoModel:
 
         assert "proibidas" in str(exc_info.value).lower()
 
-    def test_processo_referencia_retorna_processo_suprimento(self, despesa_factory, suprimento_factory, processo_factory):
-        """_processo_referencia() deve retornar o processo vinculado via suprimento."""
+    def test_processo_referencia_retorna_processo_suprimento(
+        self, despesa_factory, suprimento_factory, processo_factory, status_factory
+    ):
+        """Suprimento encerrado: o processo vinculado sela as despesas."""
         processo = processo_factory()
         suprimento = suprimento_factory(processo=processo)
         despesa = despesa_factory(suprimento=suprimento)
+        suprimento.status = status_factory("ENCERRADO")
+        suprimento.save(update_fields=["status"])
 
         assert despesa._processo_referencia() == processo
+
+    def test_processo_referencia_e_none_com_suprimento_aberto(self, despesa_factory, suprimento_factory, processo_factory):
+        """Suprimento ABERTO: o processo já pago não sela as despesas da prestação em curso."""
+        suprimento = suprimento_factory(processo=processo_factory())
+        despesa = despesa_factory(suprimento=suprimento)
+
+        assert despesa._processo_referencia() is None
 
     def test_processo_referencia_retorna_none_sem_suprimento(self, db):
         """_processo_referencia() deve retornar None se suprimento não existe."""

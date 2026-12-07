@@ -77,6 +77,7 @@ def encerrar_prestacao_suprimento(prestacao, user):
       3. Marca o suprimento como ENCERRADO.
       4. Fecha a prestação com status ENCERRADA.
     """
+    from apps.pagamentos.domain_models import ESTADOS_PROCESSO_PAGOS_E_POSTERIORES
     from apps.pagamentos.models import Devolucao
     from apps.suprimentos.models import PrestacaoContasSuprimento
     from apps.suprimentos.views.helpers import _atualizar_status_apos_fechamento
@@ -86,6 +87,13 @@ def encerrar_prestacao_suprimento(prestacao, user):
 
     suprimento = prestacao.suprimento
     saldo = suprimento.saldo_remanescente
+
+    processo = suprimento.processo
+    if not processo or processo.estado not in ESTADOS_PROCESSO_PAGOS_E_POSTERIORES:
+        raise ValidationError(
+            "O processo do suprimento ainda não foi pago: a prestação de contas só é aprovada depois "
+            "do crédito do numerário (processo em \"Pago - Em Conferência\")."
+        )
 
     with transaction.atomic():
         # Auto-register devolution when there is unused balance.

@@ -21,23 +21,15 @@ BUGS: dict[str, dict] = {
     # ------------------------------------------------------------------ S1
     # ------------------------------------------------------------------ S2
     # ------------------------------------------------------------------ S3
-    "BUG-027": {
-        "titulo": "Suprimento: hub barra o backoffice e grupo canônico não concede suprimento",
-        "severidade": "S3-MÉDIA", "area": "suprimentos / governança",
-        "esperado": "Backoffice com pode_gerenciar_concessao_suprimento acessa qualquer suprimento; FUNCIONARIO(A) "
-                 "CONTAS A PAGAR concede suprimentos.",
-        "observado": "suprimento_detail exige pode_adicionar_despesas_suprimento (permissão do suprido) → 403 ao "
-                  "backoffice; o grupo canônico não recebe pode_gerenciar_concessao_suprimento.",
-        "doc": "docs/arquitetura/controle_acesso_contextual.md §3.1; catalogo_permissoes_grupos.md",
-        "local": "apps/suprimentos/views/prestacao_contas/panels.py:45; setup_headstart.py",
-    },
-    "BUG-028": {
-        "titulo": "Suprimento: despesa aceita após envio da prestação",
-        "severidade": "S3-MÉDIA", "area": "suprimentos",
-        "esperado": "Despesas só com prestação ABERTA.",
-        "observado": "Nova despesa é gravada com prestação ENVIADA.",
-        "doc": "docs/fluxos/suprimento_fundos.md §3",
-        "local": "apps/suprimentos/views/prestacao_contas/actions.py",
+    "BUG-070": {
+        "titulo": "Login de quem só é suprido (ou beneficiário) cai em HTTP 403",
+        "severidade": "S3-MÉDIA", "area": "suprimentos / navegação",
+        "esperado": "Depois do login, o servidor que só tem papel de suprido chega a uma tela que pode abrir "
+                    "(ex.: o painel com os seus suprimentos).",
+        "observado": "LOGIN_REDIRECT_URL = '/' (home de processos) exige pagamentos.pode_visualizar_processos_pagamento: "
+                     "403 logo após entrar. Mesma lacuna do beneficiário de diárias, sem grupo canônico de servidor.",
+        "doc": "docs/arquitetura/controle_acesso_contextual.md §3.1",
+        "local": "DjangoProject/settings.py (LOGIN_REDIRECT_URL); apps/pagamentos/views/support/core.py (home_page)",
     },
     # ------------------------------------------------------------------ S4
 }

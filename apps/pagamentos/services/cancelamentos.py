@@ -232,7 +232,11 @@ def cancelar_suprimento(suprimento, justificativa: str, usuario, dados_devolucao
         raise ValidationError("O suprimento precisa estar vinculado a um processo para ser cancelado.")
 
     status_suprimento = ((getattr(getattr(suprimento, "status", None), "status_choice", "") or "").upper())
-    suprimento_pago = status_suprimento == "ENCERRADO"
+    if status_suprimento == EstadoProcesso.CANCELADO_ANULADO.label:
+        raise ValidationError(f"Suprimento #{suprimento.pk} já está cancelado.")
+    # O numerário sai do erário quando o processo é pago (crédito no cartão do suprido), antes da
+    # prestação de contas: a partir daí, cancelar exige a devolução correspondente.
+    suprimento_pago = status_suprimento == "ENCERRADO" or _processo_pago_ou_posterior(processo)
     _validar_dados_devolucao(dados_devolucao, suprimento_pago, "Suprimento de fundos")
 
     status_cancelado, _ = StatusChoicesSuprimentoDeFundos.objects.get_or_create(

@@ -4,7 +4,7 @@
     Gerado por `pytest --known-bugs-report=docs/qualidade/bugs_conhecidos.md`.
     A fonte da verdade é `tests/known_bugs.py`; não edite este arquivo à mão.
 
-Última geração: 2026-12-07 · Total de defeitos: 2
+Última geração: 2026-12-07 · Total de defeitos: 1
 
 ## Resumo por severidade
 
@@ -12,43 +12,27 @@
 |---|---|---|
 | S1-CRÍTICA | Quebra o fluxo feliz documentado ou viola controle financeiro/segurança. | 0 |
 | S2-ALTA | Exceção documentada não é tratada (erro 500, estado inconsistente). | 0 |
-| S3-MÉDIA | Divergência funcional com contorno disponível. | 2 |
+| S3-MÉDIA | Divergência funcional com contorno disponível. | 1 |
 | S4-BAIXA | Divergência documentação × código sem impacto funcional direto. | 0 |
 
 ## Índice
 
 | ID | Sev. | Área | Título | Status na última execução |
 |---|---|---|---|---|
-| [BUG-027](#bug-027) | S3-MÉDIA | suprimentos / governança | Suprimento: hub barra o backoffice e grupo canônico não concede suprimento | 🔴 reproduz |
-| [BUG-028](#bug-028) | S3-MÉDIA | suprimentos | Suprimento: despesa aceita após envio da prestação | 🔴 reproduz |
+| [BUG-070](#bug-070) | S3-MÉDIA | suprimentos / navegação | Login de quem só é suprido (ou beneficiário) cai em HTTP 403 | 🔴 reproduz |
 
 ## Detalhamento
 
-### BUG-027
+### BUG-070
 
-**Suprimento: hub barra o backoffice e grupo canônico não concede suprimento**
-
-- **Severidade:** S3-MÉDIA
-- **Área:** suprimentos / governança
-- **Comportamento documentado:** Backoffice com pode_gerenciar_concessao_suprimento acessa qualquer suprimento; FUNCIONARIO(A) CONTAS A PAGAR concede suprimentos.
-- **Comportamento observado:** suprimento_detail exige pode_adicionar_despesas_suprimento (permissão do suprido) → 403 ao backoffice; o grupo canônico não recebe pode_gerenciar_concessao_suprimento.
-- **Referência na documentação:** docs/arquitetura/controle_acesso_contextual.md §3.1; catalogo_permissoes_grupos.md
-- **Local provável no código:** apps/suprimentos/views/prestacao_contas/panels.py:45; setup_headstart.py
-- **Testes que reproduzem:**
-    - `tests/fluxos/test_suprimentos.py::TestExcecoesSuprimento::test_backoffice_com_gestao_de_concessao_acessa_qualquer_suprimento`
-    - `tests/fluxos/test_suprimentos.py::TestExcecoesSuprimento::test_operador_canonico_concede_suprimento`
-    - `tests/fluxos/test_suprimentos.py::TestFluxoFelizSuprimento::test_hub_do_suprimento_abre`
-
-### BUG-028
-
-**Suprimento: despesa aceita após envio da prestação**
+**Login de quem só é suprido (ou beneficiário) cai em HTTP 403**
 
 - **Severidade:** S3-MÉDIA
-- **Área:** suprimentos
-- **Comportamento documentado:** Despesas só com prestação ABERTA.
-- **Comportamento observado:** Nova despesa é gravada com prestação ENVIADA.
-- **Referência na documentação:** docs/fluxos/suprimento_fundos.md §3
-- **Local provável no código:** apps/suprimentos/views/prestacao_contas/actions.py
+- **Área:** suprimentos / navegação
+- **Comportamento documentado:** Depois do login, o servidor que só tem papel de suprido chega a uma tela que pode abrir (ex.: o painel com os seus suprimentos).
+- **Comportamento observado:** LOGIN_REDIRECT_URL = '/' (home de processos) exige pagamentos.pode_visualizar_processos_pagamento: 403 logo após entrar. Mesma lacuna do beneficiário de diárias, sem grupo canônico de servidor.
+- **Referência na documentação:** docs/arquitetura/controle_acesso_contextual.md §3.1
+- **Local provável no código:** DjangoProject/settings.py (LOGIN_REDIRECT_URL); apps/pagamentos/views/support/core.py (home_page)
 - **Testes que reproduzem:**
-    - `tests/fluxos/test_suprimentos.py::TestExcecoesSuprimento::test_despesa_bloqueada_apos_envio_da_prestacao`
+    - `tests/fluxos/test_suprimentos.py::TestQuemNaoPodeAgir::test_suprido_cai_numa_tela_que_pode_abrir_depois_do_login`
 
