@@ -97,3 +97,35 @@ def test_item_com_dois_blocos_e_rejeitado():
     erros = _erros(_alterar(lambda d: d["transicoes"]["enviar"].update(
         guardas=[{"campo_preenchido": {"campo": "a"}, "valor_positivo": {"campo": "valor"}}])))
     assert any("exatamente um bloco" in e for e in erros)
+
+
+def test_curinga_nao_parte_de_estado_final():
+    dados = _alterar(lambda d: d["transicoes"]["cancelar"].update(de="*"))
+    d = construir(dados)
+    finais = [c for c, e in d.estados.items() if e.final]
+    assert finais and not any(d.transicoes["cancelar"].parte_de(f) for f in finais)
+    assert d.transicoes["cancelar"].curinga
+
+
+def test_acao_padrao_e_o_codigo_e_pode_ser_renomeada():
+    d = construir(_alterar(lambda d: d["transicoes"]["enviar"].update(acao="submeter")))
+    assert d.transicoes["enviar"].acao == "submeter"
+    assert d.transicao_por_acao("submeter").codigo == "enviar"
+    assert d.transicoes["conferir"].acao == "conferir"
+
+
+def test_acao_repetida_no_mesmo_estado_e_rejeitada():
+    def mudar(d):
+        origem = d["transicoes"]["enviar"]["de"]
+        d["transicoes"]["enviar_bis"] = {**d["transicoes"]["enviar"], "de": origem, "acao": "enviar"}
+    assert any("repetida" in e for e in _erros(_alterar(mudar)))
+
+
+def test_acao_igual_ao_codigo_de_outra_transicao_e_rejeitada():
+    erros = _erros(_alterar(lambda d: d["transicoes"]["enviar"].update(acao="conferir")))
+    assert any("código de outra transição" in e for e in erros)
+
+
+def test_etiquetas_de_estado():
+    d = construir(_alterar(lambda d: d["estados"]["rascunho"].update(etiquetas=["editavel", "inicio"])))
+    assert d.estados_com_etiqueta("editavel") == ("rascunho",)

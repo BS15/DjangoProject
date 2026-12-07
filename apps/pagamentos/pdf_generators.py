@@ -20,9 +20,9 @@ logger = logging.getLogger(__name__)
 
 def _rotulo_estado(codigo):
     """Rótulo do estado do processo gravado no histórico (código do workflow)."""
-    from apps.pagamentos.domain_models import EstadoProcesso
+    from apps.pagamentos.fluxo import rotulos_estados
 
-    return EstadoProcesso(codigo).label if codigo in EstadoProcesso.values else (codigo or "")
+    return rotulos_estados([codigo]) if codigo else ""
 _SIGNATURE_BLOCK_HEIGHT = 160
 _MAX_AUDIT_TRAIL_ENTRIES = 10
 _AUTH_SIG_Y = 120

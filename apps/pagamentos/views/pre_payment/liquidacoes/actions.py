@@ -3,14 +3,16 @@
 import logging
 
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required, permission_required
+from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import DatabaseError, transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 
-from apps.pagamentos.domain_models import EstadoProcesso, Processo
+from apps.pagamentos.domain_models import Processo
+from apps.pagamentos.fluxo import acao_disponivel
+from apps.pagamentos.views.acesso_fluxo import acao_de_fluxo
 from apps.pagamentos.views.pre_payment.cadastro.actions import (
     _atualizar_pendencia_ateste,
     _status_bloqueia_gestao_fiscal,
@@ -66,25 +68,25 @@ def alternar_ateste_nota_action(request: HttpRequest, pk: int) -> HttpResponse:
 
 
 @require_POST
-@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
+@acao_de_fluxo("avancar_para_pagamento", "pagamentos.operador_contas_a_pagar")
 def avancar_para_pagamento_action(request: HttpRequest, pk: int) -> HttpResponse:
     """Avanca processo de AGUARDANDO LIQUIDACAO para A PAGAR - PENDENTE AUTORIZACAO."""
     try:
         with transaction.atomic():
             processo = Processo.objects.select_for_update().get(id=pk)
 
-            if processo.estado != EstadoProcesso.AGUARDANDO_LIQUIDACAO:
+            if not acao_disponivel(processo, "avancar_para_pagamento"):
                 messages.error(
                     request,
-                    f'O processo #{pk} não está em status "Aguardando Liquidação" '
+                    f'O processo #{pk} não está na etapa de liquidação '
                     f'(status atual: "{processo.rotulo_estado}"). Ação não permitida.',
                 )
                 return redirect("pagamentos:process_detail", pk=pk)
 
             processo.transicionar("avancar_para_pagamento", request.user)
-            logger.info("mutation=avancar_para_pagamento processo_id=%s user_id=%s novo_status=%s", processo.pk, request.user.pk, EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO)
+            logger.info("mutation=avancar_para_pagamento processo_id=%s user_id=%s novo_status=%s", processo.pk, request.user.pk, processo.estado)
 
-        messages.success(request, f'Processo #{pk} avançado com sucesso para "A Pagar - Pendente Autorização".')
+        messages.success(request, f'Processo #{pk} avançado com sucesso para "{processo.rotulo_estado}".')
     except ValidationError as ve:
         for erro in ve.messages:
             messages.error(request, erro)

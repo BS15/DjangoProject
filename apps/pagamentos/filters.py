@@ -5,11 +5,11 @@ Este módulo define filtros para pesquisa e listagem de processos, documentos e 
 
 import django_filters
 
+from apps.pagamentos import fluxo
 from apps.pagamentos.models import (
     STATUS_CONTINGENCIA,
     Contingencia,
     Devolucao,
-    EstadoProcesso,
     Pendencia,
     Processo,
     TiposDePagamento,
@@ -34,7 +34,8 @@ class ProcessoFilter(BaseStyledFilterSet):
 
     valor_bruto = django_filters.RangeFilter(label='Valor Bruto (Min - Max)')
     valor_liquido = django_filters.RangeFilter(label='Valor Líquido (Min - Max)')
-    estado = django_filters.ChoiceFilter(choices=EstadoProcesso.choices, label='Status')
+    # Estados da definição carregada (todas as versões), não do enum do fluxo padrão.
+    estado = django_filters.ChoiceFilter(choices=fluxo.escolhas_de_estado, label='Status')
 
     class Meta:
         model = Processo

@@ -109,10 +109,10 @@ def gerenciar_suprimento_view(request: HttpRequest, pk: int) -> HttpResponse:
 def cancelar_suprimento_spoke_view(request: HttpRequest, pk: int) -> HttpResponse:
     """Exibe spoke dedicada para cancelamento formal do suprimento."""
     suprimento: Any = get_object_or_404(SuprimentoDeFundos.objects.select_related("status", "processo"), id=pk)
-    from apps.pagamentos.domain_models import ESTADOS_PROCESSO_PAGOS_E_POSTERIORES
+    from apps.pagamentos.fluxo import esta_selado
 
     status_choice = (getattr(getattr(suprimento, "status", None), "status_choice", "") or "").upper()
-    processo_pago = bool(suprimento.processo and suprimento.processo.estado in ESTADOS_PROCESSO_PAGOS_E_POSTERIORES)
+    processo_pago = bool(suprimento.processo and esta_selado(suprimento.processo))
     return render(request, "suprimentos/cancelar_suprimento_spoke.html", {
         "suprimento": suprimento,
         "entidade_paga": status_choice == "ENCERRADO" or processo_pago,

@@ -1,6 +1,5 @@
 """Paineis GET da etapa de contas a pagar."""
 
-from django.contrib.auth.decorators import permission_required
 from django.db.models import Exists, OuterRef
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
@@ -10,22 +9,21 @@ from apps.pagamentos.domain_models import (
     Processo,
 )
 from apps.pagamentos.ui import CONTAS_A_PAGAR
+from apps.pagamentos.views.acesso_fluxo import tela_de_painel
 from apps.pagamentos.views.helpers import (
     _aplicar_filtros_contas_a_pagar,
     _gerar_agrupamentos_contas_a_pagar,
 )
 from apps.retencoes.models import RetencaoImposto
 from commons.shared.query_tools import obter_campo_ordenacao
-from commons.ui.fluxo import PROCESSO_PAGAMENTO, filtro_painel
-
-PAINEL = "contas_a_pagar"  # estados vêm de workflows/processo_pagamento.yaml
+from commons.ui.fluxo import PROCESSO_PAGAMENTO, filtro_da_rota
 
 
 @require_GET
-@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
+@tela_de_painel("pagamentos:contas_a_pagar_list", "pagamentos.operador_contas_a_pagar")
 def contas_a_pagar(request):
     """Renderiza a fila de contas a pagar com facetas, filtros e ordenacao."""
-    processos_base = Processo.objects.filter(filtro_painel(PROCESSO_PAGAMENTO, PAINEL))
+    processos_base = Processo.objects.filter(filtro_da_rota(PROCESSO_PAGAMENTO, "pagamentos:contas_a_pagar_list"))
     agrupamentos = _gerar_agrupamentos_contas_a_pagar(processos_base)
 
     data_selecionada = request.GET.get("data")

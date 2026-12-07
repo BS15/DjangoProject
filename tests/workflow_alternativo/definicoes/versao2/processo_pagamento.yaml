@@ -1,0 +1,317 @@
+# Workflow do processo de pagamento — versão 1.
+#
+# Processo herda ObjetoComWorkflow: o estado gravado é o código abaixo e só muda por transição do
+# motor (commons/workflow). Esta definição decide filas, navegação, cores, bloqueio de edição,
+# quem executa cada transição (papel), as guardas e os efeitos. As guardas e os efeitos de domínio
+# estão em apps/pagamentos/workflow_regras.py; EstadoProcesso (apps/pagamentos/domain_models)
+# espelha os códigos, e tests/integridade/test_workflow_processo.py mantém os dois em sincronia.
+#
+# O código NÃO depende dos códigos abaixo (ver apps/pagamentos/fluxo.py):
+# * telas especializadas acham seus estados pelo painel cuja `url` é a tela;
+# * ações de tela chamam a transição pela `acao` (padrão: o código; use `acao:` ao renomear);
+# * agrupamentos de negócio vêm de `selado` (selo pós-pagamento) e de `etiquetas`:
+#     pre_autorizacao        aceita vincular/desvincular verbas;
+#     aceita_retencao_tardia aceita retenção de imposto sem guia/comprovante ainda;
+#     entrada_pagamento      estado de entrada do processo sem empenho e do de impostos;
+#     aprovado_conselho      contingência passa também pelo conselho fiscal.
+# * painel sem `url` abre na tela genérica de painel; o Hub lista as transições disponíveis.
+
+workflow: processo_pagamento
+versao: 1
+modelo: pagamentos.Processo
+
+papeis:
+  operador_contas_a_pagar:
+    descricao: Backoffice de contas a pagar (cadastro, empenho, pagamento, conferência).
+    permissoes: [pagamentos.operador_contas_a_pagar]
+  fiscal_contrato:
+    descricao: Fiscal do contrato; o acesso por nota é decidido pela própria tela de liquidação.
+    qualquer_usuario: true
+  ordenador_despesa:
+    descricao: Ordenador(a) de despesa.
+    permissoes: [pagamentos.pode_autorizar_pagamento]
+  contador:
+    descricao: Contabilidade.
+    permissoes: [pagamentos.pode_contabilizar]
+  conselho_fiscal:
+    descricao: Conselho fiscal.
+    permissoes: [pagamentos.pode_auditar_conselho]
+  cancelamento_vinculado:
+    descricao: Quem cancela uma verba ou um suprimento; cancela também o processo que ficou sem itens.
+    permissoes: [verbas_indenizatorias.pode_gerenciar_diarias, verbas_indenizatorias.pode_gerenciar_reembolsos,
+                 verbas_indenizatorias.pode_gerenciar_jetons, verbas_indenizatorias.pode_gerenciar_auxilios,
+                 suprimentos.acesso_backoffice]
+  arquivista:
+    descricao: Arquivo.
+    permissoes: [pagamentos.pode_arquivar]
+
+estados:
+  a_empenhar:
+    rotulo: A EMPENHAR
+    inicial: true
+    etiquetas: [pre_autorizacao, aceita_retencao_tardia]
+    cor: secondary
+  aguardando_liquidacao:
+    rotulo: AGUARDANDO LIQUIDAÇÃO
+    etiquetas: [pre_autorizacao, aceita_retencao_tardia]
+    cor: warning
+  a_pagar_pendente_autorizacao:
+    rotulo: A PAGAR - PENDENTE AUTORIZAÇÃO
+    entrada: true  # extraorçamentário, agrupamento de verbas e recolhimento de impostos nascem aqui
+    etiquetas: [pre_autorizacao, aceita_retencao_tardia, entrada_pagamento]
+    cor: warning
+  a_pagar_enviado_autorizacao:
+    rotulo: A PAGAR - ENVIADO PARA AUTORIZAÇÃO
+    etiquetas: [pre_autorizacao]
+    bloqueio: somente_documentos
+    cor: info
+  a_pagar_autorizado:
+    rotulo: A PAGAR - AUTORIZADO
+    bloqueio: somente_documentos
+    cor: primary
+  lancado_aguardando_comprovante:
+    rotulo: LANÇADO - AGUARDANDO COMPROVANTE
+    bloqueio: somente_documentos
+    cor: primary
+  pago_em_conferencia:
+    rotulo: PAGO - EM CONFERÊNCIA
+    selado: true  # pós-pagamento: dados financeiros só mudam por contingência
+    bloqueio: somente_documentos
+    cor: info
+  pago_a_contabilizar:
+    rotulo: PAGO - A CONTABILIZAR
+    selado: true  # pós-pagamento: dados financeiros só mudam por contingência
+    bloqueio: formulario
+    cor: info
+  contabilizado_conselho:
+    rotulo: CONTABILIZADO - PARA APRECIAÇÃO DE CONSELHO FISCAL
+    selado: true  # pós-pagamento: dados financeiros só mudam por contingência
+    bloqueio: total
+    cor: info
+  aprovado_pendente_arquivamento:
+    rotulo: APROVADO - PENDENTE ARQUIVAMENTO
+    etiquetas: [aprovado_conselho]
+    selado: true  # pós-pagamento: dados financeiros só mudam por contingência
+    bloqueio: total
+    cor: success
+  arquivado:
+    rotulo: ARQUIVADO
+    etiquetas: [aprovado_conselho]
+    final: true
+    bloqueio: total
+    selado: true
+    cor: dark
+  cancelado_anulado:
+    rotulo: CANCELADO / ANULADO
+    final: true
+    bloqueio: total
+    cor: danger
+
+paineis:
+  a_empenhar:
+    titulo: Pagamentos A Empenhar
+    estados: [a_empenhar]
+    papel: operador_contas_a_pagar
+    url: pagamentos:a_empenhar_list
+    icone: bi-hourglass-top
+    secao: pre_pagamento
+  liquidacoes:
+    titulo: Liquidações/Atestes
+    estados: [aguardando_liquidacao]
+    papel: fiscal_contrato
+    url: pagamentos:liquidacoes_list
+    icone: bi-file-earmark-check-fill
+    secao: pre_pagamento
+  contas_a_pagar:
+    titulo: Contas a Pagar
+    estados: [a_pagar_pendente_autorizacao, a_pagar_enviado_autorizacao, a_pagar_autorizado, lancado_aguardando_comprovante]
+    papel: operador_contas_a_pagar
+    url: pagamentos:contas_a_pagar_list
+    icone: bi-wallet-fill
+    secao: pagamento
+  autorizacao:
+    titulo: Autorização de Pagamentos
+    estados: [a_pagar_enviado_autorizacao]
+    papel: ordenador_despesa
+    url: pagamentos:painel_autorizacao
+    icone: bi-person-badge
+    secao: pagamento
+  lancamento_bancario:
+    titulo: Lançamento Bancário
+    estados: [a_pagar_autorizado, lancado_aguardando_comprovante]
+    papel: operador_contas_a_pagar
+    url: pagamentos:lancamento_bancario_list
+    menu: false
+  comprovantes:
+    titulo: Baixa de Comprovantes
+    estados: [lancado_aguardando_comprovante]
+    papel: operador_contas_a_pagar
+    url: pagamentos:painel_comprovantes
+    menu: false
+  conferencia:
+    titulo: Painel de Conferência
+    estados: [pago_em_conferencia]
+    papel: operador_contas_a_pagar
+    url: pagamentos:conferencia_list
+    icone: bi-clipboard2-check-fill
+    secao: controle
+  contabilizacao:
+    titulo: Painel de Contabilização
+    estados: [pago_a_contabilizar]
+    papel: contador
+    url: pagamentos:contabilizacao_list
+    icone: bi-calculator-fill
+    secao: controle
+  conselho:
+    titulo: Conselho Fiscal
+    estados: [contabilizado_conselho]
+    papel: conselho_fiscal
+    url: pagamentos:conselho_list
+    icone: bi-building-fill-check
+    secao: controle
+  arquivamento:
+    titulo: Arquivo Morto / Digital
+    estados: [aprovado_pendente_arquivamento]
+    papel: arquivista
+    url: pagamentos:arquivamento_list
+    icone: bi-archive-fill
+    secao: controle
+
+transicoes:
+  empenhar:
+    de: a_empenhar
+    para: aguardando_liquidacao
+    papel: operador_contas_a_pagar
+    guardas:
+      - documento_orcamentario_valido: {}
+  converter_extraorcamentario:
+    de: a_empenhar
+    para: a_pagar_pendente_autorizacao
+    papel: operador_contas_a_pagar
+    rotulo: Converter em extraorçamentário
+  avancar_para_pagamento:
+    de: aguardando_liquidacao
+    para: a_pagar_pendente_autorizacao
+    papel: operador_contas_a_pagar
+    guardas:
+      # O suprimento de fundos é adiantamento (Lei 4.320, art. 68): liquida-se pela concessão, sem
+      # nota fiscal; as notas das despesas chegam depois, na prestação de contas.
+      - notas_fiscais_aptas: {}
+        exceto_se:
+          - campo_contem: {campo: tipo_pagamento.tipo_pagamento, texto: SUPRIMENTO}
+  enviar_para_autorizacao:
+    de: a_pagar_pendente_autorizacao
+    para: a_pagar_enviado_autorizacao
+    papel: operador_contas_a_pagar
+    em_lote: true
+    guardas:
+      - valor_positivo:
+          campo: valor_liquido
+          mensagem: >-
+            Para enviar para autorização o processo precisa ter valor apurado: informe ao menos um
+            documento fiscal com valor na gestão fiscal do processo.
+  autorizar:
+    de: a_pagar_enviado_autorizacao
+    para: a_pagar_autorizado
+    papel: ordenador_despesa
+    em_lote: true
+    efeitos:
+      - gerar_termo_processo:
+          modelo: autorizacao
+          arquivo: "Termo_Autorizacao_Proc_{id}.pdf"
+          tipo_documento: TERMO DE AUTORIZAÇÃO DE PAGAMENTO
+  recusar_autorizacao:
+    de: a_pagar_enviado_autorizacao
+    para: a_pagar_pendente_autorizacao
+    papel: ordenador_despesa
+    exige_justificativa: true
+  lancar:
+    de: a_pagar_autorizado
+    para: lancado_aguardando_comprovante
+    papel: operador_contas_a_pagar
+    em_lote: true
+  desfazer_lancamento:
+    de: lancado_aguardando_comprovante
+    para: a_pagar_autorizado
+    papel: operador_contas_a_pagar
+  registrar_comprovante:
+    de: lancado_aguardando_comprovante
+    para: pago_em_conferencia
+    papel: operador_contas_a_pagar
+    guardas:
+      - recolhimentos_impostos_completos: {}
+      - exige_documento_do_tipo:
+          tipo_documento: COMPROVANTE DE PAGAMENTO
+          mensagem: >-
+            Para avançar para "Pago - Em Conferência" é necessário anexar ao menos um documento do
+            tipo "COMPROVANTE DE PAGAMENTO".
+      - comprovantes_somam_valor_liquido: {}
+        exceto_se:
+          - campo_contem: {campo: tipo_pagamento.tipo_pagamento, texto: SUPRIMENTO}
+    efeitos:
+      - integrar_dominios_vinculados: {}
+      - pagar_verbas_vinculadas: {}
+  conferir:
+    de: pago_em_conferencia
+    para: pago_a_contabilizar
+    papel: operador_contas_a_pagar
+    em_lote: true
+    guardas:
+      # Suprimento: o processo é pago antes da aplicação; a conferência espera a prestação.
+      - prestacao_suprimento_encerrada: {}
+    efeitos:
+      - integrar_dominios_vinculados: {}
+      - pagar_verbas_vinculadas: {}
+  contabilizar:
+    de: pago_a_contabilizar
+    para: contabilizado_conselho
+    papel: contador
+    em_lote: true
+    efeitos:
+      - gerar_termo_processo:
+          modelo: contabilizacao
+          arquivo: "Termo_Contabilizacao_Proc_{id}.pdf"
+          tipo_documento: TERMO DE CONTABILIZAÇÃO
+      - gerar_termo_processo:
+          modelo: auditoria
+          arquivo: "Termo_Auditoria_Proc_{id}.pdf"
+          tipo_documento: TERMO DE AUDITORIA
+  recusar_contabilizacao:
+    de: pago_a_contabilizar
+    para: pago_em_conferencia
+    papel: contador
+    exige_justificativa: true
+    efeitos:
+      - integrar_dominios_vinculados: {}
+      - pagar_verbas_vinculadas: {}
+  aprovar_conselho:
+    de: contabilizado_conselho
+    para: aprovado_pendente_arquivamento
+    papel: conselho_fiscal
+  recusar_conselho:
+    de: contabilizado_conselho
+    para: pago_a_contabilizar
+    papel: conselho_fiscal
+    exige_justificativa: true
+    efeitos:
+      - integrar_dominios_vinculados: {}
+      - pagar_verbas_vinculadas: {}
+  arquivar:
+    de: aprovado_pendente_arquivamento
+    para: arquivado
+    papel: arquivista
+  cancelar:
+    de: &cancelaveis
+      [a_empenhar, aguardando_liquidacao, a_pagar_pendente_autorizacao, a_pagar_enviado_autorizacao,
+       a_pagar_autorizado, lancado_aguardando_comprovante, pago_em_conferencia, pago_a_contabilizar,
+       contabilizado_conselho, aprovado_pendente_arquivamento]
+    para: cancelado_anulado
+    papel: operador_contas_a_pagar
+    exige_justificativa: true
+  cancelar_por_vinculo:
+    # Cancelar a última verba (ou o suprimento) de um processo cancela o processo.
+    de: *cancelaveis
+    para: cancelado_anulado
+    papel: cancelamento_vinculado
+    rotulo: Cancelar (verba ou suprimento cancelado)
+    exige_justificativa: true

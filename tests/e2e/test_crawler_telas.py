@@ -94,6 +94,7 @@ PARAMETROS_POR_ROTA: dict[str, dict[str, str]] = {
     "pagamentos:montar_pauta_reuniao_detail": {"reuniao_id": "reuniao"},
     "pagamentos:analise_reuniao_detail": {"reuniao_id": "reuniao"},
     "pagamentos:comprovante_temporario_detail": {"nome": "=inexistente.pdf"},
+    "pagamentos:painel_fluxo": {"codigo": "=contas_a_pagar"},
     "pagamentos:arquivo_seguro_detail": {"tipo_documento": "=processo", "documento_id": "documento_processo"},
     # verbas: processo de verbas
     **{

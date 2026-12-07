@@ -127,7 +127,8 @@ def test_hub_em_status_bloqueado_nao_exibe_edicao(client, operador_completo, pro
 
     response = client.get(reverse("pagamentos:process_detail", kwargs={"pk": processo.id}))
 
-    assert _spokes_exibidos(response) == {"contingencia", "cancelar"}
+    # Arquivado é estado final: o fluxo não oferece "cancelar" a partir dele (o serviço recusaria).
+    assert _spokes_exibidos(response) == {"contingencia"}
     assert 'data-hub-aviso="bloqueado"' in response.content.decode()
 
 

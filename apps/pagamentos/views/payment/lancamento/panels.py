@@ -1,14 +1,12 @@
 """Paineis GET da etapa de lancamento bancario."""
 
 from django.contrib import messages
-from django.contrib.auth.decorators import permission_required
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET
 
-from apps.pagamentos.domain_models import (
-    EstadoProcesso,
-    Processo,
-)
+from apps.pagamentos import fluxo
+from apps.pagamentos.domain_models import Processo
+from apps.pagamentos.views.acesso_fluxo import tela_de_painel
 from apps.pagamentos.views.helpers import (
     _build_detalhes_pagamento,
     _consolidar_totais_pagamento,
@@ -16,7 +14,7 @@ from apps.pagamentos.views.helpers import (
 
 
 @require_GET
-@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
+@tela_de_painel("pagamentos:lancamento_bancario_list", "pagamentos.operador_contas_a_pagar")
 def lancamento_bancario(request):
     """Renderiza o painel de lancamento bancario com totais consolidados."""
     ids = request.session.get("processos_lancamento", [])
@@ -32,8 +30,9 @@ def lancamento_bancario(request):
         .order_by("forma_pagamento__forma_pagamento", "id")
     )
 
-    a_pagar_qs = processos_qs.filter(estado=EstadoProcesso.A_PAGAR_AUTORIZADO)
-    lancados_qs = processos_qs.filter(estado=EstadoProcesso.LANCADO_AGUARDANDO_COMPROVANTE)
+    # A lançar = origem de "lancar"; lançados = origem de "registrar_comprovante" (definição).
+    a_pagar_qs = processos_qs.filter(estado__in=fluxo.origens("lancar"))
+    lancados_qs = processos_qs.filter(estado__in=fluxo.origens("registrar_comprovante"))
 
     processos_a_pagar, totais_a_pagar = _build_detalhes_pagamento(a_pagar_qs)
     processos_lancados, totais_lancados = _build_detalhes_pagamento(lancados_qs)

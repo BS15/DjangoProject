@@ -1,0 +1,59 @@
+# Cenário F — overlay da instalação sobre o CRECI-SC: parecer jurídico antes da autorização e
+# segunda assinatura (presidente) depois do ordenador. Papéis novos só por grupo.
+base: processo_pagamento@1
+versao: 1
+
+papeis:
+  assessoria_juridica:
+    descricao: Emite parecer antes da autorização.
+    grupos: ["ASSESSORIA JURÍDICA"]
+  presidente:
+    descricao: Segunda assinatura.
+    grupos: ["PRESIDENTE"]
+
+adicionar_estados:
+  em_parecer_juridico:
+    rotulo: A PAGAR - EM PARECER JURÍDICO
+    bloqueio: somente_documentos
+    cor: info
+  aguardando_segunda_assinatura:
+    rotulo: A PAGAR - AGUARDANDO 2ª ASSINATURA
+    bloqueio: somente_documentos
+    cor: info
+
+alterar_transicoes:
+  enviar_para_autorizacao:
+    para: em_parecer_juridico
+  autorizar:
+    para: aguardando_segunda_assinatura
+
+adicionar_transicoes:
+  emitir_parecer:
+    de: em_parecer_juridico
+    para: a_pagar_enviado_autorizacao
+    papel: assessoria_juridica
+    em_lote: true
+    formulario:
+      - {campo: parecer, tipo: texto_longo, obrigatorio: true}
+  devolver_parecer:
+    de: em_parecer_juridico
+    para: a_pagar_pendente_autorizacao
+    papel: assessoria_juridica
+    exige_justificativa: true
+  assinar_presidente:
+    de: aguardando_segunda_assinatura
+    para: a_pagar_autorizado
+    papel: presidente
+    em_lote: true
+
+adicionar_paineis:
+  parecer_juridico:
+    titulo: Parecer Jurídico
+    estados: [em_parecer_juridico]
+    papel: assessoria_juridica
+    secao: pagamento
+  segunda_assinatura:
+    titulo: Segunda Assinatura
+    estados: [aguardando_segunda_assinatura]
+    papel: presidente
+    secao: pagamento

@@ -77,7 +77,22 @@ Validação (no startup, via system check, e em CI com `manage.py workflow_valid
 - um único estado inicial; referências a estados e papéis existentes;
 - guardas, condições e efeitos registrados, com parâmetros que casam com a assinatura;
 - todo estado alcançável; nenhum estado não-final sem saída; nenhuma transição saindo de estado final;
-- marcos obrigatórios presentes e precedência de marcos respeitada em **todo caminho**.
+- marcos obrigatórios presentes e precedência de marcos respeitada em **todo caminho**;
+- duas transições com a mesma `acao` não partem do mesmo estado, e uma `acao` não pode ser o
+  código de outra transição.
+
+Outros campos:
+
+- `de: "*"`: todos os estados **não finais** (um estado final nunca é reaberto pelo curinga).
+- `acao: <nome>` na transição: nome pelo qual o código a chama (padrão: o próprio código).
+  Renomear o código no YAML e manter `acao:` não quebra a tela que a aciona.
+- `etiquetas: [..]` no estado: nomes livres que o código consulta em vez de códigos de estado
+  (`Definicao.estados_com_etiqueta`).
+- Condições complementares para desvios exclusivos: `campo_menor_ou_igual` (de
+  `campo_maior_que`), `campo_diferente` (de `campo_igual`), `campo_nao_contem` (de `campo_contem`).
+- Guarda `transicao_registrada: {transicoes: [a, b]}`: exige que as transições tenham ocorrido desde
+  a entrada no estado atual. Serve para etapas "paralelas" modeladas como auto-transições
+  (`em_analise → em_analise`), com a conclusão exigindo todos os pareceres.
 
 ## 3. Usar no código
 
@@ -164,9 +179,34 @@ papeis:
 aprovador: {grupos: ["TESOUREIRO(A)"], cargo_assinatura: "Tesoureiro"}
 ```
 
-O overlay passa pela mesma validação da base. Não é possível remover o estado inicial nem as
+O overlay passa pela mesma validação da base. A versão da definição mesclada é
+`<base>+<arquivo>.<versao>` (ex.: `1+pedido.1`), e a versão base (`1`) passa a resolver para ela:
+registros gravados antes do overlay (ou com uma versão anterior do mesmo overlay) seguem a base com o
+overlay atual, em vez de ficarem sem definição. Não é possível remover o estado inicial nem as
 guardas obrigatórias (que vivem em código). Exemplo de erro capturado: redirecionar `enviar` para
 o jurídico deixaria `em_analise` inalcançável, e a aplicação não sobe.
+
+## 5.1 Telas e código do processo de pagamento
+
+`apps/pagamentos` não fixa códigos de estado, transição ou painel (`apps/pagamentos/fluxo.py`):
+
+- **Tela especializada ↔ painel pela `url`.** Cada tela (Contas a Pagar, Autorização…) mostra os
+  estados dos painéis cuja `url` é a rota dela (`commons.ui.fluxo.filtro_da_rota`), juntando todas as
+  versões carregadas. Sem painel ligado, a tela responde "não configurada nesta instalação" (404).
+- **Ação de tela ↔ transição pela `acao`.** `processo.transicionar("autorizar", ...)` executa a
+  transição cuja `acao` é `autorizar` a partir do estado atual. Sem a ação, a tela volta com mensagem.
+- **Agrupamentos de negócio por atributo:** `selado` (selo pós-pagamento) e as etiquetas
+  `pre_autorizacao`, `aceita_retencao_tardia`, `entrada_pagamento` e `aprovado_conselho`.
+- **Telas genéricas:** painel sem `url` abre em `processos/fluxo/<painel>/` (fila + transições em
+  lote); o Hub do processo lista as transições sem tela própria que o usuário pode acionar, com
+  justificativa e os campos de `formulario:`.
+- **Acesso:** telas e ações aceitam a permissão Django de sempre **ou** o papel do painel/transição
+  no YAML; a interface usa a mesma regra de papel do motor (`qualquer_usuario: true` para papel aberto).
+- O system check avisa (`workflow.W001`/`W002`) quando a definição vigente não tem uma ação ou uma
+  tela que o código usa.
+
+Exemplos completos (fluxo simplificado, renomeado, condicional, paralelo, v2 e overlay) em
+`tests/workflow_alternativo/definicoes/`.
 
 ## 6. Comandos
 

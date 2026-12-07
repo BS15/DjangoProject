@@ -1,0 +1,98 @@
+# Cenário A — "Autarquia pequena": 3 etapas, sem empenho nem liquidação, papéis por GRUPO
+# (nenhuma permissão do Django), todos os códigos diferentes do CRECI-SC, devolução para correção.
+workflow: processo_pagamento
+versao: 1
+modelo: pagamentos.Processo
+
+papeis:
+  solicitante:
+    descricao: Qualquer servidor abre e corrige a solicitação.
+    qualquer_usuario: true
+  gestor_financeiro:
+    descricao: Aprova a despesa.
+    grupos: ["GESTOR(A) FINANCEIRO"]
+  tesouraria:
+    descricao: Paga e anexa o comprovante.
+    grupos: ["TESOURARIA"]
+
+estados:
+  rascunho:
+    rotulo: RASCUNHO
+    inicial: true
+    cor: secondary
+  aguardando_aprovacao:
+    rotulo: AGUARDANDO APROVAÇÃO
+    bloqueio: formulario
+    cor: warning
+  aprovado_para_pagamento:
+    rotulo: APROVADO PARA PAGAMENTO
+    bloqueio: somente_documentos
+    cor: primary
+  pago:
+    rotulo: PAGO
+    final: true
+    bloqueio: total
+    selado: true
+    cor: success
+  rejeitado:
+    rotulo: REJEITADO
+    final: true
+    bloqueio: total
+    cor: danger
+
+paineis:
+  minhas_solicitacoes:
+    titulo: Solicitações em rascunho
+    estados: [rascunho]
+    papel: solicitante
+    icone: bi-pencil
+    secao: pre_pagamento
+  aprovacao:
+    titulo: Aprovação
+    estados: [aguardando_aprovacao]
+    papel: gestor_financeiro      # sem url: tela genérica de painel
+    icone: bi-check2-square
+    secao: pagamento
+  tesouraria:
+    titulo: Tesouraria
+    estados: [aprovado_para_pagamento]
+    papel: tesouraria
+    icone: bi-cash
+    secao: pagamento
+
+transicoes:
+  submeter:
+    de: rascunho
+    para: aguardando_aprovacao
+    papel: solicitante
+    guardas:
+      - valor_positivo: {campo: valor_liquido}
+  aprovar:
+    confirmacao: Aprovar a despesa?
+    de: aguardando_aprovacao
+    para: aprovado_para_pagamento
+    papel: gestor_financeiro
+    em_lote: true
+  devolver_para_correcao:
+    de: [aguardando_aprovacao, aprovado_para_pagamento]
+    para: rascunho
+    papel: gestor_financeiro
+    exige_justificativa: true
+  rejeitar:
+    de: [rascunho, aguardando_aprovacao]
+    para: rejeitado
+    papel: gestor_financeiro
+    exige_justificativa: true
+  pagar:
+    de: aprovado_para_pagamento
+    para: pago
+    papel: tesouraria
+    formulario:
+      - campo: data_pagamento
+        tipo: data
+        obrigatorio: true
+        rotulo: Data do pagamento
+      - campo: banco
+        tipo: escolha
+        opcoes: [BB, CEF, SICOOB]
+        obrigatorio: true

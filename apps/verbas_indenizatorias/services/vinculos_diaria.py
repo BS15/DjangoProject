@@ -6,8 +6,8 @@ from django.db import transaction
 from django.db.models import DecimalField, Exists, OuterRef, Sum
 from django.db.models.functions import Coalesce
 
+from apps.pagamentos import fluxo as fluxo_processo
 from apps.pagamentos.domain_models import (
-    ESTADOS_PROCESSO_PRE_AUTORIZACAO,
     FaturaMensal,
     Processo,
     TiposDePagamento,
@@ -57,7 +57,7 @@ def processo_em_pre_autorizacao(processo):
     """Verifica se o processo está em estágio de pré-autorização."""
     if not processo:
         return False
-    return processo.estado in ESTADOS_PROCESSO_PRE_AUTORIZACAO
+    return processo.estado in fluxo_processo.estados_com_etiqueta(fluxo_processo.PRE_AUTORIZACAO)
 
 
 def permite_tipos_mistos_de_verba():
@@ -98,7 +98,7 @@ def validar_processo_destino_diaria(processo):
 def processos_vinculaveis_para_diaria():
     """Processos que aceitam diárias: mesmos critérios de ``validar_processo_destino_diaria``."""
     queryset = Processo.objects.filter(
-        estado__in=ESTADOS_PROCESSO_PRE_AUTORIZACAO,
+        estado__in=fluxo_processo.estados_com_etiqueta(fluxo_processo.PRE_AUTORIZACAO),
         tipo_pagamento__tipo_pagamento__iexact=TIPO_PAGAMENTO_VERBAS,
     )
     bloqueios = [

@@ -64,6 +64,10 @@ class _Catalogo:
     precedencia_marcos: dict[str, dict[str, list[str]]] = field(default_factory=dict)
     # workflow -> marcos que precisam existir em toda definição
     marcos_obrigatorios: dict[str, set[str]] = field(default_factory=dict)
+    # workflow -> ações e rotas de painel que telas especializadas usam (só avisos no check:
+    # sem elas a tela especializada fica indisponível e as telas genéricas seguem funcionando)
+    acoes_usadas: dict[str, set[str]] = field(default_factory=dict)
+    rotas_usadas: dict[str, set[str]] = field(default_factory=dict)
 
 
 CATALOGO = _Catalogo()
@@ -124,3 +128,13 @@ def registrar_marcos(workflow: str, *, obrigatorios: set[str] | None = None,
             for m in anteriores:
                 if m not in atual[marco]:
                     atual[marco].append(m)
+
+
+def registrar_uso(workflow: str, *, acoes: set[str] | None = None, rotas: set[str] | None = None) -> None:
+    """Declara as ações (``acao:`` das transições) e as rotas de painel que o código usa.
+
+    O system check avisa (``workflow.W001``/``W002``) quando a definição vigente não as tem: a tela
+    especializada correspondente fica "não configurada nesta instalação" em vez de quebrar.
+    """
+    CATALOGO.acoes_usadas.setdefault(workflow, set()).update(acoes or ())
+    CATALOGO.rotas_usadas.setdefault(workflow, set()).update(rotas or ())

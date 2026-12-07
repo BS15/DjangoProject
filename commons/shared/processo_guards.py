@@ -2,15 +2,13 @@
 
 
 def is_processo_selado(processo):
-    """Retorna True quando o processo está em estágio pós-pagamento selado."""
+    """True quando o processo está num estado ``selado: true`` do workflow (pós-pagamento)."""
     if not processo or processo.em_contingencia:
         return False
 
-    from apps.pagamentos.domain_models.processos import (
-        ESTADOS_PROCESSO_PAGOS_E_POSTERIORES,
-    )
+    from apps.pagamentos.fluxo import esta_selado
 
-    return processo.estado in ESTADOS_PROCESSO_PAGOS_E_POSTERIORES
+    return esta_selado(processo)
 
 
 __all__ = ["is_processo_selado"]

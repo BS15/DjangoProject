@@ -38,7 +38,9 @@ class EstadoProcesso(models.TextChoices):
     ARQUIVADO = "arquivado", "ARQUIVADO"
 
 
-# Agrupamentos de negócio (não de bloqueio: o bloqueio de edição vem de ``Estado.bloqueio``).
+# Agrupamentos do fluxo PADRÃO (CRECI-SC), só como catálogo tipado para testes e dados fictícios.
+# Regras de negócio não os usam: consultam a definição (``apps/pagamentos/fluxo.py``: ``selado``,
+# ``etiquetas`` e origens/destinos de ações), para funcionar com qualquer workflow configurado.
 ESTADOS_PROCESSO_CONTAS_A_PAGAR = (
     EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO,
     EstadoProcesso.A_PAGAR_ENVIADO_PARA_AUTORIZACAO,
@@ -351,7 +353,9 @@ class Processo(ObjetoComWorkflow):
         if self.em_contingencia:
             return
 
-        if self.estado not in ESTADOS_PROCESSO_PAGOS_E_POSTERIORES:
+        from apps.pagamentos.fluxo import esta_selado
+
+        if not esta_selado(self):
             return
 
         original = type(self).objects.get(pk=self.pk)
@@ -421,7 +425,7 @@ class Processo(ObjetoComWorkflow):
         """Rótulo do estado na definição do workflow (o que a tela mostra)."""
         try:
             return self.estado_def.rotulo
-        except ValidationError:
+        except (ValidationError, LookupError):
             return self.estado or ""
 
     @property
@@ -429,7 +433,7 @@ class Processo(ObjetoComWorkflow):
         """Bloqueio de edição do estado atual: ``nenhum``, ``formulario``, ``somente_documentos`` ou ``total``."""
         try:
             return self.estado_def.bloqueio
-        except ValidationError:
+        except (ValidationError, LookupError):
             return "nenhum"
 
     def iniciar_fluxo(self, usuario=None, *, estado=None):
@@ -446,7 +450,9 @@ class Processo(ObjetoComWorkflow):
 
     def converter_para_extraorcamentario(self, usuario, confirmar=False):
         """Reclassifica o processo a empenhar como extraorçamentário (vai direto ao pagamento)."""
-        if confirmar and self.estado == EstadoProcesso.A_EMPENHAR:
+        from apps.pagamentos.fluxo import acao_disponivel
+
+        if confirmar and acao_disponivel(self, "converter_extraorcamentario"):
             self.extraorcamentario = True
             self.transicionar("converter_extraorcamentario", usuario)
 

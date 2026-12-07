@@ -153,8 +153,12 @@ def test_matriz_guardas_processo(builder):
 def _permissoes(func: ast.FunctionDef) -> list[str]:
     perms = []
     for dec in func.decorator_list:
-        if isinstance(dec, ast.Call) and getattr(dec.func, "id", None) == "permission_required":
+        nome = getattr(dec.func, "id", None) if isinstance(dec, ast.Call) else None
+        if nome == "permission_required":
             perms += [a.value for a in dec.args if isinstance(a, ast.Constant)]
+        elif nome in ("tela_de_painel", "acao_de_fluxo") and len(dec.args) >= 2:
+            # apps/pagamentos/views/acesso_fluxo.py: (rota|ação, permissão Django legada)
+            perms += [a.value for a in dec.args[1:2] if isinstance(a, ast.Constant)]
     return perms
 
 

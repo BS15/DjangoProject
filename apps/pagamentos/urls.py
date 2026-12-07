@@ -5,6 +5,7 @@ from django.urls import path
 from apps.pagamentos import imports as pagamentos_imports
 from apps.pagamentos.views import api_views as pagamentos_api_views
 from apps.pagamentos.views import auditing as pagamentos_auditing_views
+from apps.pagamentos.views import fluxo_generico
 from apps.pagamentos.views import pdf as pagamentos_pdf_views
 from apps.pagamentos.views import security as pagamentos_security_views
 from apps.pagamentos.views.payment.autorizacao import (
@@ -231,4 +232,9 @@ urlpatterns = [
     path('processo/<int:processo_id>/devolucao/', registrar_devolucao_view, name='devolucao_create'),
     path('processo/<int:processo_id>/devolucao/salvar/action/', registrar_devolucao_action, name='registrar_devolucao_action'),
     path('devolucoes/', painel_devolucoes_view, name='devolucoes_list'),
+
+    # Telas genéricas do fluxo (workflows/processo_pagamento.yaml): painel sem url e transições sem tela própria.
+    path('processos/fluxo/<str:codigo>/', fluxo_generico.painel_fluxo_view, name='painel_fluxo'),
+    path('processos/fluxo/<str:codigo>/lote/action/', fluxo_generico.executar_lote_fluxo_action, name='executar_lote_fluxo_action'),
+    path('processo/<int:pk>/transicao/<str:transicao>/action/', fluxo_generico.executar_transicao_action, name='executar_transicao_action'),
 ]

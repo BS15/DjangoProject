@@ -41,3 +41,23 @@ def campo_contem(obj, *, campo: str, texto: str):
     """Verdadeiro se o texto do campo contiver ``texto`` (sem diferenciar maiúsculas)."""
     v = resolucao.valor(obj, campo)
     return v is not None and texto.upper() in str(v).upper()
+
+
+@condicao("campo_menor_ou_igual")
+def campo_menor_ou_igual(obj, *, campo: str, limite):
+    """Complemento de ``campo_maior_que`` (campo vazio conta como zero): permite desvio exclusivo."""
+    v = resolucao.valor(obj, campo)
+    return Decimal(str(v if v is not None else 0)) <= Decimal(str(limite))
+
+
+@condicao("campo_diferente")
+def campo_diferente(obj, *, campo: str, valor):
+    """Complemento de ``campo_igual``."""
+    return resolucao.valor(obj, campo) != valor
+
+
+@condicao("campo_nao_contem")
+def campo_nao_contem(obj, *, campo: str, texto: str):
+    """Complemento de ``campo_contem``."""
+    v = resolucao.valor(obj, campo)
+    return v is None or texto.upper() not in str(v).upper()

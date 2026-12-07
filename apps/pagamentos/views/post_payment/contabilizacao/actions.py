@@ -1,19 +1,20 @@
 """Acoes POST da etapa de contabilizacao."""
 
 from django.contrib import messages
-from django.contrib.auth.decorators import permission_required
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect
 from django.views.decorators.http import require_POST
 
-from apps.pagamentos.domain_models import EstadoProcesso, Processo
+from apps.pagamentos.domain_models import Processo
+from apps.pagamentos.fluxo import origens
+from apps.pagamentos.views.acesso_fluxo import acao_de_fluxo
 from apps.pagamentos.views.helpers import _aprovar_processo_view, _recusar_processo_view
 
 from .reviews import FILA_CONTABILIZACAO
 
 
 @require_POST
-@permission_required("pagamentos.pode_contabilizar", raise_exception=True)
+@acao_de_fluxo("contabilizar", "pagamentos.pode_contabilizar")
 def iniciar_contabilizacao_action(request: HttpRequest) -> HttpResponse:
     """Inicializa a fila de trabalho da contabilizacao na sessao."""
     ids_raw = request.POST.getlist("processo_ids")
@@ -26,7 +27,7 @@ def iniciar_contabilizacao_action(request: HttpRequest) -> HttpResponse:
     ids_validos = set(
         Processo.objects.filter(
             id__in=process_ids,
-            estado=EstadoProcesso.PAGO_A_CONTABILIZAR,
+            estado__in=origens("contabilizar"),
         ).values_list("id", flat=True)
     )
     fila = [pid for pid in process_ids if pid in ids_validos]
@@ -44,7 +45,7 @@ def iniciar_contabilizacao_action(request: HttpRequest) -> HttpResponse:
 
 
 @require_POST
-@permission_required("pagamentos.pode_contabilizar", raise_exception=True)
+@acao_de_fluxo("contabilizar", "pagamentos.pode_contabilizar")
 def aprovar_contabilizacao_action(request: HttpRequest, pk: int) -> HttpResponse:
     """Aprova contabilizacao por rota direta e avanca status do processo."""
     return _aprovar_processo_view(
@@ -59,7 +60,7 @@ def aprovar_contabilizacao_action(request: HttpRequest, pk: int) -> HttpResponse
 
 
 @require_POST
-@permission_required("pagamentos.pode_contabilizar", raise_exception=True)
+@acao_de_fluxo("recusar_contabilizacao", "pagamentos.pode_contabilizar")
 def recusar_contabilizacao_action(request: HttpRequest, pk: int) -> HttpResponse:
     """Recusa contabilizacao e devolve o processo para conferencia."""
     return _recusar_processo_view(

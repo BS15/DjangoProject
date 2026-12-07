@@ -3,14 +3,15 @@
 import logging
 
 from django.contrib import messages
-from django.contrib.auth.decorators import permission_required
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 
-from apps.pagamentos.domain_models import EstadoProcesso, Processo
+from apps.pagamentos.domain_models import Processo
+from apps.pagamentos.fluxo import acao_disponivel
 from apps.pagamentos.services.arquivamento import executar_arquivamento_definitivo
+from apps.pagamentos.views.acesso_fluxo import acao_de_fluxo
 from apps.pagamentos.views.helpers import (
     ArquivamentoDefinitivoError,
     ArquivamentoSemDocumentosError,
@@ -20,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 
 @require_POST
-@permission_required("pagamentos.pode_arquivar", raise_exception=True)
+@acao_de_fluxo("arquivar", "pagamentos.pode_arquivar")
 def arquivar_processo_action(request: HttpRequest, pk: int) -> HttpResponse:
     """Executa o arquivamento definitivo de um processo elegivel."""
     try:
@@ -30,7 +31,7 @@ def arquivar_processo_action(request: HttpRequest, pk: int) -> HttpResponse:
                 id=pk,
             )
 
-            if processo.estado != EstadoProcesso.APROVADO_PENDENTE_ARQUIVAMENTO:
+            if not acao_disponivel(processo, "arquivar"):
                 messages.error(request, f"Processo #{processo.id} não está no status correto para arquivamento.")
                 return redirect("pagamentos:arquivamento_list")
 

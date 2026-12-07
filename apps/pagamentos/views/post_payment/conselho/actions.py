@@ -1,11 +1,11 @@
 """Acoes POST da etapa de conselho fiscal."""
 
-from django.contrib.auth.decorators import permission_required
 from django.http import HttpRequest, HttpResponse
 from django.views.decorators.http import require_POST
 
 from apps.pagamentos.domain_models import ReuniaoConselhoStatus
 from apps.pagamentos.services.revisao_fluxo import TransicaoNaoPermitida
+from apps.pagamentos.views.acesso_fluxo import acao_de_fluxo
 from apps.pagamentos.views.helpers import _aprovar_processo_view, _recusar_processo_view
 
 from .reviews import FILA_CONSELHO
@@ -23,7 +23,7 @@ def _exigir_reuniao_ativa(processo):
 
 
 @require_POST
-@permission_required("pagamentos.pode_auditar_conselho", raise_exception=True)
+@acao_de_fluxo("aprovar_conselho", "pagamentos.pode_auditar_conselho")
 def aprovar_conselho_action(request: HttpRequest, pk: int) -> HttpResponse:
     """Aprova processo no conselho via rota direta."""
     return _aprovar_processo_view(
@@ -39,7 +39,7 @@ def aprovar_conselho_action(request: HttpRequest, pk: int) -> HttpResponse:
 
 
 @require_POST
-@permission_required("pagamentos.pode_auditar_conselho", raise_exception=True)
+@acao_de_fluxo("recusar_conselho", "pagamentos.pode_auditar_conselho")
 def recusar_conselho_action(request: HttpRequest, pk: int) -> HttpResponse:
     """Recusa processo no conselho e devolve para contabilizacao."""
     return _recusar_processo_view(

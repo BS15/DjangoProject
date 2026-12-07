@@ -1,17 +1,18 @@
 """Paineis GET de gerenciamento de reunioes do conselho."""
 
-from django.contrib.auth.decorators import permission_required
 from django.db.models import Count
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_GET
 
-from apps.pagamentos.domain_models import EstadoProcesso, Processo, ReuniaoConselho
+from apps.pagamentos import fluxo
+from apps.pagamentos.domain_models import Processo, ReuniaoConselho
 from apps.pagamentos.forms import PendenciaForm
+from apps.pagamentos.views.acesso_fluxo import pode_operar_tela, tela_de_painel
 from commons.shared.query_tools import resolver_parametros_ordenacao
 
 
 @require_GET
-@permission_required("pagamentos.pode_auditar_conselho", raise_exception=True)
+@tela_de_painel("pagamentos:conselho_list", "pagamentos.pode_auditar_conselho")
 def gerenciar_reunioes_view(request):
     """Exibe listagem de reunioes cadastradas do conselho fiscal."""
     ordem, direcao, order_field = resolver_parametros_ordenacao(
@@ -30,20 +31,20 @@ def gerenciar_reunioes_view(request):
         "reunioes": reunioes,
         "ordem": ordem,
         "direcao": direcao,
-        "pode_interagir": request.user.has_perm("pagamentos.pode_auditar_conselho"),
+        "pode_interagir": pode_operar_tela(request.user, "pagamentos:conselho_list", "pagamentos.pode_auditar_conselho"),
     }
     return render(request, "pagamentos/gerenciar_reunioes.html", context)
 
 
 @require_GET
-@permission_required("pagamentos.pode_auditar_conselho", raise_exception=True)
+@tela_de_painel("pagamentos:conselho_list", "pagamentos.pode_auditar_conselho")
 def montar_pauta_reuniao_view(request, reuniao_id):
     """Exibe montagem de pauta de uma reuniao especifica do conselho."""
     reuniao = get_object_or_404(ReuniaoConselho, id=reuniao_id)
 
     processos_na_pauta = reuniao.processos_em_pauta.all().order_by("data_pagamento")
     processos_elegiveis = Processo.objects.filter(
-        estado=EstadoProcesso.CONTABILIZADO_CONSELHO,
+        estado__in=fluxo.origens("aprovar_conselho"),
         reuniao_conselho__isnull=True,
     ).order_by("data_pagamento")
 
@@ -51,13 +52,13 @@ def montar_pauta_reuniao_view(request, reuniao_id):
         "reuniao": reuniao,
         "processos_na_pauta": processos_na_pauta,
         "processos_elegiveis": processos_elegiveis,
-        "pode_interagir": request.user.has_perm("pagamentos.pode_auditar_conselho"),
+        "pode_interagir": pode_operar_tela(request.user, "pagamentos:conselho_list", "pagamentos.pode_auditar_conselho"),
     }
     return render(request, "pagamentos/montar_pauta_conselho.html", context)
 
 
 @require_GET
-@permission_required("pagamentos.pode_auditar_conselho", raise_exception=True)
+@tela_de_painel("pagamentos:conselho_list", "pagamentos.pode_auditar_conselho")
 def analise_reuniao_view(request, reuniao_id):
     """Exibe painel de analise dos processos da pauta da reuniao."""
     reuniao = get_object_or_404(ReuniaoConselho, id=reuniao_id)

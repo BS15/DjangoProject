@@ -1,14 +1,14 @@
 """Acoes POST da etapa de contas a pagar."""
 
-from django.contrib.auth.decorators import permission_required
 from django.http import HttpRequest, HttpResponse
 from django.views.decorators.http import require_POST
 
+from apps.pagamentos.views.acesso_fluxo import acao_de_fluxo
 from apps.pagamentos.views.helpers import _processar_acao_lote
 
 
 @require_POST
-@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
+@acao_de_fluxo("enviar_para_autorizacao", "pagamentos.operador_contas_a_pagar")
 def enviar_para_autorizacao_action(request: HttpRequest) -> HttpResponse:
     """Envia em lote processos elegiveis para autorizacao."""
     return _processar_acao_lote(

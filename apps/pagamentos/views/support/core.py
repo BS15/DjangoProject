@@ -1,13 +1,16 @@
 """Views centrais de suporte: página inicial e detalhe de processo."""
 
-from django.contrib.auth.decorators import login_required, permission_required
+from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Max
 from django.shortcuts import get_object_or_404, redirect, render
 
-from apps.pagamentos.domain_models import EstadoProcesso, Processo
+from apps.pagamentos import fluxo
+from apps.pagamentos.domain_models import Processo
 from apps.pagamentos.filters import ProcessoFilter
+from apps.pagamentos.views.acesso_fluxo import exige_ver_processos, pode_ver_processos
+from apps.pagamentos.views.fluxo_generico import acoes_do_usuario
 from apps.pagamentos.views.pre_payment.helpers import regras_edicao_processo
 from apps.retencoes.models import DocumentoFiscal, RetencaoImposto
 from commons.shared.query_tools import resolver_parametros_ordenacao
@@ -47,7 +50,7 @@ def home_page(request):
     Quem não vê processos (servidor que é só suprido ou beneficiário) é levado à sua própria área,
     em vez de um 403 logo após o login (BUG-070).
     """
-    if not request.user.has_perm("pagamentos.pode_visualizar_processos_pagamento"):
+    if not pode_ver_processos(request.user):
         destino = _destino_sem_processos(request.user)
         if destino:
             return redirect(destino)
@@ -74,7 +77,8 @@ def _montar_spokes_hub(user, processo):
     pode_operar = user.has_perm("pagamentos.operador_contas_a_pagar")
     edicao_liberada = pode_editar and not regras["bloqueado"] and not regras["verbas"]
     edicao_completa = edicao_liberada and not regras["somente_documentos"]
-    cancelado = processo.estado == EstadoProcesso.CANCELADO_ANULADO
+    # "Cancelar" aparece só quando o fluxo oferece a ação a partir do estado atual.
+    cancelavel = fluxo.acao_disponivel(processo, "cancelar")
     return {
         "capa": edicao_completa,
         "documentos": edicao_liberada,
@@ -82,13 +86,13 @@ def _montar_spokes_hub(user, processo):
         "fiscais": edicao_completa,
         "verbas": pode_editar and regras["verbas"],
         "contingencia": pode_operar,
-        "cancelar": pode_operar and not cancelado,
+        "cancelar": cancelavel and (pode_operar or fluxo.usuario_pode(user, "cancelar", processo)),
         "regras": regras,
         "pode_editar": pode_editar,
     }
 
 
-@permission_required("pagamentos.pode_visualizar_processos_pagamento", raise_exception=True)
+@exige_ver_processos
 def process_detail_view(request, pk):
     """Hub do processo: estado consolidado e cartões das spokes permitidas ao usuário."""
     processo = get_object_or_404(
@@ -120,11 +124,14 @@ def process_detail_view(request, pk):
         "pendencias_page": pendencias_page,
         "liquidacoes_page": liquidacoes_page,
         "retencoes_page": retencoes_page,
-        # pagamentos.md §9: AGUARDANDO LIQUIDAÇÃO → A PAGAR - PENDENTE AUTORIZAÇÃO (BUG-056).
+        # pagamentos.md §9: ação "avancar_para_pagamento" a partir do estado atual (BUG-056).
         "pode_avancar_para_pagamento": (
-            processo.estado == EstadoProcesso.AGUARDANDO_LIQUIDACAO
-            and request.user.has_perm("pagamentos.operador_contas_a_pagar")
+            fluxo.acao_disponivel(processo, "avancar_para_pagamento")
+            and (request.user.has_perm("pagamentos.operador_contas_a_pagar")
+                 or fluxo.usuario_pode(request.user, "avancar_para_pagamento", processo))
         ),
+        # Transições do fluxo configurado que o usuário pode acionar agora (Hub genérico).
+        "acoes_fluxo": acoes_do_usuario(processo, request.user),
     })
 
 

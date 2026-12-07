@@ -13,10 +13,14 @@ from decimal import Decimal
 
 from pypdf import PdfReader
 
+from apps.pagamentos.fluxo import ACOES_USADAS, PROCESSO_PAGAMENTO, ROTAS_USADAS
 from commons.shared.text_tools import format_brl_currency
-from commons.workflow.registro import efeito, guarda
+from commons.workflow.registro import efeito, guarda, registrar_uso
 
 logger = logging.getLogger(__name__)
+
+# Ações e telas que apps/pagamentos usa: o system check avisa se a definição vigente não as tem.
+registrar_uso(PROCESSO_PAGAMENTO, acoes=ACOES_USADAS, rotas=ROTAS_USADAS)
 
 
 # ---------------------------------------------------------------------------- guardas

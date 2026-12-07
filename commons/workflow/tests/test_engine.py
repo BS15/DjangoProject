@@ -215,7 +215,7 @@ def test_lote_recusado_quando_transicao_nao_permite(novo_pedido, usuarios):
 
 def test_transicao_inexistente(novo_pedido, usuarios):
     pedido = novo_pedido()
-    assert "não existe" in _bloqueio(get_workflow(pedido).executar, pedido, "voar", usuarios["admin"])[0]
+    assert "não está configurada" in _bloqueio(get_workflow(pedido).executar, pedido, "voar", usuarios["admin"])[0]
 
 
 def test_objeto_resolvido_pela_versao_gravada(novo_pedido, usuarios, repo):

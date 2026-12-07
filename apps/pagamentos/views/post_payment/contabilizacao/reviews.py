@@ -1,7 +1,7 @@
 """Telas de revisao da etapa de contabilizacao."""
 
-from django.contrib.auth.decorators import permission_required
 
+from apps.pagamentos.views.acesso_fluxo import tela_de_painel
 from apps.pagamentos.views.helpers import FilaRevisao, _processo_fila_detalhe_view
 
 FILA_CONTABILIZACAO = FilaRevisao(
@@ -11,7 +11,7 @@ FILA_CONTABILIZACAO = FilaRevisao(
 )
 
 
-@permission_required("pagamentos.pode_contabilizar", raise_exception=True)
+@tela_de_painel("pagamentos:contabilizacao_list", "pagamentos.pode_contabilizar")
 def contabilizacao_processo_view(request, pk):
     """Revisa processo na etapa de contabilizacao."""
     return _processo_fila_detalhe_view(

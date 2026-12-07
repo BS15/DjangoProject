@@ -3,15 +3,15 @@
 import logging
 
 from django.contrib import messages
-from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import ValidationError
 from django.db import DatabaseError, transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect
 from django.views.decorators.http import require_POST
 
-from apps.pagamentos.domain_models import EstadoProcesso, Processo
-from apps.pagamentos.services.revisao_fluxo import exigir_status_origem
+from apps.pagamentos.domain_models import Processo
+from apps.pagamentos.services.revisao_fluxo import exigir_acao_disponivel
+from apps.pagamentos.views.acesso_fluxo import acao_de_fluxo
 
 from ..helpers import _registrar_empenho_e_anexar_siscac
 
@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 
 
 @require_POST
-@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
+@acao_de_fluxo("empenhar", "pagamentos.operador_contas_a_pagar")
 def registrar_empenho_action(request: HttpRequest) -> HttpResponse:
     """Registra empenho e avanca o processo para AGUARDANDO LIQUIDACAO."""
     processo_id = request.POST.get("processo_id")
@@ -35,8 +35,8 @@ def registrar_empenho_action(request: HttpRequest) -> HttpResponse:
     try:
         with transaction.atomic():
             processo = Processo.objects.select_for_update().get(id=processo_id)
-            # Só processos em A EMPENHAR recebem empenho (BUG-058): fora da etapa, nada é gravado.
-            exigir_status_origem(processo, EstadoProcesso.A_EMPENHAR)
+            # Só processos na origem de "empenhar" recebem empenho (BUG-058): fora da etapa, nada é gravado.
+            exigir_acao_disponivel(processo, "empenhar")
             ano_exercicio_int = int(ano_exercicio) if ano_exercicio and ano_exercicio.isdigit() else None
             _registrar_empenho_e_anexar_siscac(
                 processo,
@@ -49,7 +49,7 @@ def registrar_empenho_action(request: HttpRequest) -> HttpResponse:
 
         messages.success(
             request,
-            f"Empenho registrado com sucesso! Processo #{processo.id} avançou para Aguardando Liquidação.",
+            f'Empenho registrado com sucesso! Processo #{processo.id} avançou para "{processo.rotulo_estado}".',
         )
     except Processo.DoesNotExist:
         messages.error(request, "Processo não encontrado.")

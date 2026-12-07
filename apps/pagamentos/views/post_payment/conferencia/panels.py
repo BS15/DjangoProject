@@ -1,26 +1,26 @@
 """Paineis GET da etapa de conferencia."""
 
-from django.contrib.auth.decorators import permission_required
 from django.db.models import Exists, OuterRef
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
 from apps.pagamentos.domain_models import Contingencia, Processo
 from apps.pagamentos.ui import CONFERENCIA
+from apps.pagamentos.views.acesso_fluxo import pode_operar_tela, tela_de_painel
 from apps.retencoes.models import RetencaoImposto
 from commons.shared.query_tools import (
     aplicar_filtro_por_opcao,
     resolver_parametros_ordenacao,
 )
 from commons.shared.text_tools import normalize_choice
-from commons.ui.fluxo import PROCESSO_PAGAMENTO, filtro_painel
+from commons.ui.fluxo import PROCESSO_PAGAMENTO, filtro_da_rota
 
 
 @require_GET
-@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
+@tela_de_painel("pagamentos:conferencia_list", "pagamentos.operador_contas_a_pagar")
 def painel_conferencia_view(request):
     """Exibe o painel de conferencia de processos pagos."""
-    processos_pagos = Processo.objects.filter(filtro_painel(PROCESSO_PAGAMENTO, "conferencia")).annotate(
+    processos_pagos = Processo.objects.filter(filtro_da_rota(PROCESSO_PAGAMENTO, "pagamentos:conferencia_list")).annotate(
         tem_pendencia=Exists(Contingencia.objects.filter(processo=OuterRef("pk"))),
         tem_retencao=Exists(
             RetencaoImposto.objects.filter(nota_fiscal__processo=OuterRef("pk")).exclude(
@@ -57,7 +57,7 @@ def painel_conferencia_view(request):
         "processos": processos_pagos,
         "ordem": ordem,
         "direcao": direcao,
-        "pode_interagir": request.user.has_perm("pagamentos.operador_contas_a_pagar"),
+        "pode_interagir": pode_operar_tela(request.user, "pagamentos:conferencia_list", "pagamentos.operador_contas_a_pagar"),
         "filtro_ativo": filtro,
     }
     return render(request, "pagamentos/conferencia.html", context)

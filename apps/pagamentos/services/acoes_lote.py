@@ -4,13 +4,13 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from apps.pagamentos.domain_models import Processo
-from commons.workflow.api import get_workflow
 
 
 def obter_processos_elegiveis(*, ids, transicao):
     """Processos selecionados que estão num estado de origem da transição."""
-    origens = get_workflow(Processo).definicao.transicoes[transicao].origens
-    return Processo.objects.filter(id__in=ids, estado__in=origens)
+    from apps.pagamentos import fluxo
+
+    return Processo.objects.filter(id__in=ids, estado__in=fluxo.origens(transicao))
 
 
 def executar_transicao_em_lote(ids, transicao, usuario, queryset_base=None):

@@ -127,3 +127,4 @@ nav:
       - Registro de Defeitos Conhecidos: qualidade/bugs_conhecidos.md
       - Plano de Ação Corretiva: qualidade/plano_acao_testes.md
       - Plano de Correção — Retenções: qualidade/plano_correcao_retencoes.md
+      - Configurabilidade do Workflow de Processo: qualidade/configurabilidade_workflow_processo.md
