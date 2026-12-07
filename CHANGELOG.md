@@ -12,6 +12,31 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e o 
 
 _Mudanças em desenvolvimento ativo que ainda não foram versionadas._
 
+### Adicionado
+- `setup_headstart` semeia oito tipos de pagamento novos, seguindo o plano de classificação documental de
+  contas a pagar de um conselho profissional: COMPRAS EVENTUAIS, ENCARGOS DA FOLHA, REPASSES, RESTITUIÇÕES,
+  CONSIGNAÇÕES, CAUÇÕES E GARANTIAS, SENTENÇAS JUDICIAIS e CUSTAS E TARIFAS, cada um com sua lista de
+  documentos. REMUNERAÇÃO também passa a ter documentos.
+
+### Alterado
+- DOCUMENTOS ORÇAMENTÁRIOS, NOTA FISCAL (NF) e COMPROVANTE DE PAGAMENTO passam a ser documentos gerais (sem
+  tipo de pagamento), pois o código os busca pelo nome sem filtrar o tipo. Antes os dois primeiros ficavam
+  presos a CONTAS FIXAS. Duplicatas antigas desses nomes são removidas pelo `setup_headstart`.
+
+### Corrigido
+- Diárias: o vínculo a processo existente aceitava qualquer processo em pré-autorização, inclusive de contas
+  fixas ou com notas fiscais, sobrescrevendo valor e tipo de pagamento do processo. Agora só processos de
+  VERBAS INDENIZATÓRIAS sem pagamentos de outra natureza são aceitos.
+- Hub e itens do processo de verbas mostravam só um tipo de verba; agora mostram todos os tipos presentes.
+- A capa geral de pagamentos permitia mudar um processo de contas para VERBAS INDENIZATÓRIAS; o tipo agora é
+  reservado ao agrupamento de verbas, como SUPRIMENTO DE FUNDOS já era aos suprimentos.
+- O editor de processos de verbas abria qualquer processo pelo ID e, ao salvar, forçava tipo VERBAS e valor
+  igual à soma das verbas (zerando um processo de contas). Agora responde 404 a processos de outro tipo.
+
+### Adicionado
+- `VERBAS_PERMITIR_TIPOS_MISTOS_NO_PROCESSO` (padrão `False`): permite agrupar tipos diferentes de verba no
+  mesmo processo.
+
 ---
 
 ## [0.1.0-alpha] — Pré-V1

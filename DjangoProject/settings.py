@@ -188,6 +188,13 @@ LETTERHEAD_PATH = os.getenv('LETTERHEAD_PATH') or os.getenv('CRECI_LETTERHEAD_PA
 WORKFLOW_DEFINICOES_DIRS = [BASE_DIR / 'workflows']
 WORKFLOW_OVERLAY_DIR = os.getenv('WORKFLOW_OVERLAY_DIR') or None
 
+# Verbas indenizatórias: permite agrupar tipos diferentes de verba (ex.: diárias e jetons)
+# no mesmo processo de pagamento. Padrão: não. Pagamentos de outra natureza (contas fixas,
+# notas fiscais, suprimentos) nunca são misturados com verbas, qualquer que seja este valor.
+VERBAS_PERMITIR_TIPOS_MISTOS_NO_PROCESSO = os.getenv(
+    'VERBAS_PERMITIR_TIPOS_MISTOS_NO_PROCESSO', 'False'
+).lower() in ('true', '1', 'yes')
+
 # ---------------------------------------------------------------------------
 # Institutional identity settings
 # ---------------------------------------------------------------------------

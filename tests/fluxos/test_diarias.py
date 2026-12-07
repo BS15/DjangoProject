@@ -17,6 +17,7 @@ from apps.verbas_indenizatorias.constants import EstadoVerba
 from apps.verbas_indenizatorias.models import (
     DevolucaoDiaria,
     Diaria,
+    Jeton,
     MeiosDeTransporte,
 )
 from commons.workflow.carga import posicionar
@@ -104,7 +105,9 @@ class TestFluxoFelizDiaria:
 
     def test_vinculo_a_processo_pre_autorizacao_sincroniza_processo(self, nova_diaria, gestor, builder):
         """diarias.md §4: recalcula totais, força tipo VERBAS INDENIZATÓRIAS e zera extraorçamentário."""
-        processo = builder.criar(EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO, extraorcamentario=True)
+        processo = builder.criar(
+            EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO, tipo="VERBAS INDENIZATÓRIAS", extraorcamentario=True
+        )
         diaria = nova_diaria(STATUS_VERBA_REVISADA)
         resposta = gestor.post(
             reverse("verbas_indenizatorias:vincular_diaria_processo_action", args=[diaria.pk]), {"processo_id": processo.pk}
@@ -184,6 +187,95 @@ class TestExcecoesDiaria:
         )
         assert not DevolucaoDiaria.objects.filter(diaria=diaria).exists()
         assert resposta.status_code < 500
+
+
+def _vincular(gestor, diaria, processo):
+    return gestor.post(
+        reverse("verbas_indenizatorias:vincular_diaria_processo_action", args=[diaria.pk]), {"processo_id": processo.pk}
+    )
+
+
+def _novo_jeton(builder, processo):
+    return Jeton.objects.create(
+        processo=processo, beneficiario=builder.credor(tipo="PF"), numero_sequencial=f"J-{uuid.uuid4().hex[:4]}",
+        reuniao="2026/1", data_evento=date(2026, 4, 1), valor_total=Decimal("500.00"),
+    )
+
+
+@pytest.mark.excecao
+class TestNaturezaDoProcessoNoVinculo:
+    """Verbas nunca dividem processo com pagamentos de outra natureza; misturar tipos de verba é configurável."""
+
+    def test_processo_de_contas_fixas_recusa_diaria_e_fica_intacto(self, nova_diaria, gestor, builder):
+        processo = builder.criar(EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO, tipo="CONTAS FIXAS", valor=Decimal("8000.00"))
+        diaria = nova_diaria(STATUS_VERBA_REVISADA)
+        resposta = _vincular(gestor, diaria, processo)
+        assert resposta.status_code == 302
+        diaria.refresh_from_db()
+        processo.refresh_from_db()
+        assert diaria.processo_id is None
+        assert _status(diaria) == STATUS_VERBA_REVISADA
+        assert processo.valor_bruto == Decimal("8000.00")
+        assert processo.tipo_pagamento.tipo_pagamento.upper() == "CONTAS FIXAS"
+
+    def test_processo_de_contas_fixas_nao_aparece_para_vinculo(self, nova_diaria, gestor, builder):
+        contas = builder.criar(EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO, tipo="CONTAS FIXAS")
+        verbas = builder.criar(EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO, tipo="VERBAS INDENIZATÓRIAS")
+        diaria = nova_diaria(STATUS_VERBA_REVISADA)
+        resposta = gestor.get(reverse("verbas_indenizatorias:vinculo_diaria_spoke", args=[diaria.pk]))
+        ids = {p.pk for p in resposta.context["processos_vinculaveis"]}
+        assert verbas.pk in ids
+        assert contas.pk not in ids
+
+    @pytest.mark.parametrize("permitir_mistos", [False, True])
+    def test_processo_de_verbas_com_nota_fiscal_recusa_diaria(self, nova_diaria, gestor, builder, settings, permitir_mistos):
+        settings.VERBAS_PERMITIR_TIPOS_MISTOS_NO_PROCESSO = permitir_mistos
+        processo = builder.criar(EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO, tipo="VERBAS INDENIZATÓRIAS")
+        builder.nota_fiscal(processo)
+        diaria = nova_diaria(STATUS_VERBA_REVISADA)
+        _vincular(gestor, diaria, processo)
+        diaria.refresh_from_db()
+        assert diaria.processo_id is None
+
+    def test_tipos_mistos_bloqueados_por_padrao(self, nova_diaria, gestor, builder, settings):
+        settings.VERBAS_PERMITIR_TIPOS_MISTOS_NO_PROCESSO = False
+        processo = builder.criar(EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO, tipo="VERBAS INDENIZATÓRIAS")
+        _novo_jeton(builder, processo)
+        diaria = nova_diaria(STATUS_VERBA_REVISADA)
+        listados = gestor.get(reverse("verbas_indenizatorias:vinculo_diaria_spoke", args=[diaria.pk]))
+        assert processo.pk not in {p.pk for p in listados.context["processos_vinculaveis"]}
+        _vincular(gestor, diaria, processo)
+        diaria.refresh_from_db()
+        assert diaria.processo_id is None
+
+    def test_tipos_mistos_permitidos_por_configuracao(self, nova_diaria, gestor, builder, settings):
+        settings.VERBAS_PERMITIR_TIPOS_MISTOS_NO_PROCESSO = True
+        processo = builder.criar(EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO, tipo="VERBAS INDENIZATÓRIAS")
+        jeton = _novo_jeton(builder, processo)
+        diaria = nova_diaria(STATUS_VERBA_REVISADA)
+        listados = gestor.get(reverse("verbas_indenizatorias:vinculo_diaria_spoke", args=[diaria.pk]))
+        assert processo.pk in {p.pk for p in listados.context["processos_vinculaveis"]}
+        _vincular(gestor, diaria, processo)
+        diaria.refresh_from_db()
+        processo.refresh_from_db()
+        assert diaria.processo_id == processo.pk
+        assert processo.valor_bruto == diaria.valor_total + jeton.valor_total
+
+    def test_hub_mostra_todos_os_tipos_de_um_processo_misto(self, nova_diaria, builder, persona_factory):
+        operador = persona_factory(
+            "operador_verbas",
+            perms=["verbas_indenizatorias.pode_gerenciar_processos_verbas", "pagamentos.operador_contas_a_pagar"],
+        )
+        processo = builder.criar(EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO, tipo="VERBAS INDENIZATÓRIAS")
+        diaria = nova_diaria(STATUS_DIARIA_ENVIADA, processo=processo)
+        jeton = _novo_jeton(builder, processo)
+        for rota in ("processo_verbas_detail", "editar_processo_verbas_itens_detail"):
+            resposta = operador.get(reverse(f"verbas_indenizatorias:{rota}", args=[processo.pk]))
+            assert resposta.status_code == 200
+            html = resposta.content.decode()
+            assert diaria.beneficiario.nome in html, rota
+            assert jeton.beneficiario.nome in html, rota
+            assert "Jetons" in html and "Diárias" in html, rota
 
 
 @pytest.mark.excecao

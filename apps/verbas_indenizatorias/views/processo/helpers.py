@@ -8,8 +8,10 @@ from django.core.exceptions import ValidationError
 from django.db import DatabaseError, transaction
 from django.db.models import DecimalField, Sum
 from django.db.models.functions import Coalesce
+from django.shortcuts import get_object_or_404
 from django.urls import reverse
 
+from apps.pagamentos.domain_models import Processo
 from apps.pagamentos.forms import PendenciaFormSet, ProcessoForm
 from apps.pagamentos.models import CancelamentoProcessual, TiposDePagamento
 from apps.verbas_indenizatorias.models import (
@@ -18,6 +20,7 @@ from apps.verbas_indenizatorias.models import (
     Jeton,
     ReembolsoCombustivel,
 )
+from apps.verbas_indenizatorias.services.vinculos_diaria import TIPO_PAGAMENTO_VERBAS
 
 from ..shared.registry import _get_tipos_documento_verbas
 
@@ -30,6 +33,17 @@ _VERBAS_CANCELAVEIS = (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _obter_processo_verbas_ou_404(pk):
+    """Carrega o processo só se for de VERBAS INDENIZATÓRIAS.
+
+    O editor de verbas força tipo e totais a partir das verbas vinculadas; aplicado a um
+    processo de outra natureza (contas fixas, notas fiscais), zeraria o valor do processo.
+    """
+    return get_object_or_404(
+        Processo, id=pk, tipo_pagamento__tipo_pagamento__iexact=TIPO_PAGAMENTO_VERBAS
+    )
 
 
 def _pode_gerenciar_processo_verbas_da_entidade(user, processo):
@@ -227,17 +241,18 @@ def _montar_contexto_processo_verbas(processo, *, processo_form=None, pendencia_
     jetons = Jeton.objects.filter(processo=processo).select_related("beneficiario").prefetch_related("documentos__tipo")
     auxilios = AuxilioRepresentacao.objects.filter(processo=processo).select_related("beneficiario").prefetch_related("documentos__tipo")
 
-    # Detecta o único tipo de verba vinculado (agrupamento é sempre mono-tipo).
-    if diarias.exists():
-        tipo_verba_ativo = "diarias"
-    elif reembolsos.exists():
-        tipo_verba_ativo = "reembolsos"
-    elif jetons.exists():
-        tipo_verba_ativo = "jetons"
-    elif auxilios.exists():
-        tipo_verba_ativo = "auxilios"
-    else:
-        tipo_verba_ativo = None
+    # Um processo pode ter mais de um tipo de verba quando a instalação permite
+    # (VERBAS_PERMITIR_TIPOS_MISTOS_NO_PROCESSO); a tela mostra todos os presentes.
+    tipos_verba_presentes = [
+        nome
+        for nome, queryset in (
+            ("diarias", diarias),
+            ("reembolsos", reembolsos),
+            ("jetons", jetons),
+            ("auxilios", auxilios),
+        )
+        if queryset.exists()
+    ]
 
     total_itens = diarias.count() + reembolsos.count() + jetons.count() + auxilios.count()
 
@@ -288,7 +303,7 @@ def _montar_contexto_processo_verbas(processo, *, processo_form=None, pendencia_
         "reembolsos": reembolsos,
         "jetons": jetons,
         "auxilios": auxilios,
-        "tipo_verba_ativo": tipo_verba_ativo,
+        "tipos_verba_presentes": tipos_verba_presentes,
         "documentos_verba_cards": documentos_verba_cards,
         "documentos_verba_empty_message": documentos_verba_empty_message,
         "total_itens": total_itens,

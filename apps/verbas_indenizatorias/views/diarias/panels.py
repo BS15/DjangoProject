@@ -4,7 +4,6 @@ from django.shortcuts import get_object_or_404, render
 from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_GET
 
-from apps.pagamentos.domain_models import ESTADOS_PROCESSO_PRE_AUTORIZACAO, Processo
 from apps.pagamentos.views.shared import render_filtered_list
 from apps.verbas_indenizatorias.filters import DiariaFilter
 from apps.verbas_indenizatorias.forms import (
@@ -15,6 +14,9 @@ from apps.verbas_indenizatorias.forms import (
 from apps.verbas_indenizatorias.models import Diaria, PrestacaoContasDiaria
 from apps.verbas_indenizatorias.services.autorizacao_diarias import (
     listar_diarias_pendentes_para_proponente,
+)
+from apps.verbas_indenizatorias.services.vinculos_diaria import (
+    processos_vinculaveis_para_diaria,
 )
 from apps.verbas_indenizatorias.ui import DIARIAS
 from commons.shared.query_tools import resolver_parametros_ordenacao
@@ -33,11 +35,7 @@ def _obter_prestacao_sem_criar(diaria):
 
 
 def _processos_vinculaveis_queryset():
-    return (
-        Processo.objects.select_related("credor")
-        .filter(estado__in=ESTADOS_PROCESSO_PRE_AUTORIZACAO)
-        .order_by("-id")
-    )
+    return processos_vinculaveis_para_diaria().select_related("credor").order_by("-id")
 
 
 @require_GET

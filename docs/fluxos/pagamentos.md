@@ -136,6 +136,9 @@ stateDiagram-v2
 **Permissão:** `pagamentos.operador_contas_a_pagar`
 
 - O operador preenche a capa: credor, tipo e forma de pagamento, vencimento, dados de empenho.
+- Os tipos **VERBAS INDENIZATÓRIAS** e **SUPRIMENTO DE FUNDOS** são reservados: só os módulos de origem
+  (agrupamento de verbas, suprimentos) criam processos desses tipos. A capa não os oferece, salvo ao próprio
+  processo que já é daquele tipo, então um processo de contas não pode ser convertido em processo de verbas.
 - Valores bruto/líquido **não** são campos da capa: derivam dos documentos fiscais e retenções
   (gestão fiscal) e são exibidos como "—" enquanto não apurados. A data de pagamento é definida
   ao vincular o comprovante (`vincular_comprovantes_action`).
