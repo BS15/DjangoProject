@@ -322,15 +322,30 @@ def _ensure_fake_lookup_tables():
         )
 
 
+# Estados que um processo fictício pode ocupar (workflows/processo_pagamento.yaml).
+_ESTADOS_PROCESSO_FAKE = [
+    EstadoProcesso.AGUARDANDO_LIQUIDACAO,
+    EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO,
+    EstadoProcesso.PAGO_EM_CONFERENCIA,
+    EstadoProcesso.ARQUIVADO,
+    EstadoProcesso.CANCELADO_ANULADO,
+]
+# Processos que nascem em A PAGAR - PENDENTE AUTORIZAÇÃO (estado de entrada do workflow) nunca passam
+# por empenho nem liquidação: agrupamento de verbas, recolhimento de impostos e extraorçamentários.
+_ESTADOS_PROCESSO_SEM_LIQUIDACAO = {EstadoProcesso.A_EMPENHAR, EstadoProcesso.AGUARDANDO_LIQUIDACAO}
+_TIPOS_PAGAMENTO_ENTRADA_DIRETA = {_TIPO_PAGAMENTO_VERBAS, "IMPOSTOS"}
+
+
+def _estados_fake_para(processo):
+    """Estados que o processo fictício pode ocupar sem contrariar o fluxo pelo qual ele nasce."""
+    tipo = processo.tipo_pagamento.tipo_pagamento.upper() if processo.tipo_pagamento_id else ""
+    if processo.extraorcamentario or tipo in _TIPOS_PAGAMENTO_ENTRADA_DIRETA:
+        return [e for e in _ESTADOS_PROCESSO_FAKE if e not in _ESTADOS_PROCESSO_SEM_LIQUIDACAO]
+    return list(_ESTADOS_PROCESSO_FAKE)
+
+
 def _create_fake_processos(n):
     """Cria ``n`` processos fictícios e retorna a quantidade criada."""
-    estados_fake = [
-        EstadoProcesso.AGUARDANDO_LIQUIDACAO,
-        EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO,
-        EstadoProcesso.PAGO_EM_CONFERENCIA,
-        EstadoProcesso.ARQUIVADO,
-        EstadoProcesso.CANCELADO_ANULADO,
-    ]
     tag_list = list(TagChoices.objects.all())
     forma_list = list(FormasDePagamento.objects.all())
     tipo_list = list(TiposDePagamento.objects.all())
@@ -368,7 +383,7 @@ def _create_fake_processos(n):
             detalhamento=_fake_generator.sentence(nb_words=10)[:200],
             tag=random.choice(tag_list) if tag_list else None,
         )
-        posicionar(processo, random.choice(estados_fake))  # dado fictício: estado direto, sem transição
+        posicionar(processo, random.choice(_estados_fake_para(processo)))  # dado fictício: estado direto, sem transição
         _create_fake_documento_orcamentario(
             processo=processo,
             numero_nota_empenho=n_empenho,

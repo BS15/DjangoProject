@@ -75,3 +75,47 @@ def test_gerador_cria_diarias_coerentes_com_o_fluxo(admin_client):
                 EstadoVerba.RASCUNHO, EstadoVerba.SOLICITADA, EstadoVerba.APROVADA, EstadoVerba.REVISADA,
             }
             assert d.autorizada == (status in {EstadoVerba.APROVADA, EstadoVerba.REVISADA})
+
+
+@pytest.mark.parametrize(
+    ("tipo", "extraorcamentario", "pode_liquidar"),
+    [
+        ("VERBAS INDENIZATÓRIAS", False, False),
+        ("IMPOSTOS", False, False),
+        ("COMPRAS EVENTUAIS", True, False),
+        ("COMPRAS EVENTUAIS", False, True),
+    ],
+)
+def test_gerador_respeita_estado_de_entrada_do_processo(tipo, extraorcamentario, pode_liquidar):
+    """Verbas, impostos e extraorçamentários nascem em A PAGAR - PENDENTE AUTORIZAÇÃO: nunca liquidação."""
+    from apps.desenvolvedor.views_desenvolvedor import _estados_fake_para
+    from apps.pagamentos.domain_models import EstadoProcesso, Processo, TiposDePagamento
+
+    tipo_obj, _ = TiposDePagamento.objects.get_or_create(tipo_pagamento=tipo)
+    processo = Processo(tipo_pagamento=tipo_obj, extraorcamentario=extraorcamentario)
+
+    estados = _estados_fake_para(processo)
+    assert EstadoProcesso.A_EMPENHAR not in estados
+    assert (EstadoProcesso.AGUARDANDO_LIQUIDACAO in estados) is pode_liquidar
+    assert EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO in estados
+
+
+def test_gerador_nao_poe_processos_de_entrada_direta_em_liquidacao(admin_client):
+    from django.db.models import Q
+
+    from apps.pagamentos.domain_models import EstadoProcesso, Processo
+
+    resposta = admin_client.post(
+        reverse("desenvolvedor:gerar_dados_fake_list"),
+        {"n_processos": 60, "n_documentos": 0, "n_retencoes": 0, "n_diarias": 0},
+    )
+    assert resposta.status_code == 200
+    assert Processo.objects.count() == 60
+    entrada_direta = Processo.objects.filter(
+        Q(extraorcamentario=True)
+        | Q(tipo_pagamento__tipo_pagamento__in=["VERBAS INDENIZATÓRIAS", "IMPOSTOS"])
+    )
+    assert entrada_direta.exists()
+    assert not entrada_direta.filter(
+        estado__in=[EstadoProcesso.A_EMPENHAR, EstadoProcesso.AGUARDANDO_LIQUIDACAO]
+    ).exists()
