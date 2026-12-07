@@ -113,6 +113,14 @@ def aprovar_revisao_solicitacao_action(request, tipo_verba, pk):
             messages.warning(request, "A solicitação precisa estar APROVADA para revisão operacional.")
             return redirect("verbas_indenizatorias:revisar_solicitacao_verba_detail", tipo_verba=tipo_verba, pk=pk)
 
+        # Guardas da revisão antes de emitir o PCD: nada vai à Autentique se a revisão será recusada.
+        from commons.workflow.api import get_workflow
+
+        bloqueios = get_workflow(solicitacao).verificar(solicitacao, "revisar")
+        if bloqueios:
+            messages.error(request, " ".join(bloqueios))
+            return redirect("verbas_indenizatorias:revisar_solicitacao_verba_detail", tipo_verba=tipo_verba, pk=pk)
+
         if tipo_verba == "diaria":
             pcd_enviado_para_assinatura = False
             try:
