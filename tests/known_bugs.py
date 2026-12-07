@@ -21,31 +21,6 @@ BUGS: dict[str, dict] = {
     # ------------------------------------------------------------------ S1
     # ------------------------------------------------------------------ S2
     # ------------------------------------------------------------------ S3
-    "BUG-064": {
-        "titulo": "Diárias: nenhum grupo canônico cobre cadastro, autorização pelo proponente e agrupamento",
-        "severidade": "S3-MÉDIA", "area": "verbas / governança",
-        "esperado": "Os grupos do setup_headstart permitem tramitar a diária: cadastrar e solicitar "
-                    "(pode_criar_diarias, pode_gerenciar_diarias), autorizar como proponente e agrupar "
-                    "em processo (pode_agrupar_verbas).",
-        "observado": "Nenhum grupo canônico recebe pode_criar_diarias, pode_gerenciar_diarias nem "
-                     "pode_agrupar_verbas: só o superusuário ou permissões avulsas tramitam diárias. A "
-                     "permissão pode_autorizar_diarias existe e não é usada (autorizar exige "
-                     "pode_gerenciar_diarias, que também cancela e vincula).",
-        "doc": "docs/governanca/catalogo_permissoes_grupos.md; docs/fluxos/diarias.md",
-        "local": "commons/management/commands/setup_headstart.py (GRUPOS_PERMISSOES)",
-    },
-    "BUG-065": {
-        "titulo": "Diárias: beneficiário precisa de permissão que abre todas as verbas para prestar contas",
-        "severidade": "S3-MÉDIA", "area": "verbas / governança",
-        "esperado": "O credor vinculado ao usuário acessa a própria prestação (minhas prestações, "
-                    "comprovantes, encerrar) sem acesso às listas de verbas de outros.",
-        "observado": "As telas e ações da prestação exigem pode_visualizar_verbas no decorator (403 sem "
-                     "ela), e essa permissão também abre as listas de diárias, reembolsos, jetons e "
-                     "auxílios de todos. Nenhum grupo canônico atende o beneficiário.",
-        "doc": "docs/arquitetura/controle_acesso_contextual.md §1.1",
-        "local": "apps/verbas_indenizatorias/views/diarias/panels.py (minha_prestacao_list_view, "
-                 "gerenciar_prestacao_view); actions.py (registrar_comprovante_action, encerrar_prestacao_action)",
-    },
     "BUG-027": {
         "titulo": "Suprimento: hub barra o backoffice e grupo canônico não concede suprimento",
         "severidade": "S3-MÉDIA", "area": "suprimentos / governança",

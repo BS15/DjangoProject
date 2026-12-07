@@ -35,6 +35,12 @@ SEM_PERMISSAO_POR_DESENHO = {
     "pagamentos:liquidacoes_list",  # fiscal de contrato vê apenas as próprias notas
     "pagamentos:alternar_ateste_nota_action",  # fiscal designado na liquidação ou backoffice
     "pagamentos:arquivo_seguro_detail",  # _has_access() por documento
+    # Prestação de contas de diária: beneficiário pelo vínculo com o credor (controle_acesso_contextual.md §1.1).
+    "verbas_indenizatorias:minha_prestacao_list",
+    "verbas_indenizatorias:prestacao_diaria_detail",
+    "verbas_indenizatorias:registrar_comprovante_action",
+    "verbas_indenizatorias:encerrar_prestacao_action",
+    "verbas_indenizatorias:termo_prestacao_contas_pdf",
     # Suprido: acesso pelo vínculo credor.usuario, sem permissão (controle_acesso_contextual.md §3.1).
     "suprimentos:suprimentos_list",  # backoffice vê todos; o suprido, os seus; os demais, 403
     "suprimentos:suprimento_detail",  # suprido ou backoffice de suprimentos

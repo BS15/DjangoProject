@@ -45,11 +45,11 @@ As permissões de verbas em runtime usam prefixos mistos (`pagamentos.*` e `verb
 
 | Codename | Escopo em runtime | Finalidade operacional |
 |---|---|---|
-| `verbas_indenizatorias.pode_visualizar_verbas` | Painéis e listagens | Acesso de consulta ao módulo de verbas. |
+| `verbas_indenizatorias.pode_visualizar_verbas` | Painéis e listagens | Acesso de consulta ao módulo de verbas. Não é exigida do beneficiário para prestar contas da própria diária (acesso pelo vínculo com o credor). |
 | `verbas_indenizatorias.pode_criar_diarias` | Diárias | Cadastro inicial de solicitações de diárias. |
 | `verbas_indenizatorias.pode_importar_diarias` | Diárias | Importação em lote. |
 | `verbas_indenizatorias.pode_gerenciar_diarias` | Diárias | Edição, documentos, assinaturas e PDFs. |
-| `verbas_indenizatorias.pode_gerenciar_diarias` | Diárias | Gestão operacional e autorização de diárias pendentes (com guarda contextual de proponente na autorização). |
+| `verbas_indenizatorias.pode_autorizar_diarias` | Diárias | Autorização das diárias em que o usuário é o proponente (painel e ação); define quem aparece como proponente no cadastro. |
 | `verbas_indenizatorias.pode_gerenciar_reembolsos` | Reembolsos | Cadastro e gestão operacional de reembolsos. |
 | `verbas_indenizatorias.pode_gerenciar_jetons` | Jetons | Cadastro e gestão operacional de jetons. |
 | `verbas_indenizatorias.pode_gerenciar_auxilios` | Auxílios | Cadastro e gestão operacional de auxílios. |
@@ -96,9 +96,10 @@ Os grupos abaixo estão definidos no `setup_headstart` e representam os perfis o
 
 | Grupo | Permissões vinculadas |
 |---|---|
-| `FUNCIONARIO(A) CONTAS A PAGAR` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.pode_editar_processos_pagamento`, `pagamentos.operador_contas_a_pagar`, `pagamentos.pode_arquivar`, `suprimentos.acesso_backoffice`, `suprimentos.pode_gerenciar_concessao_suprimento`, `suprimentos.pode_gerir_prestacao_contas_suprimento`, `verbas_indenizatorias.analisar_prestacao_contas`, `verbas_indenizatorias.pode_visualizar_verbas`, `verbas_indenizatorias.visualizar_prestacao_contas` |
-| `SUPERVISOR(A) CONTAS A PAGAR` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.pode_editar_processos_pagamento`, `pagamentos.operador_contas_a_pagar`, `pagamentos.pode_aprovar_contingencia_supervisor`, `pagamentos.pode_arquivar`, `suprimentos.acesso_backoffice`, `suprimentos.pode_gerenciar_concessao_suprimento`, `suprimentos.pode_gerir_prestacao_contas_suprimento`, `verbas_indenizatorias.analisar_prestacao_contas`, `verbas_indenizatorias.pode_visualizar_verbas`, `verbas_indenizatorias.visualizar_prestacao_contas`, `retencoes.pode_visualizar_retencoes` |
-| `ORDENADOR(A) DE DESPESA` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.pode_autorizar_pagamento`, `pagamentos.pode_aprovar_contingencia_ordenador` |
+| `FUNCIONARIO(A) CONTAS A PAGAR` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.pode_editar_processos_pagamento`, `pagamentos.operador_contas_a_pagar`, `pagamentos.pode_arquivar`, `suprimentos.acesso_backoffice`, `suprimentos.pode_gerenciar_concessao_suprimento`, `suprimentos.pode_gerir_prestacao_contas_suprimento`, `verbas_indenizatorias.pode_agrupar_verbas`, `verbas_indenizatorias.analisar_prestacao_contas`, `verbas_indenizatorias.pode_visualizar_verbas`, `verbas_indenizatorias.visualizar_prestacao_contas` |
+| `SUPERVISOR(A) CONTAS A PAGAR` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.pode_editar_processos_pagamento`, `pagamentos.operador_contas_a_pagar`, `pagamentos.pode_aprovar_contingencia_supervisor`, `pagamentos.pode_arquivar`, `suprimentos.acesso_backoffice`, `suprimentos.pode_gerenciar_concessao_suprimento`, `suprimentos.pode_gerir_prestacao_contas_suprimento`, `verbas_indenizatorias.pode_agrupar_verbas`, `verbas_indenizatorias.analisar_prestacao_contas`, `verbas_indenizatorias.pode_visualizar_verbas`, `verbas_indenizatorias.visualizar_prestacao_contas`, `retencoes.pode_visualizar_retencoes` |
+| `GESTOR(A) DE DIÁRIAS` | `verbas_indenizatorias.pode_visualizar_verbas`, `verbas_indenizatorias.pode_criar_diarias`, `verbas_indenizatorias.pode_gerenciar_diarias`, `verbas_indenizatorias.pode_importar_diarias`, `verbas_indenizatorias.pode_sincronizar_diarias_siscac`, `verbas_indenizatorias.pode_gerenciar_reembolsos`, `verbas_indenizatorias.pode_gerenciar_jetons`, `verbas_indenizatorias.pode_gerenciar_auxilios` |
+| `ORDENADOR(A) DE DESPESA` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.pode_autorizar_pagamento`, `verbas_indenizatorias.pode_autorizar_diarias`, `pagamentos.pode_aprovar_contingencia_ordenador` |
 | `CONTADOR(A)` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.pode_contabilizar`, `pagamentos.pode_revisar_contingencia_contadora`, `retencoes.pode_visualizar_retencoes`, `retencoes.pode_transmitir_reinf` |
 | `CONSELHEIRO(A) FISCAL` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.pode_auditar_conselho`, `pagamentos.pode_aprovar_contingencia_conselho`, `retencoes.pode_visualizar_retencoes` |
 | `OPERADOR(A) DE RETENÇÕES` | `retencoes.pode_visualizar_retencoes`, `retencoes.pode_agrupar_retencoes`, `retencoes.pode_registrar_recolhimento`, `retencoes.pode_gerar_reinf`, `pagamentos.pode_visualizar_processos_pagamento` |

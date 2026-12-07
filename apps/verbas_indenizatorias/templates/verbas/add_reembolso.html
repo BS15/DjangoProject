@@ -7,7 +7,7 @@
 {% endblock %}
 
 {% block page_subtitle %}
-Diária com veículo próprio: informe o preço médio da gasolina no estado para o período e os km rodados. O valor é calculado pelo sistema.
+Diária com veículo próprio: informe o preço médio da gasolina no estado para o período e os km rodados, consultados em serviço de mapas (ex.: Google Maps). O valor é calculado pelo sistema.
 {% endblock %}
 
 {% block page_actions %}
@@ -18,6 +18,16 @@ Diária com veículo próprio: informe o preço médio da gasolina no estado par
 
 {% block form_fields %}
 {{ form.as_p }}
+<div class="card border-secondary mb-3 d-none" id="rota-veiculo-proprio">
+    <div class="card-body py-2">
+        <p class="mb-1 small text-muted">Trechos em veículo próprio da diária selecionada</p>
+        <ul class="small mb-2" id="rota-trechos"></ul>
+        <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary" id="rota-link">
+            <i class="bi bi-map"></i> Consultar distância no Google Maps
+        </a>
+    </div>
+</div>
+{{ form.rotas_veiculo_proprio|json_script:"rotas-diarias" }}
 <div class="alert alert-info d-flex justify-content-between align-items-center mb-0" id="calculo-reembolso"
      data-percentual="{{ form.instance.percentual_reembolso }}">
     <span><i class="bi bi-calculator"></i> Valor = <strong>{{ form.instance.percentual_reembolso|floatformat:"-2" }}%</strong> × preço médio × km</span>
@@ -44,6 +54,27 @@ Diária com veículo próprio: informe o preço médio da gasolina no estado par
     preco.addEventListener('input', atualizar);
     km.addEventListener('input', atualizar);
     atualizar();
+
+    var rotas = JSON.parse(document.getElementById('rotas-diarias').textContent);
+    var seletor = document.getElementById('id_diaria');
+    var cartao = document.getElementById('rota-veiculo-proprio');
+    var lista = document.getElementById('rota-trechos');
+    var link = document.getElementById('rota-link');
+    function mostrarRota() {
+        var rota = rotas[seletor.value];
+        lista.replaceChildren();
+        if (!rota) { cartao.classList.add('d-none'); return; }
+        rota.trechos.forEach(function (texto) {
+            var item = document.createElement('li');
+            item.textContent = texto;
+            lista.appendChild(item);
+        });
+        link.classList.toggle('d-none', !rota.url);
+        link.href = rota.url || '#';
+        cartao.classList.remove('d-none');
+    }
+    seletor.addEventListener('change', mostrarRota);
+    mostrarRota();
 })();
 </script>
 {% endblock %}

@@ -36,6 +36,10 @@
                     <li>{{ trecho.origem }} → {{ trecho.destino }} ({{ trecho.data|date:"d/m/Y" }})</li>
                     {% empty %}<li class="text-danger">Nenhum: revise o roteiro da diária.</li>{% endfor %}
                 </ul>
+                {% with rota=reembolso.url_rota_veiculo_proprio %}{% if rota %}
+                <p><a href="{{ rota }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary" id="rota-link">
+                    <i class="bi bi-map"></i> Conferir distância no Google Maps</a></p>
+                {% endif %}{% endwith %}
                 {% if reembolso.processo_id %}<p><strong>Processo:</strong> #{{ reembolso.processo_id }}</p>{% endif %}
                 <hr>
                 <p class="mb-1 small text-muted">Cálculo</p>

@@ -66,6 +66,8 @@ class Workflow:
         p = self.definicao.papeis.get(papel)
         if p is None:
             return False
+        if p.qualquer_usuario:
+            return True
         if p.grupos and usuario.groups.filter(name__in=p.grupos).exists():
             return True
         return any(usuario.has_perm(perm) for perm in p.permissoes)

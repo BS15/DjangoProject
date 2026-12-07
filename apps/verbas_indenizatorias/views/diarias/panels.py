@@ -1,4 +1,4 @@
-from django.contrib.auth.decorators import permission_required
+from django.contrib.auth.decorators import login_required, permission_required
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, render
 from django.utils.dateparse import parse_date
@@ -183,8 +183,9 @@ def cancelar_diaria_spoke_view(request, pk):
 
 
 @require_GET
-@permission_required("verbas_indenizatorias.pode_visualizar_verbas", raise_exception=True)
+@login_required
 def minha_prestacao_list_view(request):
+    """Prestações do usuário logado como beneficiário (credor vinculado); não depende de grupo."""
     from apps.cadastros.models import Credor
 
     credor = getattr(request.user, 'credor_vinculado', None)
@@ -227,7 +228,7 @@ def minha_prestacao_list_view(request):
 
 
 @require_GET
-@permission_required("verbas_indenizatorias.pode_visualizar_verbas", raise_exception=True)
+@login_required
 def gerenciar_prestacao_view(request, pk):
     diaria = get_object_or_404(Diaria.objects.select_related('beneficiario', 'processo', 'prestacao_contas'), id=pk)
     if not _pode_acessar_prestacao(request.user, diaria):
@@ -255,7 +256,7 @@ def gerenciar_prestacao_view(request, pk):
 
 
 @require_GET
-@permission_required("verbas_indenizatorias.pode_gerenciar_diarias", raise_exception=True)
+@permission_required("verbas_indenizatorias.pode_autorizar_diarias", raise_exception=True)
 def painel_autorizacao_diarias_view(request):
     diarias_pendentes = listar_diarias_pendentes_para_proponente(request.user)
     ordem = request.GET.get('ordem', 'numero_sequencial')

@@ -4,6 +4,7 @@ Este módulo define modelos para controle de diárias, reembolsos, jetons, auxí
 """
 
 from decimal import ROUND_HALF_UP, Decimal
+from urllib.parse import urlencode
 
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.fields import GenericRelation
@@ -370,6 +371,17 @@ class Diaria(VerbaComWorkflow):
             nomes.append(str(self.meio_de_transporte))
         return " / ".join(nomes)
 
+    def trechos_veiculo_proprio(self):
+        return self.trechos.filter(meio_de_transporte__gera_reembolso_combustivel=True).order_by("ordem", "id")
+
+    def url_rota_veiculo_proprio(self):
+        """Link de consulta (Google Maps, sem chave de API) da rota feita em veículo próprio.
+
+        Apoio ao operador de contas a pagar, que informa os km do reembolso: a quilometragem não é
+        pedida na solicitação da diária, apenas cidades e meio de transporte de cada trecho.
+        """
+        return url_rota_google_maps(self.trechos_veiculo_proprio())
+
     @property
     def usa_veiculo_proprio(self):
         """Algum trecho foi feito com veículo próprio (dá direito a reembolso de combustível)."""
@@ -620,6 +632,21 @@ _ESTADOS_DIARIA_ACEITAM_REEMBOLSO = {
 ESTADOS_REEMBOLSO_INATIVOS = {EstadoVerba.CANCELADO, EstadoVerba.REJEITADA}
 
 
+def url_rota_google_maps(trechos):
+    """URL de rota de carro no Google Maps ligando origem/destino dos trechos, na ordem."""
+    pontos = []
+    for trecho in trechos:
+        if not pontos or pontos[-1] != trecho.origem:
+            pontos.append(trecho.origem)
+        pontos.append(trecho.destino)
+    if len(pontos) < 2:
+        return ""
+    params = {"api": "1", "origin": pontos[0], "destination": pontos[-1], "travelmode": "driving"}
+    if len(pontos) > 2:
+        params["waypoints"] = "|".join(pontos[1:-1])
+    return "https://www.google.com/maps/dir/?" + urlencode(params)
+
+
 def calcular_valor_reembolso_combustivel(preco_combustivel, distancia_km, percentual):
     """Regra CRECI-SC: percentual (20%) do preço médio da gasolina × km rodados, em centavos."""
     if preco_combustivel is None or distancia_km is None or percentual is None:
@@ -706,7 +733,10 @@ class ReembolsoCombustivel(VerbaComWorkflow):
 
     @property
     def trechos_veiculo_proprio(self):
-        return self.diaria.trechos.filter(meio_de_transporte__gera_reembolso_combustivel=True)
+        return self.diaria.trechos_veiculo_proprio()
+
+    def url_rota_veiculo_proprio(self):
+        return self.diaria.url_rota_veiculo_proprio() if self.diaria_id else ""
 
     def calcular_valor(self):
         self.valor_total = calcular_valor_reembolso_combustivel(

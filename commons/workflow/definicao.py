@@ -123,6 +123,9 @@ class Papel:
     grupos: tuple[str, ...] = ()
     permissoes: tuple[str, ...] = ()
     cargo_assinatura: str = ""
+    # Qualquer usuário autenticado tem o papel; quem pode agir sobre qual registro é decidido pela
+    # tela (ex.: o beneficiário só alcança a própria prestação de contas).
+    qualquer_usuario: bool = False
 
 
 @dataclass(frozen=True)
@@ -273,6 +276,7 @@ def construir(dados: dict, *, origem: str = "<memória>") -> Definicao:
         papeis[codigo] = Papel(
             codigo, bruto.get("descricao", ""), tuple(_como_lista(bruto.get("grupos"))),
             tuple(_como_lista(bruto.get("permissoes"))), bruto.get("cargo_assinatura", ""),
+            bool(bruto.get("qualquer_usuario", False)),
         )
 
     estados = {}

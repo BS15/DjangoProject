@@ -23,7 +23,7 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture
 def beneficiario(persona_factory):
-    return persona_factory("beneficiario_e2e", perms=["verbas_indenizatorias.pode_visualizar_verbas"])
+    return persona_factory("beneficiario_e2e")  # sem grupo: só o vínculo com o credor
 
 
 @pytest.fixture

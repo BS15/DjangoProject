@@ -1,21 +1,18 @@
 """Tramitação da diária, da solicitação à prestação de contas, com o papel de cada etapa.
 
-Cada etapa é executada pela tela, pelo usuário que a faz no dia a dia, e cada uma confere que quem
-não tem o papel é barrado. Os perfis usam os grupos canônicos (``setup_headstart``) onde eles cobrem a
-etapa; as etapas que nenhum grupo canônico cobre usam um perfil montado com as permissões da view e
-estão listadas em ``TestGruposCanonicosCobremOFluxo``.
+Cada etapa é executada pela tela, pelo usuário que a faz no dia a dia (grupos do ``setup_headstart``),
+e cada uma confere que quem não tem o papel é barrado.
 
-| Etapa                          | Quem                      | Permissão / guarda                                  |
-|--------------------------------|---------------------------|-----------------------------------------------------|
-| Cadastro                       | secretaria (solicitante)  | pode_criar_diarias                                  |
-| Solicitar autorização          | secretaria                | pode_gerenciar_diarias                              |
-| Autorizar                      | proponente da diária      | pode_gerenciar_diarias + ser o proponente           |
-| Revisão operacional (emite PCD)| operador contas a pagar   | operador_contas_a_pagar                             |
-| Agrupar em processo            | operador contas a pagar   | pode_agrupar_verbas                                 |
-| Enviar p/ autorização, lançar, comprovante | operador      | operador_contas_a_pagar                             |
-| Autorizar pagamento            | ordenador de despesa      | pode_autorizar_pagamento                            |
-| Prestação (comprovar, encerrar)| beneficiário              | ser o credor da diária                              |
-| Aceitar prestação              | operador contas a pagar   | analisar_prestacao_contas                           |
+| Etapa                           | Quem                                    | Permissão / guarda                          |
+|---------------------------------|-----------------------------------------|---------------------------------------------|
+| Cadastro e solicitação          | GESTOR(A) DE DIÁRIAS                    | pode_criar_diarias, pode_gerenciar_diarias  |
+| Autorizar                       | proponente (ORDENADOR(A) DE DESPESA)    | pode_autorizar_diarias + ser o proponente   |
+| Revisão operacional (emite PCD) | FUNCIONARIO(A) CONTAS A PAGAR           | operador_contas_a_pagar                     |
+| Agrupar em processo             | FUNCIONARIO(A) CONTAS A PAGAR           | pode_agrupar_verbas                         |
+| Envio, lançamento, comprovante  | FUNCIONARIO(A) CONTAS A PAGAR           | operador_contas_a_pagar                     |
+| Autorizar pagamento             | ORDENADOR(A) DE DESPESA                 | pode_autorizar_pagamento                    |
+| Prestação (comprovar, encerrar) | beneficiário, sem grupo                 | ser o usuário do credor da diária           |
+| Aceitar prestação               | FUNCIONARIO(A) CONTAS A PAGAR           | analisar_prestacao_contas                   |
 """
 
 import json
@@ -23,7 +20,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
-from django.contrib.auth.models import Group, Permission
+from django.contrib.auth.models import Group
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.urls import reverse
@@ -50,13 +47,6 @@ from tests.integridade.rotas import rota_por_view
 
 pytestmark = pytest.mark.django_db
 
-PERMS_SECRETARIA = [
-    "verbas_indenizatorias.pode_visualizar_verbas",
-    "verbas_indenizatorias.pode_criar_diarias",
-    "verbas_indenizatorias.pode_gerenciar_diarias",
-]
-
-
 def _ok(resposta, etapa):
     assert resposta.status_code < 400, f"Etapa '{etapa}' respondeu HTTP {resposta.status_code}"
     return resposta
@@ -69,14 +59,9 @@ def _estado(diaria):
 
 @pytest.fixture
 def atores(personas, persona_factory, builder):
-    """Um usuário por papel. O beneficiário é um usuário comum vinculado ao credor da diária."""
-    secretaria = persona_factory("secretaria", perms=PERMS_SECRETARIA)
-    proponente = persona_factory("proponente", perms=["verbas_indenizatorias.pode_gerenciar_diarias"])
-    operador = personas["operador"]
-    # Nenhum grupo canônico concede o agrupamento (ver TestGruposCanonicosCobremOFluxo).
-    operador.user.user_permissions.add(Permission.objects.get(codename="pode_agrupar_verbas"))
-    # Hoje o beneficiário precisa de pode_visualizar_verbas para prestar contas (BUG-065).
-    beneficiario = persona_factory("beneficiario", perms=["verbas_indenizatorias.pode_visualizar_verbas"])
+    """Um usuário por papel, todos pelos grupos canônicos. O beneficiário não tem grupo: só o vínculo
+    com o credor da diária."""
+    beneficiario = persona_factory("beneficiario")
     cargo = CargosFuncoes.objects.create(grupo="CONSELHEIROS", cargo_funcao="CONSELHEIRO EFETIVO")
     tipo, _ = TiposDeVerbasIndenizatorias.objects.get_or_create(tipo_de_verba_indenizatoria="DIÁRIA")
     Tabela_Valores_Unitarios_Verbas_Indenizatorias.objects.create(
@@ -84,8 +69,11 @@ def atores(personas, persona_factory, builder):
     )
     credor = builder.credor(tipo="PF", nome="Conselheira Viajante", usuario=beneficiario.user, cargo_funcao=cargo)
     return {
-        "secretaria": secretaria, "proponente": proponente, "operador": operador,
-        "ordenador": personas["ordenador"], "contador": personas["contador"],
+        "secretaria": personas["gestor_diarias"],
+        # O proponente é a presidência, no grupo do ordenador de despesa (pode_autorizar_diarias).
+        "proponente": personas["ordenador"],
+        "outro_proponente": persona_factory("outro_ordenador", grupos=["ORDENADOR(A) DE DESPESA"]),
+        "operador": personas["operador"], "ordenador": personas["ordenador"], "contador": personas["contador"],
         "beneficiario": beneficiario, "credor": credor, "sem_permissao": personas["sem_permissao"],
     }
 
@@ -163,8 +151,12 @@ def test_tramitacao_completa_por_papel(atores, autentique):
         "solicitar autorização")
     assert _estado(diaria) == EstadoVerba.SOLICITADA
 
-    # 3. Autorização: só o proponente; a secretaria (que também gerencia diárias) é recusada.
-    secretaria.post(reverse("verbas_indenizatorias:autorizar_diaria_action", args=[diaria.pk]))
+    # 3. Autorização: só o proponente indicado. A secretaria não autoriza (403) e outro membro da
+    #    presidência, que autoriza diárias, não autoriza a dos outros.
+    assert secretaria.post(
+        reverse("verbas_indenizatorias:autorizar_diaria_action", args=[diaria.pk])
+    ).status_code == 403
+    atores["outro_proponente"].post(reverse("verbas_indenizatorias:autorizar_diaria_action", args=[diaria.pk]))
     assert _estado(diaria) == EstadoVerba.SOLICITADA
     painel = _ok(proponente.get(reverse("verbas_indenizatorias:painel_autorizacao_diarias")), "painel do proponente")
     assert f"#{diaria.pk}" in painel.content.decode() or str(diaria.pk) in painel.content.decode()
@@ -249,7 +241,7 @@ class TestQuemNaoTemOPapelEBarrado:
         return diaria
 
     def test_cadastro_exige_pode_criar_diarias(self, atores):
-        for papel in ("operador", "proponente", "beneficiario", "ordenador"):
+        for papel in ("operador", "beneficiario", "ordenador"):
             assert atores[papel].get(reverse("verbas_indenizatorias:diaria_create")).status_code == 403, papel
 
     def test_solicitar_exige_gestao_de_diarias(self, atores, diaria):
@@ -261,10 +253,10 @@ class TestQuemNaoTemOPapelEBarrado:
     def test_autorizar_so_pelo_proponente(self, atores, diaria):
         from commons.workflow.carga import posicionar
         posicionar(diaria, EstadoVerba.SOLICITADA)
-        outro = atores["secretaria"]
+        outro = atores["outro_proponente"]
         resposta = outro.post(reverse("verbas_indenizatorias:autorizar_diaria_action", args=[diaria.pk]), follow=True)
         assert any("proponente" in m for m in mensagens(resposta))
-        for papel in ("operador", "ordenador", "beneficiario"):
+        for papel in ("operador", "secretaria", "beneficiario"):
             r = atores[papel].post(reverse("verbas_indenizatorias:autorizar_diaria_action", args=[diaria.pk]))
             assert r.status_code == 403, papel
         assert _estado(diaria) == EstadoVerba.SOLICITADA
@@ -272,7 +264,7 @@ class TestQuemNaoTemOPapelEBarrado:
     def test_revisao_exige_contas_a_pagar(self, atores, diaria):
         from commons.workflow.carga import posicionar
         posicionar(diaria, EstadoVerba.APROVADA)
-        for papel in ("secretaria", "proponente", "beneficiario", "ordenador"):
+        for papel in ("secretaria", "beneficiario", "ordenador"):
             r = atores[papel].post(
                 reverse("verbas_indenizatorias:aprovar_revisao_solicitacao_action", args=["diaria", diaria.pk])
             )
@@ -290,7 +282,7 @@ class TestQuemNaoTemOPapelEBarrado:
         assert diaria.processo_id is None
 
     def test_prestacao_de_outro_beneficiario_e_negada(self, atores, diaria, persona_factory, builder):
-        intruso = persona_factory("outro_benef", perms=["verbas_indenizatorias.pode_visualizar_verbas"])
+        intruso = persona_factory("outro_benef")
         builder.credor(tipo="PF", usuario=intruso.user)
         url = reverse("verbas_indenizatorias:prestacao_diaria_detail", args=[diaria.pk])
         assert intruso.get(url).status_code == 403
@@ -358,17 +350,22 @@ class TestGruposCanonicosCobremOFluxo:
     def test_ordenador_autoriza_o_pagamento(self, headstart):
         assert "pagamentos.pode_autorizar_pagamento" in self._perms_do_grupo("ORDENADOR(A) DE DESPESA")
 
-    @pytest.mark.known_bug("BUG-064")
-    @pytest.mark.parametrize("perm", [
-        "verbas_indenizatorias.pode_criar_diarias",
-        "verbas_indenizatorias.pode_gerenciar_diarias",
-        "verbas_indenizatorias.pode_agrupar_verbas",
-    ])
-    def test_algum_grupo_cobre_a_etapa(self, headstart, perm):
-        from tests.conftest import GRUPOS_CANONICOS
-        assert any(perm in self._perms_do_grupo(g) for g in GRUPOS_CANONICOS.values())
+    def test_gestor_de_diarias_cadastra_e_gere_as_verbas(self, headstart):
+        perms = self._perms_do_grupo("GESTOR(A) DE DIÁRIAS")
+        assert {"verbas_indenizatorias.pode_criar_diarias", "verbas_indenizatorias.pode_gerenciar_diarias",
+                "verbas_indenizatorias.pode_gerenciar_reembolsos"} <= perms
+        assert "verbas_indenizatorias.pode_autorizar_diarias" not in perms
 
-    @pytest.mark.known_bug("BUG-065")
+    def test_contas_a_pagar_agrupa(self, headstart):
+        for grupo in ("FUNCIONARIO(A) CONTAS A PAGAR", "SUPERVISOR(A) CONTAS A PAGAR"):
+            assert "verbas_indenizatorias.pode_agrupar_verbas" in self._perms_do_grupo(grupo)
+
+    def test_proponente_e_quem_autoriza_diarias(self, headstart, personas, persona_factory):
+        from apps.verbas_indenizatorias.forms import DiariaForm
+        opcoes = set(DiariaForm().fields["proponente"].queryset)
+        assert personas["ordenador"].user in opcoes and personas["admin"].user in opcoes
+        assert personas["gestor_diarias"].user not in opcoes and personas["operador"].user not in opcoes
+
     def test_beneficiario_sem_grupo_presta_contas_da_propria_diaria(self, persona_factory, builder):
         from commons.workflow.carga import posicionar
         usuario = persona_factory("so_beneficiario")
@@ -380,5 +377,8 @@ class TestGruposCanonicosCobremOFluxo:
         )
         posicionar(diaria, EstadoVerba.PAGA)
         assert usuario.get(reverse("verbas_indenizatorias:minha_prestacao_list")).status_code == 200
-        url = reverse("verbas_indenizatorias:prestacao_diaria_detail", args=[diaria.pk])
-        assert usuario.get(url).status_code == 200
+        assert usuario.get(reverse("verbas_indenizatorias:prestacao_diaria_detail", args=[diaria.pk])).status_code == 200
+        termo = usuario.get(reverse("verbas_indenizatorias:termo_prestacao_contas_pdf", args=[diaria.pk]))
+        assert termo.status_code == 200
+        # Sem grupo, nenhuma lista de verbas de outros.
+        assert usuario.get(reverse("verbas_indenizatorias:diarias_list")).status_code == 403

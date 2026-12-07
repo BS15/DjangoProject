@@ -19,9 +19,15 @@ modelo:
 papeis:
   gestor_verbas:
     descricao: >-
-      Gestão das verbas (solicitar, autorizar, rejeitar, cancelar). As telas ainda exigem a
+      Gestão das verbas (solicitar, rejeitar, cancelar). As telas ainda exigem a
       permissão do tipo de verba; o papel reúne as quatro.
     permissoes: [verbas_indenizatorias.pode_gerenciar_diarias, verbas_indenizatorias.pode_gerenciar_reembolsos,
+                 verbas_indenizatorias.pode_gerenciar_jetons, verbas_indenizatorias.pode_gerenciar_auxilios]
+  autorizador_verbas:
+    descricao: >-
+      Autoriza a concessão. Diária: o proponente indicado, com pode_autorizar_diarias (a tela confere
+      que é o proponente). Demais verbas: a gestão do tipo de verba.
+    permissoes: [verbas_indenizatorias.pode_autorizar_diarias, verbas_indenizatorias.pode_gerenciar_reembolsos,
                  verbas_indenizatorias.pode_gerenciar_jetons, verbas_indenizatorias.pode_gerenciar_auxilios]
   revisor_verbas:
     descricao: Revisão operacional da solicitação aprovada (contas a pagar).
@@ -76,7 +82,7 @@ transicoes:
     # Diária: só o proponente autoriza; a tela confere (o motor não recebe o usuário nas guardas).
     de: solicitada
     para: aprovada
-    papel: gestor_verbas
+    papel: autorizador_verbas
     rotulo: Autorizar
     efeitos:
       - definir_autorizada: {valor: true}
