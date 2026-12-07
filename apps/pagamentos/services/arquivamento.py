@@ -5,7 +5,6 @@ import logging
 from django.core.files.base import ContentFile
 from django.db import transaction
 
-from apps.pagamentos.domain_models import ProcessoStatus
 from apps.pagamentos.services.processo_documentos import gerar_pdf_consolidado_processo
 from apps.pagamentos.views.helpers.errors import (
     ArquivamentoDefinitivoError,
@@ -39,7 +38,7 @@ def executar_arquivamento_definitivo(processo, usuario):
     with transaction.atomic():
         processo.arquivo_final.save(nome_arquivo, ContentFile(pdf_bytes), save=False)
         processo.save(update_fields=["arquivo_final"])
-        processo.avancar_status(ProcessoStatus.ARQUIVADO, usuario=usuario)
+        processo.transicionar("arquivar", usuario)
 
     return True
 

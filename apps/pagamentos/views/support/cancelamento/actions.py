@@ -27,7 +27,7 @@ def cancelar_processo_action(request: HttpRequest, pk: int) -> HttpResponse:
         messages.error(request, "A justificativa do cancelamento é obrigatória.")
         return redirect("pagamentos:cancelar_processo_spoke_detail", pk=pk)
 
-    processo = get_object_or_404(Processo.objects.select_related("status"), id=pk)
+    processo = get_object_or_404(Processo, id=pk)
 
     try:
         registrar_cancelamento_processo(

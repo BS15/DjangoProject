@@ -12,12 +12,13 @@ from pypdf import PdfWriter
 from apps.cadastros.models import Credor
 from apps.pagamentos.domain_models import (
     DocumentoProcesso,
+    EstadoProcesso,
     FormasPagamento,
     Processo,
-    StatusChoicesProcesso,
     TiposDocumento,
     TiposPagamento,
 )
+from commons.workflow.carga import posicionar
 
 
 def _pdf_bytes():
@@ -50,18 +51,13 @@ def _create_processo():
     )
     forma_pagamento = FormasPagamento.objects.create(forma_pagamento=f"PIX-{uuid.uuid4().hex[:6]}")
     tipo_pagamento = TiposPagamento.objects.create(tipo_pagamento=f"SERVICO-{uuid.uuid4().hex[:6]}")
-    status, _ = StatusChoicesProcesso.objects.get_or_create(
-        opcao_status__iexact="AGUARDANDO LIQUIDAÇÃO",
-        defaults={"opcao_status": "AGUARDANDO LIQUIDAÇÃO"},
-    )
-    return Processo.objects.create(
+    return posicionar(Processo.objects.create(
         credor=credor,
         valor_bruto=Decimal("100.00"),
         valor_liquido=Decimal("100.00"),
         forma_pagamento=forma_pagamento,
         tipo_pagamento=tipo_pagamento,
-        status=status,
-    )
+    ), EstadoProcesso.AGUARDANDO_LIQUIDACAO)
 
 
 def _create_tipo_documento(nome, tipo_pagamento):

@@ -17,10 +17,6 @@ from apps.pagamentos.domain_models import (
     DocumentoProcesso,
     TiposDeDocumento,
 )
-from apps.pagamentos.validators import (
-    STATUS_BLOQUEADOS_TOTAL,
-    STATUS_SOMENTE_DOCUMENTOS,
-)
 
 TIPO_DOCUMENTO_ORCAMENTARIO = "DOCUMENTOS ORÇAMENTÁRIOS"
 
@@ -140,12 +136,11 @@ def regras_edicao_processo(processo):
     Retorna `{"bloqueado", "verbas", "somente_documentos"}`. Usado pelas guardas dos
     spokes de edição e pelo Hub para decidir quais cartões exibir.
     """
-    status = (processo.status.opcao_status or "").upper() if processo.status else ""
-    bloqueado = status in STATUS_BLOQUEADOS_TOTAL
+    bloqueado = processo.bloqueio == "total"
     return {
         "bloqueado": bloqueado,
         "verbas": not bloqueado and _eh_processo_de_verbas(processo),
-        "somente_documentos": status in STATUS_SOMENTE_DOCUMENTOS,
+        "somente_documentos": processo.bloqueio == "somente_documentos",
     }
 
 
@@ -155,13 +150,13 @@ def _validar_regras_edicao_processo(request, processo, status_inicial):
     Possíveis saídas:
     - Status bloqueado → redireciona para home com mensagem de erro.
     - Tipo de pagamento "VERBAS INDENIZATÓRIAS" → redireciona para o editor específico.
-    - Status em `STATUS_SOMENTE_DOCUMENTOS` → `somente_documentos=True`, sem redirect.
+    - Estado com bloqueio `somente_documentos` → `somente_documentos=True`, sem redirect.
     - Demais casos → `(None, False)`, edição completa liberada.
     """
-    if status_inicial in STATUS_BLOQUEADOS_TOTAL:
+    if processo.bloqueio == "total":
         messages.error(
             request,
-            f'O processo #{processo.id} está em status "{processo.status}" e não pode ser editado. '
+            f'O processo #{processo.id} está em "{processo.rotulo_estado}" e não pode ser editado. '
             "Alterações nesses processos devem ser tratadas pela interface de contingência.",
         )
         return redirect("pagamentos:home_detail"), False
@@ -169,7 +164,7 @@ def _validar_regras_edicao_processo(request, processo, status_inicial):
     if _eh_processo_de_verbas(processo):
         return redirect("verbas_indenizatorias:processo_verbas_detail", pk=processo.id), False
 
-    return None, status_inicial in STATUS_SOMENTE_DOCUMENTOS
+    return None, processo.bloqueio == "somente_documentos"
 
 
 def _redirect_seguro_ou_fallback(request, next_url, fallback_name, pk):

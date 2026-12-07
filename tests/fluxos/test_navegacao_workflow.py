@@ -4,7 +4,7 @@ import pytest
 from django.template import Context, Template
 from django.test import RequestFactory
 
-from apps.pagamentos.domain_models.processos import StatusProcesso
+from apps.pagamentos.domain_models.processos import EstadoProcesso
 from commons.ui.fluxo import (
     PROCESSO_PAGAMENTO,
     contagens_por_rotulo,
@@ -41,15 +41,15 @@ def test_sem_permissao_ve_so_paineis_de_papel_aberto(personas):
 
 
 def test_filtro_e_contagens(builder):
-    builder.criar(status=StatusProcesso.A_PAGAR_AUTORIZADO)
-    builder.criar(status=StatusProcesso.A_PAGAR_PENDENTE_AUTORIZACAO)
-    builder.criar(status=StatusProcesso.ARQUIVADO)
+    builder.criar(status=EstadoProcesso.A_PAGAR_AUTORIZADO)
+    builder.criar(status=EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO)
+    builder.criar(status=EstadoProcesso.ARQUIVADO)
     from apps.pagamentos.models import Processo
 
     assert Processo.objects.filter(filtro_painel(PROCESSO_PAGAMENTO, "contas_a_pagar")).count() == 2
     contagens = contagens_por_rotulo(PROCESSO_PAGAMENTO)
-    assert contagens[StatusProcesso.A_PAGAR_AUTORIZADO.upper()] == 1
-    assert StatusProcesso.ARQUIVADO.upper() not in contagens  # estado final fora dos painéis de menu
+    assert contagens[EstadoProcesso.A_PAGAR_AUTORIZADO.label] == 1
+    assert EstadoProcesso.ARQUIVADO.label not in contagens  # estado final fora dos painéis de menu
 
 
 def _render_sidebar(user, secao):
@@ -60,7 +60,7 @@ def _render_sidebar(user, secao):
 
 
 def test_tag_lista_etapas_com_totais_e_consulta_uma_vez(personas, builder, django_assert_num_queries):
-    builder.criar(status=StatusProcesso.A_PAGAR_AUTORIZADO)
+    builder.criar(status=EstadoProcesso.A_PAGAR_AUTORIZADO)
     user = personas["admin"].user
     html, request = _render_sidebar(user, "pagamento")
     assert 'data-etapa="contas_a_pagar"' in html and ">1</span>" in html

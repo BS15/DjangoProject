@@ -21,12 +21,13 @@ from apps.pagamentos.domain_models import (
     CancelamentoProcessual,
     Contingencia,
     DevolucaoProcessual,
+    EstadoProcesso,
     Pendencia,
-    ProcessoStatus,
     ReuniaoConselhoStatus,
     TiposDePendencias,
 )
 from tests.conftest import (
+    avancar,
     mensagens,
     pdf_bytes,
     pdf_upload,
@@ -36,7 +37,7 @@ from tests.conftest import (
 
 pytestmark = [pytest.mark.excecao, pytest.mark.django_db]
 
-S = ProcessoStatus
+S = EstadoProcesso
 
 
 @pytest.fixture
@@ -303,7 +304,7 @@ class TestTurnpikes:
         """Sem documento fiscal com valor (capa não informa valores) o processo não segue à autorização."""
         processo = builder.em_status(S.A_PAGAR_PENDENTE_AUTORIZACAO, valor=Decimal(0))
         with pytest.raises(ValidationError, match="valor apurado"):
-            processo.avancar_status(S.A_PAGAR_ENVIADO_PARA_AUTORIZACAO)
+            avancar(processo, S.A_PAGAR_ENVIADO_PARA_AUTORIZACAO, personas["admin"].user)
 
         resposta = personas["operador"].post(
             reverse("pagamentos:enviar_para_autorizacao_action"), {"processos_selecionados": [processo.pk]}
@@ -311,11 +312,11 @@ class TestTurnpikes:
         _sem_erro_servidor(resposta)
         assert status_de(processo) == S.A_PAGAR_PENDENTE_AUTORIZACAO
 
-    def test_documento_orcamentario_vazio_nao_e_lastro_valido(self, builder):
+    def test_documento_orcamentario_vazio_nao_e_lastro_valido(self, builder, personas):
         processo = builder.em_status(S.A_EMPENHAR, com_lastro=False)
         builder.anexar(processo, "DOCUMENTOS ORÇAMENTÁRIOS", conteudo=b"")
         with pytest.raises(ValidationError):
-            processo.avancar_status(S.AGUARDANDO_LIQUIDACAO)
+            avancar(processo, S.AGUARDANDO_LIQUIDACAO, personas["admin"].user)
 
     @pytest.mark.parametrize(
         "cenario",
@@ -329,7 +330,7 @@ class TestTurnpikes:
             nota = builder.nota_fiscal(processo)
             type(nota).objects.filter(pk=nota.pk).update(valor_liquido=Decimal(0))
         with pytest.raises(ValidationError):
-            processo.avancar_status(S.A_PAGAR_PENDENTE_AUTORIZACAO)
+            avancar(processo, S.A_PAGAR_PENDENTE_AUTORIZACAO, personas["admin"].user)
         assert status_de(processo) == S.AGUARDANDO_LIQUIDACAO
 
     def test_liquidacao_bloqueada_via_http_informa_sem_erro(self, builder, personas):

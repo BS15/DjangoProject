@@ -335,16 +335,16 @@ Campos usados em cada entrada:
 
 ### Helpers de Comprovantes de Pagamento
 
-### processar_e_salvar_comprovantes
+### vincular_comprovantes_action
 
 | Campo | Valor |
 |---|---|
-| Worker | `processar_e_salvar_comprovantes` |
-| Arquivo | `apps/pagamentos/views/payment/comprovantes/helpers.py` |
-| Assinatura | `(processo, paginas_processadas, usuario) -> None` |
-| Pré-condições | processo elegível para registro de comprovante e páginas geradas |
-| Mutações | cria `ComprovanteDePagamento` e `DocumentoProcesso`; chama `processo.avancar_status`; salva retenções com `update_fields`; remove arquivo temporário de storage |
-| Auditoria | transição de status rastreada em `avancar_status(usuario=...)` |
+| Worker | `vincular_comprovantes_action` |
+| Arquivo | `apps/pagamentos/views/payment/comprovantes/actions.py` |
+| Assinatura | `(request) -> JsonResponse` (corpo JSON com `processo_id` e `comprovantes`) |
+| Pré-condições | processo em `lancado_aguardando_comprovante` (conferido sob lock) e arquivos temporários validados |
+| Mutações | cria `ComprovantePagamento` e `DocumentoProcesso`; salva retenções com `update_fields`; executa a transição `registrar_comprovante`; remove os arquivos temporários do storage |
+| Auditoria | `TransicaoRegistro` e histórico com o usuário, gravados pelo motor |
 | Erros/retorno | propaga `ValidationError`; `storage.delete` falha com log |
 | Atomicidade | `transaction.atomic` |
 
@@ -380,12 +380,12 @@ Campos usados em cada entrada:
 |---|---|
 | Worker | `_processar_acao_lote` |
 | Arquivo | `apps/pagamentos/views/helpers/payment_builders.py` |
-| Assinatura | `(request, *, param_name, status_origem_esperado, status_destino, ..., redirect_to) -> HttpResponse` |
-| Pré-condições | seleção de IDs via POST e status de origem elegível |
-| Mutações | transições de status em lote via `_atualizar_status_em_lote` |
-| Auditoria | usa `avancar_status(..., usuario=...)` preservando rastreio |
+| Assinatura | `(request, *, param_name, transicao, msg_sucesso, msg_vazio, redirect_to, ...) -> HttpResponse` |
+| Pré-condições | seleção de IDs via POST; elegíveis são os processos num estado de origem da transição |
+| Mutações | executa a transição em lote via `_executar_transicao_em_lote` |
+| Auditoria | cada processo passa pelo motor (`TransicaoRegistro` com o usuário) |
 | Erros/retorno | retorna redirect com mensagens para vazio/ignorados/erro |
-| Atomicidade | `_atualizar_status_em_lote` usa `transaction.atomic` |
+| Atomicidade | `transaction.atomic`: tudo ou nada |
 
 ### _iniciar_fila_sessao
 
@@ -406,10 +406,10 @@ Campos usados em cada entrada:
 |---|---|
 | Worker | `_aprovar_processo_view` |
 | Arquivo | `apps/pagamentos/views/helpers/workflows.py` |
-| Assinatura | `(request, pk, *, permission, new_status, success_message, redirect_to) -> HttpResponse` |
+| Assinatura | `(request, pk, *, permission, transicao, success_message, redirect_to, validar=None, fila=None) -> HttpResponse` |
 | Pré-condições | usuário com permissão e processo existente |
-| Mutações | avança status do processo para etapa de destino |
-| Auditoria | transição registrada por `avancar_status` com usuário |
+| Mutações | executa a transição nomeada (`aprovar_processo_por_id`) |
+| Auditoria | `TransicaoRegistro` com o usuário, gravado pelo motor |
 | Erros/retorno | redirect final para painel da etapa |
 | Atomicidade | encapsulada no método de domínio |
 

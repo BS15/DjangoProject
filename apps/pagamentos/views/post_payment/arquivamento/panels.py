@@ -4,7 +4,7 @@ from django.contrib.auth.decorators import permission_required
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
-from apps.pagamentos.domain_models import Processo, ProcessoStatus
+from apps.pagamentos.domain_models import EstadoProcesso, Processo
 from apps.pagamentos.filters import ArquivamentoFilter
 from apps.pagamentos.ui import ARQUIVADOS, ARQUIVAMENTO_PENDENTES
 from apps.pagamentos.views.shared import apply_filterset
@@ -18,7 +18,7 @@ def painel_arquivamento_view(request):
     """Exibe painel de arquivamento com pendentes e historico arquivado."""
     processos_pendentes = Processo.objects.filter(filtro_painel(PROCESSO_PAGAMENTO, "arquivamento")).select_related("credor").order_by("data_pagamento")
 
-    arquivados_qs = Processo.objects.filter(status__opcao_status__iexact=ProcessoStatus.ARQUIVADO)
+    arquivados_qs = Processo.objects.filter(estado=EstadoProcesso.ARQUIVADO)
 
     arquivamento_filtro = apply_filterset(request, ArquivamentoFilter, arquivados_qs)
     ordem, direcao, order_field = resolver_parametros_ordenacao(

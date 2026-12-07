@@ -2,14 +2,11 @@
 
 
 from apps.pagamentos.domain_models import (
+    ESTADOS_PROCESSO_CONTAS_A_PAGAR,
+    ESTADOS_PROCESSO_PAGOS,
+    ESTADOS_PROCESSO_PAGOS_E_POSTERIORES,
+    ESTADOS_PROCESSO_PRE_AUTORIZACAO,
     STATUS_CONTINGENCIA,
-    STATUS_PROCESSO_BLOQUEADOS_FORM,
-    STATUS_PROCESSO_BLOQUEADOS_TOTAL,
-    STATUS_PROCESSO_CONTAS_A_PAGAR,
-    STATUS_PROCESSO_PAGOS,
-    STATUS_PROCESSO_PAGOS_E_POSTERIORES,
-    STATUS_PROCESSO_PRE_AUTORIZACAO,
-    STATUS_PROCESSO_SOMENTE_DOCUMENTOS,
     AssinaturaEletronica,
     BoletoBancario,
     CancelamentoProcessual,
@@ -19,6 +16,7 @@ from apps.pagamentos.domain_models import (
     DevolucaoProcessual,
     DocumentoOrcamentarioProcessual,
     DocumentoProcesso,
+    EstadoProcesso,
     FaturaMensal,
     FormasPagamento,
     GerenciadorProcesso,
@@ -28,8 +26,6 @@ from apps.pagamentos.domain_models import (
     RegistroAcessoArquivoProcessual,
     ReuniaoConselhoFiscal,
     StatusOpcoesPendencia,
-    StatusOpcoesProcesso,
-    StatusProcesso,
     StatusReuniaoConselho,
     TiposDocumento,
     TiposPagamento,
@@ -46,7 +42,6 @@ Pendencia = PendenciaProcessual
 RegistroAcessoArquivo = RegistroAcessoArquivoProcessual
 ReuniaoConselho = ReuniaoConselhoFiscal
 ReuniaoConselhoStatus = StatusReuniaoConselho
-StatusChoicesProcesso = StatusOpcoesProcesso
 StatusChoicesPendencias = StatusOpcoesPendencia
 TagChoices = OpcoesEtiqueta
 FormasDePagamento = FormasPagamento
@@ -56,18 +51,14 @@ TiposDePendencias = TiposPendencia
 Boleto_Bancario = BoletoBancario
 DocumentoOrcamentario = DocumentoOrcamentarioProcessual
 ComprovanteDePagamento = ComprovantePagamento
-ProcessoStatus = StatusProcesso
 
 
 __all__ = [
+    "ESTADOS_PROCESSO_CONTAS_A_PAGAR",
+    "ESTADOS_PROCESSO_PAGOS",
+    "ESTADOS_PROCESSO_PAGOS_E_POSTERIORES",
+    "ESTADOS_PROCESSO_PRE_AUTORIZACAO",
     "STATUS_CONTINGENCIA",
-    "STATUS_PROCESSO_BLOQUEADOS_FORM",
-    "STATUS_PROCESSO_BLOQUEADOS_TOTAL",
-    "STATUS_PROCESSO_CONTAS_A_PAGAR",
-    "STATUS_PROCESSO_PAGOS",
-    "STATUS_PROCESSO_PAGOS_E_POSTERIORES",
-    "STATUS_PROCESSO_PRE_AUTORIZACAO",
-    "STATUS_PROCESSO_SOMENTE_DOCUMENTOS",
     "AssinaturaAutentique",
     "AssinaturaEletronica",
     "BoletoBancario",
@@ -84,6 +75,7 @@ __all__ = [
     "DocumentoOrcamentario",
     "DocumentoOrcamentarioProcessual",
     "DocumentoProcesso",
+    "EstadoProcesso",
     "FaturaMensal",
     "FormasDePagamento",
     "FormasPagamento",
@@ -92,17 +84,13 @@ __all__ = [
     "Pendencia",
     "PendenciaProcessual",
     "Processo",
-    "ProcessoStatus",
     "RegistroAcessoArquivo",
     "RegistroAcessoArquivoProcessual",
     "ReuniaoConselho",
     "ReuniaoConselhoFiscal",
     "ReuniaoConselhoStatus",
     "StatusChoicesPendencias",
-    "StatusChoicesProcesso",
     "StatusOpcoesPendencia",
-    "StatusOpcoesProcesso",
-    "StatusProcesso",
     "StatusReuniaoConselho",
     "TagChoices",
     "TiposDeDocumento",

@@ -58,7 +58,7 @@ def cancelar_auxilio_action(request, pk):
         messages.error(request, "A justificativa do cancelamento é obrigatória.")
         return redirect("verbas_indenizatorias:cancelar_auxilio_spoke", pk=pk)
 
-    auxilio = get_object_or_404(AuxilioRepresentacao.objects.select_related("processo__status"), id=pk)
+    auxilio = get_object_or_404(AuxilioRepresentacao.objects.select_related("processo"), id=pk)
     try:
         cancelar_verba(auxilio, justificativa, request.user, dados_devolucao=extrair_dados_devolucao_do_post(request))
     except ValidationError as exc:

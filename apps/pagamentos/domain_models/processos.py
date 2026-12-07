@@ -15,77 +15,55 @@ from simple_history.models import HistoricalRecords
 
 from commons.shared.file_validators import validar_arquivo_seguro
 from commons.shared.storage_utils import _delete_file
+from commons.workflow.models import ObjetoComWorkflow, WorkflowQuerySet
 
 
-class StatusProcesso(models.TextChoices):
-    """Estados canônicos do fluxo de pagamento usados nas regras de domínio."""
-    CANCELADO_ANULADO = "CANCELADO / ANULADO", "Cancelado / Anulado"
-    A_EMPENHAR = "A EMPENHAR", "A Empenhar"
-    AGUARDANDO_LIQUIDACAO = "AGUARDANDO LIQUIDAÇÃO", "Aguardando Liquidação"
-    A_PAGAR_PENDENTE_AUTORIZACAO = "A PAGAR - PENDENTE AUTORIZAÇÃO", "A Pagar - Pendente Autorização"
-    A_PAGAR_ENVIADO_PARA_AUTORIZACAO = "A PAGAR - ENVIADO PARA AUTORIZAÇÃO", "A Pagar - Enviado para Autorização"
-    A_PAGAR_AUTORIZADO = "A PAGAR - AUTORIZADO", "A Pagar - Autorizado"
-    LANCADO_AGUARDANDO_COMPROVANTE = "LANÇADO - AGUARDANDO COMPROVANTE", "Lançado - Aguardando Comprovante"
-    PAGO_EM_CONFERENCIA = "PAGO - EM CONFERÊNCIA", "Pago - Em Conferência"
-    PAGO_A_CONTABILIZAR = "PAGO - A CONTABILIZAR", "Pago - A Contabilizar"
-    # PAGO_EM_CONTABILIZACAO removed (dead status)
-    CONTABILIZADO_CONSELHO = (
-        "CONTABILIZADO - PARA APRECIAÇÃO DE CONSELHO FISCAL",
-        "Contabilizado - Conselho Fiscal",
-    )
-    APROVADO_PENDENTE_ARQUIVAMENTO = "APROVADO - PENDENTE ARQUIVAMENTO", "Aprovado - Pendente Arquivamento"
-    ARQUIVADO = "ARQUIVADO", "Arquivado"
+class EstadoProcesso(models.TextChoices):
+    """Códigos dos estados do processo, espelho de ``workflows/processo_pagamento.yaml``.
+
+    O valor é o código gravado em ``Processo.estado``; o rótulo é o da definição. O estado só muda
+    por transição do motor (``processo.transicionar("autorizar", usuario)``).
+    """
+    CANCELADO_ANULADO = "cancelado_anulado", "CANCELADO / ANULADO"
+    A_EMPENHAR = "a_empenhar", "A EMPENHAR"
+    AGUARDANDO_LIQUIDACAO = "aguardando_liquidacao", "AGUARDANDO LIQUIDAÇÃO"
+    A_PAGAR_PENDENTE_AUTORIZACAO = "a_pagar_pendente_autorizacao", "A PAGAR - PENDENTE AUTORIZAÇÃO"
+    A_PAGAR_ENVIADO_PARA_AUTORIZACAO = "a_pagar_enviado_autorizacao", "A PAGAR - ENVIADO PARA AUTORIZAÇÃO"
+    A_PAGAR_AUTORIZADO = "a_pagar_autorizado", "A PAGAR - AUTORIZADO"
+    LANCADO_AGUARDANDO_COMPROVANTE = "lancado_aguardando_comprovante", "LANÇADO - AGUARDANDO COMPROVANTE"
+    PAGO_EM_CONFERENCIA = "pago_em_conferencia", "PAGO - EM CONFERÊNCIA"
+    PAGO_A_CONTABILIZAR = "pago_a_contabilizar", "PAGO - A CONTABILIZAR"
+    CONTABILIZADO_CONSELHO = "contabilizado_conselho", "CONTABILIZADO - PARA APRECIAÇÃO DE CONSELHO FISCAL"
+    APROVADO_PENDENTE_ARQUIVAMENTO = "aprovado_pendente_arquivamento", "APROVADO - PENDENTE ARQUIVAMENTO"
+    ARQUIVADO = "arquivado", "ARQUIVADO"
 
 
-STATUS_PROCESSO_BLOQUEADOS_TOTAL = (
-    StatusProcesso.CANCELADO_ANULADO,
-    StatusProcesso.ARQUIVADO,
-    StatusProcesso.APROVADO_PENDENTE_ARQUIVAMENTO,
-    StatusProcesso.CONTABILIZADO_CONSELHO,
+# Agrupamentos de negócio (não de bloqueio: o bloqueio de edição vem de ``Estado.bloqueio``).
+ESTADOS_PROCESSO_CONTAS_A_PAGAR = (
+    EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO,
+    EstadoProcesso.A_PAGAR_ENVIADO_PARA_AUTORIZACAO,
+    EstadoProcesso.A_PAGAR_AUTORIZADO,
+    EstadoProcesso.LANCADO_AGUARDANDO_COMPROVANTE,
 )
 
-STATUS_PROCESSO_SOMENTE_DOCUMENTOS = (
-    StatusProcesso.LANCADO_AGUARDANDO_COMPROVANTE,
-    StatusProcesso.PAGO_EM_CONFERENCIA,
-    StatusProcesso.A_PAGAR_AUTORIZADO,
-    StatusProcesso.A_PAGAR_ENVIADO_PARA_AUTORIZACAO,
+ESTADOS_PROCESSO_PAGOS = (
+    EstadoProcesso.PAGO_EM_CONFERENCIA,
+    EstadoProcesso.PAGO_A_CONTABILIZAR,
 )
 
-STATUS_PROCESSO_BLOQUEADOS_FORM = (
-    *STATUS_PROCESSO_BLOQUEADOS_TOTAL,
-    *STATUS_PROCESSO_SOMENTE_DOCUMENTOS,
-    StatusProcesso.PAGO_A_CONTABILIZAR,
+ESTADOS_PROCESSO_PAGOS_E_POSTERIORES = (
+    *ESTADOS_PROCESSO_PAGOS,
+    EstadoProcesso.CONTABILIZADO_CONSELHO,
+    EstadoProcesso.APROVADO_PENDENTE_ARQUIVAMENTO,
+    EstadoProcesso.ARQUIVADO,
 )
 
-STATUS_PROCESSO_CONTAS_A_PAGAR = (
-    StatusProcesso.A_PAGAR_PENDENTE_AUTORIZACAO,
-    StatusProcesso.A_PAGAR_ENVIADO_PARA_AUTORIZACAO,
-    StatusProcesso.A_PAGAR_AUTORIZADO,
-    StatusProcesso.LANCADO_AGUARDANDO_COMPROVANTE,
+ESTADOS_PROCESSO_PRE_AUTORIZACAO = (
+    EstadoProcesso.A_EMPENHAR,
+    EstadoProcesso.AGUARDANDO_LIQUIDACAO,
+    EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO,
+    EstadoProcesso.A_PAGAR_ENVIADO_PARA_AUTORIZACAO,
 )
-
-STATUS_PROCESSO_PAGOS = (
-    StatusProcesso.PAGO_EM_CONFERENCIA,
-    StatusProcesso.PAGO_A_CONTABILIZAR,
-)
-
-STATUS_PROCESSO_PAGOS_E_POSTERIORES = (
-    *STATUS_PROCESSO_PAGOS,
-    StatusProcesso.CONTABILIZADO_CONSELHO,
-    StatusProcesso.APROVADO_PENDENTE_ARQUIVAMENTO,
-    StatusProcesso.ARQUIVADO,
-)
-
-STATUS_PROCESSO_PRE_AUTORIZACAO = (
-    StatusProcesso.A_EMPENHAR,
-    StatusProcesso.AGUARDANDO_LIQUIDACAO,
-    StatusProcesso.A_PAGAR_PENDENTE_AUTORIZACAO,
-    StatusProcesso.A_PAGAR_ENVIADO_PARA_AUTORIZACAO,
-)
-
-# Aliases legados para módulos ainda não migrados.
-ProcessoStatus = StatusProcesso
-
 
 
 class StatusReuniaoConselho(models.TextChoices):
@@ -120,14 +98,18 @@ class ReuniaoConselhoFiscal(models.Model):
 
 
 
-class GerenciadorProcesso(models.Manager):
-    """Gerenciador com compatibilidade para kwargs legados de empenho."""
-    def create(self, **kwargs):
-        """Cria processo interceptando campos legados de empenho e delega ao documento orçamentário."""
+class GerenciadorProcesso(models.Manager.from_queryset(WorkflowQuerySet)):
+    """Cria processos já iniciados no workflow e aceita os kwargs legados de empenho."""
+    def create(self, *, estado=None, usuario=None, **kwargs):
+        """Cria o processo no estado inicial (ou no estado de entrada ``estado``) e registra o início.
+
+        Campos legados de empenho são delegados ao documento orçamentário.
+        """
         numero_nota_empenho = kwargs.pop("n_nota_empenho", None)
         data_empenho = kwargs.pop("data_empenho", None)
         ano_exercicio = kwargs.pop("ano_exercicio", None)
-        processo = super().create(**kwargs)
+        processo = self.model(**kwargs)
+        processo.iniciar_fluxo(usuario, estado=estado)
         if any(value not in (None, "") for value in (numero_nota_empenho, data_empenho, ano_exercicio)):
             processo.registrar_documento_orcamentario(
                 numero_nota_empenho=numero_nota_empenho,
@@ -138,8 +120,14 @@ class GerenciadorProcesso(models.Manager):
 
 
 
-class Processo(models.Model):
-    """Entidade principal do ciclo orçamentário e financeiro do pagamento."""
+class Processo(ObjetoComWorkflow):
+    """Entidade principal do ciclo orçamentário e financeiro do pagamento.
+
+    O ciclo de vida é o workflow ``processo_pagamento``: ``estado`` guarda o código do estado e só
+    muda por ``transicionar`` (ou ``iniciar_fluxo`` na criação).
+    """
+    WORKFLOW = "processo_pagamento"
+
     extraorcamentario = models.BooleanField(
         "Extraorçamentário",
         default=False,
@@ -162,7 +150,6 @@ class Processo(models.Model):
         related_name="processos_sacados",
         verbose_name="Conta Sacada",
     )
-    status = models.ForeignKey("pagamentos.StatusOpcoesProcesso", on_delete=models.PROTECT, blank=False, null=False)
     detalhamento = models.CharField(max_length=200, blank=True, null=True)
     tag = models.ForeignKey("pagamentos.OpcoesEtiqueta", on_delete=models.PROTECT, blank=True, null=True)
     arquivo_final = models.FileField(
@@ -356,8 +343,7 @@ class Processo(models.Model):
         if self.em_contingencia:
             return
 
-        status_atual = (self.status.opcao_status or "").upper() if self.status else ""
-        if status_atual not in STATUS_PROCESSO_PAGOS_E_POSTERIORES:
+        if self.estado not in ESTADOS_PROCESSO_PAGOS_E_POSTERIORES:
             return
 
         original = type(self).objects.get(pk=self.pk)
@@ -380,7 +366,7 @@ class Processo(models.Model):
         if alterados:
             raise ValidationError(
                 {
-                    "status": (
+                    "estado": (
                         "Mutação direta bloqueada: alterações de dados financeiros/cadastrais "
                         "em estágios pós-pagamento devem ocorrer via contingência aprovada."
                     )
@@ -406,11 +392,9 @@ class Processo(models.Model):
         if not self.tipo_pagamento_id:
             errors["tipo_pagamento"] = "Tipo de pagamento é obrigatório."
 
-        # No fluxo de criação, o status inicial é definido na camada de ação
-        # logo após a validação do formulário (mutator em add_process_action).
-        # Para instâncias já persistidas, o status continua obrigatório.
-        if self.pk and not self.status_id:
-            errors["status"] = "Status é obrigatório."
+        # O estado é definido pelo motor (iniciar_fluxo) na criação; persistido sem estado é erro.
+        if self.pk and not self.estado:
+            errors["estado"] = "Estado é obrigatório."
 
         if errors:
             raise ValidationError(errors)
@@ -421,61 +405,40 @@ class Processo(models.Model):
         total_devolvido = self.devolucoes.aggregate(total=Sum("valor_devolvido"))["total"] or 0
         return self.valor_liquido - total_devolvido
 
-    def _atribuir_status_manual(self, nome_status):
-        """Atribui um status diretamente ao processo sem executar turnpike."""
-        from apps.pagamentos.domain_models.catalogos import StatusOpcoesProcesso
+    # ------------------------------------------------------------------ workflow
+    @property
+    def rotulo_estado(self) -> str:
+        """Rótulo do estado na definição do workflow (o que a tela mostra)."""
+        try:
+            return self.estado_def.rotulo
+        except ValidationError:
+            return self.estado or ""
 
-        status_obj, _ = StatusOpcoesProcesso.objects.get_or_create(
-            opcao_status__iexact=nome_status,
-            defaults={"opcao_status": nome_status},
-        )
-        self.status = status_obj
+    @property
+    def bloqueio(self) -> str:
+        """Bloqueio de edição do estado atual: ``nenhum``, ``formulario``, ``somente_documentos`` ou ``total``."""
+        try:
+            return self.estado_def.bloqueio
+        except ValidationError:
+            return "nenhum"
 
-    def definir_status_inicial(self, trigger_a_empenhar):
-        """Configura o status inicial do processo durante o cadastro."""
-        nome_status = (
-            ProcessoStatus.A_EMPENHAR if trigger_a_empenhar else ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO
-        )
-        self._atribuir_status_manual(nome_status)
+    def iniciar_fluxo(self, usuario=None, *, estado=None):
+        """Salva o processo novo no estado inicial (ou num estado de entrada) e registra o início."""
+        from commons.workflow.api import get_workflow
 
-    def converter_para_extraorcamentario(self, confirmar=False):
-        """Reclassifica o processo para extraorçamentário quando cabível."""
-        status_atual = (self.status.opcao_status or "").upper() if self.status else ""
-        if confirmar and status_atual == ProcessoStatus.A_EMPENHAR:
-            self._atribuir_status_manual(ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO)
+        return get_workflow(self).iniciar(self, usuario, estado=estado)
+
+    def transicionar(self, transicao, usuario, *, justificativa="", dados=None):
+        """Executa a transição pelo motor (papel, origem, guardas, efeitos e trilha)."""
+        from commons.workflow.api import get_workflow
+
+        return get_workflow(self).executar(self, transicao, usuario, justificativa=justificativa, dados=dados)
+
+    def converter_para_extraorcamentario(self, usuario, confirmar=False):
+        """Reclassifica o processo a empenhar como extraorçamentário (vai direto ao pagamento)."""
+        if confirmar and self.estado == EstadoProcesso.A_EMPENHAR:
             self.extraorcamentario = True
-
-    def avancar_status(self, novo_status_str, usuario=None):
-        """Avança status validando turnpike e delega integrações aos serviços."""
-        from apps.pagamentos.domain_models.catalogos import StatusOpcoesProcesso
-        from apps.pagamentos.services.integracoes.processo_relacionados import (
-            sincronizar_relacoes_apos_transicao,
-        )
-        from apps.pagamentos.services.processo_documentos import (
-            gerar_documentos_automaticos_processo,
-        )
-        from apps.pagamentos.validators import verificar_turnpike
-
-        status_anterior = self.status.opcao_status if self.status else ""
-        erros = verificar_turnpike(self, status_anterior, novo_status_str)
-        if erros:
-            raise ValidationError(erros)
-
-        novo_status, _ = StatusOpcoesProcesso.objects.get_or_create(
-            opcao_status__iexact=novo_status_str,
-            defaults={"opcao_status": novo_status_str},
-        )
-        self.status = novo_status
-
-        if usuario:
-            self._history_user = usuario
-
-        self.save(update_fields=["status"])
-
-        status_anterior_norm = (status_anterior or "").upper()
-        novo_status_norm = (novo_status_str or "").upper()
-        gerar_documentos_automaticos_processo(self, status_anterior_norm, novo_status_norm)
-        sincronizar_relacoes_apos_transicao(self, status_anterior_norm, novo_status_norm, usuario=usuario)
+            self.transicionar("converter_extraorcamentario", usuario)
 
 
 # ==============================================================================

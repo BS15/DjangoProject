@@ -590,7 +590,7 @@ pagar é `STATUS_PROCESSO_CONTAS_A_PAGAR`; toda rota de painel existe. Na Fase 2
 já está feito, e trocar a fonte do estado (FK → `ObjetoComWorkflow.estado`) muda só
 `CAMPO_STATUS` e `filtro_painel`, não as telas.
 
-### Fase 2: `Processo` (o caso mais difícil primeiro)
+### Fase 2: `Processo` (o caso mais difícil primeiro) — concluída
 
 1. Escrever `workflows/processo_pagamento.yaml` reproduzindo os 12 estados e as transições hoje
    aceitas (inclusive as de devolução usadas por `registrar_recusa_processo`).
@@ -613,6 +613,81 @@ já está feito, e trocar a fonte do estado (FK → `ObjetoComWorkflow.estado`) 
 
 **Critério de aceite:** matriz de caracterização idêntica; fluxos feliz/exceções verdes;
 `grep` não encontra mais `StatusOpcoesProcesso`, `STATUS_PROCESSO_`, `opcao_status` fora de migrações.
+
+#### Resultado da Fase 2
+
+Concluída, exceto os passos 8 e 9. `Processo` herda `ObjetoComWorkflow`
+(`WORKFLOW = "processo_pagamento"`): `estado` guarda o código do estado e só muda pelo motor.
+`save()` recusa mudar `estado` fora de uma transição e `WorkflowQuerySet` recusa
+`update(estado=...)`.
+
+- **Migração, não reset.** `apps/pagamentos/migrations/0009_processo_estado_workflow.py` cria
+  `estado` e `workflow_versao` e copia o rótulo do status gravado para o código do estado
+  (`ROTULO_PARA_ESTADO`; o extinto "PAGO - EM CONTABILIZAÇÃO" vira `pago_a_contabilizar`). Só
+  depois remove a FK e o modelo `StatusOpcoesProcesso`. Um rótulo desconhecido em `Processo`
+  interrompe a migração com a lista dos valores; no histórico, ele fica vazio.
+- **Guardas** (`apps/pagamentos/workflow_regras.py`), com as mensagens do turnpike copiadas sem
+  mudança:
+  - `documento_orcamentario_valido` (empenhar);
+  - `notas_fiscais_aptas` (avançar para pagamento);
+  - `valor_positivo` sobre `valor_liquido` (enviar para autorização);
+  - `recolhimentos_impostos_completos`, `exige_documento_do_tipo` e
+    `comprovantes_somam_valor_liquido` (registrar comprovante).
+- **Efeitos**:
+  - `gerar_termo_processo` gera o termo de autorização, o de contabilização e o de auditoria;
+  - `integrar_dominios_vinculados` gera os documentos relacionados e sincroniza verbas,
+    suprimentos e retenções.
+- **Estados de entrada** (`entrada: true`, novo no motor): o processo nasce em `a_empenhar`
+  (inicial) ou em `a_pagar_pendente_autorizacao`. Esse segundo caminho cobre o processo
+  extraorçamentário, o agrupamento de verbas e o de impostos. `Processo.objects.create(estado=...)`
+  chama `iniciar_fluxo` e registra o início na trilha.
+- **Transições novas**:
+  - `encerrar_prestacao_suprimento`: papel `gestor_suprimentos`, só para processos de suprimento;
+  - `cancelar_por_vinculo`: papel `cancelamento_vinculado`, usado quando cancelar a última verba ou
+    o suprimento cancela o processo.
+
+  O YAML vigente tem 18 transições e 8 papéis.
+- **Views e serviços** nomeiam a transição: `transicionar("autorizar", usuario)`,
+  `_aprovar_processo_view(..., transicao=...)`, `registrar_recusa_processo(..., transicao=...)`. O
+  papel, as guardas, os efeitos e a trilha (`TransicaoRegistro`) vêm do motor.
+- **Bloqueio de edição**: `processo.bloqueio` (do estado) substitui as tuplas
+  `STATUS_PROCESSO_BLOQUEADOS_*`. `rotulo_estado` substitui `status.opcao_status` nos templates,
+  PDFs e relatórios.
+- **Carga de dados**: `commons/workflow/carga.posicionar(obj, estado)` grava o estado sem
+  transição e registra `transicao="__carga__"`. Ela existe só para fixtures, testes e o gerador de
+  dados do desenvolvedor.
+
+Desvios do plano original, a revisar:
+
+- **`EstadoProcesso` continua como catálogo tipado dos códigos.** É um `TextChoices`: o valor é o
+  código e o rótulo é o do YAML. As tuplas viraram `ESTADOS_PROCESSO_*` (contas a pagar, pagos,
+  pagos e posteriores, pré-autorização). `tests/integridade/test_workflow_processo.py` exige que
+  códigos e rótulos sejam iguais aos do YAML. Assim, o código Python compara com
+  `EstadoProcesso.X` em vez de strings soltas.
+- **Passo 8 parcial.** O substring `SUPRIMENTO` saiu do Python, mas foi para o YAML
+  (`exceto_se: campo_contem`), e não para um atributo do `TiposPagamento`.
+- **Passo 9 não feito**: o console de configuração.
+- **Ações em lote continuam tudo-ou-nada** (`executar_transicao_em_lote`): se o motor recusar um
+  processo, nenhum muda. `Workflow.executar_lote`, que vai item a item, não é usado.
+- **Encerrar a prestação do suprimento** antes levava o processo a "PAGO - EM CONFERÊNCIA" a partir
+  de qualquer status, sem turnpike. Agora só sai dos estados anteriores ao pagamento. Um processo
+  já pago ou adiante não volta; o fechamento só encerra o suprimento.
+- **`opcao_status` continua existindo** no catálogo de pendências (`StatusOpcoesPendencia`), que é
+  da Fase 5. Para o processo, o `grep` do critério de aceite está limpo.
+
+Caracterização (`tests/integridade/test_caracterizacao_workflow_processo.py`):
+
+- O snapshot da Fase 0 (`turnpike_processo.json`) ficou congelado como régua. Um teste prova que
+  cada bloqueio antigo aparece na transição de mesma origem e destino. A única exceção é
+  `encerrar_prestacao_suprimento`, cujo caminho antigo não passava pelo turnpike.
+- Dois snapshots novos registram o comportamento atual:
+  - `guardas_processo.json`: transição × origem × cenário de lastro;
+  - `transicoes_processo_acoes.json`: que função aciona que transição, sob qual permissão.
+- Outro teste exige que toda transição nomeada no código exista e que toda transição do YAML
+  tenha uma ação que a acione.
+
+Testes novos ficam em `tests/fluxos/test_processo_no_motor.py`: estado protegido, `posicionar`,
+as duas transições novas e a migração 0009, com rótulo conhecido, extinto e desconhecido.
 
 ### Fase 3: Verbas indenizatórias
 

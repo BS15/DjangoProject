@@ -18,7 +18,7 @@
 		<p class="text-muted mb-0">{{ processo.credor|default:"-" }} &mdash; R$ {{ processo.valor_liquido|default:"0,00" }}</p>
 	</div>
 	<span class="badge {% if elegivel_para_arquivamento %}bg-warning text-dark{% else %}bg-secondary{% endif %} fs-6">
-		{{ processo.status.opcao_status|default:"—" }}
+		{{ processo.rotulo_estado|default:"—" }}
 	</span>
 </div>
 {% endblock %}

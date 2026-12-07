@@ -23,31 +23,34 @@ class TransicaoNaoPermitida(ValidationError):
 
 
 def exigir_status_origem(processo, status_origem):
-    """Garante que o processo está em um dos status de origem aceitos pela ação.
+    """Garante que o processo está num dos estados (códigos) aceitos pela ação, antes de gravar dados.
 
-    ``status_origem`` aceita um status ou uma coleção de status; ``None`` desativa a checagem.
+    ``status_origem`` aceita um código ou uma coleção; ``None`` desativa a checagem. A transição em
+    si é conferida de novo pelo motor; esta checagem serve às ações que gravam algo antes dela.
     """
     if status_origem is None:
         return
     aceitos = {status_origem} if isinstance(status_origem, str) else set(status_origem)
-    atual = (processo.status.opcao_status if processo.status else "").upper()
-    if atual not in {str(s).upper() for s in aceitos}:
+    if processo.estado not in {str(s) for s in aceitos}:
         raise TransicaoNaoPermitida(
             f"Ação não permitida: o processo #{processo.pk} está em "
-            f"\"{atual or 'SEM STATUS'}\" e não na etapa desta ação."
+            f"\"{processo.rotulo_estado or 'SEM ESTADO'}\" e não na etapa desta ação."
         )
 
 
-def registrar_recusa_processo(*, request_user, processo, form, status_devolucao, status_origem=None, validar=None):
-    """Registra pendência de recusa e devolve o processo ao status anterior.
+def _origens_da_transicao(processo, transicao):
+    return processo.workflow.definicao.transicoes[transicao].origens
 
-    Com ``status_origem`` (e ``validar``, chamado com o processo travado), a recusa só é
-    aplicada se o processo ainda estiver na etapa da ação; caso contrário levanta
-    ``TransicaoNaoPermitida`` sem gravar nada.
+
+def registrar_recusa_processo(*, request_user, processo, form, transicao, validar=None):
+    """Registra a pendência da recusa e executa a transição de devolução (``recusar_*``).
+
+    ``validar`` é chamado com o processo travado. Fora da etapa da ação, levanta
+    ``TransicaoNaoPermitida`` sem gravar nada; a pendência vira a justificativa da transição.
     """
     with transaction.atomic():
         processo_lock = Processo.objects.select_for_update().get(pk=processo.pk)
-        exigir_status_origem(processo_lock, status_origem)
+        exigir_status_origem(processo_lock, _origens_da_transicao(processo_lock, transicao))
         if validar:
             validar(processo_lock)
         pendencia = form.save(commit=False)
@@ -58,7 +61,8 @@ def registrar_recusa_processo(*, request_user, processo, form, status_devolucao,
         )
         pendencia.status = status_pendencia
         pendencia.save()
-        processo_lock.avancar_status(status_devolucao, usuario=request_user)
+        justificativa = " - ".join(p for p in (str(pendencia.tipo or ""), pendencia.descricao or "") if p)
+        processo_lock.transicionar(transicao, request_user, justificativa=justificativa or "Recusa")
     return processo_lock
 
 
@@ -83,10 +87,10 @@ def persistir_revisao_processo(
     doc_formset,
     pendencia_formset,
     lock_documents=False,
-    approve_status=None,
+    transicao=None,
     usuario=None,
 ):
-    """Persiste alterações da revisão e opcionalmente aprova transição de status."""
+    """Persiste alterações da revisão e, com ``transicao``, executa-a pelo motor."""
     with transaction.atomic():
         processo_lock = Processo.objects.select_for_update().get(pk=processo.pk)
         salvar_documentos_sem_exclusao(doc_formset, processo_lock)
@@ -96,25 +100,24 @@ def persistir_revisao_processo(
         pendencia_formset.instance = processo_lock
         pendencia_formset.save()
 
-        if approve_status:
-            processo_lock.avancar_status(approve_status, usuario=usuario)
+        if transicao:
+            processo_lock.transicionar(transicao, usuario)
 
     return processo_lock
 
 
-def aprovar_processo_por_id(*, processo_id, new_status, usuario, status_origem=None, validar=None):
-    """Aplica aprovação de processo com lock pessimista para consistência.
+def aprovar_processo_por_id(*, processo_id, transicao, usuario, validar=None):
+    """Executa a transição de aprovação com o processo travado.
 
-    Com ``status_origem`` (e ``validar``, chamado com o processo travado), a transição só
-    ocorre se o processo ainda estiver na etapa da ação; caso contrário levanta
-    ``TransicaoNaoPermitida``.
+    ``validar`` (regra da tela, ex.: reunião ativa) roda antes, com o processo travado; fora da
+    etapa da ação o motor recusa a transição.
     """
     with transaction.atomic():
         processo = Processo.objects.select_for_update().get(id=processo_id)
-        exigir_status_origem(processo, status_origem)
+        exigir_status_origem(processo, _origens_da_transicao(processo, transicao))
         if validar:
             validar(processo)
-        processo.avancar_status(new_status, usuario=usuario)
+        processo.transicionar(transicao, usuario)
     return processo
 
 

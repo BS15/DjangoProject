@@ -21,10 +21,9 @@ from django.db.models import F, Max, Sum
 from apps.cadastros.models import Credor
 from apps.pagamentos.domain_models import (
     DocumentoProcesso,
+    EstadoProcesso,
     FormasDePagamento,
     Processo,
-    StatusChoicesProcesso,
-    StatusProcesso,
     TiposDeDocumento,
     TiposDePagamento,
 )
@@ -48,10 +47,10 @@ CREDOR_ORGAO_ARRECADADOR = "Órgão Arrecadador (A Definir)"
 FORMA_PAGAMENTO_GUIA = "GERENCIADOR/BOLETO BANCÁRIO"
 
 # D8: retenção tardia só entra no processo do par enquanto ele não foi enviado para autorização.
-STATUS_PROCESSO_ACEITA_RETENCAO_TARDIA = frozenset({
-    StatusProcesso.A_EMPENHAR,
-    StatusProcesso.AGUARDANDO_LIQUIDACAO,
-    StatusProcesso.A_PAGAR_PENDENTE_AUTORIZACAO,
+ESTADOS_PROCESSO_ACEITA_RETENCAO_TARDIA = frozenset({
+    EstadoProcesso.A_EMPENHAR,
+    EstadoProcesso.AGUARDANDO_LIQUIDACAO,
+    EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO,
 })
 
 
@@ -172,10 +171,6 @@ def anexar_relatorio_agrupamento_retencoes_no_processo(processo: "Processo", ret
 
 
 def _criar_processo_recolhimento(bloco: BlocoRecolhimento):
-    status_padrao, _ = StatusChoicesProcesso.objects.get_or_create(
-        opcao_status__iexact=StatusProcesso.A_PAGAR_PENDENTE_AUTORIZACAO,
-        defaults={"opcao_status": StatusProcesso.A_PAGAR_PENDENTE_AUTORIZACAO},
-    )
     credor_orgao, _ = Credor.objects.get_or_create(
         nome=CREDOR_ORGAO_ARRECADADOR,
         defaults={"nome": CREDOR_ORGAO_ARRECADADOR},
@@ -192,7 +187,7 @@ def _criar_processo_recolhimento(bloco: BlocoRecolhimento):
         valor_liquido=bloco.total_valor,
         detalhamento=f"Recolhimento de impostos retidos – código {bloco.rotulo}",
         observacao="Gerado automaticamente.",
-        status=status_padrao,
+        estado=EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO,
         tipo_pagamento=tipo_pagamento_impostos,
         forma_pagamento=forma_pagamento_guia,
     )
@@ -253,7 +248,7 @@ def agrupar_retencoes_em_recolhimentos(retencoes) -> ResultadoAgrupamento:
 
         recolhimento = (
             DocumentoPagamentoImposto.objects.select_for_update()
-            .select_related("processo_recolhimento__status", "relatorio")
+            .select_related("processo_recolhimento", "relatorio")
             .filter(codigo_imposto_id=bloco.codigo.pk, competencia=bloco.competencia)
             .first()
         )
@@ -271,14 +266,13 @@ def agrupar_retencoes_em_recolhimentos(retencoes) -> ResultadoAgrupamento:
             continue
 
         processo = recolhimento.processo_recolhimento
-        status_processo = (processo.status.opcao_status if processo.status else "").upper()
-        if status_processo in STATUS_PROCESSO_ACEITA_RETENCAO_TARDIA and not recolhimento.guia_e_comprovante_anexados:
+        if processo.estado in ESTADOS_PROCESSO_ACEITA_RETENCAO_TARDIA and not recolhimento.guia_e_comprovante_anexados:
             _incluir_retencoes_tardias(recolhimento, bloco)
             resultado.processos_atualizados.append(processo)
         else:
             resultado.recusas.append(
                 f"{bloco.rotulo}: o recolhimento deste código e competência já está no Processo #{processo.pk} "
-                f"({status_processo or 'sem status'}) e não aceita novas retenções. "
+                f"({processo.rotulo_estado or 'sem estado'}) e não aceita novas retenções. "
                 "Trate por contingência ou guia complementar."
             )
 

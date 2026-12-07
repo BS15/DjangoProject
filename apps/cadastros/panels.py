@@ -47,7 +47,6 @@ def gerenciar_credor_view(request, pk):
     credor = get_object_or_404(Credor, pk=pk)
     historico_processos = (
         Processo.objects.filter(credor=credor)
-        .select_related("status")
         .order_by("-id")[:10]
     )
     context = {

@@ -210,9 +210,9 @@ O CSV mensal e as ordens fixas 97–99 deixaram de existir: a relação gerada n
 
 ---
 
-## 6. Turnpike para avanço em comprovantes
+## 6. Guarda de recolhimento no registro de comprovantes
 
-Na transição `LANÇADO - AGUARDANDO COMPROVANTE` → `PAGO - EM CONFERÊNCIA`, o validador `verificar_turnpike` (em `apps/pagamentos/validators.py`) aplica regra adicional para processos do tipo IMPOSTOS:
+Na transição `LANÇADO - AGUARDANDO COMPROVANTE` → `PAGO - EM CONFERÊNCIA`, a transição `registrar_comprovante` do workflow tem a guarda `recolhimentos_impostos_completos` (`apps/pagamentos/workflow_regras.py`), que aplica uma regra a mais aos processos do tipo IMPOSTOS:
 
 1. Chama `validar_completude_recolhimento_impostos`.
 2. Que chama `verificar_completude_documentos_impostos` (em `apps/retencoes/services/impostos.py`).

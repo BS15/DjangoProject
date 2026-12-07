@@ -11,7 +11,7 @@
 				<h4 class="mb-0 fw-bold"><i class="bi bi-calculator text-primary me-2"></i> Contabilização — Processo #{{ processo.id }}</h4>
 				<p class="text-muted mb-0">{{ processo.credor|default:"-" }} &mdash; R$ {{ processo.valor_liquido|default:"0,00" }}</p>
 			</div>
-			<span class="badge bg-info text-dark fs-6">{{ processo.status.opcao_status|default:"—" }}</span>
+			<span class="badge bg-info text-dark fs-6">{{ processo.rotulo_estado|default:"—" }}</span>
 		</div>
 	</div>
 
@@ -39,7 +39,7 @@
 	<div class="card-body">
 		<dl class="row mb-0">
 			<dt class="col-sm-5">Credor</dt><dd class="col-sm-7">{{ processo.credor|default:"-" }}</dd>
-			<dt class="col-sm-5">Status</dt><dd class="col-sm-7">{{ processo.status.opcao_status|default:"-" }}</dd>
+			<dt class="col-sm-5">Status</dt><dd class="col-sm-7">{{ processo.rotulo_estado|default:"-" }}</dd>
 			<dt class="col-sm-5">Tipo de Pagamento</dt><dd class="col-sm-7">{{ processo.tipo_pagamento|default:"-" }}</dd>
 			<dt class="col-sm-5">Nº Nota de Empenho</dt><dd class="col-sm-7">{{ processo.n_nota_empenho|default:"-" }}</dd>
 			<dt class="col-sm-5">Data do Empenho</dt><dd class="col-sm-7">{{ processo.data_empenho|date:"d/m/Y"|default:"-" }}</dd>

@@ -101,7 +101,7 @@ def _casos():
 @pytest.mark.parametrize("rota,metodo,kwargs,perfil,esperado,ref", list(_casos()))
 def test_matriz_de_permissoes(personas, builder, rota, metodo, kwargs, perfil, esperado, ref):
     if "pk" in kwargs:
-        kwargs = {**kwargs, "pk": builder.em_status("A EMPENHAR", com_lastro=False).pk}
+        kwargs = {**kwargs, "pk": builder.em_status("a_empenhar", com_lastro=False).pk}
     persona = personas[perfil]
     resposta = getattr(persona, metodo)(reverse(rota, kwargs=kwargs))
     if esperado == "permite":

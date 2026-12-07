@@ -17,7 +17,7 @@ from django.core.files.storage import default_storage
 from django.test import RequestFactory
 
 from apps.cadastros.models import ContasBancarias, Credor
-from apps.pagamentos.domain_models import ProcessoStatus
+from apps.pagamentos.domain_models import EstadoProcesso
 from apps.pagamentos.views.payment.comprovantes.helpers import (
     _extract_comprovante_fields,
     _match_credor_por_contas,
@@ -46,7 +46,7 @@ def _vincular(user, corpo):
 class TestVinculacao:
     def test_temp_path_fora_de_temp_e_recusado(self, builder, personas):
         """Um temp_path forjado não pode anexar arquivo arbitrário do storage ao processo."""
-        processo = builder.em_status(ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE, com_lastro=False)
+        processo = builder.em_status(EstadoProcesso.LANCADO_AGUARDANDO_COMPROVANTE, com_lastro=False)
         alvo = default_storage.save("documentos/outro_processo/sigiloso.pdf", ContentFile(pdf_bytes()))
         corpo = {
             "processo_id": processo.pk,
@@ -60,7 +60,7 @@ class TestVinculacao:
 
     def test_falha_do_turnpike_vira_json_e_nao_erro_500(self, builder, personas):
         """ValidationError do turnpike deve voltar como {"sucesso": false, "erro": ...}."""
-        processo = builder.em_status(ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE, com_lastro=False)
+        processo = builder.em_status(EstadoProcesso.LANCADO_AGUARDANDO_COMPROVANTE, com_lastro=False)
         corpo = {
             "processo_id": processo.pk,
             # Arquivo inexistente: nada é gravado e o turnpike reprova (sem comprovante).
@@ -72,11 +72,11 @@ class TestVinculacao:
         dados = json.loads(resposta.content)
         assert dados["sucesso"] is False
         assert dados["erro"]
-        assert status_de(processo) == ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE
+        assert status_de(processo) == EstadoProcesso.LANCADO_AGUARDANDO_COMPROVANTE
 
     def test_comprovante_ausente_e_informado_ao_operador(self, builder, personas):
         """Um comprovante selecionado cujo arquivo sumiu não pode ser descartado em silêncio."""
-        processo = builder.em_status(ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE, com_lastro=False)
+        processo = builder.em_status(EstadoProcesso.LANCADO_AGUARDANDO_COMPROVANTE, com_lastro=False)
         ausente = "temp/temp_comprovante_sumiu_pag3.pdf"
         corpo = {
             "processo_id": processo.pk,
@@ -94,7 +94,7 @@ class TestVinculacao:
         """Fluxo do painel: POST JSON na rota real leva o processo a PAGO - EM CONFERÊNCIA."""
         from django.urls import reverse
 
-        processo = builder.em_status(ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE, com_lastro=False)
+        processo = builder.em_status(EstadoProcesso.LANCADO_AGUARDANDO_COMPROVANTE, com_lastro=False)
         builder.documento_orcamentario(processo)
         temp = default_storage.save("temp/temp_comprovante_abcd1234_pag1.pdf", ContentFile(pdf_bytes()))
         corpo = {
@@ -109,23 +109,22 @@ class TestVinculacao:
 
         assert resposta.status_code == 200
         assert resposta.json()["sucesso"] is True
-        assert status_de(processo) == ProcessoStatus.PAGO_EM_CONFERENCIA
+        assert status_de(processo) == EstadoProcesso.PAGO_EM_CONFERENCIA
         comprovante = processo.comprovantes_pagamento.get()
         assert comprovante.tipo is not None and comprovante.numero_comprovante == "999"
         assert not default_storage.exists(temp)
 
     def test_baixa_concorrente_e_recusada_sob_lock(self, builder, personas, monkeypatch):
         """BUG-035: outra requisição baixa o processo entre a checagem inicial e a gravação."""
-        from apps.pagamentos.domain_models import StatusChoicesProcesso
         from apps.pagamentos.views.payment.comprovantes import actions
+        from commons.workflow.carga import posicionar
 
-        processo = builder.em_status(ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE, com_lastro=False)
+        processo = builder.em_status(EstadoProcesso.LANCADO_AGUARDANDO_COMPROVANTE, com_lastro=False)
         temp = default_storage.save("temp/temp_comprovante_conc1234_pag1.pdf", ContentFile(pdf_bytes()))
         validar_original = actions._validar_comprovantes
 
         def validar_e_simular_concorrente(comprovantes):
-            pago = StatusChoicesProcesso.objects.get_or_create(opcao_status=ProcessoStatus.PAGO_EM_CONFERENCIA)[0]
-            type(processo).objects.filter(pk=processo.pk).update(status=pago)
+            posicionar(type(processo).objects.get(pk=processo.pk), EstadoProcesso.PAGO_EM_CONFERENCIA)
             return validar_original(comprovantes)
 
         monkeypatch.setattr(actions, "_validar_comprovantes", validar_e_simular_concorrente)

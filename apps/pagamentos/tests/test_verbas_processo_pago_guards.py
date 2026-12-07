@@ -8,12 +8,13 @@ import pytest
 from django.core.exceptions import ValidationError
 
 from apps.cadastros.models import Credor
-from apps.pagamentos.domain_models import ProcessoStatus, StatusChoicesProcesso
+from apps.pagamentos.domain_models import EstadoProcesso
 from apps.verbas_indenizatorias.models import (
     AuxilioRepresentacao,
     Jeton,
     ReembolsoCombustivel,
 )
+from commons.workflow.carga import posicionar
 
 
 def _credor_pf():
@@ -69,12 +70,7 @@ def _novo_auxilio(processo, beneficiario):
 
 def _marcar_processo_como_pago(processo):
     """Altera status do processo para PAGO_EM_CONFERENCIA diretamente no banco."""
-    status_pago, _ = StatusChoicesProcesso.objects.get_or_create(
-        opcao_status__iexact=ProcessoStatus.PAGO_EM_CONFERENCIA,
-        defaults={"opcao_status": ProcessoStatus.PAGO_EM_CONFERENCIA},
-    )
-    processo.status = status_pago
-    processo.save(update_fields=["status"])
+    posicionar(processo, EstadoProcesso.PAGO_EM_CONFERENCIA)
 
 
 @pytest.mark.django_db
@@ -83,7 +79,7 @@ def _marcar_processo_como_pago(processo):
     [_novo_reembolso, _novo_jeton, _novo_auxilio],
 )
 def test_bloqueia_cadastro_de_verba_em_processo_pago(processo_factory, builder):
-    processo_pago = processo_factory(status=ProcessoStatus.PAGO_EM_CONFERENCIA)
+    processo_pago = processo_factory(status=EstadoProcesso.PAGO_EM_CONFERENCIA)
     beneficiario = _credor_pf()
     verba = builder(processo_pago, beneficiario)
 
@@ -97,7 +93,7 @@ def test_bloqueia_cadastro_de_verba_em_processo_pago(processo_factory, builder):
     [_novo_reembolso, _novo_jeton, _novo_auxilio],
 )
 def test_bloqueia_desvincular_verba_apos_processo_pago(processo_factory, builder):
-    processo = processo_factory(status=ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO)
+    processo = processo_factory(status=EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO)
     beneficiario = _credor_pf()
     verba = builder(processo, beneficiario)
     verba.save()
@@ -115,7 +111,7 @@ def test_bloqueia_desvincular_verba_apos_processo_pago(processo_factory, builder
     [_novo_reembolso, _novo_jeton, _novo_auxilio],
 )
 def test_bloqueia_exclusao_de_verba_apos_processo_pago(processo_factory, builder):
-    processo = processo_factory(status=ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO)
+    processo = processo_factory(status=EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO)
     beneficiario = _credor_pf()
     verba = builder(processo, beneficiario)
     verba.save()

@@ -1,21 +1,21 @@
-"""``workflows/processo_pagamento.yaml`` espelha as regras do modelo durante a fase ponte.
+"""``workflows/processo_pagamento.yaml`` e ``EstadoProcesso`` descrevem os mesmos estados.
 
-Enquanto ``Processo.status`` continua sendo o FK de catálogo, a definição só governa filas, cores
-e navegação. Estes testes impedem que as duas fontes divirjam: rótulos, bloqueios, a fila de
-contas a pagar e as rotas dos painéis.
+Desde a Fase 2, ``Processo.estado`` guarda o código do estado e só o motor o muda. O enum
+``EstadoProcesso`` fica como catálogo tipado desses códigos (para filtros e comparações no código
+Python); estes testes impedem que ele e a definição divirjam: códigos, rótulos, estados iniciais e
+finais, a fila de contas a pagar e as rotas dos painéis.
 """
 
 import pytest
 from django.urls import reverse
 
 from apps.pagamentos.domain_models.processos import (
-    STATUS_PROCESSO_BLOQUEADOS_FORM,
-    STATUS_PROCESSO_BLOQUEADOS_TOTAL,
-    STATUS_PROCESSO_CONTAS_A_PAGAR,
-    STATUS_PROCESSO_SOMENTE_DOCUMENTOS,
-    StatusProcesso,
+    ESTADOS_PROCESSO_CONTAS_A_PAGAR,
+    ESTADOS_PROCESSO_PAGOS_E_POSTERIORES,
+    EstadoProcesso,
+    Processo,
 )
-from commons.ui.fluxo import PROCESSO_PAGAMENTO, definicao, rotulos_do_painel
+from commons.ui.fluxo import PROCESSO_PAGAMENTO, definicao, estados_do_painel
 
 pytestmark = pytest.mark.integridade
 
@@ -27,31 +27,34 @@ def defn():
     return d
 
 
-def _rotulos(defn, bloqueio):
-    return {e.rotulo for e in defn.estados.values() if e.bloqueio == bloqueio}
-
-
-def test_cada_status_do_modelo_tem_estado_com_o_mesmo_rotulo(defn):
-    assert {e.rotulo for e in defn.estados.values()} == {s.value for s in StatusProcesso}
-
-
-def test_bloqueios_coincidem_com_as_constantes_do_modelo(defn):
-    assert _rotulos(defn, "total") == set(STATUS_PROCESSO_BLOQUEADOS_TOTAL)
-    assert _rotulos(defn, "somente_documentos") == set(STATUS_PROCESSO_SOMENTE_DOCUMENTOS)
-    assert _rotulos(defn, "total") | _rotulos(defn, "somente_documentos") | _rotulos(defn, "formulario") == set(
-        STATUS_PROCESSO_BLOQUEADOS_FORM
-    )
-
-
-def test_estado_inicial_e_finais(defn):
-    assert defn.estado_inicial.rotulo == StatusProcesso.A_EMPENHAR
-    assert {e.rotulo for e in defn.estados.values() if e.final} == {
-        StatusProcesso.ARQUIVADO, StatusProcesso.CANCELADO_ANULADO,
+def test_enum_tem_os_codigos_e_rotulos_da_definicao(defn):
+    assert {codigo: e.rotulo for codigo, e in defn.estados.items()} == {
+        s.value: s.label for s in EstadoProcesso
     }
 
 
+def test_modelo_usa_a_definicao_do_processo():
+    assert Processo.WORKFLOW == PROCESSO_PAGAMENTO
+
+
+def test_estado_inicial_entradas_e_finais(defn):
+    assert defn.estado_inicial.codigo == EstadoProcesso.A_EMPENHAR
+    assert {e.codigo for e in defn.estados_de_entrada} == {
+        EstadoProcesso.A_EMPENHAR, EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO,
+    }
+    assert {e.codigo for e in defn.estados.values() if e.final} == {
+        EstadoProcesso.ARQUIVADO, EstadoProcesso.CANCELADO_ANULADO,
+    }
+
+
+def test_bloqueio_total_nao_final_esta_sob_o_selo_pos_pagamento(defn):
+    """Todo estado não final com bloqueio total no YAML está sob o selo pós-pagamento."""
+    total = {c for c, e in defn.estados.items() if e.bloqueio == "total" and not e.final}
+    assert total <= set(ESTADOS_PROCESSO_PAGOS_E_POSTERIORES)
+
+
 def test_painel_contas_a_pagar_e_a_fila_do_modelo(defn):
-    assert set(rotulos_do_painel(PROCESSO_PAGAMENTO, "contas_a_pagar")) == set(STATUS_PROCESSO_CONTAS_A_PAGAR)
+    assert set(estados_do_painel(PROCESSO_PAGAMENTO, "contas_a_pagar")) == set(ESTADOS_PROCESSO_CONTAS_A_PAGAR)
 
 
 def test_rotas_dos_paineis_existem(defn):

@@ -55,13 +55,13 @@ flowchart LR
 ```mermaid
 flowchart LR
     alternar_ateste_nota_action -. mutacao inline .-> nota_atestada[nota.atestada]
-    avancar_para_pagamento_action --> processo_avancar_status[processo.avancar_status]
+    avancar_para_pagamento_action --> processo_transicionar["processo.transicionar(avancar_para_pagamento)"]
 ```
 
 | Action | Worker/helper/service acionado | Efeito principal |
 |---|---|---|
 | `alternar_ateste_nota_action` | mutação inline na nota e pendências do processo | alterna ateste de liquidação |
-| `avancar_para_pagamento_action` | `processo.avancar_status(...)` | move o processo para a etapa de pagamento quando os turnpikes passam |
+| `avancar_para_pagamento_action` | `processo.transicionar("avancar_para_pagamento", ...)` | move o processo para a etapa de pagamento quando as guardas da transição passam |
 
 ## Leitura prática
 

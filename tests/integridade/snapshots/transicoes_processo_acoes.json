@@ -1,170 +1,163 @@
 {
   "transicoes": [
     {
-      "destinos": [
-        "A PAGAR - AUTORIZADO"
-      ],
-      "funcao": "apps/pagamentos/views/payment/autorizacao/actions.py::autorizar_pagamento",
-      "origens": [
-        "A PAGAR - ENVIADO PARA AUTORIZAÇÃO"
-      ],
-      "permissoes": [
-        "pagamentos.pode_autorizar_pagamento"
-      ]
-    },
-    {
-      "destinos": [
-        "A PAGAR - PENDENTE AUTORIZAÇÃO"
-      ],
-      "funcao": "apps/pagamentos/views/payment/autorizacao/actions.py::recusar_autorizacao_action",
-      "origens": [
-        "A PAGAR - ENVIADO PARA AUTORIZAÇÃO"
-      ],
-      "permissoes": [
-        "pagamentos.pode_autorizar_pagamento"
-      ]
-    },
-    {
-      "destinos": [
-        "PAGO - EM CONFERÊNCIA"
-      ],
-      "funcao": "apps/pagamentos/views/payment/comprovantes/actions.py::vincular_comprovantes_action",
-      "origens": [],
-      "permissoes": [
-        "pagamentos.operador_contas_a_pagar"
-      ]
-    },
-    {
-      "destinos": [
-        "A PAGAR - ENVIADO PARA AUTORIZAÇÃO"
-      ],
-      "funcao": "apps/pagamentos/views/payment/contas_a_pagar/actions.py::enviar_para_autorizacao_action",
-      "origens": [
-        "A PAGAR - PENDENTE AUTORIZAÇÃO"
-      ],
-      "permissoes": [
-        "pagamentos.operador_contas_a_pagar"
-      ]
-    },
-    {
-      "destinos": [
-        "LANÇADO - AGUARDANDO COMPROVANTE"
-      ],
-      "funcao": "apps/pagamentos/views/payment/lancamento/actions.py::marcar_como_lancado_action",
-      "origens": [
-        "A PAGAR - AUTORIZADO"
-      ],
-      "permissoes": [
-        "pagamentos.operador_contas_a_pagar"
-      ]
-    },
-    {
-      "destinos": [
-        "A PAGAR - AUTORIZADO"
-      ],
-      "funcao": "apps/pagamentos/views/payment/lancamento/actions.py::desmarcar_lancamento_action",
-      "origens": [
-        "LANÇADO - AGUARDANDO COMPROVANTE"
-      ],
-      "permissoes": [
-        "pagamentos.operador_contas_a_pagar"
-      ]
-    },
-    {
-      "destinos": [
-        "PAGO - A CONTABILIZAR"
-      ],
-      "funcao": "apps/pagamentos/views/post_payment/conferencia/actions.py::aprovar_conferencia_action",
-      "origens": [
-        "PAGO - EM CONFERÊNCIA"
-      ],
-      "permissoes": [
-        "pagamentos.operador_contas_a_pagar"
-      ]
-    },
-    {
-      "destinos": [
-        "APROVADO - PENDENTE ARQUIVAMENTO"
-      ],
-      "funcao": "apps/pagamentos/views/post_payment/conselho/actions.py::aprovar_conselho_action",
-      "origens": [
-        "CONTABILIZADO - PARA APRECIAÇÃO DE CONSELHO FISCAL"
-      ],
-      "permissoes": [
-        "pagamentos.pode_auditar_conselho"
-      ]
-    },
-    {
-      "destinos": [
-        "PAGO - A CONTABILIZAR"
-      ],
-      "funcao": "apps/pagamentos/views/post_payment/conselho/actions.py::recusar_conselho_action",
-      "origens": [
-        "CONTABILIZADO - PARA APRECIAÇÃO DE CONSELHO FISCAL"
-      ],
-      "permissoes": [
-        "pagamentos.pode_auditar_conselho"
-      ]
-    },
-    {
-      "destinos": [
-        "CONTABILIZADO - PARA APRECIAÇÃO DE CONSELHO FISCAL"
-      ],
-      "funcao": "apps/pagamentos/views/post_payment/contabilizacao/actions.py::aprovar_contabilizacao_action",
-      "origens": [
-        "PAGO - A CONTABILIZAR"
-      ],
-      "permissoes": [
-        "pagamentos.pode_contabilizar"
-      ]
-    },
-    {
-      "destinos": [
-        "PAGO - EM CONFERÊNCIA"
-      ],
-      "funcao": "apps/pagamentos/views/post_payment/contabilizacao/actions.py::recusar_contabilizacao_action",
-      "origens": [
-        "PAGO - A CONTABILIZAR"
-      ],
-      "permissoes": [
-        "pagamentos.pode_contabilizar"
-      ]
-    },
-    {
-      "destinos": [
-        "AGUARDANDO LIQUIDAÇÃO"
-      ],
-      "funcao": "apps/pagamentos/views/pre_payment/empenho/actions.py::registrar_empenho_action",
-      "origens": [],
-      "permissoes": [
-        "pagamentos.operador_contas_a_pagar"
-      ]
-    },
-    {
-      "destinos": [
-        "A PAGAR - PENDENTE AUTORIZAÇÃO"
-      ],
-      "funcao": "apps/pagamentos/views/pre_payment/liquidacoes/actions.py::avancar_para_pagamento_action",
-      "origens": [],
-      "permissoes": [
-        "pagamentos.operador_contas_a_pagar"
-      ]
-    },
-    {
-      "destinos": [
-        "ARQUIVADO"
-      ],
-      "funcao": "apps/pagamentos/services/arquivamento.py::executar_arquivamento_definitivo",
-      "origens": [],
-      "permissoes": []
-    },
-    {
-      "destinos": [
-        "A PAGAR - PENDENTE AUTORIZAÇÃO"
-      ],
       "funcao": "apps/pagamentos/domain_models/processos.py::converter_para_extraorcamentario",
-      "origens": [],
-      "permissoes": []
+      "permissoes": [],
+      "transicoes": [
+        "converter_extraorcamentario"
+      ]
+    },
+    {
+      "funcao": "apps/pagamentos/services/arquivamento.py::executar_arquivamento_definitivo",
+      "permissoes": [],
+      "transicoes": [
+        "arquivar"
+      ]
+    },
+    {
+      "funcao": "apps/pagamentos/services/cancelamentos.py::_set_processo_cancelado",
+      "permissoes": [],
+      "transicoes": [
+        "cancelar"
+      ]
+    },
+    {
+      "funcao": "apps/pagamentos/services/cancelamentos.py::cancelar_verba",
+      "permissoes": [],
+      "transicoes": [
+        "cancelar_por_vinculo"
+      ]
+    },
+    {
+      "funcao": "apps/pagamentos/services/cancelamentos.py::cancelar_suprimento",
+      "permissoes": [],
+      "transicoes": [
+        "cancelar_por_vinculo"
+      ]
+    },
+    {
+      "funcao": "apps/pagamentos/views/payment/autorizacao/actions.py::autorizar_pagamento",
+      "permissoes": [
+        "pagamentos.pode_autorizar_pagamento"
+      ],
+      "transicoes": [
+        "autorizar"
+      ]
+    },
+    {
+      "funcao": "apps/pagamentos/views/payment/autorizacao/actions.py::recusar_autorizacao_action",
+      "permissoes": [
+        "pagamentos.pode_autorizar_pagamento"
+      ],
+      "transicoes": [
+        "recusar_autorizacao"
+      ]
+    },
+    {
+      "funcao": "apps/pagamentos/views/payment/comprovantes/actions.py::vincular_comprovantes_action",
+      "permissoes": [
+        "pagamentos.operador_contas_a_pagar"
+      ],
+      "transicoes": [
+        "registrar_comprovante"
+      ]
+    },
+    {
+      "funcao": "apps/pagamentos/views/payment/contas_a_pagar/actions.py::enviar_para_autorizacao_action",
+      "permissoes": [
+        "pagamentos.operador_contas_a_pagar"
+      ],
+      "transicoes": [
+        "enviar_para_autorizacao"
+      ]
+    },
+    {
+      "funcao": "apps/pagamentos/views/payment/lancamento/actions.py::marcar_como_lancado_action",
+      "permissoes": [
+        "pagamentos.operador_contas_a_pagar"
+      ],
+      "transicoes": [
+        "lancar"
+      ]
+    },
+    {
+      "funcao": "apps/pagamentos/views/payment/lancamento/actions.py::desmarcar_lancamento_action",
+      "permissoes": [
+        "pagamentos.operador_contas_a_pagar"
+      ],
+      "transicoes": [
+        "desfazer_lancamento"
+      ]
+    },
+    {
+      "funcao": "apps/pagamentos/views/post_payment/conferencia/actions.py::aprovar_conferencia_action",
+      "permissoes": [
+        "pagamentos.operador_contas_a_pagar"
+      ],
+      "transicoes": [
+        "conferir"
+      ]
+    },
+    {
+      "funcao": "apps/pagamentos/views/post_payment/conselho/actions.py::aprovar_conselho_action",
+      "permissoes": [
+        "pagamentos.pode_auditar_conselho"
+      ],
+      "transicoes": [
+        "aprovar_conselho"
+      ]
+    },
+    {
+      "funcao": "apps/pagamentos/views/post_payment/conselho/actions.py::recusar_conselho_action",
+      "permissoes": [
+        "pagamentos.pode_auditar_conselho"
+      ],
+      "transicoes": [
+        "recusar_conselho"
+      ]
+    },
+    {
+      "funcao": "apps/pagamentos/views/post_payment/contabilizacao/actions.py::aprovar_contabilizacao_action",
+      "permissoes": [
+        "pagamentos.pode_contabilizar"
+      ],
+      "transicoes": [
+        "contabilizar"
+      ]
+    },
+    {
+      "funcao": "apps/pagamentos/views/post_payment/contabilizacao/actions.py::recusar_contabilizacao_action",
+      "permissoes": [
+        "pagamentos.pode_contabilizar"
+      ],
+      "transicoes": [
+        "recusar_contabilizacao"
+      ]
+    },
+    {
+      "funcao": "apps/pagamentos/views/pre_payment/empenho/actions.py::registrar_empenho_action",
+      "permissoes": [
+        "pagamentos.operador_contas_a_pagar"
+      ],
+      "transicoes": [
+        "empenhar"
+      ]
+    },
+    {
+      "funcao": "apps/pagamentos/views/pre_payment/liquidacoes/actions.py::avancar_para_pagamento_action",
+      "permissoes": [
+        "pagamentos.operador_contas_a_pagar"
+      ],
+      "transicoes": [
+        "avancar_para_pagamento"
+      ]
+    },
+    {
+      "funcao": "apps/suprimentos/views/helpers.py::_atualizar_status_apos_fechamento",
+      "permissoes": [],
+      "transicoes": [
+        "encerrar_prestacao_suprimento"
+      ]
     }
   ]
 }

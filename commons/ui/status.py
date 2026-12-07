@@ -33,6 +33,9 @@ def rotulo_do_status(obj) -> str:
         return ""
     if isinstance(obj, str):
         return obj
+    rotulo_estado = getattr(obj, "rotulo_estado", None)  # entidades no motor de workflow
+    if rotulo_estado:
+        return str(rotulo_estado)
     status = getattr(obj, "status", obj)
     if status is None:
         return ""

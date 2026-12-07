@@ -11,10 +11,9 @@ from apps.cadastros.models import Credor
 from apps.pagamentos.domain_models import (
     Boleto_Bancario,
     DocumentoProcesso,
+    EstadoProcesso,
     FormasDePagamento,
     Processo,
-    ProcessoStatus,
-    StatusChoicesProcesso,
     TiposDeDocumento,
     TiposDePagamento,
 )
@@ -27,6 +26,7 @@ from apps.pagamentos.services.processo_documentos import (
     gerar_pdf_consolidado_processo,
 )
 from commons.shared.pdf_tools import mesclar_pdfs_em_memoria
+from commons.workflow.carga import posicionar
 
 
 def _gerar_pdf_bytes(paginas=1):
@@ -64,7 +64,7 @@ def pdf_bytes():
 
 @pytest.fixture
 def processo_factory(db):
-    def factory(*, status=ProcessoStatus.A_PAGAR_AUTORIZADO, forma_nome="PIX", tipo_nome="SERVIÇO"):
+    def factory(*, status=EstadoProcesso.A_PAGAR_AUTORIZADO, forma_nome="PIX", tipo_nome="SERVIÇO"):
         credor = Credor.objects.create(
             nome=f"Credor {uuid.uuid4().hex[:6]}",
             cpf_cnpj="12345678901",
@@ -76,18 +76,13 @@ def processo_factory(db):
         tipo_pagamento = TiposDePagamento.objects.create(
             tipo_pagamento=f"{tipo_nome} {uuid.uuid4().hex[:6]}"
         )
-        status_obj, _ = StatusChoicesProcesso.objects.get_or_create(
-            opcao_status__iexact=status,
-            defaults={"opcao_status": status},
-        )
-        return Processo.objects.create(
+        return posicionar(Processo.objects.create(
             credor=credor,
             valor_bruto="100.00",
             valor_liquido="100.00",
             forma_pagamento=forma_pagamento,
             tipo_pagamento=tipo_pagamento,
-            status=status_obj,
-        )
+        ), status)
 
     return factory
 
@@ -127,7 +122,7 @@ def test_documento_processo_generico_nao_cria_especializacao_boleto(processo_fac
     ("novo_status", "documentos_esperados"),
     [
         (
-            ProcessoStatus.A_PAGAR_AUTORIZADO,
+            EstadoProcesso.A_PAGAR_AUTORIZADO,
             [
                 (
                     "TERMO DE AUTORIZAÇÃO DE PAGAMENTO",
@@ -136,7 +131,7 @@ def test_documento_processo_generico_nao_cria_especializacao_boleto(processo_fac
             ],
         ),
         (
-            ProcessoStatus.CONTABILIZADO_CONSELHO,
+            EstadoProcesso.CONTABILIZADO_CONSELHO,
             [
                 ("TERMO DE CONTABILIZAÇÃO", "Termo_Contabilizacao_Proc_{processo_id}.pdf"),
                 ("TERMO DE AUDITORIA", "Termo_Auditoria_Proc_{processo_id}.pdf"),
@@ -151,7 +146,7 @@ def test_gerar_documentos_automaticos_processo_gera_documentos_esperados(
     novo_status,
     documentos_esperados,
 ):
-    processo = processo_factory(status=ProcessoStatus.A_PAGAR_ENVIADO_PARA_AUTORIZACAO)
+    processo = processo_factory(status=EstadoProcesso.A_PAGAR_ENVIADO_PARA_AUTORIZACAO)
     mock_integracao = Mock()
 
     monkeypatch.setattr(processo_documentos, "gerar_documento_bytes", lambda *args, **kwargs: pdf_bytes)
@@ -159,7 +154,7 @@ def test_gerar_documentos_automaticos_processo_gera_documentos_esperados(
 
     gerar_documentos_automaticos_processo(
         processo,
-        ProcessoStatus.A_PAGAR_ENVIADO_PARA_AUTORIZACAO,
+        EstadoProcesso.A_PAGAR_ENVIADO_PARA_AUTORIZACAO,
         novo_status,
     )
 
@@ -176,7 +171,7 @@ def test_gerar_documentos_automaticos_processo_gera_documentos_esperados(
 
     mock_integracao.assert_called_once_with(
         processo,
-        ProcessoStatus.A_PAGAR_ENVIADO_PARA_AUTORIZACAO,
+        EstadoProcesso.A_PAGAR_ENVIADO_PARA_AUTORIZACAO,
         novo_status,
     )
 
@@ -210,19 +205,19 @@ def test_gerar_documentos_automaticos_processo_eh_idempotente_para_mesma_transic
     processo_factory,
     pdf_bytes,
 ):
-    processo = processo_factory(status=ProcessoStatus.A_PAGAR_ENVIADO_PARA_AUTORIZACAO)
+    processo = processo_factory(status=EstadoProcesso.A_PAGAR_ENVIADO_PARA_AUTORIZACAO)
     monkeypatch.setattr(processo_documentos, "gerar_documento_bytes", lambda *args, **kwargs: pdf_bytes)
     monkeypatch.setattr(processo_documentos, "gerar_documentos_relacionados_por_transicao", Mock())
 
     gerar_documentos_automaticos_processo(
         processo,
-        ProcessoStatus.A_PAGAR_ENVIADO_PARA_AUTORIZACAO,
-        ProcessoStatus.A_PAGAR_AUTORIZADO,
+        EstadoProcesso.A_PAGAR_ENVIADO_PARA_AUTORIZACAO,
+        EstadoProcesso.A_PAGAR_AUTORIZADO,
     )
     gerar_documentos_automaticos_processo(
         processo,
-        ProcessoStatus.A_PAGAR_ENVIADO_PARA_AUTORIZACAO,
-        ProcessoStatus.A_PAGAR_AUTORIZADO,
+        EstadoProcesso.A_PAGAR_ENVIADO_PARA_AUTORIZACAO,
+        EstadoProcesso.A_PAGAR_AUTORIZADO,
     )
 
     assert processo.documentos.count() == 1

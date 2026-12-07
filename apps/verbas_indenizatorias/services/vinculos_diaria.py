@@ -6,7 +6,7 @@ from django.db.models import DecimalField, Sum
 from django.db.models.functions import Coalesce
 
 from apps.pagamentos.domain_models import (
-    STATUS_PROCESSO_PRE_AUTORIZACAO,
+    ESTADOS_PROCESSO_PRE_AUTORIZACAO,
     TiposDePagamento,
 )
 from apps.verbas_indenizatorias.constants import STATUS_VERBA_REVISADA
@@ -16,8 +16,6 @@ from apps.verbas_indenizatorias.models import (
     Jeton,
     ReembolsoCombustivel,
 )
-
-_PROCESSO_STATUS_PRE_AUTORIZACAO_VALUES = {status.value for status in STATUS_PROCESSO_PRE_AUTORIZACAO}
 
 STATUS_DIARIA_ENVIADA_PAGAMENTO = "ENVIADA PARA PAGAMENTO"
 # Diária só entra em processo depois da revisão operacional (que emite o PCD para assinatura).
@@ -38,9 +36,9 @@ def _agregar_total(queryset, field_name):
 
 def processo_em_pre_autorizacao(processo):
     """Verifica se o processo está em estágio de pré-autorização."""
-    if not processo or not processo.status:
+    if not processo:
         return False
-    return (processo.status.opcao_status or "").upper() in _PROCESSO_STATUS_PRE_AUTORIZACAO_VALUES
+    return processo.estado in ESTADOS_PROCESSO_PRE_AUTORIZACAO
 
 
 def _obter_tipo_pagamento_verbas():

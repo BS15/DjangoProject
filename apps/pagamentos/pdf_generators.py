@@ -16,6 +16,13 @@ from commons.shared.pdf_tools import (
 from commons.shared.text_tools import format_brl_currency as _formatar_moeda
 
 logger = logging.getLogger(__name__)
+
+
+def _rotulo_estado(codigo):
+    """Rótulo do estado do processo gravado no histórico (código do workflow)."""
+    from apps.pagamentos.domain_models import EstadoProcesso
+
+    return EstadoProcesso(codigo).label if codigo in EstadoProcesso.values else (codigo or "")
 _SIGNATURE_BLOCK_HEIGHT = 160
 _MAX_AUDIT_TRAIL_ENTRIES = 10
 _AUTH_SIG_Y = 120
@@ -282,8 +289,8 @@ class ConselhoFiscalDocument(BasePDFDocument):
         history_records = list(processo.history.all().order_by('history_date'))
         log_lines = []
         for i, record in enumerate(history_records):
-            prev_status_id = history_records[i - 1].status_id if i > 0 else None
-            if record.history_type == '+' or (record.history_type == '~' and record.status_id != prev_status_id):
+            prev_estado = history_records[i - 1].estado if i > 0 else None
+            if record.history_type == '+' or (record.history_type == '~' and record.estado != prev_estado):
                 try:
                     if record.history_user:
                         user_str = record.history_user.get_full_name() or record.history_user.username
@@ -293,7 +300,7 @@ class ConselhoFiscalDocument(BasePDFDocument):
                     if record.history_type == '+':
                         log_lines.append(f"• Processo criado em {date_str} por {user_str}")
                     else:
-                        status_str = str(record.status) if record.status else "Status atualizado"
+                        status_str = _rotulo_estado(record.estado) or "Status atualizado"
                         log_lines.append(f"• {status_str} em {date_str} por {user_str}")
                 except AttributeError as exc:
                     logger.warning(
@@ -525,8 +532,8 @@ class TermoAuditoriaDocument(BasePDFDocument):
             history_records = list(processo.history.all().order_by('history_date'))
             log_lines = []
             for i, record in enumerate(history_records):
-                prev_status_id = history_records[i - 1].status_id if i > 0 else None
-                if record.history_type == '+' or (record.history_type == '~' and record.status_id != prev_status_id):
+                prev_estado = history_records[i - 1].estado if i > 0 else None
+                if record.history_type == '+' or (record.history_type == '~' and record.estado != prev_estado):
                     try:
                         if record.history_user:
                             user_str = record.history_user.get_full_name() or record.history_user.username
@@ -536,7 +543,7 @@ class TermoAuditoriaDocument(BasePDFDocument):
                         if record.history_type == '+':
                             log_lines.append(f"• Processo criado em {date_str} por {user_str}")
                         else:
-                            status_str = str(record.status) if record.status else "Status atualizado"
+                            status_str = _rotulo_estado(record.estado) or "Status atualizado"
                             log_lines.append(f"• {status_str} em {date_str} por {user_str}")
                     except AttributeError as exc:
                         logger.warning(

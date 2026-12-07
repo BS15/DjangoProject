@@ -20,9 +20,9 @@ from apps.cadastros.models import Credor
 from apps.pagamentos.domain_models import (
     Boleto_Bancario,
     DocumentoProcesso,
+    EstadoProcesso,
     Pendencia,
     Processo,
-    ProcessoStatus,
     StatusChoicesPendencias,
     TiposDePendencias,
 )
@@ -83,16 +83,12 @@ def _status_bloqueia_gestao_fiscal(processo):
     if processo.em_contingencia:
         return False
 
-    if not processo.status:
-        return False
-
-    status_atual = (processo.status.opcao_status or "").upper()
-    return status_atual in {
-        ProcessoStatus.PAGO_EM_CONFERENCIA,
-        ProcessoStatus.PAGO_A_CONTABILIZAR,
-        ProcessoStatus.CONTABILIZADO_CONSELHO,
-        ProcessoStatus.APROVADO_PENDENTE_ARQUIVAMENTO,
-        ProcessoStatus.ARQUIVADO,
+    return processo.estado in {
+        EstadoProcesso.PAGO_EM_CONFERENCIA,
+        EstadoProcesso.PAGO_A_CONTABILIZAR,
+        EstadoProcesso.CONTABILIZADO_CONSELHO,
+        EstadoProcesso.APROVADO_PENDENTE_ARQUIVAMENTO,
+        EstadoProcesso.ARQUIVADO,
     }
 
 
@@ -203,7 +199,9 @@ def add_process_action(request: HttpRequest) -> HttpResponse:
 
     try:
         def mutator(processo_instancia):
-            processo_instancia.definir_status_inicial(trigger_a_empenhar)
+            # Com empenho, nasce em A EMPENHAR (estado inicial); sem, no estado de entrada do pagamento.
+            estado = None if trigger_a_empenhar else EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO
+            processo_instancia.iniciar_fluxo(request.user, estado=estado)
 
         processo = _salvar_processo_completo(processo_form, mutator_func=mutator)
         messages.success(
@@ -238,7 +236,7 @@ def editar_processo_capa_action(request: HttpRequest, pk: int) -> HttpResponse:
     confirmar_extra = request.POST.get("confirmar_extra_orcamentario") == "on"
     try:
         def _mutator(proc):
-            proc.converter_para_extraorcamentario(confirmar_extra)
+            proc.converter_para_extraorcamentario(request.user, confirmar_extra)
 
         processo_saved = _salvar_processo_completo(processo_form, mutator_func=_mutator)
         messages.success(request, f"Capa do Processo #{processo_saved.id} atualizada com sucesso!")

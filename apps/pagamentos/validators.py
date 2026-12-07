@@ -1,26 +1,12 @@
-"""Validadores e regras de transição de status (turnpike) do fluxo de pagamento."""
+"""Validadores do fluxo de pagamento.
 
-import io
+As regras de transição (o antigo turnpike) são guardas do workflow: ``apps/pagamentos/workflow_regras.py``.
+"""
+
 import logging
-from decimal import Decimal
-
-from pypdf import PdfReader
-
-from apps.pagamentos.domain_models.processos import (
-    STATUS_PROCESSO_BLOQUEADOS_FORM,
-    STATUS_PROCESSO_BLOQUEADOS_TOTAL,
-    STATUS_PROCESSO_SOMENTE_DOCUMENTOS,
-    StatusProcesso,
-)
-from commons.shared.text_tools import format_brl_currency
-
-STATUS_BLOQUEADOS_TOTAL = set(STATUS_PROCESSO_BLOQUEADOS_TOTAL)
 
 logger = logging.getLogger(__name__)
 
-STATUS_SOMENTE_DOCUMENTOS = set(STATUS_PROCESSO_SOMENTE_DOCUMENTOS)
-
-STATUS_BLOQUEADOS_FORM = list(STATUS_PROCESSO_BLOQUEADOS_FORM)
 
 
 def validar_completude_recolhimento_impostos(processo):
@@ -57,156 +43,6 @@ def pode_limpar_pendencias_impostos(processo) -> bool:
     return not validar_completude_recolhimento_impostos(processo)
 
 
-def verificar_turnpike(processo, status_anterior, status_novo):
-    """
-    Valida as regras de transição de status do processo (turnpike).
-
-    Retorna uma lista de mensagens de erro; lista vazia indica transição válida.
-    """
-    erros = []
-
-    anterior = status_anterior.upper().strip()
-    novo = status_novo.upper().strip()
-
-    if anterior == StatusProcesso.A_EMPENHAR and novo == StatusProcesso.AGUARDANDO_LIQUIDACAO:
-        docs_orcamentarios = processo.documentos.filter(
-            tipo__tipo_documento__iexact='DOCUMENTOS ORÇAMENTÁRIOS'
-        )
-        if not docs_orcamentarios.exists():
-            erros.append(
-                'Para avançar para "Aguardando Liquidação" é necessário anexar ao menos '
-                'um documento do tipo "DOCUMENTOS ORÇAMENTÁRIOS".'
-            )
-        else:
-            tem_lastro_material_valido = False
-            for doc in docs_orcamentarios:
-                try:
-                    if not doc.arquivo or not doc.arquivo.name:
-                        continue
-                    if not doc.arquivo.storage.exists(doc.arquivo.name):
-                        continue
-
-                    with doc.arquivo.open("rb") as arquivo:
-                        conteudo = arquivo.read()
-
-                    if not conteudo:
-                        continue
-
-                    if doc.arquivo.name.lower().endswith(".pdf"):
-                        try:
-                            reader = PdfReader(io.BytesIO(conteudo))
-                            if len(reader.pages) == 0:
-                                continue
-                        except Exception as exc:  # noqa: BLE001 — pypdf levanta tipos variados em PDF corrompido; apenas registra e segue
-                            logger.warning(
-                                "evento=erro_leitura_pdf_turnpike processo_id=%s documento_id=%s erro=%s",
-                                getattr(processo, "id", None),
-                                getattr(doc, "id", None),
-                                exc,
-                            )
-                            continue
-
-                    tem_lastro_material_valido = True
-                    break
-                except (OSError, TypeError, ValueError) as exc:
-                    logger.warning(
-                        "evento=erro_validacao_material_documento_orcamentario processo_id=%s documento_id=%s erro=%s",
-                        getattr(processo, "id", None),
-                        getattr(doc, "id", None),
-                        exc,
-                    )
-                    continue
-
-            if not tem_lastro_material_valido:
-                erros.append(
-                    'Para avançar para "Aguardando Liquidação" é necessário documento orçamentário '
-                    'materialmente válido (arquivo existente, legível e não vazio).'
-                )
-
-    if anterior == StatusProcesso.AGUARDANDO_LIQUIDACAO and novo == StatusProcesso.A_PAGAR_PENDENTE_AUTORIZACAO:
-        notas = processo.notas_fiscais.all()
-        if not notas.exists():
-            erros.append(
-                'Para avançar para "A Pagar - Pendente Autorização" é necessário que haja ao '
-                'menos um documento fiscal vinculado ao processo.'
-            )
-        else:
-            nao_atestadas = notas.filter(atestada=False)
-            if nao_atestadas.exists():
-                nomes = ', '.join(
-                    nf.numero_nota_fiscal or f'(id {nf.pk})' for nf in nao_atestadas[:5]
-                )
-                erros.append(
-                    f'Todos os documentos fiscais devem estar atestados antes de avançar para '
-                    f'"A Pagar - Pendente Autorização". Documento(s) pendente(s): {nomes}.'
-                )
-
-            notas_com_valor_invalido = [
-                nf for nf in notas
-                if nf.valor_bruto is None
-                or nf.valor_liquido is None
-                or nf.valor_bruto <= 0
-                or nf.valor_liquido <= 0
-            ]
-            if notas_com_valor_invalido:
-                nomes_invalidos = ', '.join(
-                    nf.numero_nota_fiscal or f'(id {nf.pk})' for nf in notas_com_valor_invalido[:5]
-                )
-                erros.append(
-                    f'Documento(s) fiscal(is) com valor inválido (<= 0) impedem o avanço: {nomes_invalidos}.'
-                )
-
-    if (
-        anterior == StatusProcesso.A_PAGAR_PENDENTE_AUTORIZACAO
-        and novo == StatusProcesso.A_PAGAR_ENVIADO_PARA_AUTORIZACAO
-        and (not processo.valor_liquido or processo.valor_liquido <= 0)
-    ):
-        erros.append(
-            'Para enviar para autorização o processo precisa ter valor apurado: informe ao menos um '
-            'documento fiscal com valor na gestão fiscal do processo.'
-        )
-
-    if anterior == StatusProcesso.LANCADO_AGUARDANDO_COMPROVANTE and novo == StatusProcesso.PAGO_EM_CONFERENCIA:
-        erros.extend(validar_completude_recolhimento_impostos(processo))
-
-        tipo_pagamento_nome = ''
-        if getattr(processo, 'tipo_pagamento_id', None):
-            try:
-                tipo_pagamento_nome = (processo.tipo_pagamento.tipo_pagamento or '').upper()
-            except AttributeError:
-                tipo_pagamento_nome = ''
-
-        is_suprimento = 'SUPRIMENTO' in tipo_pagamento_nome
-
-        tem_comprovante = processo.documentos.filter(
-            tipo__tipo_documento__iexact='COMPROVANTE DE PAGAMENTO'
-        ).exists()
-        if not tem_comprovante:
-            erros.append(
-                'Para avançar para "Pago - Em Conferência" é necessário anexar ao menos '
-                'um documento do tipo "COMPROVANTE DE PAGAMENTO".'
-            )
-
-        if not is_suprimento:
-            soma_comprovantes = sum(
-                (
-                    comp.valor_pago for comp in processo.comprovantes_pagamento.all()
-                    if comp.valor_pago is not None
-                ),
-                Decimal(0),
-            )
-            valor_liquido = processo.valor_liquido or Decimal(0)
-            diferenca = abs(soma_comprovantes - valor_liquido)
-            if diferenca > Decimal("0.01"):
-                erros.append(
-                    f'Soma dos comprovantes de pagamento ({format_brl_currency(soma_comprovantes)}) é diferente do '
-                    f'valor líquido do processo ({format_brl_currency(valor_liquido)}). '
-                    f'Diferença: {format_brl_currency(diferenca)}.'
-                )
-
-    return erros
-
-
 def validar_regras_processo(cleaned_data):
     """
     Valida regras de negócio do formulário de processo.
@@ -216,7 +52,7 @@ def validar_regras_processo(cleaned_data):
     errors = {}
 
     # Valores e data de pagamento não são campos da capa (derivam dos documentos fiscais e do
-    # comprovante); as regras entre eles ficam em ``Processo.clean`` e no turnpike.
+    # comprovante); as regras entre eles ficam em ``Processo.clean`` e nas guardas do workflow.
     return errors
 
 

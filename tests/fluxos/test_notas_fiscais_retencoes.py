@@ -17,9 +17,10 @@ from django.urls import reverse
 from apps.pagamentos.domain_models import (
     Boleto_Bancario,
     DocumentoProcesso,
-    ProcessoStatus,
+    EstadoProcesso,
 )
 from apps.retencoes.models import CodigosImposto, DocumentoFiscal, RetencaoImposto
+from commons.workflow.carga import posicionar
 
 pytestmark = pytest.mark.django_db
 
@@ -35,7 +36,7 @@ def editor(persona_factory):
 
 @pytest.fixture
 def processo(builder):
-    return builder.criar(ProcessoStatus.A_EMPENHAR, valor=Decimal("1000.00"))
+    return builder.criar(EstadoProcesso.A_EMPENHAR, valor=Decimal("1000.00"))
 
 
 @pytest.fixture
@@ -180,7 +181,7 @@ def test_desmarcar_remove_nota_retencoes_e_recalcula_totais(editor, builder, pro
 def test_nao_desmarca_nota_com_retencao_ja_agrupada(editor, builder, processo, documento, codigo_emissao):
     nota = _nota_marcada(editor, processo, documento)
     _salvar(editor, processo, nota, _payload(builder, codigo=codigo_emissao, retencoes=["15.00"]))
-    recolhimento = builder.criar(ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO)
+    recolhimento = builder.criar(EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO)
     nota.retencoes.update(processo_pagamento=recolhimento)
 
     resp = _toggle(editor, processo, documento)
@@ -193,9 +194,7 @@ def test_nao_desmarca_nota_com_retencao_ja_agrupada(editor, builder, processo, d
 
 def test_gestao_fiscal_bloqueada_no_pos_pagamento(editor, builder, documento, processo):
     nota = _nota_marcada(editor, processo, documento)
-    pago = builder.criar(ProcessoStatus.PAGO_EM_CONFERENCIA)
-    processo.status = pago.status
-    processo.save(update_fields=["status"])
+    posicionar(processo, EstadoProcesso.PAGO_EM_CONFERENCIA)
 
     assert _toggle(editor, processo, documento).status_code == 409
     assert _salvar(editor, processo, nota, _payload(builder)).status_code == 409
@@ -370,7 +369,7 @@ def test_retencao_agrupada_nao_pode_ser_alterada_nem_removida(editor, builder, p
     payload = _payload(builder, codigo=codigo_emissao, retencoes=["15.00", "30.00"])
     _salvar(editor, processo, nota, payload)
     agrupada = nota.retencoes.order_by("id").first()
-    agrupada.processo_pagamento = builder.criar(ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO)
+    agrupada.processo_pagamento = builder.criar(EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO)
     agrupada.save(update_fields=["processo_pagamento"])
 
     alterada = dict(payload, imposto_values=["99.00", "30.00"])

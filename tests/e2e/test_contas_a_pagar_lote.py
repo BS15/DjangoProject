@@ -6,7 +6,7 @@ import pytest
 from django.contrib.auth.models import Permission
 from django.urls import reverse
 
-from apps.pagamentos.domain_models import STATUS_PROCESSO_CONTAS_A_PAGAR
+from apps.pagamentos.domain_models import ESTADOS_PROCESSO_CONTAS_A_PAGAR
 from tests.e2e.conftest import abrir_pagina
 
 pytestmark = pytest.mark.django_db
@@ -19,7 +19,7 @@ def _sem_redirect_https(settings):
 
 @pytest.fixture
 def pagina(client, user_factory, processo_factory):
-    status = next(iter(STATUS_PROCESSO_CONTAS_A_PAGAR))
+    status = next(iter(ESTADOS_PROCESSO_CONTAS_A_PAGAR))
     for _ in range(3):
         processo_factory(status=status)
     user = user_factory("operador")

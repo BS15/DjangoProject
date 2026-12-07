@@ -15,7 +15,7 @@ from apps.pagamentos.models import (
     StatusChoicesPendencias,
     TiposDePagamento,
 )
-from apps.pagamentos.validators import STATUS_BLOQUEADOS_FORM, validar_regras_processo
+from apps.pagamentos.validators import validar_regras_processo
 from apps.retencoes.models import DadosContribuinte
 
 SUPRIMENTO_DE_FUNDOS = 'SUPRIMENTO DE FUNDOS'
@@ -41,7 +41,8 @@ class ProcessoForm(forms.ModelForm):
         # Valores bruto/líquido derivam dos documentos fiscais e retenções (ou do domínio de origem:
         # verbas, suprimento, recolhimento de impostos); a data de pagamento é definida ao vincular
         # o comprovante. Nenhum dos três é informado na capa do processo.
-        exclude = ['status', 'reuniao_conselho', 'valor_bruto', 'valor_liquido', 'data_pagamento']
+        # estado/workflow_versao só mudam pelo motor de workflow, nunca por formulário.
+        exclude = ['estado', 'workflow_versao', 'reuniao_conselho', 'valor_bruto', 'valor_liquido', 'data_pagamento']
         widgets = {
             'extraorcamentario': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'credor': forms.Select(attrs={'class': 'form-select'}),
@@ -69,20 +70,18 @@ class ProcessoForm(forms.ModelForm):
             else:
                 self.fields[field_name].required = False
 
-        self.status_bloqueados = STATUS_BLOQUEADOS_FORM
+        # Estados com bloqueio de formulário (definição do workflow) travam o credor.
+        self.credor_travado = bool(self.instance and self.instance.pk and self.instance.bloqueio != "nenhum")
 
         if self.instance and self.instance.pk:
             self.fields['n_nota_empenho'].initial = self.instance.n_nota_empenho
             self.fields['data_empenho'].initial = self.instance.data_empenho
             self.fields['ano_exercicio'].initial = self.instance.ano_exercicio
 
-        if self.instance and self.instance.pk and self.instance.status:
-            status_atual = self.instance.status.opcao_status.upper()
-
-            if status_atual in self.status_bloqueados and 'credor' in self.fields:
-                self.fields['credor'].widget.attrs['disabled'] = 'disabled'
-                self.fields['credor'].widget.attrs['class'] = self.fields['credor'].widget.attrs.get('class', '') + ' bg-light'
-                self.fields['credor'].required = False
+        if self.credor_travado and 'credor' in self.fields:
+            self.fields['credor'].widget.attrs['disabled'] = 'disabled'
+            self.fields['credor'].widget.attrs['class'] = self.fields['credor'].widget.attrs.get('class', '') + ' bg-light'
+            self.fields['credor'].required = False
 
         qs = TiposDePagamento.objects.exclude(tipo_pagamento__iexact=SUPRIMENTO_DE_FUNDOS)
         if self.instance and self.instance.pk and self.instance.tipo_pagamento and self.instance.tipo_pagamento.tipo_pagamento.upper() == SUPRIMENTO_DE_FUNDOS:
@@ -100,7 +99,7 @@ class ProcessoForm(forms.ModelForm):
     def clean_credor(self):
         """Preserva o credor original quando o processo está em estágio bloqueado."""
         credor_enviado = self.cleaned_data.get('credor')
-        if self.instance and self.instance.pk and self.instance.status and self.instance.status.opcao_status.upper() in getattr(self, 'status_bloqueados', []):
+        if getattr(self, 'credor_travado', False):
             return self.instance.credor
         return credor_enviado
 

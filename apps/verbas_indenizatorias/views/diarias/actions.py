@@ -294,8 +294,8 @@ def vincular_diaria_processo_action(request, pk):
         return redirect('verbas_indenizatorias:vinculo_diaria_spoke', pk=pk)
 
     with transaction.atomic():
-        diaria = get_object_or_404(Diaria.objects.select_for_update().select_related('processo__status'), id=pk)
-        processo = get_object_or_404(Processo.objects.select_for_update().select_related('status'), id=processo_id)
+        diaria = get_object_or_404(Diaria.objects.select_for_update().select_related('processo'), id=pk)
+        processo = get_object_or_404(Processo.objects.select_for_update(), id=processo_id)
         if not processo_em_pre_autorizacao(processo):
             messages.error(request, 'O processo selecionado já passou da etapa de autorização.')
             return redirect('verbas_indenizatorias:vinculo_diaria_spoke', pk=pk)
@@ -321,7 +321,7 @@ def desvincular_diaria_processo_action(request, pk):
         return HttpResponseForbidden("Acesso negado para desvinculação de diárias.")
 
     with transaction.atomic():
-        diaria = get_object_or_404(Diaria.objects.select_for_update().select_related('processo__status'), id=pk)
+        diaria = get_object_or_404(Diaria.objects.select_for_update().select_related('processo'), id=pk)
         if not diaria.processo_id:
             messages.info(request, 'A diária já está sem processo vinculado.')
             return redirect('verbas_indenizatorias:vinculo_diaria_spoke', pk=pk)
@@ -395,7 +395,7 @@ def cancelar_diaria_action(request, pk):
         return redirect("verbas_indenizatorias:cancelar_diaria_spoke", pk=pk)
 
     with transaction.atomic():
-        diaria = get_object_or_404(Diaria.objects.select_for_update().select_related("processo__status"), id=pk)
+        diaria = get_object_or_404(Diaria.objects.select_for_update().select_related("processo"), id=pk)
 
         try:
             cancelar_verba(diaria, justificativa, request.user, dados_devolucao=extrair_dados_devolucao_do_post(request))

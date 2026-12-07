@@ -12,8 +12,7 @@ from django.urls import reverse
 
 from apps.pagamentos.domain_models import (
     Boleto_Bancario,
-    ProcessoStatus,
-    StatusChoicesProcesso,
+    EstadoProcesso,
 )
 from apps.pagamentos.services import codigo_barras
 from apps.pagamentos.tests.test_editar_processo_documentos_actions import (
@@ -21,6 +20,7 @@ from apps.pagamentos.tests.test_editar_processo_documentos_actions import (
     _create_processo,
     _create_tipo_documento,
 )
+from commons.workflow.carga import posicionar
 
 LINHA = "34191790010104351004791020150008291070000010000"
 URL = "pagamentos:extrair_codigos_barras_lancamento_action"
@@ -29,11 +29,6 @@ URL = "pagamentos:extrair_codigos_barras_lancamento_action"
 @pytest.fixture(autouse=True)
 def _sem_redirect_https(settings):
     settings.SECURE_SSL_REDIRECT = False
-
-
-def _status(nome):
-    status, _ = StatusChoicesProcesso.objects.get_or_create(opcao_status__iexact=nome, defaults={"opcao_status": nome})
-    return status
 
 
 @pytest.fixture
@@ -46,10 +41,9 @@ def operador(client):
     return user
 
 
-def _processo_na_rodada(client, status=ProcessoStatus.A_PAGAR_AUTORIZADO):
+def _processo_na_rodada(client, status=EstadoProcesso.A_PAGAR_AUTORIZADO):
     processo = _create_processo()
-    processo.status = _status(status)
-    processo.save(update_fields=["status"])
+    posicionar(processo, status)
     sessao = client.session
     sessao["processos_lancamento"] = [processo.id]
     sessao.save()
@@ -124,7 +118,7 @@ def test_recusa_processo_fora_da_rodada(client, operador, monkeypatch):
 
 @pytest.mark.django_db
 def test_recusa_processo_ja_lancado(client, operador):
-    processo = _processo_na_rodada(client, status=ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE)
+    processo = _processo_na_rodada(client, status=EstadoProcesso.LANCADO_AGUARDANDO_COMPROVANTE)
 
     html = client.post(reverse(URL), {"processo_id": processo.id}, follow=True).content.decode()
 

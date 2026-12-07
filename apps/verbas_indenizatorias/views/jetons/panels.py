@@ -51,7 +51,7 @@ def gerenciar_jeton_view(request, pk):
 @permission_required("verbas_indenizatorias.pode_gerenciar_jetons", raise_exception=True)
 def cancelar_jeton_spoke_view(request, pk):
     """Renderiza spoke de confirmação de cancelamento de jeton."""
-    jeton = get_object_or_404(Jeton.objects.select_related("beneficiario", "status", "processo__status"), id=pk)
+    jeton = get_object_or_404(Jeton.objects.select_related("beneficiario", "status", "processo"), id=pk)
     return render(request, "verbas/cancelar_jeton_spoke.html", {
         "jeton": jeton,
         "entidade_paga": verba_esta_paga(jeton),

@@ -319,7 +319,7 @@ Arquivos centrais:
 
 - `apps/pagamentos/views/helpers/payment_builders.py`
   - implementa `_processar_acao_lote`, helper genérico para ações em lote
-  - implementa `_atualizar_status_em_lote`, que itera processo a processo chamando `avancar_status(..., usuario=...)`
+  - implementa `_executar_transicao_em_lote`, que delega a `services/acoes_lote.executar_transicao_em_lote`: itera processo a processo e chama `processo.transicionar(<transição>, usuario)`. É tudo-ou-nada: se o motor recusar um processo, nenhum muda, e a mensagem cita o processo recusado.
   - usa `transaction.atomic` para garantir integridade da operação
 
 - `apps/pagamentos/views/payment/lancamento/actions.py`
@@ -331,7 +331,7 @@ Arquivos centrais:
 ### Observações arquiteturais
 
 - O sistema evita `update()` cego quando a operação precisa manter trilha e regras de negócio.
-- A opção por chamar `avancar_status` individualmente preserva turnpikes, signals e histórico.
+- Executar a transição em cada processo preserva o papel, as guardas, os efeitos e a trilha (`TransicaoRegistro`) do motor.
 - O lote é operacional, mas não sacrifica compliance.
 
 ## 5. Assinaturas Autentique

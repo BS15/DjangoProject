@@ -163,7 +163,7 @@ Regras:
 - Só diárias **REVISADAS** podem ser vinculadas (a revisão é o passo que emite o PCD para assinatura do
   beneficiário). O vínculo leva a diária a `ENVIADA PARA PAGAMENTO`; o desvínculo a devolve a `REVISADA`.
   Remanejar entre processos ainda em pré-autorização é permitido para diárias `ENVIADA PARA PAGAMENTO`.
-- Vínculo e desvínculo permitidos **somente** enquanto o processo estiver em status pré-autorização (`STATUS_PROCESSO_PRE_AUTORIZACAO`).
+- Vínculo e desvínculo permitidos **somente** enquanto o processo estiver em status pré-autorização (`ESTADOS_PROCESSO_PRE_AUTORIZACAO`).
 - Após vínculo, `_recalcular_totais_processo_verbas` sincroniza os valores bruto/líquido do processo somando diárias + reembolsos + jetons + auxílios.
 - O tipo de pagamento do processo é forçado para **VERBAS INDENIZATÓRIAS**.
 - O campo `extraorcamentario` do processo é zerado automaticamente.

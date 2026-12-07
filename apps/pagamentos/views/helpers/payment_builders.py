@@ -5,12 +5,13 @@ from django.core.exceptions import ValidationError
 from django.db.models import Count
 from django.shortcuts import redirect
 
-from apps.pagamentos.domain_models import Boleto_Bancario
+from apps.pagamentos.domain_models import Boleto_Bancario, Processo
 from apps.pagamentos.services.acoes_lote import (
-    atualizar_status_em_lote,
-    obter_processos_elegiveis_por_status,
+    executar_transicao_em_lote,
+    obter_processos_elegiveis,
 )
 from commons.shared.text_tools import ids_inteiros
+from commons.workflow.api import get_workflow
 
 
 def _obter_estatisticas_boletos(processo):
@@ -27,6 +28,16 @@ def _obter_estatisticas_boletos(processo):
     }
 
 
+def _estados_agrupados(queryset):
+    """Totais por estado, na ordem do fluxo, com o rótulo da definição do workflow."""
+    estados = get_workflow(Processo).definicao.estados
+    totais = dict(queryset.values_list("estado").annotate(total=Count("id")))
+    return [
+        {"estado": codigo, "rotulo": estado.rotulo, "total": totais[codigo]}
+        for codigo, estado in estados.items() if codigo in totais
+    ]
+
+
 def _gerar_agrupamentos_contas_a_pagar(queryset):
     """Gera agregacoes dos filtros laterais da UI de contas a pagar."""
     return {
@@ -35,9 +46,7 @@ def _gerar_agrupamentos_contas_a_pagar(queryset):
         "formas_agrupadas": queryset.values(
             "forma_pagamento__id", "forma_pagamento__forma_pagamento"
         ).annotate(total=Count("id")).order_by("forma_pagamento__forma_pagamento"),
-        "statuses_agrupados": queryset.values("status__opcao_status").annotate(total=Count("id")).order_by(
-            "status__opcao_status"
-        ),
+        "statuses_agrupados": _estados_agrupados(queryset),
         "contas_agrupadas": queryset.values(
             "conta__id",
             "conta__banco",
@@ -58,7 +67,7 @@ def _aplicar_filtros_contas_a_pagar(queryset, params):
     conta = params.get("conta")
 
     if status:
-        qs = qs.filter(status__opcao_status=status)
+        qs = qs.filter(estado=status)
 
     if data:
         qs = qs.filter(data_vencimento__isnull=True) if data == "sem_data" else qs.filter(data_vencimento=data)
@@ -139,33 +148,31 @@ def _consolidar_totais_pagamento(totais_a_pagar, totais_lancados):
     }
 
 
-def _atualizar_status_em_lote(ids, nome_status, usuario, queryset_base=None):
-    """Atualiza em lote garantindo o acionamento de signals (Auditoria) e Turnpikes.
-
-    Itera pelos processos elegíveis chamando avancar_status() para cada um,
-    assegurando que as regras de negócio são respeitadas e o usuário é registrado
-    no histórico de auditoria.
-    """
-    return atualizar_status_em_lote(ids, nome_status, usuario, queryset_base=queryset_base)
+def _executar_transicao_em_lote(ids, transicao, usuario, queryset_base=None):
+    """Executa a transição do workflow em cada processo elegível (papel, guardas, efeitos e trilha)."""
+    return executar_transicao_em_lote(ids, transicao, usuario, queryset_base=queryset_base)
 
 
 def _processar_acao_lote(
     request,
     *,
     param_name,
-    status_origem_esperado,
-    status_destino,
+    transicao,
     msg_sucesso,
     msg_vazio,
     redirect_to,
     msg_sem_elegiveis=None,
     msg_ignorados=None,
 ):
-    """Executa ação em lote respeitando o status de origem esperado.
+    """Executa a transição em lote nos processos que estão num estado de origem dela.
 
-    Só aplica a transição aos processos elegíveis no estágio correto do fluxo
-    e comunica, por mensagens, tanto os itens processados quanto os ignorados.
+    Comunica, por mensagens, tanto os itens processados quanto os ignorados. Nas mensagens,
+    ``{status_origem_esperado}`` é o rótulo do(s) estado(s) de origem da transição.
     """
+    definicao = get_workflow(Processo).definicao
+    status_origem_esperado = " / ".join(
+        definicao.estados[o].rotulo for o in definicao.transicoes[transicao].origens
+    )
     selecionados = request.POST.getlist(param_name)
     if not selecionados:
         valor_unico = request.POST.get(param_name)
@@ -176,23 +183,20 @@ def _processar_acao_lote(
         messages.warning(request, msg_vazio)
         return redirect(redirect_to)
 
-    elegiveis = obter_processos_elegiveis_por_status(
-        ids=selecionados,
-        status_origem_esperado=status_origem_esperado,
-    )
+    elegiveis = obter_processos_elegiveis(ids=selecionados, transicao=transicao)
     count_elegiveis = elegiveis.count()
     count_ignorados = len(selecionados) - count_elegiveis
 
     if count_elegiveis > 0:
         try:
-            _atualizar_status_em_lote(
+            _executar_transicao_em_lote(
                 selecionados,
-                status_destino,
+                transicao,
                 usuario=request.user,
                 queryset_base=elegiveis,
             )
         except ValidationError as exc:
-            # Lote é atômico: a recusa de um processo pelo turnpike desfaz todo o lote.
+            # Lote é atômico: a recusa de um processo pelo motor desfaz todo o lote.
             messages.error(request, "Nenhum processo foi atualizado. " + " ".join(exc.messages))
             return redirect(redirect_to)
         messages.success(request, msg_sucesso.format(count=count_elegiveis, processo_id=selecionados[0]))
@@ -220,9 +224,9 @@ def _processar_acao_lote(
 
 __all__ = [
     "_aplicar_filtros_contas_a_pagar",
-    "_atualizar_status_em_lote",
     "_build_detalhes_pagamento",
     "_consolidar_totais_pagamento",
+    "_executar_transicao_em_lote",
     "_gerar_agrupamentos_contas_a_pagar",
     "_obter_estatisticas_boletos",
     "_processar_acao_lote",

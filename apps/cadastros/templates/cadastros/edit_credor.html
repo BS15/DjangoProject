@@ -90,8 +90,8 @@
                 {% for processo in historico_processos %}
                 <a href="{% url 'pagamentos:process_detail' processo.id %}" class="list-group-item list-group-item-action small">
                     <strong>#{{ processo.id }}</strong>
-                    {% if processo.status %}
-                    <span class="badge bg-info float-end">{{ processo.status }}</span>
+                    {% if processo.estado %}
+                    <span class="badge bg-info float-end">{{ processo.rotulo_estado }}</span>
                     {% endif %}
                 </a>
                 {% empty %}

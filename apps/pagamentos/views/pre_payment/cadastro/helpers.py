@@ -10,8 +10,8 @@ from ..helpers import _validar_regras_edicao_processo
 
 
 def get_status_inicial(processo: Processo) -> str:
-    """Normaliza o status textual do processo para uso nas guards da UI."""
-    return processo.status.opcao_status.upper() if processo.status else ""
+    """Código do estado atual do processo (``EstadoProcesso``), usado nas guardas da UI."""
+    return processo.estado
 
 
 def obter_contexto_edicao(

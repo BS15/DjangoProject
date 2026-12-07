@@ -99,33 +99,30 @@ def paineis_do_usuario(user, workflow: str, secao: str | None = None, *, contage
     return etapas
 
 
-def filtro_painel(workflow: str, painel: str, campo: str = "status__opcao_status"):
-    """``Q`` que seleciona os objetos nos estados do painel (comparação sem diferenciar maiúsculas)."""
+def estados_do_painel(workflow: str, painel: str) -> tuple[str, ...]:
+    """Códigos dos estados de um painel; ``LookupError`` se o workflow ou o painel não existir."""
+    defn = definicao(workflow)
+    if defn is None or painel not in defn.paineis:
+        raise LookupError(f"Painel '{painel}' não existe no workflow '{workflow}'.")
+    return defn.paineis[painel].estados
+
+
+def filtro_painel(workflow: str, painel: str, campo: str = "estado"):
+    """``Q`` que seleciona os objetos nos estados do painel."""
     from django.db.models import Q
 
-    filtro = Q(pk__in=[])
-    for rotulo in rotulos_do_painel(workflow, painel):
-        filtro |= Q(**{f"{campo}__iexact": rotulo})
-    return filtro
-
-
-# Onde cada modelo grava o rótulo do status enquanto não usa o motor (Fase 2 troca por ``estado``).
-CAMPO_STATUS = {"pagamentos.Processo": "status__opcao_status"}
+    return Q(**{f"{campo}__in": estados_do_painel(workflow, painel)})
 
 
 def contagens_por_rotulo(workflow: str) -> dict[str, int]:
-    """Quantidade de objetos por rótulo de estado, para os estados dos painéis de menu (1 consulta)."""
+    """Quantidade de objetos por rótulo (maiúsculas) dos estados dos painéis de menu (1 consulta)."""
     from django.apps import apps
-    from django.db.models import Count, Q
+    from django.db.models import Count
 
     defn = definicao(workflow)
-    campo = CAMPO_STATUS.get(defn.modelo) if defn else None
-    if not campo:
+    if defn is None or not defn.modelo:
         return {}
-    rotulos = {defn.estados[c].rotulo for p in defn.paineis.values() if p.menu for c in p.estados}
-    filtro = Q(pk__in=[])
-    for rotulo in rotulos:
-        filtro |= Q(**{f"{campo}__iexact": rotulo})
+    codigos = {c for p in defn.paineis.values() if p.menu for c in p.estados}
     modelo = apps.get_model(defn.modelo)
-    linhas = modelo.objects.filter(filtro).values(campo).annotate(n=Count("pk"))
-    return {(linha[campo] or "").upper(): linha["n"] for linha in linhas}
+    linhas = modelo.objects.filter(estado__in=codigos).values("estado").annotate(n=Count("pk"))
+    return {defn.estados[linha["estado"]].rotulo.upper(): linha["n"] for linha in linhas}

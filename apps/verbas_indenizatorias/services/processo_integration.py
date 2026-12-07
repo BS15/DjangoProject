@@ -16,7 +16,6 @@ def criar_processo_e_vincular_verbas(itens, tipo_verba, credor_obj, usuario=None
         AssinaturaEletronica,
         FormasPagamento,
         Processo,
-        StatusOpcoesProcesso,
         TiposPagamento,
     )
     from apps.verbas_indenizatorias.models import Diaria
@@ -25,10 +24,6 @@ def criar_processo_e_vincular_verbas(itens, tipo_verba, credor_obj, usuario=None
     from commons.shared.signature_services import criar_assinatura_rascunho
 
     total = sum(item.valor_total for item in itens if item.valor_total)
-    status_padrao, _ = StatusOpcoesProcesso.objects.get_or_create(
-        opcao_status__iexact="A PAGAR - PENDENTE AUTORIZAÇÃO",
-        defaults={"opcao_status": "A PAGAR - PENDENTE AUTORIZAÇÃO"},
-    )
     tipo_pagamento_verbas, _ = TiposPagamento.objects.get_or_create(
         tipo_pagamento__iexact="VERBAS INDENIZATÓRIAS",
         defaults={"tipo_pagamento": "VERBAS INDENIZATÓRIAS"},
@@ -45,7 +40,7 @@ def criar_processo_e_vincular_verbas(itens, tipo_verba, credor_obj, usuario=None
             valor_bruto=total,
             valor_liquido=total,
             detalhamento=f"Agrupamento de {tipo_verba.capitalize()}s",
-            status=status_padrao,
+            estado="a_pagar_pendente_autorizacao",  # estado de entrada do workflow
             tipo_pagamento=tipo_pagamento_verbas,
             forma_pagamento=forma_pagamento_verbas,
         )

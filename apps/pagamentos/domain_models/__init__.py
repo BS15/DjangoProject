@@ -8,7 +8,6 @@ from .catalogos import (
     FormasPagamento,
     OpcoesEtiqueta,
     StatusOpcoesPendencia,
-    StatusOpcoesProcesso,
     TiposDocumento,
     TiposPagamento,
     TiposPendencia,
@@ -21,17 +20,14 @@ from .documentos import (
     DocumentoProcesso,
 )
 from .processos import (
-    STATUS_PROCESSO_BLOQUEADOS_FORM,
-    STATUS_PROCESSO_BLOQUEADOS_TOTAL,
-    STATUS_PROCESSO_CONTAS_A_PAGAR,
-    STATUS_PROCESSO_PAGOS,
-    STATUS_PROCESSO_PAGOS_E_POSTERIORES,
-    STATUS_PROCESSO_PRE_AUTORIZACAO,
-    STATUS_PROCESSO_SOMENTE_DOCUMENTOS,
+    ESTADOS_PROCESSO_CONTAS_A_PAGAR,
+    ESTADOS_PROCESSO_PAGOS,
+    ESTADOS_PROCESSO_PAGOS_E_POSTERIORES,
+    ESTADOS_PROCESSO_PRE_AUTORIZACAO,
+    EstadoProcesso,
     GerenciadorProcesso,
     Processo,
     ReuniaoConselhoFiscal,
-    StatusProcesso,
     StatusReuniaoConselho,
 )
 from .suporte import (
@@ -45,7 +41,6 @@ from .suporte import (
 )
 
 # Aliases legados para transição incremental dos módulos de views/serviços.
-ProcessoStatus = StatusProcesso
 AssinaturaAutentique = AssinaturaEletronica
 Contingencia = ContingenciaProcessual
 Cancelamento = CancelamentoProcessual
@@ -54,7 +49,6 @@ Pendencia = PendenciaProcessual
 RegistroAcessoArquivo = RegistroAcessoArquivoProcessual
 ReuniaoConselho = ReuniaoConselhoFiscal
 ReuniaoConselhoStatus = StatusReuniaoConselho
-StatusChoicesProcesso = StatusOpcoesProcesso
 StatusChoicesPendencias = StatusOpcoesPendencia
 TagChoices = OpcoesEtiqueta
 FormasDePagamento = FormasPagamento
@@ -67,14 +61,11 @@ ComprovanteDePagamento = ComprovantePagamento
 
 
 __all__ = [
+    "ESTADOS_PROCESSO_CONTAS_A_PAGAR",
+    "ESTADOS_PROCESSO_PAGOS",
+    "ESTADOS_PROCESSO_PAGOS_E_POSTERIORES",
+    "ESTADOS_PROCESSO_PRE_AUTORIZACAO",
     "STATUS_CONTINGENCIA",
-    "STATUS_PROCESSO_BLOQUEADOS_FORM",
-    "STATUS_PROCESSO_BLOQUEADOS_TOTAL",
-    "STATUS_PROCESSO_CONTAS_A_PAGAR",
-    "STATUS_PROCESSO_PAGOS",
-    "STATUS_PROCESSO_PAGOS_E_POSTERIORES",
-    "STATUS_PROCESSO_PRE_AUTORIZACAO",
-    "STATUS_PROCESSO_SOMENTE_DOCUMENTOS",
     "AssinaturaAutentique",
     "AssinaturaEletronica",
     "BoletoBancario",
@@ -91,6 +82,7 @@ __all__ = [
     "DocumentoOrcamentario",
     "DocumentoOrcamentarioProcessual",
     "DocumentoProcesso",
+    "EstadoProcesso",
     "FaturaMensal",
     "FormasDePagamento",
     "FormasPagamento",
@@ -99,17 +91,13 @@ __all__ = [
     "Pendencia",
     "PendenciaProcessual",
     "Processo",
-    "ProcessoStatus",
     "RegistroAcessoArquivo",
     "RegistroAcessoArquivoProcessual",
     "ReuniaoConselho",
     "ReuniaoConselhoFiscal",
     "ReuniaoConselhoStatus",
     "StatusChoicesPendencias",
-    "StatusChoicesProcesso",
     "StatusOpcoesPendencia",
-    "StatusOpcoesProcesso",
-    "StatusProcesso",
     "StatusReuniaoConselho",
     "TagChoices",
     "TiposDeDocumento",

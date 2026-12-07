@@ -47,7 +47,7 @@ def contas_a_pagar(request):
     lista_processos = qs_filtrada.annotate(
         has_pendencias=Exists(PendenciaProcessual.objects.filter(processo=OuterRef("pk"))),
         has_retencoes=Exists(RetencaoImposto.objects.filter(nota_fiscal__processo=OuterRef("pk"))),
-    ).select_related("credor", "status", "tipo_pagamento").order_by(order_field)
+    ).select_related("credor", "tipo_pagamento").order_by(order_field)
 
     context = {
         **agrupamentos,

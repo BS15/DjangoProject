@@ -26,7 +26,7 @@ class ImpostoReportFilter(BaseStyledFilterSet):
 TIPOS_RELATORIO = {
     "processos": (
         ProcessoFilter,
-        Processo.objects.select_related("credor", "status").all().order_by("-id"),
+        Processo.objects.select_related("credor").all().order_by("-id"),
     ),
     "diarias": (
         DiariaReportFilter,

@@ -236,3 +236,35 @@ def test_versao_desconhecida_falha_explicitamente(novo_pedido):
     pedido.workflow_versao = "7"
     with pytest.raises(WorkflowNaoEncontrado):
         get_workflow(pedido)
+
+
+def _com_entrada(estado="em_conferencia", **extra):
+    dados = definicao_bruta()
+    dados["estados"][estado].update(entrada=True, **extra)
+    r = carregador.Repositorio()
+    r.adicionar(construir(dados))
+    carregador.definir_repositorio(r)
+
+
+def test_iniciar_em_estado_de_entrada(usuarios, db):
+    _com_entrada()
+    try:
+        wf = get_workflow(PedidoTeste)
+        pedido = wf.iniciar(PedidoTeste(descricao="x"), usuarios["solicitante"], estado="em_conferencia")
+        pedido.refresh_from_db()
+        assert pedido.estado == "em_conferencia"
+        reg = TransicaoRegistro.do_objeto(pedido).get()
+        assert (reg.transicao, reg.estado_destino, reg.usuario) == ("__inicio__", "em_conferencia", usuarios["solicitante"])
+        assert "não é estado de entrada" in _bloqueio(wf.iniciar, PedidoTeste(), estado="conferido")[0]
+    finally:
+        carregador.definir_repositorio(None)
+
+
+def test_estado_final_nao_pode_ser_entrada():
+    from commons.workflow.excecoes import DefinicaoInvalida
+
+    dados = definicao_bruta()
+    dados["estados"]["cancelado"]["entrada"] = True
+    with pytest.raises(DefinicaoInvalida) as exc:
+        construir(dados)
+    assert any("não pode ser de entrada" in e for e in exc.value.erros)

@@ -9,7 +9,7 @@ Este documento descreve a esteira completa de um [processo de pagamento](/negoci
 
 ## 1. Fluxo feliz (Happy Flow)
 
-Caminho principal sem interrupções, do nascimento ao arquivamento. Os status são constantes definidas em `ProcessoStatus` (`apps/pagamentos/domain_models/processos.py`).
+Caminho principal sem interrupções, do nascimento ao arquivamento. Os estados e as transições estão em `workflows/processo_pagamento.yaml`. Em Python, os códigos dos estados ficam em `EstadoProcesso` (`apps/pagamentos/domain_models/processos.py`), e um teste de integridade mantém esse enum igual ao YAML. Os nomes nos diagramas são os rótulos dos estados.
 
 ```mermaid
 stateDiagram-v2

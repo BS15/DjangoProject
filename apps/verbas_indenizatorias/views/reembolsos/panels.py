@@ -55,7 +55,7 @@ def gerenciar_reembolso_view(request, pk):
 @permission_required("verbas_indenizatorias.pode_gerenciar_reembolsos", raise_exception=True)
 def cancelar_reembolso_spoke_view(request, pk):
     """Renderiza spoke de confirmação de cancelamento de reembolso."""
-    reembolso = get_object_or_404(ReembolsoCombustivel.objects.select_related("beneficiario", "status", "processo__status"), id=pk)
+    reembolso = get_object_or_404(ReembolsoCombustivel.objects.select_related("beneficiario", "status", "processo"), id=pk)
     return render(request, "verbas/cancelar_reembolso_spoke.html", {
         "reembolso": reembolso,
         "entidade_paga": verba_esta_paga(reembolso),

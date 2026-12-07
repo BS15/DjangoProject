@@ -17,8 +17,8 @@ from django.views.decorators.http import require_POST
 
 from apps.pagamentos.domain_models import (
     DocumentoProcesso,
+    EstadoProcesso,
     Processo,
-    ProcessoStatus,
     TiposDeDocumento,
 )
 from apps.pagamentos.domain_models.documentos import ComprovanteDePagamento
@@ -82,11 +82,11 @@ def vincular_comprovantes_action(request):
 
     processo = None
     if str(processo_id).isdigit():
-        processo = Processo.objects.select_related("status").filter(pk=processo_id).first()
+        processo = Processo.objects.filter(pk=processo_id).first()
     if processo is None:
         return _erro(f"Processo #{processo_id} não encontrado.")
-    if not processo.status or processo.status.opcao_status.upper() != ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE:
-        return _erro(f"Processo #{processo_id} não está no status correto. Status atual: {processo.status}")
+    if processo.estado != EstadoProcesso.LANCADO_AGUARDANDO_COMPROVANTE:
+        return _erro(f"Processo #{processo_id} não está no status correto. Status atual: {processo.rotulo_estado}")
 
     erro = _validar_comprovantes(comprovantes)
     if erro:
@@ -101,10 +101,10 @@ def vincular_comprovantes_action(request):
     try:
         with transaction.atomic():
             # Revalida sob lock: duas submissões simultâneas não podem baixar o processo duas vezes (BUG-035).
-            processo = Processo.objects.select_for_update().select_related("status").get(pk=processo.pk)
-            if (processo.status.opcao_status or "").upper() != ProcessoStatus.LANCADO_AGUARDANDO_COMPROVANTE:
+            processo = Processo.objects.select_for_update().get(pk=processo.pk)
+            if processo.estado != EstadoProcesso.LANCADO_AGUARDANDO_COMPROVANTE:
                 return _erro(
-                    f"Processo #{processo_id} já foi baixado ou mudou de status. Status atual: {processo.status}"
+                    f"Processo #{processo_id} já foi baixado ou mudou de status. Status atual: {processo.rotulo_estado}"
                 )
             for idx, comprovante in enumerate(comprovantes, start=1):
                 with default_storage.open(comprovante["temp_path"]) as temp_file:
@@ -134,9 +134,9 @@ def vincular_comprovantes_action(request):
                     for retencao in nota.retencoes.filter(codigo__regra_competencia="pagamento"):
                         retencao.save(update_fields=["competencia"])
 
-            processo.avancar_status(ProcessoStatus.PAGO_EM_CONFERENCIA, usuario=request.user)
+            processo.transicionar("registrar_comprovante", request.user)
     except ValidationError as exc:
-        # Turnpike (ex.: soma dos comprovantes ≠ valor líquido) ou dado inválido: nada foi gravado.
+        # Guarda do workflow (ex.: soma dos comprovantes ≠ valor líquido) ou dado inválido: nada foi gravado.
         return _erro(" ".join(exc.messages))
     except (OSError, TypeError, ValueError) as exc:
         logger.exception("Erro ao vincular comprovantes no processo %s", processo_id)

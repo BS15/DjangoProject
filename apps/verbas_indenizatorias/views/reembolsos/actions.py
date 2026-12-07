@@ -60,7 +60,7 @@ def cancelar_reembolso_action(request, pk):
         messages.error(request, "A justificativa do cancelamento é obrigatória.")
         return redirect("verbas_indenizatorias:cancelar_reembolso_spoke", pk=pk)
 
-    reembolso = get_object_or_404(ReembolsoCombustivel.objects.select_related("processo__status", "diaria__processo__status"), id=pk)
+    reembolso = get_object_or_404(ReembolsoCombustivel.objects.select_related("processo", "diaria__processo"), id=pk)
     try:
         cancelar_verba(reembolso, justificativa, request.user, dados_devolucao=extrair_dados_devolucao_do_post(request))
     except ValidationError as exc:

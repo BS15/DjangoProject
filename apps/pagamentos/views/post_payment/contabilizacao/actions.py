@@ -6,7 +6,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect
 from django.views.decorators.http import require_POST
 
-from apps.pagamentos.domain_models import Processo, ProcessoStatus
+from apps.pagamentos.domain_models import EstadoProcesso, Processo
 from apps.pagamentos.views.helpers import _aprovar_processo_view, _recusar_processo_view
 
 from .reviews import FILA_CONTABILIZACAO
@@ -26,7 +26,7 @@ def iniciar_contabilizacao_action(request: HttpRequest) -> HttpResponse:
     ids_validos = set(
         Processo.objects.filter(
             id__in=process_ids,
-            status__opcao_status__iexact=ProcessoStatus.PAGO_A_CONTABILIZAR,
+            estado=EstadoProcesso.PAGO_A_CONTABILIZAR,
         ).values_list("id", flat=True)
     )
     fila = [pid for pid in process_ids if pid in ids_validos]
@@ -51,8 +51,7 @@ def aprovar_contabilizacao_action(request: HttpRequest, pk: int) -> HttpResponse
         request,
         pk,
         permission="pagamentos.pode_contabilizar",
-        new_status=ProcessoStatus.CONTABILIZADO_CONSELHO,
-        status_origem=ProcessoStatus.PAGO_A_CONTABILIZAR,
+        transicao="contabilizar",
         fila=FILA_CONTABILIZACAO,
         success_message="Processo #{processo_id} contabilizado e enviado ao Conselho Fiscal!",
         redirect_to="pagamentos:contabilizacao_list",
@@ -67,8 +66,7 @@ def recusar_contabilizacao_action(request: HttpRequest, pk: int) -> HttpResponse
         request,
         pk,
         permission="pagamentos.pode_contabilizar",
-        status_devolucao=ProcessoStatus.PAGO_EM_CONFERENCIA,
-        status_origem=ProcessoStatus.PAGO_A_CONTABILIZAR,
+        transicao="recusar_contabilizacao",
         fila=FILA_CONTABILIZACAO,
         error_message="Processo #{processo_id} recusado pela Contabilidade e devolvido para a Conferência!",
         redirect_to="pagamentos:contabilizacao_list",

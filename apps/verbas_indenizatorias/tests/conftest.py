@@ -11,10 +11,9 @@ from pypdf import PdfWriter
 
 from apps.cadastros.models import Credor
 from apps.pagamentos.domain_models import (
+    EstadoProcesso,
     FormasDePagamento,
     Processo,
-    ProcessoStatus,
-    StatusChoicesProcesso,
     TiposDePagamento,
 )
 from apps.verbas_indenizatorias.models import (
@@ -22,6 +21,7 @@ from apps.verbas_indenizatorias.models import (
     StatusChoicesVerbasIndenizatorias,
     TiposDeVerbasIndenizatorias,
 )
+from commons.workflow.carga import posicionar
 
 
 def _pdf_bytes():
@@ -56,7 +56,7 @@ def credor_pf(db):
 
 @pytest.fixture
 def processo_factory(db):
-    def factory(*, status=ProcessoStatus.AGUARDANDO_LIQUIDACAO, tipo_nome="VERBAS INDENIZATORIAS"):
+    def factory(*, status=EstadoProcesso.AGUARDANDO_LIQUIDACAO, tipo_nome="VERBAS INDENIZATORIAS"):
         credor = Credor.objects.create(
             nome=f"Credor {uuid.uuid4().hex[:6]}",
             cpf_cnpj=f"{uuid.uuid4().int % 10**11:011d}",
@@ -64,18 +64,13 @@ def processo_factory(db):
         )
         forma = FormasDePagamento.objects.create(forma_pagamento=f"PIX-{uuid.uuid4().hex[:6]}")
         tipo_pg = TiposDePagamento.objects.create(tipo_pagamento=f"{tipo_nome}-{uuid.uuid4().hex[:6]}")
-        status_obj, _ = StatusChoicesProcesso.objects.get_or_create(
-            opcao_status__iexact=status,
-            defaults={"opcao_status": status},
-        )
-        return Processo.objects.create(
+        return posicionar(Processo.objects.create(
             credor=credor,
             valor_bruto=Decimal("500.00"),
             valor_liquido=Decimal("500.00"),
             forma_pagamento=forma,
             tipo_pagamento=tipo_pg,
-            status=status_obj,
-        )
+        ), status)
     return factory
 
 

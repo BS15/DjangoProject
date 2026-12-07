@@ -1,14 +1,10 @@
-# Workflow do processo de pagamento — versão 1 (fase ponte).
+# Workflow do processo de pagamento — versão 1.
 #
-# O que esta definição governa HOJE (docs/arquitetura/plano_reestruturacao_workflow.md, "Fase ponte"):
-#   * filas: quais estados cada painel mostra (contas a pagar, conferência, ...);
-#   * navegação: os links de etapa da sidebar, quem os vê e o contador de cada um;
-#   * badges: a cor de cada estado.
-# O que ainda NÃO governa: o status continua gravado na FK Processo.status (rotulo abaixo = valor de
-# StatusProcesso) e as transições continuam validadas por verificar_turnpike/avancar_status. As
-# transições abaixo descrevem as que o código executa hoje; servem à validação do grafo, aos
-# diagramas (workflow_diagrama) e à Fase 2, quando Processo passar a usar o motor.
-# tests/integridade/test_workflow_processo.py mantém esta definição em sincronia com o código.
+# Processo herda ObjetoComWorkflow: o estado gravado é o código abaixo e só muda por transição do
+# motor (commons/workflow). Esta definição decide filas, navegação, cores, bloqueio de edição,
+# quem executa cada transição (papel), as guardas e os efeitos. As guardas e os efeitos de domínio
+# estão em apps/pagamentos/workflow_regras.py; EstadoProcesso (apps/pagamentos/domain_models)
+# espelha os códigos, e tests/integridade/test_workflow_processo.py mantém os dois em sincronia.
 
 workflow: processo_pagamento
 versao: 1
@@ -29,6 +25,14 @@ papeis:
   conselho_fiscal:
     descricao: Conselho fiscal.
     permissoes: [pagamentos.pode_auditar_conselho]
+  cancelamento_vinculado:
+    descricao: Quem cancela uma verba ou um suprimento; cancela também o processo que ficou sem itens.
+    permissoes: [verbas_indenizatorias.pode_gerenciar_diarias, verbas_indenizatorias.pode_gerenciar_reembolsos,
+                 verbas_indenizatorias.pode_gerenciar_jetons, verbas_indenizatorias.pode_gerenciar_auxilios,
+                 suprimentos.acesso_backoffice]
+  gestor_suprimentos:
+    descricao: Encerra a prestação de contas do suprimento de fundos.
+    permissoes: [suprimentos.pode_gerir_prestacao_contas_suprimento]
   arquivista:
     descricao: Arquivo.
     permissoes: [pagamentos.pode_arquivar]
@@ -43,6 +47,7 @@ estados:
     cor: warning
   a_pagar_pendente_autorizacao:
     rotulo: A PAGAR - PENDENTE AUTORIZAÇÃO
+    entrada: true  # extraorçamentário, agrupamento de verbas e recolhimento de impostos nascem aqui
     cor: warning
   a_pagar_enviado_autorizacao:
     rotulo: A PAGAR - ENVIADO PARA AUTORIZAÇÃO
@@ -159,6 +164,8 @@ transicoes:
     de: a_empenhar
     para: aguardando_liquidacao
     papel: operador_contas_a_pagar
+    guardas:
+      - documento_orcamentario_valido: {}
   converter_extraorcamentario:
     de: a_empenhar
     para: a_pagar_pendente_autorizacao
@@ -168,16 +175,29 @@ transicoes:
     de: aguardando_liquidacao
     para: a_pagar_pendente_autorizacao
     papel: operador_contas_a_pagar
+    guardas:
+      - notas_fiscais_aptas: {}
   enviar_para_autorizacao:
     de: a_pagar_pendente_autorizacao
     para: a_pagar_enviado_autorizacao
     papel: operador_contas_a_pagar
     em_lote: true
+    guardas:
+      - valor_positivo:
+          campo: valor_liquido
+          mensagem: >-
+            Para enviar para autorização o processo precisa ter valor apurado: informe ao menos um
+            documento fiscal com valor na gestão fiscal do processo.
   autorizar:
     de: a_pagar_enviado_autorizacao
     para: a_pagar_autorizado
     papel: ordenador_despesa
     em_lote: true
+    efeitos:
+      - gerar_termo_processo:
+          modelo: autorizacao
+          arquivo: "Termo_Autorizacao_Proc_{id}.pdf"
+          tipo_documento: TERMO DE AUTORIZAÇÃO DE PAGAMENTO
   recusar_autorizacao:
     de: a_pagar_enviado_autorizacao
     para: a_pagar_pendente_autorizacao
@@ -196,21 +216,57 @@ transicoes:
     de: lancado_aguardando_comprovante
     para: pago_em_conferencia
     papel: operador_contas_a_pagar
+    guardas:
+      - recolhimentos_impostos_completos: {}
+      - exige_documento_do_tipo:
+          tipo_documento: COMPROVANTE DE PAGAMENTO
+          mensagem: >-
+            Para avançar para "Pago - Em Conferência" é necessário anexar ao menos um documento do
+            tipo "COMPROVANTE DE PAGAMENTO".
+      - comprovantes_somam_valor_liquido: {}
+        exceto_se:
+          - campo_contem: {campo: tipo_pagamento.tipo_pagamento, texto: SUPRIMENTO}
+    efeitos:
+      - integrar_dominios_vinculados: {}
+  encerrar_prestacao_suprimento:
+    # O suprimento é comprovado pela prestação de contas, não por comprovante bancário.
+    de: [a_empenhar, aguardando_liquidacao, a_pagar_pendente_autorizacao, a_pagar_enviado_autorizacao,
+         a_pagar_autorizado, lancado_aguardando_comprovante]
+    para: pago_em_conferencia
+    papel: gestor_suprimentos
+    rotulo: Encerrar prestação de contas do suprimento
+    quando:
+      - campo_contem: {campo: tipo_pagamento.tipo_pagamento, texto: SUPRIMENTO}
+    efeitos:
+      - integrar_dominios_vinculados: {}
   conferir:
     de: pago_em_conferencia
     para: pago_a_contabilizar
     papel: operador_contas_a_pagar
     em_lote: true
+    efeitos:
+      - integrar_dominios_vinculados: {}
   contabilizar:
     de: pago_a_contabilizar
     para: contabilizado_conselho
     papel: contador
     em_lote: true
+    efeitos:
+      - gerar_termo_processo:
+          modelo: contabilizacao
+          arquivo: "Termo_Contabilizacao_Proc_{id}.pdf"
+          tipo_documento: TERMO DE CONTABILIZAÇÃO
+      - gerar_termo_processo:
+          modelo: auditoria
+          arquivo: "Termo_Auditoria_Proc_{id}.pdf"
+          tipo_documento: TERMO DE AUDITORIA
   recusar_contabilizacao:
     de: pago_a_contabilizar
     para: pago_em_conferencia
     papel: contador
     exige_justificativa: true
+    efeitos:
+      - integrar_dominios_vinculados: {}
   aprovar_conselho:
     de: contabilizado_conselho
     para: aprovado_pendente_arquivamento
@@ -220,14 +276,24 @@ transicoes:
     para: pago_a_contabilizar
     papel: conselho_fiscal
     exige_justificativa: true
+    efeitos:
+      - integrar_dominios_vinculados: {}
   arquivar:
     de: aprovado_pendente_arquivamento
     para: arquivado
     papel: arquivista
   cancelar:
-    de: [a_empenhar, aguardando_liquidacao, a_pagar_pendente_autorizacao, a_pagar_enviado_autorizacao,
-         a_pagar_autorizado, lancado_aguardando_comprovante, pago_em_conferencia, pago_a_contabilizar,
-         contabilizado_conselho, aprovado_pendente_arquivamento]
+    de: &cancelaveis
+      [a_empenhar, aguardando_liquidacao, a_pagar_pendente_autorizacao, a_pagar_enviado_autorizacao,
+       a_pagar_autorizado, lancado_aguardando_comprovante, pago_em_conferencia, pago_a_contabilizar,
+       contabilizado_conselho, aprovado_pendente_arquivamento]
     para: cancelado_anulado
     papel: operador_contas_a_pagar
+    exige_justificativa: true
+  cancelar_por_vinculo:
+    # Cancelar a última verba (ou o suprimento) de um processo cancela o processo.
+    de: *cancelaveis
+    para: cancelado_anulado
+    papel: cancelamento_vinculado
+    rotulo: Cancelar (verba ou suprimento cancelado)
     exige_justificativa: true

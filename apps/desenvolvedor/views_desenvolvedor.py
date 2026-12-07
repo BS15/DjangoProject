@@ -28,13 +28,12 @@ from apps.cadastros.imports import (
 )
 from apps.cadastros.models import CargosFuncoes, ContasBancarias, Credor
 from apps.pagamentos.domain_models import (
-    STATUS_PROCESSO_PRE_AUTORIZACAO,
+    ESTADOS_PROCESSO_PRE_AUTORIZACAO,
     Boleto_Bancario,
     DocumentoOrcamentario,
+    EstadoProcesso,
     FormasDePagamento,
     Processo,
-    StatusChoicesProcesso,
-    StatusProcesso,
     TagChoices,
     TiposDeDocumento,
     TiposDePagamento,
@@ -69,6 +68,7 @@ from apps.verbas_indenizatorias.services.vinculos_diaria import (
 )
 from commons.shared.pdf_tools import gerar_documento_pdf
 from commons.shared.text_tools import format_brl_currency
+from commons.workflow.carga import posicionar
 
 logger = logging.getLogger(__name__)
 
@@ -275,18 +275,6 @@ def _create_fake_pdf_documento_fiscal(processo, numero_nota_fiscal, serie_nota_f
 
 def _ensure_fake_lookup_tables():
     """Garante dados mínimos de catálogos para geração de registros fictícios."""
-    for s in [
-        StatusProcesso.AGUARDANDO_LIQUIDACAO,
-        StatusProcesso.A_PAGAR_PENDENTE_AUTORIZACAO,
-        StatusProcesso.PAGO_EM_CONFERENCIA,
-        StatusProcesso.ARQUIVADO,
-        StatusProcesso.CANCELADO_ANULADO,
-    ]:
-        StatusChoicesProcesso.objects.get_or_create(
-            opcao_status__iexact=s,
-            defaults={"opcao_status": s},
-        )
-
     for t in ["Serviços", "Material", "Contrato", "Diárias"]:
         TagChoices.objects.get_or_create(opcao_etiqueta=t)
 
@@ -364,14 +352,20 @@ def _ensure_fake_lookup_tables():
 
 def _create_fake_processos(n):
     """Cria ``n`` processos fictícios e retorna a quantidade criada."""
-    status_list = list(StatusChoicesProcesso.objects.all())
+    estados_fake = [
+        EstadoProcesso.AGUARDANDO_LIQUIDACAO,
+        EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO,
+        EstadoProcesso.PAGO_EM_CONFERENCIA,
+        EstadoProcesso.ARQUIVADO,
+        EstadoProcesso.CANCELADO_ANULADO,
+    ]
     tag_list = list(TagChoices.objects.all())
     forma_list = list(FormasDePagamento.objects.all())
     tipo_list = list(TiposDePagamento.objects.all())
     contas = list(ContasBancarias.objects.all())
     credores = list(Credor.objects.all())
 
-    if not credores or not contas or not status_list:
+    if not credores or not contas:
         return 0
 
     current_year = timezone.localdate().year
@@ -387,7 +381,7 @@ def _create_fake_processos(n):
         existing_count = Processo.objects.count()
         n_empenho = f"{ano}NE{str(existing_count + i + 1).zfill(5)}"
         n_siscac = f"PAG{str(existing_count + i + 1).zfill(6)}"
-        processo = Processo.objects.create(
+        processo = Processo(
             extraorcamentario=random.choice([False, False, False, True]),
             credor=random.choice(credores),
             valor_bruto=valor_bruto,
@@ -399,10 +393,10 @@ def _create_fake_processos(n):
             tipo_pagamento=random.choice(tipo_list) if tipo_list else None,
             observacao=_fake_generator.sentence(nb_words=8)[:200],
             conta=random.choice(contas),
-            status=random.choice(status_list),
             detalhamento=_fake_generator.sentence(nb_words=10)[:200],
             tag=random.choice(tag_list) if tag_list else None,
         )
+        posicionar(processo, random.choice(estados_fake))  # dado fictício: estado direto, sem transição
         _create_fake_documento_orcamentario(
             processo=processo,
             numero_nota_empenho=n_empenho,
@@ -447,8 +441,7 @@ def _create_fake_documentos_fiscais(n, processos):
         processo = random.choice(processos)
         emitente = random.choice(credores_pj) if credores_pj else None
 
-        status_nome = (processo.status.opcao_status if processo.status else "").upper()
-        em_liquidacao = "LIQUIDA" in status_nome
+        em_liquidacao = processo.estado == EstadoProcesso.AGUARDANDO_LIQUIDACAO
         if em_liquidacao:
             if not fiscais_contrato:
                 fiscais_contrato.append(_get_or_create_fiscal_contrato_fallback())
@@ -555,7 +548,7 @@ def _processos_verbas_vinculaveis():
     return list(
         Processo.objects.filter(
             tipo_pagamento__tipo_pagamento__iexact=_TIPO_PAGAMENTO_VERBAS,
-            status__opcao_status__in=[s.value for s in STATUS_PROCESSO_PRE_AUTORIZACAO],
+            estado__in=ESTADOS_PROCESSO_PRE_AUTORIZACAO,
         )
     )
 

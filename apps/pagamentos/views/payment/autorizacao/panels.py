@@ -4,7 +4,7 @@ from django.contrib.auth.decorators import permission_required
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
-from apps.pagamentos.domain_models import Processo, ProcessoStatus
+from apps.pagamentos.domain_models import EstadoProcesso, Processo
 from apps.pagamentos.forms import PendenciaForm
 from apps.pagamentos.ui import AUTORIZACAO
 from commons.shared.query_tools import resolver_parametros_ordenacao
@@ -25,7 +25,7 @@ def painel_autorizacao_view(request):
     processos = Processo.objects.filter(filtro_painel(PROCESSO_PAGAMENTO, "autorizacao")).order_by(order_field, "-id")
 
     processos_autorizados = Processo.objects.filter(
-        status__opcao_status__iexact=ProcessoStatus.A_PAGAR_AUTORIZADO
+        estado=EstadoProcesso.A_PAGAR_AUTORIZADO
     ).order_by("data_vencimento", "id")
 
     context = {

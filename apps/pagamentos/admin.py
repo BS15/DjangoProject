@@ -17,19 +17,10 @@ from .models import (
     RegistroAcessoArquivoProcessual,
     ReuniaoConselhoFiscal,
     StatusOpcoesPendencia,
-    StatusOpcoesProcesso,
     TiposDocumento,
     TiposPagamento,
     TiposPendencia,
 )
-
-
-@admin.register(StatusOpcoesProcesso)
-class StatusChoicesAdmin(admin.ModelAdmin):
-    """Admin de status do processo para manutenção de catálogo."""
-    list_display = ('opcao_status', 'ativo')
-    search_fields = ('opcao_status',)
-    list_filter = ('ativo',)
 
 
 @admin.register(OpcoesEtiqueta)
@@ -67,9 +58,9 @@ class TiposDeDocumentoAdmin(admin.ModelAdmin):
 @admin.register(Processo)
 class ProcessoAdmin(SimpleHistoryAdmin):
     """Admin principal do processo com trilha histórica."""
-    list_display = ('id', 'n_nota_empenho', 'credor', 'data_empenho', 'status')
+    list_display = ('id', 'n_nota_empenho', 'credor', 'data_empenho', 'estado')
     search_fields = ('documentos_orcamentarios__numero_nota_empenho', 'credor__nome')
-    list_filter = ('status', 'tipo_pagamento', 'forma_pagamento')
+    list_filter = ('estado', 'tipo_pagamento', 'forma_pagamento')
 
 
 @admin.register(ReuniaoConselhoFiscal)

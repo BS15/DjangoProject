@@ -132,7 +132,7 @@ def encerrar_prestacao_suprimento(prestacao, user):
             )
 
         # Advance processo to PAGO - EM CONFERÊNCIA and mark suprimento ENCERRADO.
-        _atualizar_status_apos_fechamento(suprimento)
+        _atualizar_status_apos_fechamento(suprimento, user)
 
         # Close the prestação.
         prestacao.status = PrestacaoContasSuprimento.STATUS_ENCERRADA

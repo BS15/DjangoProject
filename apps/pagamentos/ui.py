@@ -12,7 +12,7 @@ COL_CREDOR = Coluna("credor", "Credor", ordenar_por="credor__nome")
 COL_EMPENHO = Coluna("n_nota_empenho", "Empenho", ordenar_por="n_nota_empenho", chave="empenho")
 COL_DATA_PAGAMENTO = Coluna("data_pagamento", "Data Pagamento", tipo="data", ordenar_por="data_pagamento")
 COL_VALOR_LIQUIDO = Coluna("valor_liquido", "Valor Líquido", tipo="moeda", ordenar_por="valor_liquido")
-COL_STATUS = Coluna("status", "Status", tipo="status", ordenar_por="status__opcao_status")
+COL_STATUS = Coluna("rotulo_estado", "Status", tipo="status", ordenar_por="estado")
 
 CONFERENCIA = ListaSpec(
     nome="conferencia",
@@ -89,7 +89,7 @@ CONTAS_A_PAGAR = ListaSpec(
         Coluna("data_vencimento", "Vencimento", tipo="data", ordenar_por="data_vencimento",
                classe="fw-medium text-primary"),
         Coluna("credor", "Credor", ordenar_por="credor__nome", classe="fw-medium", truncar=35),
-        Coluna("status", "Status", tipo="template", ordenar_por="status__opcao_status",
+        Coluna("rotulo_estado", "Status", tipo="template", ordenar_por="estado",
                template="pagamentos/listas/_status_contas_a_pagar.html"),
         Coluna("tipo_pagamento", "Tipo de Pagamento", ordenar_por="tipo_pagamento__tipo_pagamento"),
         Coluna("valor_liquido", "Valor Líquido", tipo="template", ordenar_por="valor_liquido",

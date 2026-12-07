@@ -7,7 +7,7 @@ from django.apps import apps
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 
-from apps.pagamentos.domain_models.processos import ProcessoStatus
+from apps.pagamentos.domain_models.processos import EstadoProcesso
 from apps.pagamentos.pdf_generators import FLUXO_DOCUMENT_REGISTRY
 from apps.pagamentos.services.integracoes.processo_relacionados import (
     gerar_documentos_relacionados_por_transicao,
@@ -118,7 +118,7 @@ def gerar_anexo_por_tipo(processo, doc_type, obj, nome_arquivo, tipo_documento_n
 def gerar_documentos_automaticos_processo(processo, status_anterior, novo_status):
     """Gera e anexa documentos automáticos conforme transição do processo."""
     try:
-        if novo_status == ProcessoStatus.A_PAGAR_AUTORIZADO:
+        if novo_status == EstadoProcesso.A_PAGAR_AUTORIZADO:
             gerar_anexo_por_tipo(
                 processo,
                 "autorizacao",
@@ -126,7 +126,7 @@ def gerar_documentos_automaticos_processo(processo, status_anterior, novo_status
                 f"Termo_Autorizacao_Proc_{processo.id}.pdf",
                 "TERMO DE AUTORIZAÇÃO DE PAGAMENTO",
             )
-        if novo_status == ProcessoStatus.CONTABILIZADO_CONSELHO:
+        if novo_status == EstadoProcesso.CONTABILIZADO_CONSELHO:
             gerar_anexo_por_tipo(
                 processo,
                 "contabilizacao",

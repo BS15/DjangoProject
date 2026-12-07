@@ -72,7 +72,7 @@ def add_contingencia_action(request: HttpRequest) -> HttpResponse:
         messages.error(request, "Dados propostos inválidos. Verifique o formato e tente novamente.")
         return redirect("pagamentos:contingencia_create")
 
-    status_atual_processo = processo.status.opcao_status if processo.status else ""
+    status_atual_processo = processo.estado
     exige_aprovacao_ordenador, exige_aprovacao_conselho, exige_revisao_contadora = determinar_requisitos_contingencia(status_atual_processo)
 
     with transaction.atomic():

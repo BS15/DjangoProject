@@ -14,8 +14,8 @@
 <div class="alert alert-danger">
     <strong><i class="bi bi-exclamation-triangle-fill me-1"></i> Atenção:</strong>
     Processo #{{ processo.id }} — <em>{{ processo.credor|default:"Credor não informado" }}</em>
-    {% if processo.status %}
-    &nbsp;| Status atual: <span class="badge bg-secondary">{{ processo.status.opcao_status }}</span>
+    {% if processo.estado %}
+    &nbsp;| Status atual: <span class="badge bg-secondary">{{ processo.rotulo_estado }}</span>
     {% endif %}
 </div>
 

@@ -14,7 +14,7 @@
 <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
     <div>
         <h4 class="mb-1 text-primary fw-bold"><i class="bi bi-diagram-3"></i> Hub de Edição - Processo de Verbas #{{ processo.id }}</h4>
-        <div class="text-muted small">Credor: {{ processo.credor|default:"-" }} | Status: {{ processo.status|default:"-" }}</div>
+        <div class="text-muted small">Credor: {{ processo.credor|default:"-" }} | Status: {{ processo.rotulo_estado |default:"-" }}</div>
     </div>
     <a href="{% url 'verbas_indenizatorias:verbas_list' %}" class="btn btn-outline-secondary btn-sm">Voltar ao Painel</a>
 </div>

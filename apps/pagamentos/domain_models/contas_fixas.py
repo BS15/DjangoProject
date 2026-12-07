@@ -83,7 +83,7 @@ class FaturaMensal(models.Model):
         """Retorna estado operacional da fatura: pendente, em andamento ou pago."""
         if not self.processo_vinculado:
             return "PENDENTE"
-        if self.processo_vinculado.status and "PAGO" in self.processo_vinculado.status.opcao_status.upper():
+        if self.processo_vinculado.estado.startswith("pago_"):
             return "PAGO"
         return "EM ANDAMENTO"
 

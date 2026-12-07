@@ -10,7 +10,8 @@ Formato da definição (resumo; referência completa no plano, seção 4.2):
     paineis:                       # telas de trabalho que agrupam estados (plano, seção 4.10.2)
       <codigo>: {titulo, estados: [...], papel, url, icone, secao, menu}
     estados:
-      <codigo>: {rotulo, inicial, final, bloqueio, selado, marco, fila, tela, cor}
+      <codigo>: {rotulo, inicial, entrada, final, bloqueio, selado, marco, fila, tela, cor}
+                                   # entrada: estado em que um registro também pode nascer
     transicoes:
       <codigo>:
         de: <estado> | [<estado>, ...] | "*"
@@ -79,6 +80,7 @@ class Estado:
     codigo: str
     rotulo: str
     inicial: bool = False
+    entrada: bool = False
     final: bool = False
     bloqueio: str = "nenhum"
     selado: bool = False
@@ -157,6 +159,11 @@ class Definicao:
     @property
     def estado_inicial(self) -> Estado:
         return next(e for e in self.estados.values() if e.inicial)
+
+    @property
+    def estados_de_entrada(self) -> list[Estado]:
+        """Estados em que um registro pode nascer: o inicial e os marcados com ``entrada``."""
+        return [e for e in self.estados.values() if e.inicial or e.entrada]
 
     def estado_por_rotulo(self, rotulo: str) -> Estado | None:
         """Estado cujo rótulo é ``rotulo`` (sem diferenciar maiúsculas); ponte com o status gravado."""
@@ -276,7 +283,7 @@ def construir(dados: dict, *, origem: str = "<memória>") -> Definicao:
         if fila is True:
             fila = {}
         estados[codigo] = Estado(
-            codigo=codigo, rotulo=bruto.get("rotulo", codigo), inicial=bool(bruto.get("inicial")),
+            codigo=codigo, rotulo=bruto.get("rotulo", codigo), inicial=bool(bruto.get("inicial")), entrada=bool(bruto.get("entrada")),
             final=bool(bruto.get("final")), bloqueio=bloqueio, selado=bool(bruto.get("selado")),
             marco=bruto.get("marco"), fila=fila, tela=bruto.get("tela"), cor=bruto.get("cor"),
         )
@@ -447,6 +454,8 @@ def validar(definicao: Definicao) -> list[str]:
     for e in estados.values():
         if e.cor and e.cor not in CORES:
             erros.append(f"estado '{e.codigo}': cor '{e.cor}' inválida (válidas: {', '.join(CORES)})")
+        if e.entrada and e.final:
+            erros.append(f"estado '{e.codigo}': estado final não pode ser de entrada")
 
     for p in definicao.paineis.values():
         ctx = f"painel '{p.codigo}'"
@@ -506,9 +515,11 @@ def validar(definicao: Definicao) -> list[str]:
             continue
         for anterior in anteriores:
             evitar = {e.codigo for e in definicao.estados_com_marco(anterior)}
-            if inicial in evitar:
-                continue  # todo caminho começa pelo marco exigido
-            atalho = sorted(_alcancaveis(definicao, inicial, evitar) & alvos)
+            atalho = set()
+            for entrada in definicao.estados_de_entrada:
+                if entrada.codigo not in evitar:
+                    atalho |= _alcancaveis(definicao, entrada.codigo, evitar) & alvos
+            atalho = sorted(atalho)
             if atalho:
                 erros.append(
                     f"precedência de marcos violada: é possível chegar a {', '.join(atalho)} "

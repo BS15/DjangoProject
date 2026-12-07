@@ -34,7 +34,7 @@ def retencao_reinf(db, contribuinte):
                                           "regra_competencia": "emissao"},
         )
         prestador = builder.credor(tipo=tipo_credor, cpf_cnpj=documento)
-        processo = builder.criar("A PAGAR - PENDENTE AUTORIZAÇÃO")
+        processo = builder.criar("a_pagar_pendente_autorizacao")
         nota = builder.nota_fiscal(processo, valor=Decimal("1000.00"))
         nota.nome_emitente = prestador
         nota.data_emissao = date(2026, 2, 10)

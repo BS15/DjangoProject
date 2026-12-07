@@ -179,6 +179,8 @@ class Workflow:
             origem = atual.estado
             destino = self.definicao.estados[transicao.destino]
             atual.estado = destino.codigo
+            if getattr(usuario, "pk", None):
+                atual._history_user = usuario  # autoria no histórico (django-simple-history)
             atual._transicao_em_curso = True
             try:
                 atual.save(update_fields=["estado"])
@@ -217,13 +219,23 @@ class Workflow:
                 resultado.recusados[obj.pk] = exc.erros
         return resultado
 
-    def iniciar(self, obj, usuario=None):
-        """Coloca um objeto novo (ou sem estado) no estado inicial da versão vigente e registra."""
+    def iniciar(self, obj, usuario=None, *, estado: str | None = None):
+        """Coloca um objeto novo (ou sem estado) no estado inicial da versão vigente e registra.
+
+        ``estado`` escolhe outro ponto de partida, desde que declarado com ``entrada: true``.
+        """
         from .models import TransicaoRegistro
 
         if obj.estado:
             raise TransicaoBloqueada([f"Registro já iniciado no estado '{obj.estado}'."])
         inicial = self.definicao.estado_inicial
+        if estado and estado != inicial.codigo:
+            candidato = self.definicao.estados.get(estado)
+            if candidato is None or not candidato.entrada:
+                raise TransicaoBloqueada([f"'{estado}' não é estado de entrada do workflow {self.nome}."])
+            inicial = candidato
+        if getattr(usuario, "pk", None):
+            obj._history_user = usuario
         with transaction.atomic():
             obj.estado = inicial.codigo
             obj.workflow_versao = self.definicao.versao

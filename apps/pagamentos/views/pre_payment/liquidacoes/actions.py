@@ -10,7 +10,7 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 
-from apps.pagamentos.domain_models import Processo, ProcessoStatus
+from apps.pagamentos.domain_models import EstadoProcesso, Processo
 from apps.pagamentos.views.pre_payment.cadastro.actions import (
     _atualizar_pendencia_ateste,
     _status_bloqueia_gestao_fiscal,
@@ -71,19 +71,18 @@ def avancar_para_pagamento_action(request: HttpRequest, pk: int) -> HttpResponse
     """Avanca processo de AGUARDANDO LIQUIDACAO para A PAGAR - PENDENTE AUTORIZACAO."""
     try:
         with transaction.atomic():
-            processo = Processo.objects.select_for_update().select_related("status").get(id=pk)
-            status_atual = processo.status.opcao_status.upper() if processo.status else ""
+            processo = Processo.objects.select_for_update().get(id=pk)
 
-            if status_atual != ProcessoStatus.AGUARDANDO_LIQUIDACAO:
+            if processo.estado != EstadoProcesso.AGUARDANDO_LIQUIDACAO:
                 messages.error(
                     request,
                     f'O processo #{pk} não está em status "Aguardando Liquidação" '
-                    f'(status atual: "{processo.status}"). Ação não permitida.',
+                    f'(status atual: "{processo.rotulo_estado}"). Ação não permitida.',
                 )
                 return redirect("pagamentos:process_detail", pk=pk)
 
-            processo.avancar_status(ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO, usuario=request.user)
-            logger.info("mutation=avancar_para_pagamento processo_id=%s user_id=%s novo_status=%s", processo.pk, request.user.pk, ProcessoStatus.A_PAGAR_PENDENTE_AUTORIZACAO)
+            processo.transicionar("avancar_para_pagamento", request.user)
+            logger.info("mutation=avancar_para_pagamento processo_id=%s user_id=%s novo_status=%s", processo.pk, request.user.pk, EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO)
 
         messages.success(request, f'Processo #{pk} avançado com sucesso para "A Pagar - Pendente Autorização".')
     except ValidationError as ve:

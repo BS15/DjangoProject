@@ -10,8 +10,8 @@ from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 
 from apps.pagamentos.domain_models import (
+    EstadoProcesso,
     Processo,
-    ProcessoStatus,
     ReuniaoConselho,
     ReuniaoConselhoStatus,
 )
@@ -70,7 +70,7 @@ def montar_pauta_reuniao_action(request: HttpRequest, reuniao_id: int) -> HttpRe
     with transaction.atomic():
         processos = Processo.objects.select_for_update().filter(
             id__in=processos_ids,
-            status__opcao_status__iexact=ProcessoStatus.CONTABILIZADO_CONSELHO,
+            estado=EstadoProcesso.CONTABILIZADO_CONSELHO,
         )
         updated = 0
         for processo in processos:
@@ -85,7 +85,7 @@ def montar_pauta_reuniao_action(request: HttpRequest, reuniao_id: int) -> HttpRe
     if ignorados:
         messages.warning(
             request,
-            f"{ignorados} processo(s) ignorado(s) por não estarem em \"{ProcessoStatus.CONTABILIZADO_CONSELHO}\".",
+            f"{ignorados} processo(s) ignorado(s) por não estarem em \"{EstadoProcesso.CONTABILIZADO_CONSELHO.label}\".",
         )
     return redirect("pagamentos:montar_pauta_reuniao_detail", reuniao_id=reuniao_id)
 
@@ -109,7 +109,7 @@ def iniciar_conselho_reuniao_action(request: HttpRequest, reuniao_id: int) -> Ht
         Processo.objects.filter(
             id__in=process_ids,
             reuniao_conselho_id=reuniao_id,
-            status__opcao_status__iexact=ProcessoStatus.CONTABILIZADO_CONSELHO,
+            estado=EstadoProcesso.CONTABILIZADO_CONSELHO,
         ).values_list("id", flat=True)
     )
     fila = [pid for pid in process_ids if pid in processos_validos]

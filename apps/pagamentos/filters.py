@@ -9,6 +9,7 @@ from apps.pagamentos.models import (
     STATUS_CONTINGENCIA,
     Contingencia,
     Devolucao,
+    EstadoProcesso,
     Pendencia,
     Processo,
     TiposDePagamento,
@@ -33,10 +34,12 @@ class ProcessoFilter(BaseStyledFilterSet):
 
     valor_bruto = django_filters.RangeFilter(label='Valor Bruto (Min - Max)')
     valor_liquido = django_filters.RangeFilter(label='Valor Líquido (Min - Max)')
+    estado = django_filters.ChoiceFilter(choices=EstadoProcesso.choices, label='Status')
 
     class Meta:
         model = Processo
         fields = '__all__'
+        exclude = ['workflow_versao']
 
     def filter_n_nota_empenho(self, queryset, name, value):
         return queryset.filter(documentos_orcamentarios__numero_nota_empenho__icontains=value).distinct()

@@ -8,10 +8,7 @@ from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
 
-from apps.pagamentos.domain_models import StatusChoicesProcesso
-from apps.pagamentos.services.processo_documentos import (
-    gerar_documentos_automaticos_processo,
-)
+from apps.pagamentos.domain_models import ESTADOS_PROCESSO_PAGOS_E_POSTERIORES
 from apps.suprimentos.models import DespesaSuprimento, StatusChoicesSuprimentoDeFundos
 from commons.shared.text_tools import parse_brl_decimal
 
@@ -60,23 +57,15 @@ def _salvar_despesa_manual(
     )
 
 
-def _atualizar_status_apos_fechamento(suprimento: Any) -> None:
-    """Atualiza status do suprimento e do processo vinculado após o fechamento da prestação."""
+def _atualizar_status_apos_fechamento(suprimento: Any, usuario=None) -> None:
+    """Encerra o suprimento e leva o processo vinculado à conferência (transição do workflow).
+
+    Processo já pago (em conferência ou adiante) não volta: a prestação só encerra o suprimento.
+    """
     with transaction.atomic():
         processo = suprimento.processo
-        if processo:
-            status_anterior = processo.status.opcao_status if processo.status else ""
-            status_conferencia, _ = StatusChoicesProcesso.objects.get_or_create(
-                opcao_status__iexact="PAGO - EM CONFERÊNCIA",
-                defaults={"opcao_status": "PAGO - EM CONFERÊNCIA"},
-            )
-            processo.status = status_conferencia
-            processo.save(update_fields=["status"])
-            gerar_documentos_automaticos_processo(
-                processo,
-                status_anterior,
-                "PAGO - EM CONFERÊNCIA",
-            )
+        if processo and processo.estado not in ESTADOS_PROCESSO_PAGOS_E_POSTERIORES:
+            processo.transicionar("encerrar_prestacao_suprimento", usuario)
 
         status_encerrado, _ = StatusChoicesSuprimentoDeFundos.objects.get_or_create(status_choice="ENCERRADO")
         suprimento.status = status_encerrado

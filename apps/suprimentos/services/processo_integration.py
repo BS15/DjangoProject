@@ -18,15 +18,10 @@ def criar_processo_para_suprimento(suprimento, detalhamento):
     from apps.pagamentos.models import (
         FormasDePagamento,
         Processo,
-        StatusChoicesProcesso,
         TiposDePagamento,
     )
 
     with transaction.atomic():
-        status_padrao, _ = StatusChoicesProcesso.objects.get_or_create(
-            opcao_status__iexact="A EMPENHAR",
-            defaults={"opcao_status": "A EMPENHAR"},
-        )
         tipo_pagamento_suprimento, _ = TiposDePagamento.objects.get_or_create(
             tipo_pagamento__iexact=TIPO_PAGAMENTO_SUPRIMENTO,
             defaults={"tipo_pagamento": TIPO_PAGAMENTO_SUPRIMENTO},
@@ -41,7 +36,6 @@ def criar_processo_para_suprimento(suprimento, detalhamento):
             valor_bruto=suprimento.valor_liquido + suprimento.taxa_saque,
             valor_liquido=suprimento.valor_liquido,
             detalhamento=detalhamento,
-            status=status_padrao,
             tipo_pagamento=tipo_pagamento_suprimento,
             forma_pagamento=forma_pagamento_suprimento,
         )

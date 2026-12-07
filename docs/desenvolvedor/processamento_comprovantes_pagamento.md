@@ -229,22 +229,22 @@ O status é checado de novo **dentro** da transação, com o processo travado (`
     - cria `DocumentoProcesso` (`tipo` = Comprovante de Pagamento, `ordem=99`, arquivo `Comprovante_Proc_<id>_<n>.pdf`);
     - cria `ComprovantePagamento` (`tipo` = Comprovante de Pagamento) com `credor_nome`, `valor_pago`, `data_pagamento`, `numero_comprovante` e cópia do mesmo arquivo.
 3. Se algum comprovante trouxe data, a **primeira data não vazia** vira `processo.data_pagamento` e as retenções das notas cujo código tem `regra_competencia = "pagamento"` são re-salvas (o `save()` de `RetencaoImposto` recalcula `competencia` pela `data_pagamento` da própria retenção ou, na falta dela, pela do processo). Isso acontece **antes** da transição, porque depois dela o processo fica selado (pós-pagamento).
-4. `processo.avancar_status(PAGO - EM CONFERÊNCIA, usuario=request.user)`, que:
-    - executa o turnpike (seção 8.3) e lança `ValidationError` se ele reprovar — a action devolve `{"sucesso": false, "erro": <mensagens>}` e a transação inteira é desfeita;
-    - grava o novo status (histórico atribuído ao usuário);
-    - dispara `gerar_documentos_automaticos_processo` e `sincronizar_relacoes_apos_transicao`. Ao entrar em `PAGO`, os hooks de `verbas_indenizatorias` **geram os anexos** de cada verba vinculada (PCD de diárias, requerimento de reembolso de combustível, recibos de jeton e de auxílio-representação) e **marcam essas verbas como `PAGA`**. Os hooks de `suprimentos` são neutros nessa transição.
+4. `processo.transicionar("registrar_comprovante", request.user)`, que:
+    - executa o papel e as guardas da transição (seção 8.3); se algo for recusado, lança `TransicaoBloqueada` (um `ValidationError`), a action devolve `{"sucesso": false, "erro": <mensagens>}` e a transação inteira é desfeita;
+    - grava o estado `pago_em_conferencia` e o `TransicaoRegistro` (histórico atribuído ao usuário);
+    - executa o efeito `integrar_dominios_vinculados`, que chama `gerar_documentos_relacionados_por_transicao` e `sincronizar_relacoes_apos_transicao`. Ao entrar em `PAGO`, os hooks de `verbas_indenizatorias` **geram os anexos** de cada verba vinculada (PCD de diárias, requerimento de reembolso de combustível, recibos de jeton e de auxílio-representação) e **marcam essas verbas como `PAGA`**. Os hooks de `suprimentos` são neutros nessa transição.
 
 Depois do commit, os arquivos temporários usados são removidos (falhas só geram `warning`). Cada vinculação registra `mutation=vincular_comprovantes` no log e o histórico (`simple_history`) atribui a mudança de status ao usuário.
 
-### 8.3 Turnpike `LANÇADO - AGUARDANDO COMPROVANTE → PAGO - EM CONFERÊNCIA`
+### 8.3 Guardas da transição `registrar_comprovante` (`LANÇADO - AGUARDANDO COMPROVANTE → PAGO - EM CONFERÊNCIA`)
 
-Definido em `apps/pagamentos/validators.py` (`verificar_turnpike`), repete no servidor a validação do front-end:
+Declaradas em `workflows/processo_pagamento.yaml` e implementadas em `apps/pagamentos/workflow_regras.py`. Repetem no servidor a validação do front-end:
 
-- precisa existir ao menos um `DocumentoProcesso` do tipo "COMPROVANTE DE PAGAMENTO" (garantido pelo passo 2 quando ao menos um arquivo foi gravado);
-- exceto quando o nome do tipo de pagamento contém **SUPRIMENTO**, a soma de `ComprovantePagamento.valor_pago` do processo deve igualar o `valor_liquido` com tolerância de R$ 0,01 — a soma considera **todos** os comprovantes já ligados ao processo;
-- quando o nome do tipo de pagamento contém **IMPOSTO**, todas as retenções precisam estar com documentação completa (`validar_completude_recolhimento_impostos`; ver [BUG-015](../qualidade/bugs_conhecidos.md#bug-015)).
+- `exige_documento_do_tipo`: precisa existir ao menos um `DocumentoProcesso` do tipo "COMPROVANTE DE PAGAMENTO" (garantido pelo passo 2 quando ao menos um arquivo foi gravado);
+- `comprovantes_somam_valor_liquido` (com `exceto_se: campo_contem` quando o nome do tipo de pagamento contém **SUPRIMENTO**): a soma de `ComprovantePagamento.valor_pago` do processo deve igualar o `valor_liquido` com tolerância de R$ 0,01 — a soma considera **todos** os comprovantes já ligados ao processo;
+- `recolhimentos_impostos_completos`: quando o nome do tipo de pagamento contém **IMPOSTO**, todas as retenções precisam estar com documentação completa (`validar_completude_recolhimento_impostos`; ver [BUG-015](../qualidade/bugs_conhecidos.md#bug-015)).
 
-Se o turnpike falhar, `ValidationError` desfaz a transação inteira (nenhum documento fica gravado e os temporários são preservados).
+Se uma guarda falhar, `TransicaoBloqueada` desfaz a transação inteira (nenhum documento fica gravado e os temporários são preservados).
 
 ## 9. Ciclo de vida dos arquivos temporários
 

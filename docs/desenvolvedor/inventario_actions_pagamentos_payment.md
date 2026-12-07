@@ -59,14 +59,14 @@ flowchart TD
 flowchart TD
     vincular_comprovantes_action --> DocumentoProcesso_create[DocumentoProcesso.create]
     vincular_comprovantes_action --> ComprovanteDePagamento_create[ComprovanteDePagamento.create]
-    vincular_comprovantes_action --> processo_avancar_status[processo.avancar_status]
+    vincular_comprovantes_action --> processo_transicionar["processo.transicionar(registrar_comprovante)"]
     vincular_comprovantes_action --> atualizar_data_pagamento[processo.save update_fields=data_pagamento]
     vincular_comprovantes_action --> retencao_save[retencao.save update_fields=competencia]
 ```
 
 | Action | Worker/helper/service acionado | Efeito principal |
 |---|---|---|
-| `vincular_comprovantes_action` | criação inline de `DocumentoProcesso` e `ComprovanteDePagamento` + `processo.avancar_status(...)` | anexa comprovantes, atualiza data de pagamento e leva o processo a `PAGO - EM CONFERÊNCIA` |
+| `vincular_comprovantes_action` | criação inline de `DocumentoProcesso` e `ComprovanteDePagamento` + `processo.transicionar("registrar_comprovante", ...)` | anexa comprovantes, atualiza data de pagamento e leva o processo a `PAGO - EM CONFERÊNCIA` |
 
 Detalhamento do fatiamento, da extração e das regras de vinculação: [Processamento de Comprovantes de Pagamento](processamento_comprovantes_pagamento.md).
 

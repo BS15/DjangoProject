@@ -4,7 +4,7 @@ from django.shortcuts import get_object_or_404, render
 from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_GET
 
-from apps.pagamentos.domain_models import STATUS_PROCESSO_PRE_AUTORIZACAO, Processo
+from apps.pagamentos.domain_models import ESTADOS_PROCESSO_PRE_AUTORIZACAO, Processo
 from apps.pagamentos.views.shared import render_filtered_list
 from apps.verbas_indenizatorias.filters import DiariaFilter
 from apps.verbas_indenizatorias.forms import (
@@ -34,8 +34,8 @@ def _obter_prestacao_sem_criar(diaria):
 
 def _processos_vinculaveis_queryset():
     return (
-        Processo.objects.select_related("status", "credor")
-        .filter(status__opcao_status__in=[status.value for status in STATUS_PROCESSO_PRE_AUTORIZACAO])
+        Processo.objects.select_related("credor")
+        .filter(estado__in=ESTADOS_PROCESSO_PRE_AUTORIZACAO)
         .order_by("-id")
     )
 
@@ -146,7 +146,7 @@ def apostila_diaria_spoke_view(request, pk):
 def cancelar_diaria_spoke_view(request, pk):
     from apps.pagamentos.services.cancelamentos import verba_esta_paga
 
-    diaria = get_object_or_404(Diaria.objects.select_related('beneficiario', 'status', 'processo__status'), id=pk)
+    diaria = get_object_or_404(Diaria.objects.select_related('beneficiario', 'status', 'processo'), id=pk)
     context = {'diaria': diaria, 'entidade_paga': verba_esta_paga(diaria)}
     return render(request, 'verbas/cancelar_diaria_spoke.html', context)
 

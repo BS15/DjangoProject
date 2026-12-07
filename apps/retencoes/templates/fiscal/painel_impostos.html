@@ -166,7 +166,7 @@
             <i class="bi bi-box-arrow-up-right"></i> #{{ recolhimento.processo_recolhimento_id }}
         </a>
     </td>
-    <td><small>{{ recolhimento.processo_recolhimento.status.opcao_status|default:"-" }}</small></td>
+    <td><small>{{ recolhimento.processo_recolhimento.rotulo_estado|default:"-" }}</small></td>
     <td class="text-danger fw-bold">R$ {{ recolhimento.processo_recolhimento.valor_liquido|floatformat:2 }}</td>
     <td>{% if recolhimento.relatorio_id %}<i class="bi bi-check-circle-fill text-success" title="Anexada"></i>{% else %}<i class="bi bi-x-circle text-danger" title="Pendente"></i>{% endif %}</td>
     <td>{% if recolhimento.guia_id %}<i class="bi bi-check-circle-fill text-success" title="Anexada"></i>{% else %}<i class="bi bi-x-circle text-danger" title="Pendente"></i>{% endif %}</td>

@@ -29,7 +29,7 @@ def a_empenhar_view(request):
     )
 
     processos_base = Processo.objects.filter(filtro_painel(PROCESSO_PAGAMENTO, "a_empenhar")).select_related(
-        "credor", "status", "tipo_pagamento"
+        "credor", "tipo_pagamento"
     )
     meu_filtro = apply_filterset(request, AEmpenharFilter, processos_base)
 
