@@ -19,10 +19,15 @@ modelo:
 papeis:
   gestor_verbas:
     descricao: >-
-      Gestão das verbas (solicitar, rejeitar). Diária: o setor solicitante; demais verbas: contas a
-      pagar. As telas ainda exigem a permissão do tipo de verba; o papel reúne as quatro.
+      Gestão das verbas (rejeitar) pelo backoffice. As telas ainda exigem a permissão do tipo de
+      verba; o papel reúne as quatro.
     permissoes: [verbas_indenizatorias.pode_gerenciar_diarias, verbas_indenizatorias.pode_gerenciar_reembolsos,
                  verbas_indenizatorias.pode_gerenciar_jetons, verbas_indenizatorias.pode_gerenciar_auxilios]
+  solicitante_verbas:
+    descricao: >-
+      Envia a verba ao autorizador. Diária: qualquer funcionário (quem cadastrou, o beneficiário ou o
+      backoffice; a tela confere o vínculo). Demais verbas: a tela exige a gestão do tipo de verba.
+    qualquer_usuario: true
   autorizador_verbas:
     descricao: >-
       Autoriza a concessão. Diária: o proponente indicado, com pode_autorizar_diarias (a tela confere
@@ -77,7 +82,7 @@ transicoes:
   solicitar:
     de: rascunho
     para: solicitada
-    papel: gestor_verbas
+    papel: solicitante_verbas
     rotulo: Solicitar autorização
     efeitos:
       - definir_autorizada: {valor: false}

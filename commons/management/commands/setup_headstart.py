@@ -179,6 +179,7 @@ GRUPOS_PERMISSOES = {
         "suprimentos.pode_gerenciar_concessao_suprimento",
         "suprimentos.pode_gerir_prestacao_contas_suprimento",
         "verbas_indenizatorias.pode_agrupar_verbas",
+        "verbas_indenizatorias.pode_criar_diarias",
         "verbas_indenizatorias.pode_gerenciar_diarias",
         "verbas_indenizatorias.pode_importar_diarias",
         "verbas_indenizatorias.pode_sincronizar_diarias_siscac",
@@ -199,6 +200,7 @@ GRUPOS_PERMISSOES = {
         "suprimentos.pode_gerenciar_concessao_suprimento",
         "suprimentos.pode_gerir_prestacao_contas_suprimento",
         "verbas_indenizatorias.pode_agrupar_verbas",
+        "verbas_indenizatorias.pode_criar_diarias",
         "verbas_indenizatorias.pode_gerenciar_diarias",
         "verbas_indenizatorias.pode_importar_diarias",
         "verbas_indenizatorias.pode_sincronizar_diarias_siscac",
@@ -210,14 +212,7 @@ GRUPOS_PERMISSOES = {
         "verbas_indenizatorias.visualizar_prestacao_contas",
         "retencoes.pode_visualizar_retencoes",
     ],
-    # Atendimento aos setores que pedem diárias: cadastra a solicitação, ajusta o roteiro e envia ao
-    # proponente. Importação, sincronização, reembolsos, jetons, auxílios, cancelamento, contingência e
-    # devolução são backoffice (contas a pagar).
-    "SOLICITANTE DE DIÁRIAS": [
-        "verbas_indenizatorias.pode_visualizar_verbas",
-        "verbas_indenizatorias.pode_criar_diarias",
-        "verbas_indenizatorias.pode_gerenciar_diarias",
-    ],
+    # Diárias: qualquer funcionário logado cadastra e solicita (sem grupo); o proponente autoriza.
     "ORDENADOR(A) DE DESPESA": [
         "pagamentos.pode_visualizar_processos_pagamento",
         "pagamentos.pode_autorizar_pagamento",

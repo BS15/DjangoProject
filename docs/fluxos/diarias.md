@@ -72,11 +72,13 @@ Contexto arquitetural do Domain Seal e [turnpikes](/negocio/glossario_conselho.m
 ## 2. Criação
 
 **View:** `add_diaria_view` / **Action:** `add_diaria_action`  
-**Permissão:** `verbas_indenizatorias.pode_criar_diarias`
+**Acesso:** qualquer funcionário logado (sem grupo). A diária fica em rascunho, criada por ele, e segue
+para o proponente indicado em *Solicitar Autorização*. Cada um acompanha as suas em *Minhas Diárias*
+(`minhas_diarias_list`). Ver [controle_acesso_contextual.md §1.1a](../arquitetura/controle_acesso_contextual.md).
 
 Referência de permissão e RBAC: [Matriz de Permissões](../governanca/matriz_permissoes.md).
 
-1. Operador preenche o formulário (`DiariaForm`).
+1. O funcionário preenche o formulário (`DiariaForm`) e indica o proponente.
 2. `_preparar_nova_diaria` define a diária como **rascunho** (`autorizada=False`, estado `rascunho`).
 3. Se tipo for `COMPLEMENTACAO`, o sistema gera e anexa o **SCD** (Solicitação de Complementação de Diária).
 4. Redirecionamento para `gerenciar_diaria`.
@@ -84,7 +86,7 @@ Referência de permissão e RBAC: [Matriz de Permissões](../governanca/matriz_p
 ### Entrada alternativa: diária com solicitação já assinada (skip SCD)
 
 **View:** `add_diaria_assinada_view` / **Action:** `add_diaria_assinada_action`  
-**Permissão:** `verbas_indenizatorias.pode_criar_diarias`
+**Permissão:** `verbas_indenizatorias.pode_criar_diarias` (contas a pagar)
 
 Use esta trilha quando a solicitação já estiver assinada fora do fluxo eletrônico padrão.
 
@@ -128,7 +130,8 @@ Importante: no lote, o switch altera o modo de criação da diária, mas não an
 ## 3. Hub de gerenciamento
 
 **View:** `gerenciar_diaria_view`  
-**Permissão:** `verbas_indenizatorias.pode_gerenciar_diarias`
+**Acesso:** backoffice (`pode_gerenciar_diarias`) vê todas; quem cadastrou, o beneficiário e o proponente veem a
+sua. Os spokes abaixo exigem `pagamentos.operador_contas_a_pagar`.
 
 Exibe:
 - Dados da diária (status, beneficiário, datas, valor calculado).

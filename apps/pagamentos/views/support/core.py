@@ -26,7 +26,8 @@ CAMPOS_ORDENACAO_HOME = {
 def _destino_sem_processos(user):
     """Tela de entrada de quem não vê processos e só tem acesso pelo vínculo do credor.
 
-    Suprido → seus suprimentos; beneficiário de diária → suas prestações de contas.
+    Suprido → seus suprimentos; beneficiário de diária → suas prestações de contas; demais → suas
+    diárias (qualquer funcionário solicita diária).
     """
     from apps.suprimentos.models import SuprimentoDeFundos
     from apps.verbas_indenizatorias.models import Diaria
@@ -35,7 +36,8 @@ def _destino_sem_processos(user):
         return "suprimentos:suprimentos_list"
     if Diaria.objects.filter(beneficiario__usuario=user).exists():
         return "verbas_indenizatorias:minha_prestacao_list"
-    return None
+    # Qualquer funcionário pode solicitar diária: é a tela de entrada de quem não tem outro papel.
+    return "verbas_indenizatorias:minhas_diarias_list"
 
 
 @login_required

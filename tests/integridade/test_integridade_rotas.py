@@ -41,6 +41,16 @@ SEM_PERMISSAO_POR_DESENHO = {
     "verbas_indenizatorias:registrar_comprovante_action",
     "verbas_indenizatorias:encerrar_prestacao_action",
     "verbas_indenizatorias:termo_prestacao_contas_pdf",
+    # Solicitação de diária: qualquer funcionário; acesso só às próprias diárias (controle_acesso_contextual.md).
+    "verbas_indenizatorias:minhas_diarias_list",
+    "verbas_indenizatorias:diaria_create",
+    "verbas_indenizatorias:add_diaria_action",
+    "verbas_indenizatorias:diaria_detail",
+    "verbas_indenizatorias:trechos_diaria_spoke",
+    "verbas_indenizatorias:salvar_trechos_diaria_action",
+    "verbas_indenizatorias:solicitar_autorizacao_diaria_action",
+    "verbas_indenizatorias:api_valor_unitario_diaria",
+    "verbas_indenizatorias:api_diarias_iniciais_por_beneficiario",
     # Suprido: acesso pelo vínculo credor.usuario, sem permissão (controle_acesso_contextual.md §3.1).
     "suprimentos:suprimentos_list",  # backoffice vê todos; o suprido, os seus; os demais, 403
     "suprimentos:suprimento_detail",  # suprido ou backoffice de suprimentos

@@ -14,8 +14,12 @@
         </p>
     </div>
     <div>
+        {% if backoffice_diarias %}
         <a href="{% url 'verbas_indenizatorias:diarias_list' %}" class="btn btn-outline-secondary">Voltar</a>
-        {% if prestacao %}
+        {% else %}
+        <a href="{% url 'verbas_indenizatorias:minhas_diarias_list' %}" class="btn btn-outline-secondary">Voltar</a>
+        {% endif %}
+        {% if prestacao and perms.verbas_indenizatorias.visualizar_prestacao_contas %}
         <a href="{% url 'verbas_indenizatorias:revisar_prestacao_detail' prestacao.id %}" class="btn btn-outline-primary">Revisar Prestação</a>
         {% endif %}
     </div>
@@ -113,13 +117,11 @@
 {% endblock %}
 
 {% block detail_actions %}
-{% if perms.verbas_indenizatorias.pode_gerenciar_diarias %}
-{% if diaria.estado == 'rascunho' %}
+{% if pode_solicitar %}
 <form method="post" action="{% url 'verbas_indenizatorias:solicitar_autorizacao_diaria_action' diaria.id %}" data-csrf-sync="true">
     {% csrf_token %}
     <button type="submit" class="btn btn-primary w-100"><i class="bi bi-send"></i> Solicitar Autorização</button>
 </form>
-{% endif %}
 {% endif %}
 
 {% if perms.pagamentos.operador_contas_a_pagar %}
@@ -130,9 +132,11 @@
 {% endwith %}
 {% endif %}
 
+{% if backoffice_diarias %}
 <a href="{% url 'verbas_indenizatorias:pcd_pdf' diaria.pk %}" target="_blank" class="btn btn-outline-primary w-100 mt-2">
     <i class="bi bi-file-earmark-pdf"></i> Emitir PCD
 </a>
+{% endif %}
 {% endblock %}
 
 {% block extra_js %}

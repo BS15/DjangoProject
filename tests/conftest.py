@@ -70,7 +70,6 @@ GRUPOS_CANONICOS = {
     "contador": "CONTADOR(A)",
     "conselheiro": "CONSELHEIRO(A) FISCAL",
     "operador_retencoes": "OPERADOR(A) DE RETENÇÕES",
-    "solicitante_diarias": "SOLICITANTE DE DIÁRIAS",
 }
 
 

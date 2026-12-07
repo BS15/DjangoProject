@@ -24,7 +24,13 @@ from apps.verbas_indenizatorias.ui import DIARIAS
 from commons.shared.query_tools import resolver_parametros_ordenacao
 
 from ..shared.registry import _get_tipos_documento_verbas
-from .access import _pode_acessar_prestacao, _pode_gerenciar_vinculo_diaria
+from .access import (
+    _e_backoffice_de_diarias,
+    _pode_acessar_prestacao,
+    _pode_editar_solicitacao,
+    _pode_gerenciar_vinculo_diaria,
+    _pode_ver_diaria,
+)
 
 PRESTACAO_REVIEW_QUEUE_KEY = 'prestacoes_review_queue'
 
@@ -64,8 +70,9 @@ def diarias_list_view(request):
 
 
 @require_GET
-@permission_required("verbas_indenizatorias.pode_criar_diarias", raise_exception=True)
+@login_required
 def add_diaria_view(request):
+    """Qualquer funcionário solicita diária; ela segue para o proponente indicado."""
     return render(
         request,
         'verbas/add_diaria.html',
@@ -92,11 +99,14 @@ def add_diaria_assinada_view(request):
 
 
 @require_GET
-@permission_required("verbas_indenizatorias.pode_gerenciar_diarias", raise_exception=True)
+@login_required
 def gerenciar_diaria_view(request, pk):
+    """Backoffice vê todas; os demais, as que cadastraram, recebem ou devem autorizar."""
     diaria = get_object_or_404(
         Diaria.objects.select_related('beneficiario', 'processo', 'prestacao_contas', 'meio_de_transporte'), id=pk
     )
+    if not _pode_ver_diaria(request.user, diaria):
+        return HttpResponseForbidden("Acesso negado a esta diária.")
     prestacao = _obter_prestacao_sem_criar(diaria)
     comprovantes = prestacao.documentos.select_related('tipo').all() if prestacao else []
     reembolsos_combustivel = list(diaria.reembolsos_combustivel.order_by('id'))
@@ -114,7 +124,9 @@ def gerenciar_diaria_view(request, pk):
         'reembolsos_combustivel': reembolsos_combustivel,
         'pode_lancar_reembolso': pode_lancar_reembolso,
         'trechos': list(diaria.trechos.select_related('meio_de_transporte')),
-        'pode_editar_trechos': trechos_editaveis(diaria),
+        'pode_editar_trechos': pode_editar_trechos(request.user, diaria),
+        'pode_solicitar': _pode_editar_solicitacao(request.user, diaria) and diaria.estado == 'rascunho',
+        'backoffice_diarias': _e_backoffice_de_diarias(request.user),
     }
     return render(request, 'verbas/gerenciar_diaria.html', context)
 
@@ -127,15 +139,22 @@ def trechos_editaveis(diaria):
     return diaria.estado in _ESTADOS_DIARIA_ACEITAM_REEMBOLSO and not is_processo_selado(diaria.processo)
 
 
+def pode_editar_trechos(user, diaria):
+    """Backoffice ajusta até o pagamento; o solicitante, só enquanto a diária é rascunho."""
+    return trechos_editaveis(diaria) and _pode_editar_solicitacao(user, diaria)
+
+
 @require_GET
-@permission_required("verbas_indenizatorias.pode_gerenciar_diarias", raise_exception=True)
+@login_required
 def trechos_diaria_spoke_view(request, pk):
     """Roteiro da diária em trechos: um trecho por mudança de meio de transporte."""
     diaria = get_object_or_404(Diaria.objects.select_related('beneficiario'), id=pk)
+    if not _pode_ver_diaria(request.user, diaria):
+        return HttpResponseForbidden("Acesso negado a esta diária.")
     return render(request, 'verbas/trechos_diaria_spoke.html', {
         'diaria': diaria,
         'formset': TrechoDiariaFormSet(instance=diaria, prefix='trechos'),
-        'editavel': trechos_editaveis(diaria),
+        'editavel': pode_editar_trechos(request.user, diaria),
     })
 
 
@@ -180,6 +199,24 @@ def cancelar_diaria_spoke_view(request, pk):
     diaria = get_object_or_404(Diaria.objects.select_related('beneficiario', 'processo'), id=pk)
     context = {'diaria': diaria, 'entidade_paga': verba_esta_paga(diaria)}
     return render(request, 'verbas/cancelar_diaria_spoke.html', context)
+
+
+@require_GET
+@login_required
+def minhas_diarias_list_view(request):
+    """Diárias que o usuário solicitou ou recebe: ponto de entrada de qualquer funcionário."""
+    from django.db.models import Q
+
+    diarias = (
+        Diaria.objects.filter(Q(criado_por=request.user) | Q(beneficiario__usuario=request.user))
+        .select_related('beneficiario', 'proponente', 'prestacao_contas')
+        .distinct()
+        .order_by('-data_saida', '-id')
+    )
+    return render(request, 'verbas/minhas_diarias_list.html', {
+        'diarias': diarias,
+        'status_aberta': PrestacaoContasDiaria.ESTADO_ABERTA,
+    })
 
 
 @require_GET
@@ -425,6 +462,7 @@ __all__ = [
     'gerenciar_diaria_view',
     'gerenciar_prestacao_view',
     'minha_prestacao_list_view',
+    'minhas_diarias_list_view',
     'painel_autorizacao_diarias_view',
     'painel_revisar_prestacoes_view',
     'revisar_prestacao_view',

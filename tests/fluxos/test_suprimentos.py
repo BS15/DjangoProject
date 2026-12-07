@@ -504,7 +504,10 @@ class TestQuemNaoPodeAgir:
         assert resposta.status_code == 200
         assert resposta.redirect_chain[-1][0] == reverse("suprimentos:suprimentos_list")
         assert reverse("suprimentos:suprimento_detail", args=[suprimento.pk]) in resposta.content.decode()
-        assert personas["sem_permissao"].get(settings.LOGIN_REDIRECT_URL).status_code == 403
+        # Quem não tem outro papel cai em "Minhas diárias": qualquer funcionário solicita diária.
+        sem_papel = personas["sem_permissao"].get(settings.LOGIN_REDIRECT_URL)
+        assert sem_papel.status_code == 302
+        assert sem_papel.url == reverse("verbas_indenizatorias:minhas_diarias_list")
         assert personas["operador"].get(settings.LOGIN_REDIRECT_URL).status_code == 200
 
     def test_outro_suprido_nao_ve_nem_lanca_no_suprimento_alheio(self, novo_suprimento, persona_factory, builder):

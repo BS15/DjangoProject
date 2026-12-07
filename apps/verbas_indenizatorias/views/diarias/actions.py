@@ -44,7 +44,11 @@ from apps.verbas_indenizatorias.services.vinculos_diaria import (
 from commons.shared.document_services import reordenar_documentos
 
 from ..shared.documents import _validar_upload_documento
-from .access import _pode_acessar_prestacao, _pode_gerenciar_vinculo_diaria
+from .access import (
+    _pode_acessar_prestacao,
+    _pode_editar_solicitacao,
+    _pode_gerenciar_vinculo_diaria,
+)
 
 PRESTACAO_REVIEW_QUEUE_KEY = 'prestacoes_review_queue'
 
@@ -136,8 +140,9 @@ def _salvar_diaria_base(form, criador=None, solicitacao_assinada=False):
 
 
 @require_POST
-@permission_required('verbas_indenizatorias.pode_criar_diarias', raise_exception=True)
+@login_required
 def add_diaria_action(request):
+    """Qualquer funcionário solicita diária (fica em rascunho, criada por ele)."""
     form = DiariaForm(request.POST)
     if not form.is_valid():
         messages.error(request, 'Erro ao salvar. Verifique os campos.')
@@ -181,10 +186,12 @@ def add_diaria_assinada_action(request):
 
 
 @require_POST
-@permission_required('verbas_indenizatorias.pode_gerenciar_diarias', raise_exception=True)
+@login_required
 def solicitar_autorizacao_diaria_action(request, pk):
     with transaction.atomic():
-        diaria = get_object_or_404(Diaria.objects.select_for_update(), id=pk)
+        diaria = get_object_or_404(Diaria.objects.select_for_update().select_related('beneficiario'), id=pk)
+        if not _pode_editar_solicitacao(request.user, diaria):
+            return HttpResponseForbidden("Só quem cadastrou a diária, o beneficiário ou o backoffice solicita.")
         # diarias.md (diagrama de estados): a solicitação só vale para RASCUNHO → SOLICITADA.
         if diaria.estado != EstadoVerba.RASCUNHO:
             messages.error(request, 'Só é possível solicitar autorização de diária em RASCUNHO.')
@@ -414,7 +421,7 @@ def cancelar_diaria_action(request, pk):
 
 
 @require_POST
-@permission_required("verbas_indenizatorias.pode_gerenciar_diarias", raise_exception=True)
+@login_required
 def salvar_trechos_diaria_action(request, pk):
     """Grava o roteiro em trechos. Diária com reembolso de combustível ativo mantém um trecho de veículo próprio."""
     from django.shortcuts import render
@@ -424,7 +431,9 @@ def salvar_trechos_diaria_action(request, pk):
     from apps.verbas_indenizatorias.views.diarias.panels import trechos_editaveis
 
     with transaction.atomic():
-        diaria = get_object_or_404(Diaria.objects.select_for_update(), id=pk)
+        diaria = get_object_or_404(Diaria.objects.select_for_update().select_related('beneficiario'), id=pk)
+        if not _pode_editar_solicitacao(request.user, diaria):
+            return HttpResponseForbidden("Fora do backoffice, o roteiro só muda enquanto a diária é rascunho.")
         if not trechos_editaveis(diaria):
             messages.error(request, f"A diária está {diaria.rotulo_estado}: o roteiro não pode mais ser alterado.")
             return redirect("verbas_indenizatorias:diaria_detail", pk=pk)
