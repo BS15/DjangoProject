@@ -10,13 +10,16 @@ Formato da definição (resumo; referência completa no plano, seção 4.2):
     paineis:                       # telas de trabalho que agrupam estados (plano, seção 4.10.2)
       <codigo>: {titulo, estados: [...], papel, url, icone, secao, menu}
     estados:
-      <codigo>: {rotulo, inicial, entrada, final, bloqueio, selado, marco, fila, tela, cor}
+      <codigo>: {rotulo, inicial, entrada, final, bloqueio, selado, marco, fila, tela, cor, etiquetas}
                                    # entrada: estado em que um registro também pode nascer
+                                   # etiquetas: nomes livres que o código consulta em vez do código
+                                   #   do estado (ex.: [pre_autorizacao]); ver Definicao.estados_com_etiqueta
     transicoes:
       <codigo>:
-        de: <estado> | [<estado>, ...] | "*"
+        de: <estado> | [<estado>, ...] | "*"     # "*": todos os estados NÃO finais
         para: <estado>
         papel: <papel>
+        acao: <nome>               # nome pelo qual o código chama a transição (padrão: o próprio código)
         rotulo, quando, guardas, efeitos, exige_justificativa, em_lote, confirmacao, formulario
         automatica: true           # só o sistema a executa (efeito de outro fluxo); dispensa papel
 
@@ -89,6 +92,7 @@ class Estado:
     fila: dict | None = None
     tela: str | None = None
     cor: str | None = None
+    etiquetas: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -108,10 +112,15 @@ class Transicao:
     confirmacao: str | None = None
     formulario: tuple[CampoFormulario, ...] = ()
     automatica: bool = False
+    # Nome pelo qual telas e serviços pedem a transição (``Definicao.transicao_por_acao``). Permite
+    # renomear o código no YAML sem quebrar a tela que a aciona.
+    acao: str = ""
+    # Declarada com ``de: "*"``: ``origens`` já vem expandida para os estados não finais.
+    curinga: bool = False
 
     def parte_de(self, estado: str) -> bool:
         """Indica se a transição pode partir de ``estado``."""
-        return TODOS in self.origens or estado in self.origens
+        return estado in self.origens
 
 
 @dataclass(frozen=True)
@@ -181,6 +190,39 @@ class Definicao:
     def transicoes_de(self, estado: str) -> list[Transicao]:
         return [t for t in self.transicoes.values() if t.parte_de(estado)]
 
+    def estados_com_etiqueta(self, etiqueta: str) -> tuple[str, ...]:
+        """Códigos dos estados marcados com ``etiqueta``, na ordem da definição."""
+        return tuple(c for c, e in self.estados.items() if etiqueta in e.etiquetas)
+
+    def estados_selados(self) -> tuple[str, ...]:
+        return tuple(c for c, e in self.estados.items() if e.selado)
+
+    def transicao_por_acao(self, acao: str, estado: str | None = None) -> Transicao | None:
+        """Transição que o código chama por ``acao`` (campo ``acao:`` ou, sem ele, o próprio código).
+
+        Com ``estado``, só a que parte dele (várias transições podem ter a mesma ação a partir de
+        origens diferentes; a validação impede duas da mesma ação saindo do mesmo estado).
+        """
+        return next((t for t in self.transicoes.values()
+                     if t.acao == acao and (estado is None or t.parte_de(estado))), None)
+
+    def transicoes_por_acao(self, acao: str) -> list[Transicao]:
+        return [t for t in self.transicoes.values() if t.acao == acao]
+
+    def origens_da_acao(self, acao: str) -> tuple[str, ...]:
+        """Estados de onde parte alguma transição com essa ação (vazio se a ação não existe)."""
+        vistos: dict[str, None] = {}
+        for t in self.transicoes_por_acao(acao):
+            vistos.update(dict.fromkeys(t.origens))
+        return tuple(vistos)
+
+    def destinos_da_acao(self, acao: str) -> tuple[str, ...]:
+        return tuple(dict.fromkeys(t.destino for t in self.transicoes_por_acao(acao)))
+
+    def paineis_da_rota(self, rota: str) -> list[Painel]:
+        """Painéis cuja ``url`` é a rota informada (é assim que uma tela especializada acha seus estados)."""
+        return [p for p in self.paineis.values() if p.url == rota]
+
     def caminho_principal(self) -> list[Estado]:
         """Sequência seguindo a primeira transição de avanço de cada estado (para diagramas)."""
         vistos, seq, atual = set(), [], self.estado_inicial
@@ -188,7 +230,7 @@ class Definicao:
             vistos.add(atual.codigo)
             seq.append(atual)
             proximas = [t for t in self.transicoes_de(atual.codigo)
-                        if TODOS not in t.origens and t.destino not in vistos]
+                        if not t.curinga and t.destino not in vistos]
             atual = self.estados[proximas[0].destino] if proximas else None
         return seq
 
@@ -292,6 +334,7 @@ def construir(dados: dict, *, origem: str = "<memória>") -> Definicao:
             codigo=codigo, rotulo=bruto.get("rotulo", codigo), inicial=bool(bruto.get("inicial")), entrada=bool(bruto.get("entrada")),
             final=bool(bruto.get("final")), bloqueio=bloqueio, selado=bool(bruto.get("selado")),
             marco=bruto.get("marco"), fila=fila, tela=bruto.get("tela"), cor=bruto.get("cor"),
+            etiquetas=tuple(str(x) for x in _como_lista(bruto.get("etiquetas"))),
         )
 
     transicoes = {}
@@ -299,6 +342,11 @@ def construir(dados: dict, *, origem: str = "<memória>") -> Definicao:
         bruto = bruto or {}
         ctx = f"transição '{codigo}'"
         origens = tuple(_como_lista(bruto.get("de")))
+        curinga = TODOS in origens
+        if curinga:
+            # "*" vale para todo estado não final (um estado final nunca é reaberto pelo curinga).
+            extras = [o for o in origens if o != TODOS]
+            origens = tuple(dict.fromkeys([c for c, e in estados.items() if not e.final] + extras))
         transicoes[codigo] = Transicao(
             codigo=codigo, origens=origens, destino=bruto.get("para", ""), papel=bruto.get("papel", ""),
             rotulo=bruto.get("rotulo", codigo.replace("_", " ").capitalize()),
@@ -309,6 +357,7 @@ def construir(dados: dict, *, origem: str = "<memória>") -> Definicao:
             confirmacao=bruto.get("confirmacao"),
             formulario=_formulario(bruto.get("formulario"), f"{ctx} > formulario", erros),
             automatica=bool(bruto.get("automatica")),
+            acao=str(bruto.get("acao") or codigo), curinga=curinga,
         )
 
     paineis = {}
@@ -497,6 +546,11 @@ def validar(definicao: Definicao) -> list[str]:
         erros += _validar_referencias(t.quando, CATALOGO.condicoes, "condição", f"{ctx} > quando")
         erros += _validar_referencias(t.guardas, CATALOGO.guardas, "guarda", f"{ctx} > guardas")
         erros += _validar_referencias(t.efeitos, CATALOGO.efeitos, "efeito", f"{ctx} > efeitos")
+        if t.acao != t.codigo and t.acao in transicoes:
+            erros.append(f"{ctx}: ação '{t.acao}' é o código de outra transição")
+        for outra in transicoes.values():
+            if outra.codigo < t.codigo and outra.acao == t.acao and set(outra.origens) & set(t.origens):
+                erros.append(f"{ctx}: ação '{t.acao}' repetida em '{outra.codigo}' a partir do mesmo estado")
         nomes = [c.nome for c in t.formulario]
         if len(nomes) != len(set(nomes)):
             erros.append(f"{ctx}: campos de formulário repetidos")

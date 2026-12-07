@@ -5,6 +5,16 @@
 # quem executa cada transição (papel), as guardas e os efeitos. As guardas e os efeitos de domínio
 # estão em apps/pagamentos/workflow_regras.py; EstadoProcesso (apps/pagamentos/domain_models)
 # espelha os códigos, e tests/integridade/test_workflow_processo.py mantém os dois em sincronia.
+#
+# O código NÃO depende dos códigos abaixo (ver apps/pagamentos/fluxo.py):
+# * telas especializadas acham seus estados pelo painel cuja `url` é a tela;
+# * ações de tela chamam a transição pela `acao` (padrão: o código; use `acao:` ao renomear);
+# * agrupamentos de negócio vêm de `selado` (selo pós-pagamento) e de `etiquetas`:
+#     pre_autorizacao        aceita vincular/desvincular verbas;
+#     aceita_retencao_tardia aceita retenção de imposto sem guia/comprovante ainda;
+#     entrada_pagamento      estado de entrada do processo sem empenho e do de impostos;
+#     aprovado_conselho      contingência passa também pelo conselho fiscal.
+# * painel sem `url` abre na tela genérica de painel; o Hub lista as transições disponíveis.
 
 workflow: processo_pagamento
 versao: 1
@@ -16,6 +26,7 @@ papeis:
     permissoes: [pagamentos.operador_contas_a_pagar]
   fiscal_contrato:
     descricao: Fiscal do contrato; o acesso por nota é decidido pela própria tela de liquidação.
+    qualquer_usuario: true
   ordenador_despesa:
     descricao: Ordenador(a) de despesa.
     permissoes: [pagamentos.pode_autorizar_pagamento]
@@ -38,16 +49,20 @@ estados:
   a_empenhar:
     rotulo: A EMPENHAR
     inicial: true
+    etiquetas: [pre_autorizacao, aceita_retencao_tardia]
     cor: secondary
   aguardando_liquidacao:
     rotulo: AGUARDANDO LIQUIDAÇÃO
+    etiquetas: [pre_autorizacao, aceita_retencao_tardia]
     cor: warning
   a_pagar_pendente_autorizacao:
     rotulo: A PAGAR - PENDENTE AUTORIZAÇÃO
     entrada: true  # extraorçamentário, agrupamento de verbas e recolhimento de impostos nascem aqui
+    etiquetas: [pre_autorizacao, aceita_retencao_tardia, entrada_pagamento]
     cor: warning
   a_pagar_enviado_autorizacao:
     rotulo: A PAGAR - ENVIADO PARA AUTORIZAÇÃO
+    etiquetas: [pre_autorizacao]
     bloqueio: somente_documentos
     cor: info
   a_pagar_autorizado:
@@ -60,22 +75,28 @@ estados:
     cor: primary
   pago_em_conferencia:
     rotulo: PAGO - EM CONFERÊNCIA
+    selado: true  # pós-pagamento: dados financeiros só mudam por contingência
     bloqueio: somente_documentos
     cor: info
   pago_a_contabilizar:
     rotulo: PAGO - A CONTABILIZAR
+    selado: true  # pós-pagamento: dados financeiros só mudam por contingência
     bloqueio: formulario
     cor: info
   contabilizado_conselho:
     rotulo: CONTABILIZADO - PARA APRECIAÇÃO DE CONSELHO FISCAL
+    selado: true  # pós-pagamento: dados financeiros só mudam por contingência
     bloqueio: total
     cor: info
   aprovado_pendente_arquivamento:
     rotulo: APROVADO - PENDENTE ARQUIVAMENTO
+    etiquetas: [aprovado_conselho]
+    selado: true  # pós-pagamento: dados financeiros só mudam por contingência
     bloqueio: total
     cor: success
   arquivado:
     rotulo: ARQUIVADO
+    etiquetas: [aprovado_conselho]
     final: true
     bloqueio: total
     selado: true

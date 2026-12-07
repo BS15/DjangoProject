@@ -64,6 +64,8 @@
 </div>
 
 {# Avisos de edição #}
+{% include "pagamentos/partials/_acoes_fluxo.html" %}
+
 {% if spokes.pode_editar %}
 	{% if spokes.regras.bloqueado %}
 	<div class="alert alert-secondary small" data-hub-aviso="bloqueado">

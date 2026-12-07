@@ -1,13 +1,13 @@
 """Telas de revisao da etapa de conselho fiscal."""
 
 from django.contrib import messages
-from django.contrib.auth.decorators import permission_required
 from django.shortcuts import get_object_or_404, redirect
 
 from apps.pagamentos.domain_models import (
     Processo,
     ReuniaoConselhoStatus,
 )
+from apps.pagamentos.views.acesso_fluxo import tela_de_painel
 from apps.pagamentos.views.helpers import FilaRevisao, _processo_fila_detalhe_view
 
 
@@ -25,7 +25,7 @@ FILA_CONSELHO = FilaRevisao(
 )
 
 
-@permission_required("pagamentos.pode_auditar_conselho", raise_exception=True)
+@tela_de_painel("pagamentos:conselho_list", "pagamentos.pode_auditar_conselho")
 def conselho_processo_view(request, pk):
     """Revisa processo na etapa de conselho fiscal."""
     processo = get_object_or_404(Processo.objects.select_related("reuniao_conselho"), id=pk)

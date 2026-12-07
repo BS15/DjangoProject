@@ -27,8 +27,8 @@ from apps.cadastros.imports import (
     painel_importacao_view,
 )
 from apps.cadastros.models import CargosFuncoes, ContasBancarias, Credor
+from apps.pagamentos import fluxo as fluxo_processo
 from apps.pagamentos.domain_models import (
-    ESTADOS_PROCESSO_PRE_AUTORIZACAO,
     Boleto_Bancario,
     DocumentoOrcamentario,
     EstadoProcesso,
@@ -343,10 +343,17 @@ def _estados_fake_para(processo):
     """Estados que o processo fictício pode ocupar sem contrariar o fluxo pelo qual ele nasce.
 
     Extraorçamentários nascem em A PAGAR - PENDENTE AUTORIZAÇÃO: nunca passam por empenho nem liquidação.
+    Com outro workflow configurado, usa os estados não finais da definição vigente.
     """
+    from apps.pagamentos import fluxo
+
+    vigente = fluxo.vigente()
+    estados = [e for e in _ESTADOS_PROCESSO_FAKE if e in vigente.estados]
+    if not estados:
+        estados = [c for c, e in vigente.estados.items() if not e.final]
     if processo.extraorcamentario:
-        return [e for e in _ESTADOS_PROCESSO_FAKE if e not in _ESTADOS_PROCESSO_SEM_LIQUIDACAO]
-    return list(_ESTADOS_PROCESSO_FAKE)
+        return [e for e in estados if e not in _ESTADOS_PROCESSO_SEM_LIQUIDACAO] or estados
+    return estados
 
 
 def _tipos_pagamento_avulsos():
@@ -361,7 +368,9 @@ _ESTADOS_PROCESSO_PAGOS = {EstadoProcesso.PAGO_EM_CONFERENCIA, EstadoProcesso.AR
 
 def _data_pagamento_fake(estado, data_empenho, data_vencimento):
     """Data de pagamento coerente: só em processo pago, entre o empenho e o vencimento, nunca no futuro."""
-    if estado not in _ESTADOS_PROCESSO_PAGOS:
+    from apps.pagamentos import fluxo
+
+    if estado not in _ESTADOS_PROCESSO_PAGOS and estado not in fluxo.estados_selados():
         return None
     limite = min(data_vencimento, timezone.localdate())
     return _fake_generator.date_between(start_date=data_empenho, end_date=limite)
@@ -451,7 +460,7 @@ def _create_fake_documentos_fiscais(n, processos):
         processo = random.choice(processos)
         emitente = random.choice(credores_pj) if credores_pj else None
 
-        em_liquidacao = processo.estado == EstadoProcesso.AGUARDANDO_LIQUIDACAO
+        em_liquidacao = processo.estado in fluxo_processo.origens("avancar_para_pagamento")
         if em_liquidacao:
             if not fiscais_contrato:
                 fiscais_contrato.append(_get_or_create_fiscal_contrato_fallback())
@@ -558,7 +567,7 @@ def _processos_verbas_vinculaveis():
     return list(
         Processo.objects.filter(
             tipo_pagamento__tipo_pagamento__iexact=_TIPO_PAGAMENTO_VERBAS,
-            estado__in=ESTADOS_PROCESSO_PRE_AUTORIZACAO,
+            estado__in=fluxo_processo.estados_com_etiqueta(fluxo_processo.PRE_AUTORIZACAO),
         )
     )
 

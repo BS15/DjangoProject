@@ -60,13 +60,11 @@ paineis:
     titulo: Triagem
     estados: [protocolado, triagem, em_correcao]
     papel: protocolo
-    url: pagamentos:a_empenhar_list
     secao: pre_pagamento
   controle_interno:
     titulo: Controle Interno
     estados: [analise_controle_interno]
     papel: controle_interno
-    url: pagamentos:liquidacoes_list
     secao: controle
   autorizacao:
     titulo: Autorização
@@ -87,11 +85,13 @@ transicoes:
     quando:
       - campo_maior_que: {campo: valor_liquido, limite: 50000}
   encaminhar_orcamentario:
+    # Desvio exclusivo: só sem controle interno (complemento de campo_maior_que).
     de: triagem
     para: aguardando_empenho
     papel: protocolo
     quando:
       - campo_igual: {campo: extraorcamentario, valor: false}
+      - campo_menor_ou_igual: {campo: valor_liquido, limite: 50000}
   encaminhar_extraorcamentario:
     de: triagem
     para: liquidado

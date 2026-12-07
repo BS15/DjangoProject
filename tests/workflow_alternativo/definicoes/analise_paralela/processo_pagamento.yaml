@@ -1,6 +1,7 @@
 # Cenário D — duas análises "paralelas" (jurídica e contábil) antes do pagamento. O motor tem um
 # único estado por registro: os pareceres viram auto-transições (em_analise → em_analise) com
-# formulário, e a conclusão deveria exigir os dois pareceres.
+# formulário, e a conclusão exige os dois (guarda transicao_registrada). O painel não tem url:
+# abre na tela genérica.
 workflow: processo_pagamento
 versao: 1
 modelo: pagamentos.Processo
@@ -44,7 +45,6 @@ paineis:
     titulo: Análises
     estados: [em_analise]
     papel: juridico
-    url: pagamentos:conferencia_list
 
 transicoes:
   enviar_para_analise:
@@ -68,7 +68,11 @@ transicoes:
     de: em_analise
     para: analisado
     papel: ordenador_despesa
-    # Não há guarda que consulte a trilha (TransicaoRegistro): nada impede concluir sem pareceres.
+    guardas:
+      # Os dois pareceres registrados desde a entrada em em_analise (consulta a trilha).
+      - transicao_registrada:
+          transicoes: [parecer_juridico, parecer_contabil]
+          mensagem: Registre os pareceres jurídico e contábil antes de concluir a análise.
   pagar:
     de: analisado
     para: pago

@@ -41,11 +41,28 @@ class Repositorio:
         if vigente or definicao.nome not in self.vigentes:
             self.vigentes[definicao.nome] = definicao.versao
 
+    def apelidar(self, nome: str, versao: str, definicao: Definicao) -> None:
+        """Faz ``versao`` resolver para ``definicao`` sem mudar a vigente."""
+        self.definicoes.setdefault(nome, {})[versao] = definicao
+
+    def versoes(self, nome: str) -> list[Definicao]:
+        """Definições distintas carregadas de ``nome`` (apelidos contam uma vez)."""
+        vistos, lista = set(), []
+        for d in self.definicoes.get(nome, {}).values():
+            if id(d) not in vistos:
+                vistos.add(id(d))
+                lista.append(d)
+        return lista
+
     def obter(self, nome: str, versao: str | None = None) -> Definicao:
         versoes = self.definicoes.get(nome)
         if not versoes:
             raise WorkflowNaoEncontrado(f"Workflow '{nome}' não carregado.")
         versao = versao or self.vigentes[nome]
+        if versao not in versoes and "+" in versao and versao.split("+", 1)[0] in versoes:
+            # Registro gravado com outra versão do overlay da mesma base: usa a base com o
+            # overlay atual da instalação.
+            versao = versao.split("+", 1)[0]
         if versao not in versoes:
             raise WorkflowNaoEncontrado(
                 f"Workflow '{nome}' não tem a versão '{versao}' (carregadas: {', '.join(sorted(versoes))})."
@@ -106,11 +123,17 @@ def carregar(dirs: list[Path] | None = None, dir_overlay: Path | None = None) ->
             try:
                 mesclado = aplicar_papeis(dados, papeis_instalacao)
                 chave = f"{nome}@{versao}"
-                if chave in overlays:
+                com_overlay = chave in overlays
+                if com_overlay:
                     dados_overlay, origem_overlay = overlays.pop(chave)
                     mesclado = aplicar_overlay(mesclado, dados_overlay, origem=origem_overlay)
                     origem = f"{origem} + {origem_overlay}"
-                repo.adicionar(construir(mesclado, origem=origem), vigente=True)
+                definicao = construir(mesclado, origem=origem)
+                repo.adicionar(definicao, vigente=True)
+                if com_overlay and definicao.versao != versao:
+                    # Registros gravados com a versão base (antes do overlay existir, ou de uma
+                    # versão anterior do overlay) seguem a base COM o overlay da instalação.
+                    repo.apelidar(nome, versao, definicao)
             except DefinicaoInvalida as exc:
                 falhas.append(exc)
 

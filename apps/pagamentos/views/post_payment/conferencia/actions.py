@@ -1,19 +1,20 @@
 """Acoes POST da etapa de conferencia."""
 
 from django.contrib import messages
-from django.contrib.auth.decorators import permission_required
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect
 from django.views.decorators.http import require_POST
 
-from apps.pagamentos.domain_models import EstadoProcesso, Processo
+from apps.pagamentos.domain_models import Processo
+from apps.pagamentos.fluxo import origens
+from apps.pagamentos.views.acesso_fluxo import acao_de_fluxo
 from apps.pagamentos.views.helpers import _aprovar_processo_view
 
 from .reviews import FILA_CONFERENCIA
 
 
 @require_POST
-@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
+@acao_de_fluxo("conferir", "pagamentos.operador_contas_a_pagar")
 def iniciar_conferencia_action(request: HttpRequest) -> HttpResponse:
     """Inicializa a fila de trabalho da conferencia na sessao do usuario."""
     ids_raw = request.POST.getlist("processo_ids")
@@ -26,7 +27,7 @@ def iniciar_conferencia_action(request: HttpRequest) -> HttpResponse:
     ids_validos = set(
         Processo.objects.filter(
             id__in=process_ids,
-            estado=EstadoProcesso.PAGO_EM_CONFERENCIA,
+            estado__in=origens("conferir"),
         ).values_list("id", flat=True)
     )
     fila = [pid for pid in process_ids if pid in ids_validos]
@@ -44,7 +45,7 @@ def iniciar_conferencia_action(request: HttpRequest) -> HttpResponse:
 
 
 @require_POST
-@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
+@acao_de_fluxo("conferir", "pagamentos.operador_contas_a_pagar")
 def aprovar_conferencia_action(request: HttpRequest, pk: int) -> HttpResponse:
     """Confirma a conferencia e envia o processo para contabilizacao (pagamentos.md §14)."""
     return _aprovar_processo_view(

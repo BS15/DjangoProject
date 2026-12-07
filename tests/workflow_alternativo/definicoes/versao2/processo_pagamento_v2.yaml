@@ -1,4 +1,5 @@
-# Cenário E — versão 2 coexistindo com a v1 (sem conselho; auditoria externa no lugar).
+# Cenário E — versão 2 coexistindo com a v1 (cópia de workflows/processo_pagamento.yaml ao lado):
+# sem conselho fiscal; auditoria externa no lugar, ligada à mesma tela (url) do conselho.
 workflow: processo_pagamento
 versao: 2
 modelo: pagamentos.Processo
@@ -10,6 +11,7 @@ papeis:
   fiscal_contrato:
     descricao: Fiscal do contrato; o acesso por nota é decidido pela própria tela
       de liquidação.
+    qualquer_usuario: true
   ordenador_despesa:
     descricao: Ordenador(a) de despesa.
     permissoes:
@@ -39,16 +41,28 @@ estados:
   a_empenhar:
     rotulo: A EMPENHAR
     inicial: true
+    etiquetas:
+    - pre_autorizacao
+    - aceita_retencao_tardia
     cor: secondary
   aguardando_liquidacao:
     rotulo: AGUARDANDO LIQUIDAÇÃO
+    etiquetas:
+    - pre_autorizacao
+    - aceita_retencao_tardia
     cor: warning
   a_pagar_pendente_autorizacao:
     rotulo: A PAGAR - PENDENTE AUTORIZAÇÃO
     entrada: true
+    etiquetas:
+    - pre_autorizacao
+    - aceita_retencao_tardia
+    - entrada_pagamento
     cor: warning
   a_pagar_enviado_autorizacao:
     rotulo: A PAGAR - ENVIADO PARA AUTORIZAÇÃO
+    etiquetas:
+    - pre_autorizacao
     bloqueio: somente_documentos
     cor: info
   a_pagar_autorizado:
@@ -61,18 +75,25 @@ estados:
     cor: primary
   pago_em_conferencia:
     rotulo: PAGO - EM CONFERÊNCIA
+    selado: true
     bloqueio: somente_documentos
     cor: info
   pago_a_contabilizar:
     rotulo: PAGO - A CONTABILIZAR
+    selado: true
     bloqueio: formulario
     cor: info
   aprovado_pendente_arquivamento:
     rotulo: APROVADO - PENDENTE ARQUIVAMENTO
+    etiquetas:
+    - aprovado_conselho
+    selado: true
     bloqueio: total
     cor: success
   arquivado:
     rotulo: ARQUIVADO
+    etiquetas:
+    - aprovado_conselho
     final: true
     bloqueio: total
     selado: true
@@ -85,6 +106,7 @@ estados:
   em_auditoria_externa:
     rotulo: EM AUDITORIA EXTERNA
     bloqueio: total
+    selado: true
     cor: info
 paineis:
   a_empenhar:

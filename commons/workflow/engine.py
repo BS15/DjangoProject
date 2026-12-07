@@ -87,7 +87,7 @@ class Workflow:
 
     def verificar(self, obj, nome_transicao: str) -> list[str]:
         """Roda guardas obrigatórias e configuradas, sem executar. Lista vazia = liberado."""
-        transicao = self._transicao(nome_transicao)
+        transicao = self._transicao(nome_transicao, obj.estado)
         destino = self.definicao.estados[transicao.destino]
         erros = []
         for fn in CATALOGO.obrigatorias.get(self.nome, []):
@@ -99,11 +99,22 @@ class Workflow:
         return erros
 
     # ---------------------------------------------------------------- execução
-    def _transicao(self, nome: str) -> Transicao:
-        try:
-            return self.definicao.transicoes[nome]
-        except KeyError:
-            raise TransicaoBloqueada([f"Transição '{nome}' não existe no workflow {self.nome}."]) from None
+    def _transicao(self, nome: str, estado: str | None = None) -> Transicao:
+        """Transição pedida por ação (``acao:``, padrão = código) ou, na falta, pelo código.
+
+        Telas e serviços chamam a transição pelo nome da ação; o YAML pode renomear o código, ou
+        ter mais de uma transição com a mesma ação partindo de estados diferentes.
+        """
+        transicao = self.definicao.transicao_por_acao(nome, estado)
+        if transicao is None and estado is not None:
+            transicao = self.definicao.transicoes.get(nome) or self.definicao.transicao_por_acao(nome)
+        if transicao is None:
+            transicao = self.definicao.transicoes.get(nome)
+        if transicao is None:
+            raise TransicaoBloqueada(
+                [f"A ação '{nome}' não está configurada no workflow {self.nome}@{self.definicao.versao}."]
+            )
+        return transicao
 
     def _validar_formulario(self, campos: tuple[CampoFormulario, ...], dados: dict) -> tuple[dict, list[str]]:
         limpos, erros = {}, []
@@ -165,7 +176,7 @@ class Workflow:
         """
         from .models import TransicaoRegistro
 
-        transicao = self._transicao(nome_transicao)
+        transicao = self._transicao(nome_transicao, obj.estado)
         if transicao.automatica != automatica:
             motivo = ("é automática: só o sistema a executa" if transicao.automatica
                       else "não é automática: exige um usuário com o papel")

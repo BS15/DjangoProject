@@ -17,10 +17,10 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.cadastros.models import Credor
+from apps.pagamentos import fluxo
 from apps.pagamentos.domain_models import (
     Boleto_Bancario,
     DocumentoProcesso,
-    EstadoProcesso,
     Pendencia,
     Processo,
     StatusChoicesPendencias,
@@ -83,13 +83,7 @@ def _status_bloqueia_gestao_fiscal(processo):
     if processo.em_contingencia:
         return False
 
-    return processo.estado in {
-        EstadoProcesso.PAGO_EM_CONFERENCIA,
-        EstadoProcesso.PAGO_A_CONTABILIZAR,
-        EstadoProcesso.CONTABILIZADO_CONSELHO,
-        EstadoProcesso.APROVADO_PENDENTE_ARQUIVAMENTO,
-        EstadoProcesso.ARQUIVADO,
-    }
+    return fluxo.esta_selado(processo)
 
 
 def _atualizar_status_pendencia(pendencia: Pendencia, status_destino: str) -> None:
@@ -200,7 +194,8 @@ def add_process_action(request: HttpRequest) -> HttpResponse:
     try:
         def mutator(processo_instancia):
             # Com empenho, nasce em A EMPENHAR (estado inicial); sem, no estado de entrada do pagamento.
-            estado = None if trigger_a_empenhar else EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO
+            # Sem empenho: estado de entrada etiquetado "entrada_pagamento" (ou o inicial, se não houver).
+            estado = None if trigger_a_empenhar else fluxo.estado_de_entrada()
             processo_instancia.iniciar_fluxo(request.user, estado=estado)
 
         processo = _salvar_processo_completo(processo_form, mutator_func=mutator)

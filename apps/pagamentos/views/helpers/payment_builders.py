@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.db.models import Count
 from django.shortcuts import redirect
 
+from apps.pagamentos import fluxo
 from apps.pagamentos.domain_models import Boleto_Bancario, Processo
 from apps.pagamentos.services.acoes_lote import (
     executar_transicao_em_lote,
@@ -169,10 +170,12 @@ def _processar_acao_lote(
     Comunica, por mensagens, tanto os itens processados quanto os ignorados. Nas mensagens,
     ``{status_origem_esperado}`` é o rótulo do(s) estado(s) de origem da transição.
     """
-    definicao = get_workflow(Processo).definicao
-    status_origem_esperado = " / ".join(
-        definicao.estados[o].rotulo for o in definicao.transicoes[transicao].origens
-    )
+    # Origens pela ação (``acao:`` da transição), em todas as versões carregadas.
+    origens_acao = fluxo.origens(transicao)
+    if not origens_acao:
+        messages.error(request, f"A ação '{transicao}' não está configurada no fluxo de processos desta instalação.")
+        return redirect("pagamentos:home_detail")
+    status_origem_esperado = fluxo.rotulos_estados(origens_acao)
     selecionados = request.POST.getlist(param_name)
     if not selecionados:
         valor_unico = request.POST.get(param_name)

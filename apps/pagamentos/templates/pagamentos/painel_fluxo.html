@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% load ui_listas %}
+
+{% block page_title %}{{ painel.titulo }}{% endblock %}
+
+{% block content %}
+<div class="container mt-5 mb-5" data-painel-fluxo="{{ painel.codigo }}">
+	{% include "layouts/_messages.html" %}
+	<h4 class="fw-bold mb-1">{% if painel.icone %}<i class="bi {{ painel.icone }} me-2"></i>{% endif %}{{ painel.titulo }}</h4>
+	<p class="text-muted">Fila gerada a partir do fluxo configurado: processos em {{ processos.count }} registro(s).</p>
+
+	<form method="post" action="{% url 'pagamentos:executar_lote_fluxo_action' codigo=painel.codigo %}">
+		{% csrf_token %}
+		<div class="card shadow-sm border-0">
+			<div class="card-body p-0">
+				<div class="table-responsive">
+					<table class="table table-hover table-striped mb-0 align-middle">
+						<thead class="table-light">
+							<tr>
+								{% if transicoes_lote %}<th style="width: 2rem"></th>{% endif %}
+								<th>#</th><th>Credor</th><th class="text-end">Valor líquido</th><th>Estado</th><th></th>
+							</tr>
+						</thead>
+						<tbody>
+						{% for processo in processos %}
+							<tr>
+								{% if transicoes_lote %}<td><input type="checkbox" class="form-check-input" name="processos_selecionados" value="{{ processo.id }}"></td>{% endif %}
+								<td>{{ processo.id }}</td>
+								<td>{{ processo.credor|default:"-" }}</td>
+								<td class="text-end">{{ processo.valor_liquido|br_currency_pendente }}</td>
+								<td><span class="badge bg-secondary">{{ processo.rotulo_estado }}</span></td>
+								<td class="text-end"><a href="{% url 'pagamentos:process_detail' pk=processo.id %}" class="btn btn-sm btn-outline-primary">Abrir</a></td>
+							</tr>
+						{% empty %}
+							<tr><td colspan="6" class="text-center text-muted py-4">Nenhum processo nesta etapa.</td></tr>
+						{% endfor %}
+						</tbody>
+					</table>
+				</div>
+			</div>
+		</div>
+		{% if transicoes_lote and processos %}
+		<div class="d-flex gap-2 mt-3">
+			{% for t in transicoes_lote %}
+			<button type="submit" name="transicao" value="{{ t.codigo }}" class="btn btn-primary"
+				{% if t.confirmacao %}onclick="return confirm('{{ t.confirmacao|escapejs }}');"{% endif %}>{{ t.rotulo }}</button>
+			{% endfor %}
+		</div>
+		{% endif %}
+	</form>
+</div>
+{% endblock %}

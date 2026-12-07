@@ -21,7 +21,6 @@ from django.db.models import F, Max, Sum
 from apps.cadastros.models import Credor
 from apps.pagamentos.domain_models import (
     DocumentoProcesso,
-    EstadoProcesso,
     FormasDePagamento,
     Processo,
     SubtiposDePagamento,
@@ -47,12 +46,19 @@ STATUS_RETENCAO_RECOLHIDA = "RECOLHIDA"
 CREDOR_ORGAO_ARRECADADOR = "Órgão Arrecadador (A Definir)"
 FORMA_PAGAMENTO_GUIA = "GERENCIADOR/BOLETO BANCÁRIO"
 
-# D8: retenção tardia só entra no processo do par enquanto ele não foi enviado para autorização.
-ESTADOS_PROCESSO_ACEITA_RETENCAO_TARDIA = frozenset({
-    EstadoProcesso.A_EMPENHAR,
-    EstadoProcesso.AGUARDANDO_LIQUIDACAO,
-    EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO,
-})
+# D8: retenção tardia só entra no processo do par enquanto ele não foi enviado para autorização:
+# estados com a etiqueta ``aceita_retencao_tardia`` em workflows/processo_pagamento.yaml.
+def _aceita_retencao_tardia(processo) -> bool:
+    from apps.pagamentos import fluxo
+
+    return processo.estado in fluxo.estados_com_etiqueta(fluxo.ACEITA_RETENCAO_TARDIA)
+
+
+def _estado_entrada_pagamento():
+    """Estado de entrada etiquetado ``entrada_pagamento`` (sem ele, o processo nasce no inicial)."""
+    from apps.pagamentos import fluxo
+
+    return fluxo.estado_de_entrada()
 
 
 def _get_tipo_documento_impostos(nome_tipo: str) -> TiposDeDocumento:
@@ -211,7 +217,7 @@ def _criar_processo_recolhimento(bloco: BlocoRecolhimento):
         valor_liquido=bloco.total_valor,
         detalhamento=f"Recolhimento de impostos retidos – código {bloco.rotulo}",
         observacao="Gerado automaticamente.",
-        estado=EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO,
+        estado=_estado_entrada_pagamento(),
         tipo_pagamento=tipo_pagamento_impostos,
         subtipo_pagamento=subtipo_recolhimento_do_codigo(bloco.codigo, tipo_pagamento_impostos),
         forma_pagamento=forma_pagamento_guia,
@@ -291,7 +297,7 @@ def agrupar_retencoes_em_recolhimentos(retencoes) -> ResultadoAgrupamento:
             continue
 
         processo = recolhimento.processo_recolhimento
-        if processo.estado in ESTADOS_PROCESSO_ACEITA_RETENCAO_TARDIA and not recolhimento.guia_e_comprovante_anexados:
+        if _aceita_retencao_tardia(processo) and not recolhimento.guia_e_comprovante_anexados:
             _incluir_retencoes_tardias(recolhimento, bloco)
             resultado.processos_atualizados.append(processo)
         else:

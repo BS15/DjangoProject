@@ -51,11 +51,9 @@ adicionar_paineis:
     titulo: Parecer Jurídico
     estados: [em_parecer_juridico]
     papel: assessoria_juridica
-    url: pagamentos:painel_autorizacao
     secao: pagamento
   segunda_assinatura:
     titulo: Segunda Assinatura
     estados: [aguardando_segunda_assinatura]
     papel: presidente
-    url: pagamentos:painel_autorizacao
     secao: pagamento

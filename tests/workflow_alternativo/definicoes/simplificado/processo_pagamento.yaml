@@ -45,21 +45,18 @@ paineis:
     titulo: Solicitações em rascunho
     estados: [rascunho]
     papel: solicitante
-    url: pagamentos:home_detail
     icone: bi-pencil
     secao: pre_pagamento
   aprovacao:
     titulo: Aprovação
     estados: [aguardando_aprovacao]
-    papel: gestor_financeiro
-    url: pagamentos:painel_autorizacao
+    papel: gestor_financeiro      # sem url: tela genérica de painel
     icone: bi-check2-square
     secao: pagamento
   tesouraria:
     titulo: Tesouraria
     estados: [aprovado_para_pagamento]
     papel: tesouraria
-    url: pagamentos:contas_a_pagar_list
     icone: bi-cash
     secao: pagamento
 
@@ -71,6 +68,7 @@ transicoes:
     guardas:
       - valor_positivo: {campo: valor_liquido}
   aprovar:
+    confirmacao: Aprovar a despesa?
     de: aguardando_aprovacao
     para: aprovado_para_pagamento
     papel: gestor_financeiro

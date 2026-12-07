@@ -1,0 +1,50 @@
+{# Transições do fluxo configurado que o usuário pode acionar neste processo (sem tela própria). #}
+{% if acoes_fluxo %}
+<div class="card shadow-sm border-0 mb-4" data-acoes-fluxo>
+	<div class="card-header bg-white fw-bold"><i class="bi bi-diagram-3 me-1"></i> Ações do fluxo</div>
+	<div class="card-body">
+		<div class="row g-3">
+		{% for t in acoes_fluxo %}
+			<div class="col-md-6">
+				<form method="post" enctype="multipart/form-data" class="border rounded p-3 h-100"
+					action="{% url 'pagamentos:executar_transicao_action' pk=processo.id transicao=t.codigo %}"
+					data-transicao="{{ t.codigo }}"
+					{% if t.confirmacao %}onsubmit="return confirm('{{ t.confirmacao|escapejs }}');"{% endif %}>
+					{% csrf_token %}
+					{% for campo in t.formulario %}
+					<div class="mb-2">
+						<label class="form-label small fw-bold">{{ campo.rotulo|default:campo.nome }}{% if campo.obrigatorio %} *{% endif %}</label>
+						{% if campo.tipo == "texto_longo" %}
+							<textarea name="{{ campo.nome }}" class="form-control form-control-sm" rows="2"{% if campo.obrigatorio %} required{% endif %}></textarea>
+						{% elif campo.tipo == "data" %}
+							<input type="date" name="{{ campo.nome }}" class="form-control form-control-sm"{% if campo.obrigatorio %} required{% endif %}>
+						{% elif campo.tipo == "valor" %}
+							<input type="number" step="0.01" name="{{ campo.nome }}" class="form-control form-control-sm"{% if campo.obrigatorio %} required{% endif %}>
+						{% elif campo.tipo == "escolha" %}
+							<select name="{{ campo.nome }}" class="form-select form-select-sm"{% if campo.obrigatorio %} required{% endif %}>
+								<option value="">—</option>
+								{% for opcao in campo.opcoes %}<option value="{{ opcao }}">{{ opcao }}</option>{% endfor %}
+							</select>
+						{% elif campo.tipo == "booleano" %}
+							<input type="checkbox" name="{{ campo.nome }}" class="form-check-input">
+						{% elif campo.tipo == "anexo" %}
+							<input type="file" name="{{ campo.nome }}" class="form-control form-control-sm"{% if campo.obrigatorio %} required{% endif %}>
+						{% else %}
+							<input type="text" name="{{ campo.nome }}" class="form-control form-control-sm"{% if campo.obrigatorio %} required{% endif %}>
+						{% endif %}
+					</div>
+					{% endfor %}
+					{% if t.exige_justificativa %}
+					<div class="mb-2">
+						<label class="form-label small fw-bold">Justificativa *</label>
+						<textarea name="justificativa" class="form-control form-control-sm" rows="2" required></textarea>
+					</div>
+					{% endif %}
+					<button type="submit" class="btn btn-sm btn-primary">{{ t.rotulo }}</button>
+				</form>
+			</div>
+		{% endfor %}
+		</div>
+	</div>
+</div>
+{% endif %}

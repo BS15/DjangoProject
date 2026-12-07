@@ -7,7 +7,6 @@ logger = logging.getLogger(__name__)
 import json
 import re
 
-from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
@@ -17,11 +16,12 @@ from django.views.decorators.http import require_POST
 
 from apps.pagamentos.domain_models import (
     DocumentoProcesso,
-    EstadoProcesso,
     Processo,
     TiposDeDocumento,
 )
 from apps.pagamentos.domain_models.documentos import ComprovanteDePagamento
+from apps.pagamentos.fluxo import acao_disponivel
+from apps.pagamentos.views.acesso_fluxo import acao_de_fluxo
 
 __all__ = []
 
@@ -58,7 +58,7 @@ def _validar_comprovantes(comprovantes):
     return None
 
 
-@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
+@acao_de_fluxo("registrar_comprovante", "pagamentos.operador_contas_a_pagar")
 @require_POST
 def vincular_comprovantes_action(request):
     """Anexa os comprovantes confirmados ao processo e o avança para PAGO - EM CONFERÊNCIA.
@@ -85,7 +85,7 @@ def vincular_comprovantes_action(request):
         processo = Processo.objects.filter(pk=processo_id).first()
     if processo is None:
         return _erro(f"Processo #{processo_id} não encontrado.")
-    if processo.estado != EstadoProcesso.LANCADO_AGUARDANDO_COMPROVANTE:
+    if not acao_disponivel(processo, "registrar_comprovante"):
         return _erro(f"Processo #{processo_id} não está no status correto. Status atual: {processo.rotulo_estado}")
 
     erro = _validar_comprovantes(comprovantes)
@@ -102,7 +102,7 @@ def vincular_comprovantes_action(request):
         with transaction.atomic():
             # Revalida sob lock: duas submissões simultâneas não podem baixar o processo duas vezes (BUG-035).
             processo = Processo.objects.select_for_update().get(pk=processo.pk)
-            if processo.estado != EstadoProcesso.LANCADO_AGUARDANDO_COMPROVANTE:
+            if not acao_disponivel(processo, "registrar_comprovante"):
                 return _erro(
                     f"Processo #{processo_id} já foi baixado ou mudou de status. Status atual: {processo.rotulo_estado}"
                 )

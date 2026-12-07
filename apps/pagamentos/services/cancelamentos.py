@@ -3,8 +3,8 @@
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
+from apps.pagamentos import fluxo
 from apps.pagamentos.domain_models import (
-    ESTADOS_PROCESSO_PAGOS_E_POSTERIORES,
     CancelamentoProcessual,
     DevolucaoProcessual,
     EstadoProcesso,
@@ -21,7 +21,7 @@ def _status_processo(processo) -> str:
 
 def _processo_pago_ou_posterior(processo) -> bool:
     """Retorna True quando o processo está em estágio pago ou posterior."""
-    return _status_processo(processo) in ESTADOS_PROCESSO_PAGOS_E_POSTERIORES
+    return bool(processo) and fluxo.esta_selado(processo)
 
 
 def _set_processo_cancelado(processo, usuario, justificativa, *, transicao="cancelar"):
@@ -64,12 +64,14 @@ def _criar_devolucao(processo, dados_devolucao: dict, motivo_padrao: str):
 
 
 def _validar_processo_cancelavel(processo):
-    """pagamentos.md §3/§18: cancelamento só para processo não arquivado e ainda não cancelado."""
-    status = _status_processo(processo)
-    if status == EstadoProcesso.ARQUIVADO:
-        raise ValidationError(f"Processo #{processo.pk} está arquivado e não pode ser cancelado.")
-    if status == EstadoProcesso.CANCELADO_ANULADO:
-        raise ValidationError(f"Processo #{processo.pk} já está cancelado.")
+    """pagamentos.md §3/§18: só cancela o que o fluxo permite cancelar a partir do estado atual.
+
+    Estado final (arquivado, cancelado ou o que a definição declarar) nunca é cancelável.
+    """
+    if processo.estado in fluxo.estados_finais():
+        raise ValidationError(
+            f'Processo #{processo.pk} está em "{processo.rotulo_estado}" (estado final) e não pode ser cancelado.'
+        )
 
 
 def registrar_cancelamento_processo(processo, justificativa: str, usuario, dados_devolucao: dict | None = None):

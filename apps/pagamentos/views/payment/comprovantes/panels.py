@@ -2,17 +2,17 @@
 
 import json
 
-from django.contrib.auth.decorators import permission_required
 from django.shortcuts import render
 
 from apps.pagamentos.domain_models import Processo
-from commons.ui.fluxo import PROCESSO_PAGAMENTO, filtro_painel
+from apps.pagamentos.views.acesso_fluxo import tela_de_painel
+from commons.ui.fluxo import PROCESSO_PAGAMENTO, filtro_da_rota
 
 
-@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
+@tela_de_painel("pagamentos:painel_comprovantes", "pagamentos.operador_contas_a_pagar")
 def painel_comprovantes_view(request):
     processos_lancados = Processo.objects.filter(
-        filtro_painel(PROCESSO_PAGAMENTO, "comprovantes")
+        filtro_da_rota(PROCESSO_PAGAMENTO, "pagamentos:painel_comprovantes")
     ).select_related("credor").order_by("credor__nome", "id")
 
     processos_list = []

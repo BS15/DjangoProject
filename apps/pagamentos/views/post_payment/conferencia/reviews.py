@@ -1,7 +1,7 @@
 """Telas de revisao da etapa de conferencia."""
 
-from django.contrib.auth.decorators import permission_required
 
+from apps.pagamentos.views.acesso_fluxo import tela_de_painel
 from apps.pagamentos.views.helpers import FilaRevisao, _processo_fila_detalhe_view
 
 FILA_CONFERENCIA = FilaRevisao(
@@ -11,7 +11,7 @@ FILA_CONFERENCIA = FilaRevisao(
 )
 
 
-@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
+@tela_de_painel("pagamentos:conferencia_list", "pagamentos.operador_contas_a_pagar")
 def conferencia_processo_view(request, pk):
     """Revisa processo na etapa de conferencia."""
     return _processo_fila_detalhe_view(

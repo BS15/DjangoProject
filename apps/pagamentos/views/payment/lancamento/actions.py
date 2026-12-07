@@ -1,19 +1,20 @@
 """Acoes POST da etapa de lancamento bancario."""
 
 from django.contrib import messages
-from django.contrib.auth.decorators import permission_required
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 
-from apps.pagamentos.domain_models import EstadoProcesso, Processo
+from apps.pagamentos.domain_models import Processo
+from apps.pagamentos.fluxo import acao_disponivel
 from apps.pagamentos.services.codigo_barras import extrair_codigos_barras_do_processo
+from apps.pagamentos.views.acesso_fluxo import acao_de_fluxo
 from apps.pagamentos.views.helpers import _processar_acao_lote
 from commons.shared.text_tools import ids_inteiros
 
 
 @require_POST
-@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
+@acao_de_fluxo("lancar", "pagamentos.operador_contas_a_pagar")
 def separar_para_lancamento_bancario_action(request: HttpRequest) -> HttpResponse:
     """Armazena em sessao os processos selecionados para lancamento."""
     selecionados = ids_inteiros(request.POST.getlist("processos_selecionados"))
@@ -27,7 +28,7 @@ def separar_para_lancamento_bancario_action(request: HttpRequest) -> HttpRespons
 
 
 @require_POST
-@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
+@acao_de_fluxo("lancar", "pagamentos.operador_contas_a_pagar")
 def marcar_como_lancado_action(request: HttpRequest) -> HttpResponse:
     """Move processo para LANCADO - AGUARDANDO COMPROVANTE."""
     return _processar_acao_lote(
@@ -45,7 +46,7 @@ def marcar_como_lancado_action(request: HttpRequest) -> HttpResponse:
 
 
 @require_POST
-@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
+@acao_de_fluxo("desfazer_lancamento", "pagamentos.operador_contas_a_pagar")
 def desmarcar_lancamento_action(request: HttpRequest) -> HttpResponse:
     """Reverte lancamento bancario para A PAGAR - AUTORIZADO."""
     return _processar_acao_lote(
@@ -63,7 +64,7 @@ def desmarcar_lancamento_action(request: HttpRequest) -> HttpResponse:
 
 
 @require_POST
-@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
+@acao_de_fluxo("lancar", "pagamentos.operador_contas_a_pagar")
 def extrair_codigos_barras_lancamento_action(request: HttpRequest) -> HttpResponse:
     """Extrai a linha digitável dos boletos de um processo da rodada de lançamento.
 
@@ -77,7 +78,7 @@ def extrair_codigos_barras_lancamento_action(request: HttpRequest) -> HttpRespon
         return redirect("pagamentos:lancamento_bancario_list")
 
     processo = get_object_or_404(Processo, id=ids[0])
-    if processo.estado != EstadoProcesso.A_PAGAR_AUTORIZADO:
+    if not acao_disponivel(processo, "lancar"):
         messages.error(
             request,
             f"Processo #{processo.id}: a extração só é permitida em processos autorizados ainda não lançados.",

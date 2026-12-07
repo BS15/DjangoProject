@@ -1,18 +1,18 @@
 """Paineis GET da etapa de empenho."""
 
-from django.contrib.auth.decorators import permission_required
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
 from apps.pagamentos.domain_models import Processo
 from apps.pagamentos.filters import AEmpenharFilter
+from apps.pagamentos.views.acesso_fluxo import tela_de_painel
 from apps.pagamentos.views.shared import apply_filterset
 from commons.shared.query_tools import obter_campo_ordenacao
-from commons.ui.fluxo import PROCESSO_PAGAMENTO, filtro_painel
+from commons.ui.fluxo import PROCESSO_PAGAMENTO, filtro_da_rota
 
 
 @require_GET
-@permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
+@tela_de_painel("pagamentos:a_empenhar_list", "pagamentos.operador_contas_a_pagar")
 def a_empenhar_view(request):
     """Exibe a fila filtravel/ordenavel dos processos pendentes de empenho."""
     order_field = obter_campo_ordenacao(
@@ -28,7 +28,7 @@ def a_empenhar_view(request):
         default_direcao="asc",
     )
 
-    processos_base = Processo.objects.filter(filtro_painel(PROCESSO_PAGAMENTO, "a_empenhar")).select_related(
+    processos_base = Processo.objects.filter(filtro_da_rota(PROCESSO_PAGAMENTO, "pagamentos:a_empenhar_list")).select_related(
         "credor", "tipo_pagamento"
     )
     meu_filtro = apply_filterset(request, AEmpenharFilter, processos_base)

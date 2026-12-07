@@ -12,6 +12,7 @@ def criar_processo_e_vincular_verbas(itens, tipo_verba, credor_obj, usuario=None
     """Cria processo de agrupamento e vincula lote de verbas em transação atômica."""
     from django.db import transaction
 
+    from apps.pagamentos import fluxo as fluxo_processo
     from apps.pagamentos.models import (
         AssinaturaEletronica,
         FormasPagamento,
@@ -40,7 +41,7 @@ def criar_processo_e_vincular_verbas(itens, tipo_verba, credor_obj, usuario=None
             valor_bruto=total,
             valor_liquido=total,
             detalhamento=f"Agrupamento de {tipo_verba.capitalize()}s",
-            estado="a_pagar_pendente_autorizacao",  # estado de entrada do workflow
+            estado=fluxo_processo.estado_de_entrada(),  # entrada etiquetada no YAML (ou o inicial)
             tipo_pagamento=tipo_pagamento_verbas,
             forma_pagamento=forma_pagamento_verbas,
         )

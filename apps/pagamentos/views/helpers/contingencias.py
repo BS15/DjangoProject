@@ -7,10 +7,7 @@ from decimal import Decimal
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from apps.pagamentos.domain_models import (
-    ESTADOS_PROCESSO_PRE_AUTORIZACAO,
-    EstadoProcesso,
-)
+from apps.pagamentos import fluxo
 from commons.shared.text_tools import parse_brl_decimal
 
 _CAMPOS_PERMITIDOS_CONTINGENCIA = {
@@ -29,7 +26,6 @@ _CAMPOS_PERMITIDOS_CONTINGENCIA = {
 }
 
 _STATUS_CONTINGENCIA_FINAL = {"APROVADA", "REJEITADA"}
-_STATUS_PRE_AUTORIZACAO = set(ESTADOS_PROCESSO_PRE_AUTORIZACAO)
 
 logger = logging.getLogger(__name__)
 
@@ -43,12 +39,12 @@ def determinar_requisitos_contingencia(status_processo):
     - Pós-autorização e antes de aprovação final do conselho: Supervisor + Ordenador + revisão contábil
     - Após aprovação do conselho fiscal: Supervisor + Ordenador + Conselho + revisão contábil
     """
-    status_norm = status_processo or ""  # código do estado (EstadoProcesso)
+    status_norm = status_processo or ""  # código do estado; grupos vêm das etiquetas do YAML
 
-    if status_norm in {EstadoProcesso.APROVADO_PENDENTE_ARQUIVAMENTO, EstadoProcesso.ARQUIVADO}:
+    if status_norm in fluxo.estados_com_etiqueta(fluxo.APROVADO_CONSELHO):
         return True, True, True
 
-    if status_norm in _STATUS_PRE_AUTORIZACAO:
+    if status_norm in fluxo.estados_com_etiqueta(fluxo.PRE_AUTORIZACAO):
         return False, False, True
 
     return True, False, True
@@ -357,7 +353,6 @@ def processar_revisao_contadora_contingencia(contingencia, usuario, parecer):
 __all__ = [
     "_CAMPOS_PERMITIDOS_CONTINGENCIA",
     "_STATUS_CONTINGENCIA_FINAL",
-    "_STATUS_PRE_AUTORIZACAO",
     "aplicar_aprovacao_contingencia",
     "determinar_requisitos_contingencia",
     "normalizar_dados_propostos_contingencia",

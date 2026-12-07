@@ -1,10 +1,9 @@
-# Cenário B — CRECI-SC com todos os códigos renomeados (gerado a partir de workflows/processo_pagamento.yaml).
-#
-# Processo herda ObjetoComWorkflow: o estado gravado é o código abaixo e só muda por transição do
-# motor (commons/workflow). Esta definição decide filas, navegação, cores, bloqueio de edição,
-# quem executa cada transição (papel), as guardas e os efeitos. As guardas e os efeitos de domínio
-# estão em apps/pagamentos/workflow_regras.py; EstadoProcesso (apps/pagamentos/domain_models)
-# espelha os códigos, e tests/integridade/test_workflow_processo.py mantém os dois em sincronia.
+# Cenário B — o fluxo do CRECI-SC com TODOS os códigos trocados (estados, transições e painéis),
+# gerado a partir de workflows/processo_pagamento.yaml. Mesma topologia, nomes diferentes.
+# As telas especializadas continuam funcionando porque:
+#   * cada painel mantém a `url` da tela (é por ela que a tela acha seus estados);
+#   * cada transição declara `acao:` com o nome que a tela usa;
+#   * etiquetas e `selado` são copiados do original.
 
 workflow: processo_pagamento
 versao: 1
@@ -16,6 +15,7 @@ papeis:
     permissoes: [pagamentos.operador_contas_a_pagar]
   fiscal_contrato:
     descricao: Fiscal do contrato; o acesso por nota é decidido pela própria tela de liquidação.
+    qualquer_usuario: true
   ordenador_despesa:
     descricao: Ordenador(a) de despesa.
     permissoes: [pagamentos.pode_autorizar_pagamento]
@@ -38,16 +38,20 @@ estados:
   st01_reserva:
     rotulo: A EMPENHAR
     inicial: true
+    etiquetas: [pre_autorizacao, aceita_retencao_tardia]
     cor: secondary
   st02_liquidacao:
     rotulo: AGUARDANDO LIQUIDAÇÃO
+    etiquetas: [pre_autorizacao, aceita_retencao_tardia]
     cor: warning
   st03_preparo:
     rotulo: A PAGAR - PENDENTE AUTORIZAÇÃO
     entrada: true  # extraorçamentário, agrupamento de verbas e recolhimento de impostos nascem aqui
+    etiquetas: [pre_autorizacao, aceita_retencao_tardia, entrada_pagamento]
     cor: warning
   st04_autorizacao:
     rotulo: A PAGAR - ENVIADO PARA AUTORIZAÇÃO
+    etiquetas: [pre_autorizacao]
     bloqueio: somente_documentos
     cor: info
   st05_autorizado:
@@ -60,22 +64,28 @@ estados:
     cor: primary
   st07_conferencia:
     rotulo: PAGO - EM CONFERÊNCIA
+    selado: true  # pós-pagamento: dados financeiros só mudam por contingência
     bloqueio: somente_documentos
     cor: info
   st08_contabil:
     rotulo: PAGO - A CONTABILIZAR
+    selado: true  # pós-pagamento: dados financeiros só mudam por contingência
     bloqueio: formulario
     cor: info
   st09_conselho:
     rotulo: CONTABILIZADO - PARA APRECIAÇÃO DE CONSELHO FISCAL
+    selado: true  # pós-pagamento: dados financeiros só mudam por contingência
     bloqueio: total
     cor: info
   st10_arquivo:
     rotulo: APROVADO - PENDENTE ARQUIVAMENTO
+    etiquetas: [aprovado_conselho]
+    selado: true  # pós-pagamento: dados financeiros só mudam por contingência
     bloqueio: total
     cor: success
   st11_fim:
     rotulo: ARQUIVADO
+    etiquetas: [aprovado_conselho]
     final: true
     bloqueio: total
     selado: true
@@ -158,17 +168,20 @@ paineis:
 
 transicoes:
   t_reservar:
+    acao: empenhar
     de: st01_reserva
     para: st02_liquidacao
     papel: operador_contas_a_pagar
     guardas:
       - documento_orcamentario_valido: {}
   t_extra:
+    acao: converter_extraorcamentario
     de: st01_reserva
     para: st03_preparo
     papel: operador_contas_a_pagar
     rotulo: Converter em extraorçamentário
   t_liquidar:
+    acao: avancar_para_pagamento
     de: st02_liquidacao
     para: st03_preparo
     papel: operador_contas_a_pagar
@@ -179,6 +192,7 @@ transicoes:
         exceto_se:
           - campo_contem: {campo: tipo_pagamento.tipo_pagamento, texto: SUPRIMENTO}
   t_enviar:
+    acao: enviar_para_autorizacao
     de: st03_preparo
     para: st04_autorizacao
     papel: operador_contas_a_pagar
@@ -190,6 +204,7 @@ transicoes:
             Para enviar para autorização o processo precisa ter valor apurado: informe ao menos um
             documento fiscal com valor na gestão fiscal do processo.
   t_autorizar:
+    acao: autorizar
     de: st04_autorizacao
     para: st05_autorizado
     papel: ordenador_despesa
@@ -200,20 +215,24 @@ transicoes:
           arquivo: "Termo_Autorizacao_Proc_{id}.pdf"
           tipo_documento: TERMO DE AUTORIZAÇÃO DE PAGAMENTO
   t_recusar_aut:
+    acao: recusar_autorizacao
     de: st04_autorizacao
     para: st03_preparo
     papel: ordenador_despesa
     exige_justificativa: true
   t_lancar:
+    acao: lancar
     de: st05_autorizado
     para: st06_banco
     papel: operador_contas_a_pagar
     em_lote: true
   t_deslancar:
+    acao: desfazer_lancamento
     de: st06_banco
     para: st05_autorizado
     papel: operador_contas_a_pagar
   t_comprovar:
+    acao: registrar_comprovante
     de: st06_banco
     para: st07_conferencia
     papel: operador_contas_a_pagar
@@ -231,6 +250,7 @@ transicoes:
       - integrar_dominios_vinculados: {}
       - pagar_verbas_vinculadas: {}
   t_conferir:
+    acao: conferir
     de: st07_conferencia
     para: st08_contabil
     papel: operador_contas_a_pagar
@@ -242,6 +262,7 @@ transicoes:
       - integrar_dominios_vinculados: {}
       - pagar_verbas_vinculadas: {}
   t_contabilizar:
+    acao: contabilizar
     de: st08_contabil
     para: st09_conselho
     papel: contador
@@ -256,6 +277,7 @@ transicoes:
           arquivo: "Termo_Auditoria_Proc_{id}.pdf"
           tipo_documento: TERMO DE AUDITORIA
   t_recusar_cont:
+    acao: recusar_contabilizacao
     de: st08_contabil
     para: st07_conferencia
     papel: contador
@@ -264,10 +286,12 @@ transicoes:
       - integrar_dominios_vinculados: {}
       - pagar_verbas_vinculadas: {}
   t_aprovar_cf:
+    acao: aprovar_conselho
     de: st09_conselho
     para: st10_arquivo
     papel: conselho_fiscal
   t_recusar_cf:
+    acao: recusar_conselho
     de: st09_conselho
     para: st08_contabil
     papel: conselho_fiscal
@@ -276,10 +300,12 @@ transicoes:
       - integrar_dominios_vinculados: {}
       - pagar_verbas_vinculadas: {}
   t_arquivar:
+    acao: arquivar
     de: st10_arquivo
     para: st11_fim
     papel: arquivista
   t_cancelar:
+    acao: cancelar
     de: &cancelaveis
       [st01_reserva, st02_liquidacao, st03_preparo, st04_autorizacao,
        st05_autorizado, st06_banco, st07_conferencia, st08_contabil,
@@ -288,6 +314,7 @@ transicoes:
     papel: operador_contas_a_pagar
     exige_justificativa: true
   t_cancelar_vinc:
+    acao: cancelar_por_vinculo
     # Cancelar a última verba (ou o suprimento) de um processo cancela o processo.
     de: *cancelaveis
     para: st99_cancelado

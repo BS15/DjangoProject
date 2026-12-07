@@ -45,7 +45,13 @@ def exigir_status_origem(processo, status_origem):
 
 
 def _origens_da_transicao(processo, transicao):
-    return processo.workflow.definicao.transicoes[transicao].origens
+    """Estados de origem da ação (``acao:`` da transição) na versão do processo; vazio se ausente."""
+    return processo.workflow.definicao.origens_da_acao(transicao)
+
+
+def exigir_acao_disponivel(processo, acao):
+    """``exigir_status_origem`` pelos estados de origem da ação, não por código de estado fixo."""
+    exigir_status_origem(processo, _origens_da_transicao(processo, acao))
 
 
 def registrar_recusa_processo(*, request_user, processo, form, transicao, validar=None):
@@ -130,6 +136,7 @@ def aprovar_processo_por_id(*, processo_id, transicao, usuario, validar=None):
 __all__ = [
     "TransicaoNaoPermitida",
     "aprovar_processo_por_id",
+    "exigir_acao_disponivel",
     "exigir_status_origem",
     "obter_tipos_documento_para_processo",
     "persistir_revisao_processo",

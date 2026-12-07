@@ -1,14 +1,14 @@
 """Acoes POST da etapa de autorizacao."""
 
-from django.contrib.auth.decorators import permission_required
 from django.http import HttpRequest, HttpResponse
 from django.views.decorators.http import require_POST
 
+from apps.pagamentos.views.acesso_fluxo import acao_de_fluxo
 from apps.pagamentos.views.helpers import _processar_acao_lote, _recusar_processo_view
 
 
 @require_POST
-@permission_required("pagamentos.pode_autorizar_pagamento", raise_exception=True)
+@acao_de_fluxo("autorizar", "pagamentos.pode_autorizar_pagamento")
 def autorizar_pagamento(request: HttpRequest) -> HttpResponse:
     """Autoriza em lote processos selecionados para A PAGAR - AUTORIZADO."""
     return _processar_acao_lote(
@@ -24,7 +24,7 @@ def autorizar_pagamento(request: HttpRequest) -> HttpResponse:
 
 
 @require_POST
-@permission_required("pagamentos.pode_autorizar_pagamento", raise_exception=True)
+@acao_de_fluxo("recusar_autorizacao", "pagamentos.pode_autorizar_pagamento")
 def recusar_autorizacao_action(request: HttpRequest, pk: int) -> HttpResponse:
     """Recusa autorizacao de um processo e devolve ao fluxo de correcao."""
     return _recusar_processo_view(

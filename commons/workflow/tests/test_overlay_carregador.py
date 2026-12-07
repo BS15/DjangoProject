@@ -84,8 +84,11 @@ def test_carregar_de_arquivos_com_versoes_overlay_e_papeis(tmp_path):
 
     repo, falhas = carregar([base], inst)
     assert falhas == []
-    assert set(repo.definicoes["pedido_teste"]) == {"1", "2+pedido.1"}
+    # "2" fica como apelido da base com o overlay: registros gravados antes do overlay continuam.
+    assert set(repo.definicoes["pedido_teste"]) == {"1", "2", "2+pedido.1"}
     assert repo.vigentes["pedido_teste"] == "2+pedido.1"
+    assert repo.obter("pedido_teste", "2") is repo.obter("pedido_teste")
+    assert repo.obter("pedido_teste", "2+pedido.0") is repo.obter("pedido_teste")  # overlay anterior
     assert repo.obter("pedido_teste").transicoes["conferir"].destino == "em_analise_juridica"
     v1 = repo.obter("pedido_teste", "1")
     assert v1.transicoes["conferir"].destino == "conferido"  # versão antiga intacta

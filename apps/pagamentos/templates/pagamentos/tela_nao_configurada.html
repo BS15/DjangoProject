@@ -1,0 +1,15 @@
+{% extends "layouts/base_detail.html" %}
+
+{% block page_title %}Tela não configurada{% endblock %}
+
+{% block detail_header %}
+<h4 class="mb-1 fw-bold"><i class="bi bi-slash-circle text-secondary me-2"></i> Tela não configurada nesta instalação</h4>
+<p class="text-muted mb-0">
+	O fluxo de processos configurado (<code>workflows/processo_pagamento.yaml</code> e overlays) não tem
+	nenhum painel ligado a esta tela. As etapas configuradas estão no menu lateral.
+</p>
+{% endblock %}
+
+{% block detail_actions %}
+<a href="{% url 'pagamentos:home_detail' %}" class="btn btn-outline-secondary">Voltar para Processos</a>
+{% endblock %}
