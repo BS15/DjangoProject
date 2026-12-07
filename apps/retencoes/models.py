@@ -79,8 +79,8 @@ class CodigosImposto(models.Model):
         limit_choices_to={'tipo_pagamento__tipo_pagamento__iexact': 'IMPOSTOS'},
         verbose_name="Subtipo do recolhimento",
         help_text="Subtipo de IMPOSTOS dado ao processo de recolhimento deste código "
-                  "(ex.: TRIBUTOS FEDERAIS, ISS - FLORIANÓPOLIS). Vazio: códigos da EFD-Reinf "
-                  "viram TRIBUTOS FEDERAIS; os demais ficam sem subtipo.",
+                  "(ex.: ISS - FLORIANÓPOLIS, INSS DE TERCEIROS, TRIBUTOS FEDERAIS). Vazio: segue a série da "
+                  "EFD-Reinf (S2000 → INSS DE TERCEIROS, S4000 → TRIBUTOS FEDERAIS).",
     )
 
     def __str__(self):

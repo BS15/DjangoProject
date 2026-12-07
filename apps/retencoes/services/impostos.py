@@ -171,24 +171,27 @@ def anexar_relatorio_agrupamento_retencoes_no_processo(processo: "Processo", ret
     )
 
 
-SUBTIPO_TRIBUTOS_FEDERAIS = "TRIBUTOS FEDERAIS"
+# Subtipo de IMPOSTOS padrão por série da EFD-Reinf, para códigos sem subtipo configurado.
+SUBTIPO_RECOLHIMENTO_POR_SERIE_REINF = {
+    "S2000": "INSS DE TERCEIROS",
+    "S4000": "TRIBUTOS FEDERAIS",
+}
 
 
 def subtipo_recolhimento_do_codigo(codigo, tipo_pagamento_impostos):
     """Subtipo de IMPOSTOS do processo de recolhimento de um código.
 
-    Usa o subtipo configurado no código; sem ele, códigos mapeados na EFD-Reinf (sempre
-    federais) recebem TRIBUTOS FEDERAIS, se esse subtipo existir. Os demais ficam sem subtipo.
+    Usa o subtipo configurado no código; sem ele, segue a série da EFD-Reinf (S2000 → INSS DE
+    TERCEIROS, S4000 → TRIBUTOS FEDERAIS), se o subtipo existir. Os demais ficam sem subtipo.
     """
     if codigo.subtipo_pagamento_id:
         return codigo.subtipo_pagamento
-    if codigo.serie_reinf and codigo.serie_reinf != "NONE":
-        return SubtiposDePagamento.objects.filter(
-            tipo_pagamento=tipo_pagamento_impostos,
-            subtipo_pagamento__iexact=SUBTIPO_TRIBUTOS_FEDERAIS,
-            ativo=True,
-        ).first()
-    return None
+    nome = SUBTIPO_RECOLHIMENTO_POR_SERIE_REINF.get(codigo.serie_reinf)
+    if not nome:
+        return None
+    return SubtiposDePagamento.objects.filter(
+        tipo_pagamento=tipo_pagamento_impostos, subtipo_pagamento__iexact=nome, ativo=True
+    ).first()
 
 
 def _criar_processo_recolhimento(bloco: BlocoRecolhimento):

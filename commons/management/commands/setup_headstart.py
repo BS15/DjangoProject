@@ -107,10 +107,12 @@ DOCUMENTOS_POR_TIPO_CANONICOS = {
 # processo de verbas pode juntar várias naturezas.
 SUBTIPOS_PAGAMENTO_CANONICOS = {
     # O processo de recolhimento recebe o subtipo configurado no código de imposto
-    # (CodigosImposto.subtipo_pagamento); códigos da EFD-Reinf sem subtipo viram TRIBUTOS FEDERAIS.
-    # Cada prefeitura tem a sua guia de ISS, então tem o seu subtipo.
+    # (CodigosImposto.subtipo_pagamento). Sem ele, códigos da EFD-Reinf seguem a série:
+    # S2000 → INSS DE TERCEIROS, S4000 → TRIBUTOS FEDERAIS. Cada prefeitura tem a sua guia de
+    # ISS, então tem o seu subtipo.
     "IMPOSTOS": {
         "TRIBUTOS FEDERAIS": [],
+        "INSS DE TERCEIROS": [],
         "ISS - BALNEÁRIO CAMBORIÚ": [],
         "ISS - BLUMENAU": [],
         "ISS - CHAPECÓ": [],
