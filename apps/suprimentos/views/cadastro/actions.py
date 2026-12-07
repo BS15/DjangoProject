@@ -37,7 +37,9 @@ def _persistir_suprimento_com_processo(form_suprimento: SuprimentoForm) -> Any:
 
 
 @require_POST
-@permission_required("suprimentos.acesso_backoffice", raise_exception=True)
+@permission_required(
+    ["suprimentos.acesso_backoffice", "suprimentos.pode_gerenciar_concessao_suprimento"], raise_exception=True
+)
 def add_suprimento_action(request: HttpRequest) -> HttpResponse:
     """Cria um suprimento e o processo financeiro vinculado."""
     form = SuprimentoForm(request.POST)

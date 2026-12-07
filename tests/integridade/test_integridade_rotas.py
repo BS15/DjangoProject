@@ -41,6 +41,13 @@ SEM_PERMISSAO_POR_DESENHO = {
     "verbas_indenizatorias:registrar_comprovante_action",
     "verbas_indenizatorias:encerrar_prestacao_action",
     "verbas_indenizatorias:termo_prestacao_contas_pdf",
+    # Suprido: acesso pelo vínculo credor.usuario, sem permissão (controle_acesso_contextual.md §3.1).
+    "suprimentos:suprimentos_list",  # backoffice vê todos; o suprido, os seus; os demais, 403
+    "suprimentos:suprimento_detail",  # suprido ou backoffice de suprimentos
+    "suprimentos:adicionar_despesa_create",
+    "suprimentos:adicionar_despesa_action",
+    "suprimentos:enviar_prestacao_suprimento_action",
+    "suprimentos:relatorio_prestacao_contas_pdf",  # suprido ou revisor
     # Diagnóstico de integrações (só com DEBUG=True): restrito a superusuário, não a permissão.
     "desenvolvedor:api_saude_conexoes",
     "desenvolvedor:api_saude_autentique",

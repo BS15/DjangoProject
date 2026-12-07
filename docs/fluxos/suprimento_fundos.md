@@ -6,18 +6,36 @@ Este documento descreve o workflow operacional vigente de [suprimentos](/negocio
 
 ## Diagrama de workflow (macro)
 
+O suprimento é um adiantamento (Lei 4.320, art. 68): o processo é pago **antes** da aplicação dos
+recursos, e a prestação de contas vem depois. A conferência do processo espera a prestação.
+
 ```mermaid
 stateDiagram-v2
-    [*] --> SUPRIMENTO_ABERTO : add_suprimento_action
+    [*] --> SUPRIMENTO_ABERTO : add_suprimento_action (operador)
     SUPRIMENTO_ABERTO --> PROCESSO_A_EMPENHAR : criar_processo_para_suprimento
-    SUPRIMENTO_ABERTO --> PRESTACAO_ABERTA : obter_ou_criar_prestacao_suprimento
-    PRESTACAO_ABERTA --> PRESTACAO_ENVIADA : enviar_prestacao_suprimento_action
-    PRESTACAO_ENVIADA --> PRESTACAO_ENCERRADA : aprovar_prestacao_suprimento_action
+    PROCESSO_A_EMPENHAR --> PROCESSO_PAGO_EM_CONFERENCIA : empenho, liquidação pela concessão, autorização, lançamento, comprovante
+    PROCESSO_PAGO_EM_CONFERENCIA --> PRESTACAO_ABERTA : suprido lança despesas
+    PRESTACAO_ABERTA --> PRESTACAO_ENVIADA : enviar_prestacao_suprimento_action (suprido)
+    PRESTACAO_ENVIADA --> PRESTACAO_ABERTA : devolver_prestacao_suprimento_action (operador, com motivo)
+    PRESTACAO_ENVIADA --> PRESTACAO_ENCERRADA : aprovar_prestacao_suprimento_action (operador, nunca o suprido)
     PRESTACAO_ENCERRADA --> SUPRIMENTO_ENCERRADO : _atualizar_status_apos_fechamento
-    SUPRIMENTO_ENCERRADO --> PROCESSO_PAGO_EM_CONFERENCIA : _atualizar_status_apos_fechamento
-    PROCESSO_PAGO_EM_CONFERENCIA --> ESTEIRA_POS_PAGAMENTO
-    ESTEIRA_POS_PAGAMENTO --> [*]
+    SUPRIMENTO_ENCERRADO --> PROCESSO_PAGO_A_CONTABILIZAR : conferir (guarda prestacao_suprimento_encerrada)
+    PROCESSO_PAGO_A_CONTABILIZAR --> [*]
 ```
+
+### Quem faz cada etapa
+
+| Etapa | Grupo / papel | Permissões |
+|---|---|---|
+| Concessão, cancelamento | `FUNCIONARIO(A)` / `SUPERVISOR(A) CONTAS A PAGAR` | `acesso_backoffice` + `pode_gerenciar_concessao_suprimento` |
+| Empenho, liquidação, lançamento, comprovante, conferência | `FUNCIONARIO(A)` / `SUPERVISOR(A) CONTAS A PAGAR` | `pagamentos.operador_contas_a_pagar` |
+| Autorização do pagamento | `ORDENADOR(A) DE DESPESA` | `pagamentos.pode_autorizar_pagamento` |
+| Despesas, envio da prestação, relatório | o próprio suprido (credor PF vinculado ao usuário) | nenhuma: acesso pelo vínculo `credor.usuario`; a home leva o suprido ao seu painel |
+| Revisão e aprovação da prestação | `FUNCIONARIO(A)` / `SUPERVISOR(A) CONTAS A PAGAR`, exceto o suprido e quem enviou | `pode_gerir_prestacao_contas_suprimento` |
+| Contabilização | `CONTADOR(A)` | `pagamentos.pode_contabilizar` |
+
+Ordenador, contador, conselheiro e operador de retenções não abrem nenhuma tela de suprimentos.
+O suprido vê no painel apenas os próprios suprimentos.
 
 ---
 
@@ -47,7 +65,7 @@ Quando o [Processo](/negocio/glossario_conselho.md#processo) vinculado está em 
 
 **GET:** `add_suprimento_view`  
 **POST:** `add_suprimento_action`  
-**Permissão:** `suprimentos.acesso_backoffice`
+**Permissão:** `suprimentos.acesso_backoffice` + `suprimentos.pode_gerenciar_concessao_suprimento`
 
 Na criação:
 
@@ -64,6 +82,10 @@ Na criação:
    ausentes. Suprimento e processo são gravados na mesma transação: se o processo falhar, o
    suprimento não é criado. A forma de pagamento pode ser ajustada na capa do processo.
 3. O [Processo](/negocio/glossario_conselho.md#processo) é vinculado ao suprimento.
+4. O processo segue a esteira normal até o pagamento. Na liquidação (`avancar_para_pagamento`) a
+   guarda `notas_fiscais_aptas` não vale para suprimento: o adiantamento liquida-se pela concessão,
+   e as notas das despesas chegam na prestação de contas. No comprovante, a soma não precisa bater
+   com o valor líquido (a taxa de saque compõe o valor bruto).
 
 ---
 
@@ -71,13 +93,18 @@ Na criação:
 
 **Hub:** `gerenciar_suprimento_view` (somente leitura com comandos)  
 **Spoke de inclusão:** `adicionar_despesa_view` / `adicionar_despesa_action`
-**Permissão:** `suprimentos.pode_adicionar_despesas_suprimento`
+**Acesso:** o suprido, pelo vínculo `credor.usuario` (sem permissão); o backoffice só acompanha
 
 Regras operacionais:
 
 - Inclusão de despesas só ocorre enquanto:
-  - suprimento não estiver encerrado, e
+  - suprimento não estiver encerrado nem cancelado, e
   - prestação estiver `ABERTA`.
+- O processo já está pago quando as despesas são lançadas: enquanto o suprimento está `ABERTO`, o
+  selo pós-pagamento do processo não alcança as despesas. Encerrado ou cancelado o suprimento, o
+  selo volta a valer.
+- O backoffice abre o hub para acompanhar, cancelar e chegar à revisão; lançar despesa e enviar a
+  prestação são só do suprido, pelo vínculo do credor com o usuário (sem permissão).
 - Cada despesa registra dados fiscais/financeiros e arquivo comprobatório.
 
 ---
@@ -86,7 +113,7 @@ Regras operacionais:
 
 **POST:** `enviar_prestacao_suprimento_action`  
 **Service:** `enviar_prestacao_suprimento`
-**Permissão:** `suprimentos.pode_gerir_prestacao_contas_suprimento`
+**Acesso:** só o suprido, pelo vínculo `credor.usuario` (o termo de fidedignidade é pessoal)
 
 Transição: `ABERTA → ENVIADA`.
 
@@ -113,13 +140,28 @@ Efeitos:
 
 Transição: `ENVIADA → ENCERRADA`.
 
+Recusas:
+
+- processo ainda não pago (antes do crédito não há o que prestar contas);
+- segregação de funções: o suprido e quem enviou a prestação não a aprovam (HTTP 403; o botão nem aparece).
+
 Na aprovação:
 
 1. Se houver saldo remanescente, cria `Devolucao` automaticamente no `Processo` com base no comprovante da prestação.
-2. Executa `_atualizar_status_apos_fechamento`:
-   - `Processo` vai para `PAGO - EM CONFERÊNCIA`;
-   - `SuprimentoDeFundos` vai para `ENCERRADO`.
+2. Executa `_atualizar_status_apos_fechamento`: `SuprimentoDeFundos` vai para `ENCERRADO`.
 3. Fecha a prestação (`encerrado_em`, `encerrado_por`).
+4. A conferência do processo (`conferir`), até então barrada pela guarda `prestacao_suprimento_encerrada`, fica liberada.
+
+A fila de revisão tem link no menu lateral e no painel de suprimentos.
+
+### Devolução para correção
+
+**POST:** `devolver_prestacao_suprimento_action` · **Service:** `devolver_prestacao_suprimento`
+**Permissão:** `suprimentos.pode_gerir_prestacao_contas_suprimento` (nunca o suprido nem quem enviou)
+
+Transição: `ENVIADA → ABERTA`, com motivo obrigatório. O suprido vê o motivo em destaque no hub,
+volta a lançar despesas e reenvia a prestação (aceitando de novo o termo de fidedignidade). No
+reenvio, o comprovante de devolução já anexado continua valendo; anexar outro o substitui.
 
 ---
 
@@ -127,11 +169,11 @@ Na aprovação:
 
 **Spoke (GET):** `cancelar_suprimento_spoke_view`  
 **Action (POST):** `cancelar_suprimento_action`  
-**Permissão:** `suprimentos.acesso_backoffice`  
+**Permissão:** `suprimentos.acesso_backoffice` + `suprimentos.pode_gerenciar_concessao_suprimento`  
 **Serviço:** `cancelar_suprimento` (`apps/pagamentos/services/cancelamentos.py`)
 
 - Justificativa é sempre obrigatória.
-- **Quando o suprimento está com `status_choice == "ENCERRADO"`**, o formulário exige os dados de devolução correspondente (valor, data e comprovante). A `DevolucaoProcessual` é criada atomicamente na mesma transação.
+- **Quando o suprimento está `ENCERRADO` ou o processo já foi pago** (numerário creditado), o formulário exige os dados de devolução correspondente (valor, data e comprovante). A `DevolucaoProcessual` é criada atomicamente na mesma transação.
 - A transação atômica:
   1. Cria `DevolucaoProcessual` no processo vinculado (se encerrado).
   2. Define status do processo como `CANCELADO / ANULADO`.

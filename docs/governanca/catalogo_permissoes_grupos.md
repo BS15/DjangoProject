@@ -71,11 +71,11 @@ Estas permissões estão declaradas em `apps/verbas_indenizatorias/models.py` e 
 
 | Codename | Escopo em runtime | Finalidade operacional |
 |---|---|---|
-| `suprimentos.acesso_backoffice` | Listagem e cadastro inicial de suprimentos | Acesso operacional ao backoffice de suprimentos. |
+| `suprimentos.acesso_backoffice` | Listagem de todos os suprimentos, concessão e cancelamento (com `pode_gerenciar_concessao_suprimento`) | Acesso operacional ao backoffice de suprimentos. Sem ela, o painel mostra só os suprimentos do próprio suprido. |
 | `suprimentos.pode_gerenciar_concessao_suprimento` | Concessão e cancelamento de suprimento | Abertura de novo suprimento de fundos e spoke de cancelamento. |
-| `suprimentos.pode_adicionar_despesas_suprimento` | Despesas de suprimento | Registro manual de despesas e anexos de comprovantes no suprimento. |
+| `suprimentos.pode_adicionar_despesas_suprimento` | **Sem uso** desde 2026-12 | O suprido lança despesas, envia a prestação e baixa o relatório pelo vínculo do credor com o usuário, sem permissão. |
 | `suprimentos.pode_encerrar_suprimento` | Encerramento do suprimento | **Sem uso** desde a remoção do fechamento direto (2026-12); o encerramento exige `pode_gerir_prestacao_contas_suprimento`. |
-| `suprimentos.pode_gerir_prestacao_contas_suprimento` | Prestação de contas de suprimento | Envio, revisão, aprovação e emissão de relatório PDF da prestação de contas de suprimento. |
+| `suprimentos.pode_gerir_prestacao_contas_suprimento` | Prestação de contas de suprimento | Revisão, aprovação (nunca da própria prestação) e relatório PDF da prestação de contas de suprimento. |
 
 ## Fiscal
 
@@ -96,8 +96,8 @@ Os grupos abaixo estão definidos no `setup_headstart` e representam os perfis o
 
 | Grupo | Permissões vinculadas |
 |---|---|
-| `FUNCIONARIO(A) CONTAS A PAGAR` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.pode_editar_processos_pagamento`, `pagamentos.operador_contas_a_pagar`, `pagamentos.pode_arquivar`, `suprimentos.pode_gerenciar_concessao_suprimento`, `suprimentos.pode_gerir_prestacao_contas_suprimento`, `verbas_indenizatorias.pode_agrupar_verbas`, `verbas_indenizatorias.analisar_prestacao_contas`, `verbas_indenizatorias.pode_visualizar_verbas`, `verbas_indenizatorias.visualizar_prestacao_contas` |
-| `SUPERVISOR(A) CONTAS A PAGAR` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.pode_editar_processos_pagamento`, `pagamentos.operador_contas_a_pagar`, `pagamentos.pode_aprovar_contingencia_supervisor`, `pagamentos.pode_arquivar`, `suprimentos.pode_gerenciar_concessao_suprimento`, `suprimentos.pode_gerir_prestacao_contas_suprimento`, `verbas_indenizatorias.pode_agrupar_verbas`, `verbas_indenizatorias.analisar_prestacao_contas`, `verbas_indenizatorias.pode_visualizar_verbas`, `verbas_indenizatorias.visualizar_prestacao_contas`, `retencoes.pode_visualizar_retencoes` |
+| `FUNCIONARIO(A) CONTAS A PAGAR` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.pode_editar_processos_pagamento`, `pagamentos.operador_contas_a_pagar`, `pagamentos.pode_arquivar`, `suprimentos.acesso_backoffice`, `suprimentos.pode_gerenciar_concessao_suprimento`, `suprimentos.pode_gerir_prestacao_contas_suprimento`, `verbas_indenizatorias.pode_agrupar_verbas`, `verbas_indenizatorias.analisar_prestacao_contas`, `verbas_indenizatorias.pode_visualizar_verbas`, `verbas_indenizatorias.visualizar_prestacao_contas` |
+| `SUPERVISOR(A) CONTAS A PAGAR` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.pode_editar_processos_pagamento`, `pagamentos.operador_contas_a_pagar`, `pagamentos.pode_aprovar_contingencia_supervisor`, `pagamentos.pode_arquivar`, `suprimentos.acesso_backoffice`, `suprimentos.pode_gerenciar_concessao_suprimento`, `suprimentos.pode_gerir_prestacao_contas_suprimento`, `verbas_indenizatorias.pode_agrupar_verbas`, `verbas_indenizatorias.analisar_prestacao_contas`, `verbas_indenizatorias.pode_visualizar_verbas`, `verbas_indenizatorias.visualizar_prestacao_contas`, `retencoes.pode_visualizar_retencoes` |
 | `GESTOR(A) DE DIÁRIAS` | `verbas_indenizatorias.pode_visualizar_verbas`, `verbas_indenizatorias.pode_criar_diarias`, `verbas_indenizatorias.pode_gerenciar_diarias`, `verbas_indenizatorias.pode_importar_diarias`, `verbas_indenizatorias.pode_sincronizar_diarias_siscac`, `verbas_indenizatorias.pode_gerenciar_reembolsos`, `verbas_indenizatorias.pode_gerenciar_jetons`, `verbas_indenizatorias.pode_gerenciar_auxilios` |
 | `ORDENADOR(A) DE DESPESA` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.pode_autorizar_pagamento`, `verbas_indenizatorias.pode_autorizar_diarias`, `pagamentos.pode_aprovar_contingencia_ordenador` |
 | `CONTADOR(A)` | `pagamentos.pode_visualizar_processos_pagamento`, `pagamentos.pode_contabilizar`, `pagamentos.pode_revisar_contingencia_contadora`, `retencoes.pode_visualizar_retencoes`, `retencoes.pode_transmitir_reinf` |

@@ -11,10 +11,19 @@
 {% endblock %}
 
 {% block page_actions %}
+    {% if perms.suprimentos.pode_gerir_prestacao_contas_suprimento %}
+    <a href="{% url 'suprimentos:revisar_prestacoes_list' %}" class="btn btn-outline-dark fw-bold shadow-sm">
+        <i class="bi bi-clipboard-check"></i> Prestações a Revisar
+    </a>
+    {% endif %}
+    {% if perms.suprimentos.acesso_backoffice and perms.suprimentos.pode_gerenciar_concessao_suprimento %}
     <a href="{% url 'suprimentos:suprimento_create' %}" class="btn btn-success fw-bold shadow-sm">
         <i class="bi bi-plus-lg"></i> Novo Suprimento
     </a>
+    {% endif %}
+    {% if perms.pagamentos.pode_visualizar_processos_pagamento %}
     <a href="{% url 'pagamentos:home_detail' %}" class="btn btn-outline-secondary">Voltar para Home</a>
+    {% endif %}
 {% endblock %}
 
 {% block filter_form %}

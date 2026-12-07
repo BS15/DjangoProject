@@ -72,6 +72,9 @@
 
         <h6 class="sidebar-section-title module-suprimentos"><i class="bi bi-box-seam-fill"></i> Módulo de Suprimento de Fundos</h6>
         <a href="{% url 'suprimentos:suprimentos_list' %}" class="btn sidebar-link module-suprimentos w-100 fw-bold shadow-sm"><i class="bi bi-wallet2"></i> Suprimentos de Fundos</a>
+        {% if perms.suprimentos.pode_gerir_prestacao_contas_suprimento %}
+        <a href="{% url 'suprimentos:revisar_prestacoes_list' %}" class="btn sidebar-link module-suprimentos w-100 fw-bold shadow-sm mt-2"><i class="bi bi-clipboard-check"></i> Prestações de Suprimento</a>
+        {% endif %}
 
         <hr class="my-4 text-muted">
 

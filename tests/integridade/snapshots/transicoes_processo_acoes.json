@@ -160,13 +160,6 @@
       ]
     },
     {
-      "funcao": "apps/suprimentos/views/helpers.py::_atualizar_status_apos_fechamento",
-      "permissoes": [],
-      "transicoes": [
-        "encerrar_prestacao_suprimento"
-      ]
-    },
-    {
       "funcao": "apps/verbas_indenizatorias/services/prestacao.py::encerrar_prestacao",
       "permissoes": [],
       "transicoes": [

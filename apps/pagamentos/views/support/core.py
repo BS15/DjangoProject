@@ -1,9 +1,10 @@
 """Views centrais de suporte: página inicial e detalhe de processo."""
 
-from django.contrib.auth.decorators import permission_required
+from django.contrib.auth.decorators import login_required, permission_required
+from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Max
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 
 from apps.pagamentos.domain_models import EstadoProcesso, Processo
 from apps.pagamentos.filters import ProcessoFilter
@@ -22,9 +23,33 @@ CAMPOS_ORDENACAO_HOME = {
 }
 
 
-@permission_required("pagamentos.pode_visualizar_processos_pagamento", raise_exception=True)
+def _destino_sem_processos(user):
+    """Tela de entrada de quem não vê processos e só tem acesso pelo vínculo do credor.
+
+    Suprido → seus suprimentos; beneficiário de diária → suas prestações de contas.
+    """
+    from apps.suprimentos.models import SuprimentoDeFundos
+    from apps.verbas_indenizatorias.models import Diaria
+
+    if SuprimentoDeFundos.objects.filter(suprido__usuario=user).exists():
+        return "suprimentos:suprimentos_list"
+    if Diaria.objects.filter(beneficiario__usuario=user).exists():
+        return "verbas_indenizatorias:minha_prestacao_list"
+    return None
+
+
+@login_required
 def home_page(request):
-    """Painel principal com listagem filtrada de processos."""
+    """Painel principal com listagem filtrada de processos.
+
+    Quem não vê processos (servidor que é só suprido ou beneficiário) é levado à sua própria área,
+    em vez de um 403 logo após o login (BUG-070).
+    """
+    if not request.user.has_perm("pagamentos.pode_visualizar_processos_pagamento"):
+        destino = _destino_sem_processos(request.user)
+        if destino:
+            return redirect(destino)
+        raise PermissionDenied
     ordem, direcao, order_field = resolver_parametros_ordenacao(request, CAMPOS_ORDENACAO_HOME)
     queryset = (
         Processo.objects.select_related("credor", "tipo_pagamento")

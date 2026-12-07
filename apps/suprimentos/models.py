@@ -249,8 +249,19 @@ class DespesaSuprimento(models.Model):
     }
 
     def _processo_referencia(self):
-        """Retorna o processo associado via suprimento."""
-        return self.suprimento.processo if self.suprimento_id else None
+        """Processo que sela a despesa.
+
+        O processo do suprimento é pago antes da aplicação (crédito no cartão do suprido): enquanto
+        o suprimento está ABERTO, a prestação de contas está em curso e as despesas não são seladas
+        pelo pagamento. Encerrado ou cancelado o suprimento, vale o selo do processo.
+        """
+        if not self.suprimento_id:
+            return None
+        suprimento = self.suprimento
+        status = (suprimento.status.status_choice.upper() if suprimento.status_id else "")
+        if status == "ABERTO":
+            return None
+        return suprimento.processo
 
     def _enforce_domain_seal(self, update_fields=None):
         """Bloqueia alterações em campos sensíveis quando o processo está pós-pagamento."""
@@ -410,6 +421,17 @@ class PrestacaoContasSuprimento(models.Model):
         null=True,
         blank=True,
         related_name='prestacoes_suprimento_submetidas',
+    )
+
+    # Última devolução para correção (ENVIADA → ABERTA): o suprido vê o motivo no hub.
+    motivo_devolucao = models.TextField("Motivo da devolução para correção", blank=True, default="")
+    devolvido_em = models.DateTimeField(null=True, blank=True)
+    devolvido_por = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='prestacoes_suprimento_devolvidas',
     )
 
     criado_em = models.DateTimeField(auto_now_add=True)

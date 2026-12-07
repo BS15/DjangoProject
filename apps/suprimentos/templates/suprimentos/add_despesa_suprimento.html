@@ -14,14 +14,15 @@
     <a href="{% url 'suprimentos:suprimento_detail' suprimento.id %}" class="btn btn-outline-secondary">Voltar ao Hub</a>
 {% endblock %}
 
-{% block form_action %}{% url 'suprimentos:adicionar_despesa_action' pk=suprimento.id %}{% endblock %}
+{% block form_action %}{% if pode_editar %}{% url 'suprimentos:adicionar_despesa_action' pk=suprimento.id %}{% endif %}{% endblock %}
 
 {% block form_enctype %}multipart/form-data{% endblock %}
 
 {% block form_fields %}
     {% if not pode_editar %}
         <div class="alert alert-warning mb-0">
-            Este suprimento já foi encerrado e não pode receber novas despesas.
+            Este suprimento não recebe novas despesas: a prestação de contas já foi enviada ou o
+            suprimento foi encerrado ou cancelado.
         </div>
     {% else %}
         <div class="row g-3">
