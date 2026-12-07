@@ -73,6 +73,16 @@
 							<a href="{% url 'pagamentos:process_detail' pk=processo.id %}" class="btn btn-sm btn-outline-primary" aria-label="Ver processo #{{ processo.id }}">
 								<i class="bi bi-eye"></i>
 							</a>
+							{% if dados.tipo == "codigo_barras" %}
+							<form method="post" action="{% url 'pagamentos:extrair_codigos_barras_lancamento_action' %}" class="d-inline">
+								{% csrf_token %}
+								<input type="hidden" name="processo_id" value="{{ processo.id }}">
+								<button type="submit" class="btn btn-sm {% if dados.codigos_barras %}btn-outline-secondary{% else %}btn-outline-primary{% endif %}"
+										title="Ler a linha digitável dos boletos anexados ao processo">
+									<i class="bi bi-upc-scan"></i> {% if dados.codigos_barras %}Reextrair{% else %}Extrair código de barras{% endif %}
+								</button>
+							</form>
+							{% endif %}
 							<form method="post" action="{% url 'pagamentos:marcar_como_lancado_action' %}" class="d-inline">
 								{% csrf_token %}
 								<input type="hidden" name="processo_id" value="{{ processo.id }}">

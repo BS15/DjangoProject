@@ -371,8 +371,10 @@ Layout em duas colunas, a lista à esquerda e o visualizador fixo (`position: st
   normalização da ordem (1..n sem buracos, desempate por `id`) fica num serviço
   `reordenar_documentos(manager, ids)` em `commons/shared/document_services.py`, chamado pelo
   action de salvar de cada dono.
-- **Específicos por dono** (extrair código de barras do boleto, que hoje está dentro do partial
-  genérico) entram como `acoes_extra` declaradas na `FonteDocumentos` do processo.
+- **Específicos por dono**: o único que existia, extrair a linha digitável do boleto, saiu do
+  editor e foi para o lançamento bancário, onde ela é usada
+  (`extrair_codigos_barras_lancamento_action`, serviço `apps/pagamentos/services/codigo_barras.py`).
+  O partial genérico ficou sem nenhuma regra de processo.
 - **Sem jQuery**: `documentos_editor.js` reescrito em JS puro, para o componente funcionar em
   qualquer layout.
 

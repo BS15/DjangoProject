@@ -8,9 +8,9 @@ Este recorte cobre a esteira financeira estrita: contas a pagar, autorização, 
 |---|---:|
 | `payment/contas_a_pagar` | 1 |
 | `payment/autorizacao` | 2 |
-| `payment/lancamento` | 3 |
+| `payment/lancamento` | 4 |
 | `payment/comprovantes` | 1 |
-| **Total** | **7** |
+| **Total** | **8** |
 
 ## Namespace `payment/contas_a_pagar`
 
@@ -43,6 +43,7 @@ flowchart TD
     separar_para_lancamento_bancario_action -. fila em sessao .-> processos_lancamento[processos_lancamento]
     marcar_como_lancado_action --> _processar_acao_lote
     desmarcar_lancamento_action --> _processar_acao_lote
+    extrair_codigos_barras_lancamento_action --> extrair_codigos_barras_do_processo[services.codigo_barras.extrair_codigos_barras_do_processo]
 ```
 
 | Action | Worker/helper/service acionado | Efeito principal |
@@ -50,6 +51,7 @@ flowchart TD
 | `separar_para_lancamento_bancario_action` | manipulação de sessão | guarda a seleção de processos para o painel de lançamento |
 | `marcar_como_lancado_action` | `_processar_acao_lote` | avança lote para lançado aguardando comprovante |
 | `desmarcar_lancamento_action` | `_processar_acao_lote` | reverte o lote de lançamento |
+| `extrair_codigos_barras_lancamento_action` | `services.codigo_barras.extrair_codigos_barras_do_processo` | lê a linha digitável de todos os boletos de um processo da rodada, ainda a lançar |
 
 ## Namespace `payment/comprovantes`
 

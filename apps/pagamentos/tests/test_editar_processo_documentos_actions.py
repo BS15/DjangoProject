@@ -11,7 +11,6 @@ from pypdf import PdfWriter
 
 from apps.cadastros.models import Credor
 from apps.pagamentos.domain_models import (
-    Boleto_Bancario,
     DocumentoProcesso,
     FormasPagamento,
     Processo,
@@ -19,7 +18,6 @@ from apps.pagamentos.domain_models import (
     TiposDocumento,
     TiposPagamento,
 )
-from apps.pagamentos.views.pre_payment.cadastro import actions as cadastro_actions
 
 
 def _pdf_bytes():
@@ -193,57 +191,6 @@ def test_editar_processo_documentos_action_ignora_next_com_nome_de_rota_sem_name
 
 
 @pytest.mark.django_db
-def test_extrair_codigo_barras_documento_action_persiste_boleto(client, monkeypatch):
-    processo = _create_processo()
-    tipo_boleto = _create_tipo_documento("BOLETO BANCARIO", processo.tipo_pagamento)
-    documento = _add_documento(processo, tipo_boleto, 1, "boleto.pdf")
-    user = _create_backoffice_user()
-    client.force_login(user)
-
-    monkeypatch.setattr(
-        cadastro_actions,
-        "processar_pdf_boleto",
-        lambda _arquivo: {"codigo_barras": "34191790010104351004791020150008291070000010000"},
-    )
-    response = client.post(
-        reverse("pagamentos:extrair_codigo_barras_documento_action",
-            kwargs={"pk": processo.id, "documento_id": documento.id},
-        ),
-        secure=True,
-    )
-
-    assert response.status_code == 302
-    boleto = Boleto_Bancario.objects.get(pk=documento.id)
-    assert boleto.codigo_barras == "34191790010104351004791020150008291070000010000"
-
-
-@pytest.mark.django_db
-def test_extrair_codigo_barras_documento_action_ignora_documento_nao_boleto(client, monkeypatch):
-    processo = _create_processo()
-    tipo_outro = _create_tipo_documento("OUTRO", processo.tipo_pagamento)
-    documento = _add_documento(processo, tipo_outro, 1, "outro.pdf")
-    user = _create_backoffice_user()
-    client.force_login(user)
-
-    monkeypatch.setattr(
-        cadastro_actions,
-        "processar_pdf_boleto",
-        lambda _arquivo: {"codigo_barras": "34191790010104351004791020150008291070000010000"},
-    )
-    response = client.post(
-        reverse("pagamentos:extrair_codigo_barras_documento_action",
-            kwargs={"pk": processo.id, "documento_id": documento.id},
-        ),
-        follow=True,
-        secure=True,
-    )
-
-    assert response.status_code == 200
-    assert not Boleto_Bancario.objects.filter(processo=processo).exists()
-    assert "Extração permitida apenas para documentos do tipo BOLETO BANCÁRIO." in response.content.decode("utf-8")
-
-
-@pytest.mark.django_db
 def test_editar_processo_documentos_view_renderiza_widgets_padrao(client):
     processo = _create_processo()
     tipo_outro = _create_tipo_documento("OUTRO", processo.tipo_pagamento)
@@ -263,7 +210,8 @@ def test_editar_processo_documentos_view_renderiza_widgets_padrao(client):
 
 
 @pytest.mark.django_db
-def test_editar_processo_documentos_view_mostra_botao_extracao_para_boleto(client):
+def test_editar_processo_documentos_view_nao_oferece_extracao_de_codigo_de_barras(client):
+    """A extração da linha digitável fica no lançamento bancário, onde ela é usada."""
     processo = _create_processo()
     tipo_boleto = _create_tipo_documento("BOLETO BANCÁRIO", processo.tipo_pagamento)
     _add_documento(processo, tipo_boleto, 1, "boleto.pdf")
@@ -274,84 +222,5 @@ def test_editar_processo_documentos_view_mostra_botao_extracao_para_boleto(clien
 
     html = response.content.decode("utf-8")
     assert response.status_code == 200
-    assert "Extrair código de barras" in html
-
-
-@pytest.mark.django_db
-def test_extrair_codigos_barras_lote_processa_todos_boletos(client, monkeypatch):
-    processo = _create_processo()
-    tipo_boleto = _create_tipo_documento("BOLETO BANCÁRIO", processo.tipo_pagamento)
-    tipo_outro = _create_tipo_documento("OUTRO", processo.tipo_pagamento)
-    _add_documento(processo, tipo_boleto, 1, "boleto1.pdf")
-    _add_documento(processo, tipo_boleto, 2, "boleto2.pdf")
-    _add_documento(processo, tipo_outro, 3, "contrato.pdf")
-    user = _create_backoffice_user()
-    client.force_login(user)
-
-    monkeypatch.setattr(
-        cadastro_actions,
-        "processar_pdf_boleto",
-        lambda _arquivo: {"codigo_barras": "34191790010104351004791020150008291070000010000"},
-    )
-    response = client.post(
-        reverse("pagamentos:extrair_codigos_barras_lote_action", kwargs={"pk": processo.id}),
-        follow=True,
-        secure=True,
-    )
-
-    assert response.status_code == 200
-    html = response.content.decode("utf-8")
-    assert "2 boleto(s) processado(s)" in html
-    assert "2 extraído(s) com sucesso" in html
-    assert "0 falha(s)" in html
-    assert Boleto_Bancario.objects.filter(processo=processo).count() == 2
-
-
-@pytest.mark.django_db
-def test_extrair_codigos_barras_lote_sem_boletos_emite_aviso(client):
-    processo = _create_processo()
-    tipo_outro = _create_tipo_documento("OUTRO", processo.tipo_pagamento)
-    _add_documento(processo, tipo_outro, 1, "contrato.pdf")
-    user = _create_backoffice_user()
-    client.force_login(user)
-
-    response = client.post(
-        reverse("pagamentos:extrair_codigos_barras_lote_action", kwargs={"pk": processo.id}),
-        follow=True,
-        secure=True,
-    )
-
-    assert response.status_code == 200
-    assert "Nenhum documento do tipo BOLETO BANCÁRIO" in response.content.decode("utf-8")
-
-
-@pytest.mark.django_db
-def test_extrair_codigos_barras_lote_contabiliza_falhas(client, monkeypatch):
-    processo = _create_processo()
-    tipo_boleto = _create_tipo_documento("BOLETO BANCÁRIO", processo.tipo_pagamento)
-    _add_documento(processo, tipo_boleto, 1, "boleto1.pdf")
-    _add_documento(processo, tipo_boleto, 2, "boleto2.pdf")
-    user = _create_backoffice_user()
-    client.force_login(user)
-
-    call_count = {"n": 0}
-
-    def extrator_parcial(_arquivo):
-        call_count["n"] += 1
-        if call_count["n"] == 1:
-            return {"codigo_barras": "34191790010104351004791020150008291070000010000"}
-        raise ValueError("PDF inválido")
-
-    monkeypatch.setattr(cadastro_actions, "processar_pdf_boleto", extrator_parcial)
-
-    response = client.post(
-        reverse("pagamentos:extrair_codigos_barras_lote_action", kwargs={"pk": processo.id}),
-        follow=True,
-        secure=True,
-    )
-
-    assert response.status_code == 200
-    html = response.content.decode("utf-8")
-    assert "2 boleto(s) processado(s)" in html
-    assert "1 extraído(s) com sucesso" in html
-    assert "1 falha(s)" in html
+    assert "Extrair código de barras" not in html
+    assert "Extrair todos os boletos" not in html

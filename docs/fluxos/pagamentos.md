@@ -229,6 +229,9 @@ Duas filas simultâneas: pendentes de autorização e já autorizados.
 1. Operador seleciona processos autorizados → IDs armazenados em **sessão** (`processos_lancamento`).
 2. Painel exibe dois grupos: *a pagar* e *já lançados*, com totais consolidados por forma de pagamento.
 3. Cada processo exibe instruções de pagamento conforme forma (código de barras, PIX, TED, remessa).
+   Para boletos, o botão **Extrair código de barras** (`extrair_codigos_barras_lancamento_action`)
+   lê a linha digitável de todos os documentos BOLETO BANCÁRIO do processo; vale só para processos
+   da rodada em `A PAGAR - AUTORIZADO`. A extração não fica mais na tela de documentos do processo.
 4. Marcar como lançado: `A PAGAR - AUTORIZADO → LANÇADO - AGUARDANDO COMPROVANTE`.
 5. Desfazer lançamento retorna para `A PAGAR - AUTORIZADO`.
 
