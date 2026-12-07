@@ -23,9 +23,23 @@
                 <h5 class="card-title mb-0">Detalhes da Solicitação</h5>
             </div>
             <div class="card-body">
+                <p><strong>Diária:</strong>
+                    <a href="{% url 'verbas_indenizatorias:diaria_detail' reembolso.diaria_id %}">#{{ reembolso.diaria_id }}{% if reembolso.diaria.numero_siscac %} (SISCAC {{ reembolso.diaria.numero_siscac }}){% endif %}</a>
+                    <span class="badge bg-light text-dark border">{{ reembolso.diaria.rotulo_estado }}</span>
+                </p>
                 <p><strong>Descrição:</strong> {{ reembolso.objetivo|default:"Não informado" }}</p>
-                <p><strong>Período da Despesa:</strong> {{ reembolso.data_saida|date:"d/m/Y" }} a {{ reembolso.data_retorno|date:"d/m/Y" }}</p>
+                <p><strong>Trajeto:</strong> {{ reembolso.cidade_origem }} → {{ reembolso.cidade_destino }}</p>
+                <p><strong>Período da Viagem:</strong> {{ reembolso.data_saida|date:"d/m/Y" }} a {{ reembolso.data_retorno|date:"d/m/Y" }}</p>
+                <p class="mb-1"><strong>Trechos de veículo próprio:</strong></p>
+                <ul class="small" id="trechos-veiculo-proprio">
+                    {% for trecho in reembolso.trechos_veiculo_proprio %}
+                    <li>{{ trecho.origem }} → {{ trecho.destino }} ({{ trecho.data|date:"d/m/Y" }})</li>
+                    {% empty %}<li class="text-danger">Nenhum: revise o roteiro da diária.</li>{% endfor %}
+                </ul>
+                {% if reembolso.processo_id %}<p><strong>Processo:</strong> #{{ reembolso.processo_id }}</p>{% endif %}
                 <hr>
+                <p class="mb-1 small text-muted">Cálculo</p>
+                <p class="mb-1">{{ reembolso.percentual_reembolso|floatformat:"-2" }}% × R$ {{ reembolso.preco_combustivel|floatformat:3 }}/L × {{ reembolso.distancia_km|floatformat:"-2" }} km</p>
                 <h4 class="text-info text-end">R$ {{ reembolso.valor_total|floatformat:2 }}</h4>
             </div>
         </div>

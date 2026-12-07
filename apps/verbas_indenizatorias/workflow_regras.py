@@ -6,7 +6,7 @@ Carregado por ``autodiscover_modules``. Quais blocos valem em cada transição e
 
 from __future__ import annotations
 
-from commons.workflow.registro import condicao, efeito
+from commons.workflow.registro import condicao, efeito, guarda
 
 
 def _e_diaria(obj) -> bool:
@@ -40,3 +40,15 @@ def pagar_verbas_vinculadas(obj, *, contexto):
     )
 
     pagar_verbas_do_processo(obj, contexto.usuario)
+
+
+@guarda("verba_com_valor", "A verba tem valor maior que zero.")
+def verba_com_valor(obj):
+    if obj.valor_total and obj.valor_total > 0:
+        return []
+    if _e_diaria(obj):
+        return [(
+            "A diária está sem valor: o cargo do beneficiário não tem valor unitário na tabela de verbas "
+            "indenizatórias. Cadastre o valor na tabela antes da revisão."
+        )]
+    return ["A verba está sem valor."]

@@ -1,0 +1,51 @@
+{% extends "layouts/base_form.html" %}
+
+{% block page_title %}Roteiro da Diária #{{ diaria.id }}{% endblock %}
+{% block form_max_width %}1100px{% endblock %}
+{% block page_heading %}<i class="bi bi-signpost-split"></i> Roteiro da Diária #{{ diaria.id }}{% endblock %}
+{% block page_subtitle %}
+{{ diaria.beneficiario.nome }} · {{ diaria.data_saida|date:"d/m/Y" }} a {{ diaria.data_retorno|date:"d/m/Y" }}.
+Abra um trecho para cada mudança de meio de transporte. Trechos de veículo próprio dão direito a reembolso de combustível.
+{% endblock %}
+
+{% block page_actions %}
+<a href="{% url 'verbas_indenizatorias:diaria_detail' pk=diaria.id %}" class="btn btn-outline-secondary btn-sm">Voltar à diária</a>
+{% endblock %}
+
+{% block form_action %}{% url 'verbas_indenizatorias:salvar_trechos_diaria_action' pk=diaria.id %}{% endblock %}
+
+{% block form_fields %}
+{{ formset.management_form }}
+{% if formset.non_form_errors %}
+<div class="alert alert-danger">{{ formset.non_form_errors }}</div>
+{% endif %}
+{% if not editavel %}
+<div class="alert alert-warning">A diária está {{ diaria.rotulo_estado }}: o roteiro não pode mais ser alterado.</div>
+{% endif %}
+<table class="table table-sm align-middle" id="tabela-trechos">
+    <thead>
+        <tr><th>Ordem</th><th>Origem</th><th>Destino</th><th>Data</th><th>Meio de transporte</th><th>Remover</th></tr>
+    </thead>
+    <tbody>
+        {% for form in formset %}
+        <tr>
+            {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+            <td>{{ form.ordem }}<div class="text-danger small">{{ form.ordem.errors }}</div></td>
+            <td>{{ form.origem }}<div class="text-danger small">{{ form.origem.errors }}</div></td>
+            <td>{{ form.destino }}<div class="text-danger small">{{ form.destino.errors }}</div></td>
+            <td>{{ form.data }}<div class="text-danger small">{{ form.data.errors }}</div></td>
+            <td>{{ form.meio_de_transporte }}<div class="text-danger small">{{ form.meio_de_transporte.errors }}</div></td>
+            <td class="text-center">{% if form.instance.pk %}{{ form.DELETE }}{% endif %}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+<p class="small text-muted mb-0">A linha em branco adiciona um trecho. Para mais de um trecho novo, salve e volte.</p>
+{% endblock %}
+
+{% block form_actions %}
+<a href="{% url 'verbas_indenizatorias:diaria_detail' pk=diaria.id %}" class="btn btn-outline-secondary me-2">Cancelar</a>
+{% if editavel %}
+<button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i> Salvar roteiro</button>
+{% endif %}
+{% endblock %}

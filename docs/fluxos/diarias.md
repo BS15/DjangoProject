@@ -298,6 +298,30 @@ Para o fluxo financeiro após agrupamento e pagamento, veja [Fluxo: Pagamentos](
 
 ---
 
+## 10. Roteiro em trechos e reembolso de combustível
+
+### Trechos (modelo SCDP)
+
+Cada diária tem um roteiro em trechos (`TrechoDiaria`: ordem, origem, destino, data, meio de transporte).
+Ao salvar a diária pela primeira vez, o sistema cria **ida** (origem → destino, na saída) e **volta**
+(destino → origem, no retorno) com o meio informado. Quando a viagem combina meios diferentes (raro), os
+trechos são ajustados em *Diária → Roteiro → Ajustar trechos* até o pagamento. O PCD lista os meios do roteiro.
+
+### Reembolso de combustível (regra CRECI-SC)
+
+- Cabe em diária com **algum trecho** de meio marcado como veículo próprio
+  (`MeiosDeTransporte.gera_reembolso_combustivel`).
+- O operador de contas a pagar informa o **preço médio da gasolina no estado** para o período (R$/L, 3 casas)
+  e o **km total** dos trechos de veículo próprio. O sistema calcula
+  `valor = percentual × preço × km`, arredondado ao centavo. O percentual (20%,
+  `VERBAS_PERCENTUAL_REEMBOLSO_COMBUSTIVEL`) fica gravado em cada reembolso.
+- O reembolso é vinculado a uma diária (obrigatório, um ativo por diária); beneficiário, período, cidades e
+  objetivo vêm dela.
+- Segue o workflow das verbas (solicitar → autorizar → revisar) e é pago em **processo próprio**, pelo
+  agrupamento na lista de reembolsos (não entra no processo da diária).
+- Diária com reembolso ativo não é cancelada, nem perde o último trecho de veículo próprio: cancele o
+  reembolso antes.
+
 ## Referências de código
 
 | Componente | Localização |

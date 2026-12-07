@@ -52,10 +52,20 @@ DOCUMENTOS_GERAIS_CANONICOS = [
     "COMPROVANTE DE PAGAMENTO",
 ]
 
-# Documentos semeados por tipo, oferecidos a todo processo do tipo. IMPOSTOS, VERBAS
-# INDENIZATÓRIAS e SUPRIMENTO DE FUNDOS ficam de fora: seus documentos são criados pelos
-# próprios módulos (retencoes, verbas, suprimentos) com nomes fixos no código.
+# Documentos semeados por tipo, oferecidos a todo processo do tipo. IMPOSTOS e SUPRIMENTO DE
+# FUNDOS ficam de fora: seus documentos são criados pelos próprios módulos (retencoes,
+# suprimentos) com nomes fixos no código. Em VERBAS INDENIZATÓRIAS entram só os comprovantes.
 DOCUMENTOS_POR_TIPO_CANONICOS = {
+    # Verbas: os documentos gerados pelo sistema (PCD, SCD, termo, recibos) são criados pelo
+    # módulo com nomes fixos; aqui ficam só os comprovantes que o beneficiário anexa na prestação
+    # de contas da diária e no reembolso de combustível.
+    "VERBAS INDENIZATÓRIAS": [
+        "COMPROVANTE DE HOSPEDAGEM",
+        "COMPROVANTE DE DESLOCAMENTO (BILHETE, CARTÃO DE EMBARQUE, PEDÁGIO)",
+        "COMPROVANTE DE PARTICIPAÇÃO (CERTIFICADO, ATA, LISTA DE PRESENÇA)",
+        "CUPOM FISCAL DE COMBUSTÍVEL",
+        "RELATÓRIO DE VIAGEM",
+    ],
     "CONTAS FIXAS": [
         "BOLETO BANCÁRIO",
         "FATURA",
