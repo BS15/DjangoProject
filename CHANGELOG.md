@@ -12,6 +12,16 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e o 
 
 _Mudanças em desenvolvimento ativo que ainda não foram versionadas._
 
+### Corrigido
+- Diárias: o vínculo a processo existente aceitava qualquer processo em pré-autorização, inclusive de contas
+  fixas ou com notas fiscais, sobrescrevendo valor e tipo de pagamento do processo. Agora só processos de
+  VERBAS INDENIZATÓRIAS sem pagamentos de outra natureza são aceitos.
+- Hub e itens do processo de verbas mostravam só um tipo de verba; agora mostram todos os tipos presentes.
+
+### Adicionado
+- `VERBAS_PERMITIR_TIPOS_MISTOS_NO_PROCESSO` (padrão `False`): permite agrupar tipos diferentes de verba no
+  mesmo processo.
+
 ---
 
 ## [0.1.0-alpha] — Pré-V1

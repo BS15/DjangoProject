@@ -21,13 +21,16 @@
 <hr class="my-3">
 <div class="row g-3 small">
     <div class="col-md-3"><strong>Total de Itens:</strong> {{ total_itens }}</div>
-    {% if tipo_verba_ativo == "diarias" %}
+    {% if "diarias" in tipos_verba_presentes %}
     <div class="col-md-6"><strong>Total Diárias:</strong> R$ {{ totais.total_diarias|floatformat:2 }}</div>
-    {% elif tipo_verba_ativo == "reembolsos" %}
+    {% endif %}
+    {% if "reembolsos" in tipos_verba_presentes %}
     <div class="col-md-6"><strong>Total Reembolsos:</strong> R$ {{ totais.total_reembolsos|floatformat:2 }}</div>
-    {% elif tipo_verba_ativo == "jetons" %}
+    {% endif %}
+    {% if "jetons" in tipos_verba_presentes %}
     <div class="col-md-6"><strong>Total Jetons:</strong> R$ {{ totais.total_jetons|floatformat:2 }}</div>
-    {% elif tipo_verba_ativo == "auxilios" %}
+    {% endif %}
+    {% if "auxilios" in tipos_verba_presentes %}
     <div class="col-md-6"><strong>Total Auxílios:</strong> R$ {{ totais.total_auxilios|floatformat:2 }}</div>
     {% endif %}
     <div class="col-md-3"><strong>Valor Líquido:</strong> R$ {{ processo.valor_liquido|floatformat:2 }}</div>
@@ -61,35 +64,39 @@
         <span class="badge bg-secondary">{{ total_itens }}</span>
     </div>
     <div class="card-body">
-        {% if tipo_verba_ativo == "diarias" %}
+        {% if "diarias" in tipos_verba_presentes %}
         <h6 class="text-primary">Diárias</h6>
         <ul class="small mb-0">
             {% for diaria in diarias|slice:":5" %}
             <li>#{{ diaria.id }} - {{ diaria.beneficiario.nome|default:"-" }} (R$ {{ diaria.valor_total|floatformat:2 }}){% if diaria.status.status_choice == "CANCELADO / ANULADO" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</li>
             {% endfor %}
         </ul>
-        {% elif tipo_verba_ativo == "reembolsos" %}
-        <h6 class="text-success">Reembolsos de Combustível</h6>
+        {% endif %}
+        {% if "reembolsos" in tipos_verba_presentes %}
+        <h6 class="text-success mt-3">Reembolsos de Combustível</h6>
         <ul class="small mb-0">
             {% for reembolso in reembolsos|slice:":5" %}
             <li>#{{ reembolso.id }} - {{ reembolso.beneficiario.nome|default:"-" }} (R$ {{ reembolso.valor_total|floatformat:2 }}){% if reembolso.status.status_choice == "CANCELADO / ANULADO" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</li>
             {% endfor %}
         </ul>
-        {% elif tipo_verba_ativo == "jetons" %}
-        <h6 class="text-warning">Jetons</h6>
+        {% endif %}
+        {% if "jetons" in tipos_verba_presentes %}
+        <h6 class="text-warning mt-3">Jetons</h6>
         <ul class="small mb-0">
             {% for jeton in jetons|slice:":5" %}
             <li>#{{ jeton.id }} - {{ jeton.beneficiario.nome|default:"-" }} (R$ {{ jeton.valor_total|floatformat:2 }}){% if jeton.status.status_choice == "CANCELADO / ANULADO" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</li>
             {% endfor %}
         </ul>
-        {% elif tipo_verba_ativo == "auxilios" %}
-        <h6 class="text-info">Auxílios de Representação</h6>
+        {% endif %}
+        {% if "auxilios" in tipos_verba_presentes %}
+        <h6 class="text-info mt-3">Auxílios de Representação</h6>
         <ul class="small mb-0">
             {% for auxilio in auxilios|slice:":5" %}
             <li>#{{ auxilio.id }} - {{ auxilio.beneficiario.nome|default:"-" }} (R$ {{ auxilio.valor_total|floatformat:2 }}){% if auxilio.status.status_choice == "CANCELADO / ANULADO" %} <span class="badge bg-danger">Cancelada após pagamento</span>{% endif %}</li>
             {% endfor %}
         </ul>
-        {% else %}
+        {% endif %}
+        {% if not tipos_verba_presentes %}
         <p class="text-muted small">Nenhum item vinculado a este processo.</p>
         {% endif %}
         {% if total_itens > 5 %}

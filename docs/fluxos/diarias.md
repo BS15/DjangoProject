@@ -164,6 +164,12 @@ Regras:
   beneficiário). O vínculo leva a diária a `ENVIADA PARA PAGAMENTO`; o desvínculo a devolve a `REVISADA`.
   Remanejar entre processos ainda em pré-autorização é permitido para diárias `ENVIADA PARA PAGAMENTO`.
 - Vínculo e desvínculo permitidos **somente** enquanto o processo estiver em status pré-autorização (`STATUS_PROCESSO_PRE_AUTORIZACAO`).
+- **Natureza do processo (regra fixa):** o processo de destino tem de ser do tipo **VERBAS INDENIZATÓRIAS** e não pode
+  conter pagamentos de outra natureza (notas fiscais, suprimentos de fundos, faturas de contas fixas). Processos que
+  não atendem nem aparecem na lista do `vinculo_diaria_spoke`, e a action recusa o vínculo.
+- **Tipos de verba misturados (configurável):** por padrão o processo não pode conter outros tipos de verba
+  (reembolsos, jetons, auxílios). A instalação libera a mistura com `VERBAS_PERMITIR_TIPOS_MISTOS_NO_PROCESSO=True`;
+  o hub e os itens do processo mostram então cada tipo presente com seu subtotal.
 - Após vínculo, `_recalcular_totais_processo_verbas` sincroniza os valores bruto/líquido do processo somando diárias + reembolsos + jetons + auxílios.
 - O tipo de pagamento do processo é forçado para **VERBAS INDENIZATÓRIAS**.
 - O campo `extraorcamentario` do processo é zerado automaticamente.

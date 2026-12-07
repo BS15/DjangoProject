@@ -222,17 +222,18 @@ def _montar_contexto_processo_verbas(processo, *, processo_form=None, pendencia_
     jetons = Jeton.objects.filter(processo=processo).select_related("beneficiario", "status").prefetch_related("documentos__tipo")
     auxilios = AuxilioRepresentacao.objects.filter(processo=processo).select_related("beneficiario", "status").prefetch_related("documentos__tipo")
 
-    # Detecta o único tipo de verba vinculado (agrupamento é sempre mono-tipo).
-    if diarias.exists():
-        tipo_verba_ativo = "diarias"
-    elif reembolsos.exists():
-        tipo_verba_ativo = "reembolsos"
-    elif jetons.exists():
-        tipo_verba_ativo = "jetons"
-    elif auxilios.exists():
-        tipo_verba_ativo = "auxilios"
-    else:
-        tipo_verba_ativo = None
+    # Um processo pode ter mais de um tipo de verba quando a instalação permite
+    # (VERBAS_PERMITIR_TIPOS_MISTOS_NO_PROCESSO); a tela mostra todos os presentes.
+    tipos_verba_presentes = [
+        nome
+        for nome, queryset in (
+            ("diarias", diarias),
+            ("reembolsos", reembolsos),
+            ("jetons", jetons),
+            ("auxilios", auxilios),
+        )
+        if queryset.exists()
+    ]
 
     total_itens = diarias.count() + reembolsos.count() + jetons.count() + auxilios.count()
 
@@ -283,7 +284,7 @@ def _montar_contexto_processo_verbas(processo, *, processo_form=None, pendencia_
         "reembolsos": reembolsos,
         "jetons": jetons,
         "auxilios": auxilios,
-        "tipo_verba_ativo": tipo_verba_ativo,
+        "tipos_verba_presentes": tipos_verba_presentes,
         "documentos_verba_cards": documentos_verba_cards,
         "documentos_verba_empty_message": documentos_verba_empty_message,
         "total_itens": total_itens,
