@@ -27,6 +27,7 @@ from apps.pagamentos.domain_models import (
     ReuniaoConselhoFiscal,
     StatusOpcoesPendencia,
     StatusReuniaoConselho,
+    SubtiposPagamento,
     TiposDocumento,
     TiposPagamento,
     TiposPendencia,
@@ -46,6 +47,7 @@ StatusChoicesPendencias = StatusOpcoesPendencia
 TagChoices = OpcoesEtiqueta
 FormasDePagamento = FormasPagamento
 TiposDePagamento = TiposPagamento
+SubtiposDePagamento = SubtiposPagamento
 TiposDeDocumento = TiposDocumento
 TiposDePendencias = TiposPendencia
 Boleto_Bancario = BoletoBancario
@@ -92,6 +94,8 @@ __all__ = [
     "StatusChoicesPendencias",
     "StatusOpcoesPendencia",
     "StatusReuniaoConselho",
+    "SubtiposDePagamento",
+    "SubtiposPagamento",
     "TagChoices",
     "TiposDeDocumento",
     "TiposDePagamento",

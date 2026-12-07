@@ -72,9 +72,10 @@ Cadastre a capa inicial. Documentos, fiscais e pendências serão informados nas
 </div>
 
 <div class="row g-3 mt-1">
-	<div class="col-md-4"><label class="form-label">Ano do Exercício</label>{{ processo_form.ano_exercicio }}</div>
-	<div class="col-md-4"><label class="form-label">Tipo de Pagamento</label>{{ processo_form.tipo_pagamento }}</div>
-	<div class="col-md-4"><label class="form-label">Forma de Pagamento</label>{{ processo_form.forma_pagamento }}</div>
+	<div class="col-md-3"><label class="form-label">Ano do Exercício</label>{{ processo_form.ano_exercicio }}</div>
+	<div class="col-md-3"><label class="form-label">Tipo de Pagamento</label>{{ processo_form.tipo_pagamento }}</div>
+	<div class="col-md-3"><label class="form-label">Subtipo</label>{{ processo_form.subtipo_pagamento }}</div>
+	<div class="col-md-3"><label class="form-label">Forma de Pagamento</label>{{ processo_form.forma_pagamento }}</div>
 </div>
 
 <div class="row g-3 mt-1">
@@ -117,6 +118,7 @@ Cadastre a capa inicial. Documentos, fiscais e pendências serão informados nas
 
 {% block extra_js %}
 {{ block.super }}
+{% include "pagamentos/partials/_filtro_subtipo_pagamento.html" %}
 <script>
 document.addEventListener("DOMContentLoaded", function () {
 	const extraCheckbox = document.getElementById("{{ processo_form.extraorcamentario.id_for_label }}");

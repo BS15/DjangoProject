@@ -39,20 +39,59 @@ class TiposPagamento(models.Model):
         """Retorna o nome do tipo de pagamento."""
         return f"{self.tipo_pagamento}"
 
+class SubtiposPagamento(models.Model):
+    """Subdivisão de um tipo de pagamento (ex.: REMUNERAÇÃO → Férias), com documentos próprios."""
+    tipo_pagamento = models.ForeignKey(
+        "TiposPagamento", on_delete=models.PROTECT, related_name="subtipos"
+    )
+    subtipo_pagamento = models.CharField(max_length=100)
+    ativo = models.BooleanField(default=True)
+    class Meta:
+        ordering = ["tipo_pagamento__tipo_pagamento", "subtipo_pagamento"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tipo_pagamento", "subtipo_pagamento"],
+                name="unique_subtipo_por_tipo_pagamento",
+            )
+        ]
+    def __str__(self):
+        """Retorna o nome do subtipo."""
+        return f"{self.subtipo_pagamento}"
+
 class TiposDocumento(models.Model):
-    """Tipos documentais por contexto de pagamento."""
+    """Tipos documentais por contexto de pagamento.
+
+    Sem tipo: documento geral, oferecido a qualquer processo. Com tipo e sem subtipo: oferecido
+    a todo processo do tipo. Com subtipo: oferecido só aos processos daquele subtipo.
+    """
     tipo_pagamento = models.ForeignKey("TiposPagamento", on_delete=models.PROTECT, blank=True, null=True)
+    subtipo_pagamento = models.ForeignKey(
+        "SubtiposPagamento", on_delete=models.PROTECT, blank=True, null=True, related_name="tipos_documento"
+    )
     tipo_documento = models.CharField(max_length=100)
     ativo = models.BooleanField(default=True)
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=["tipo_documento", "tipo_pagamento"],
+                fields=["tipo_documento", "tipo_pagamento", "subtipo_pagamento"],
                 name="unique_documento_por_pagamento",
             )
         ]
+    def clean(self):
+        """Exige que o subtipo pertença ao tipo de pagamento informado."""
+        from django.core.exceptions import ValidationError
+
+        if self.subtipo_pagamento_id:
+            subtipo = self.subtipo_pagamento
+            if self.tipo_pagamento_id and self.tipo_pagamento_id != subtipo.tipo_pagamento_id:
+                raise ValidationError(
+                    {"subtipo_pagamento": "O subtipo não pertence ao tipo de pagamento informado."}
+                )
+            self.tipo_pagamento_id = subtipo.tipo_pagamento_id
     def __str__(self):
         """Retorna tipo e pagamento para identificação no admin."""
+        if self.subtipo_pagamento:
+            return f"{self.tipo_documento} ({self.tipo_pagamento} / {self.subtipo_pagamento})"
         if self.tipo_pagamento:
             return f"{self.tipo_documento} ({self.tipo_pagamento})"
         return f"{self.tipo_documento} (Geral)"

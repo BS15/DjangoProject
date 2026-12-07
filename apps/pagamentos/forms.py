@@ -13,6 +13,7 @@ from apps.pagamentos.models import (
     Pendencia,
     Processo,
     StatusChoicesPendencias,
+    SubtiposDePagamento,
     TiposDePagamento,
 )
 from apps.pagamentos.validators import validar_regras_processo
@@ -21,6 +22,20 @@ from apps.retencoes.models import DadosContribuinte
 SUPRIMENTO_DE_FUNDOS = 'SUPRIMENTO DE FUNDOS'
 VERBAS_INDENIZATORIAS = 'VERBAS INDENIZATÓRIAS'
 TIPOS_PAGAMENTO_RESERVADOS = (SUPRIMENTO_DE_FUNDOS, VERBAS_INDENIZATORIAS)
+
+
+class SubtipoPagamentoSelect(forms.Select):
+    """Select de subtipos que marca cada opção com o tipo de pagamento (``data-tipo``).
+
+    O script da capa usa o atributo para mostrar só os subtipos do tipo escolhido.
+    """
+
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex=subindex, attrs=attrs)
+        instancia = getattr(value, "instance", None)
+        if instancia is not None:
+            option["attrs"]["data-tipo"] = str(instancia.tipo_pagamento_id)
+        return option
 
 
 class ProcessoForm(forms.ModelForm):
@@ -50,6 +65,7 @@ class ProcessoForm(forms.ModelForm):
             'credor': forms.Select(attrs={'class': 'form-select'}),
             'conta': forms.Select(attrs={'class': 'form-select'}),
             'tipo_pagamento': forms.Select(attrs={'class': 'form-select'}),
+            'subtipo_pagamento': SubtipoPagamentoSelect(attrs={'class': 'form-select', 'data-subtipo-pagamento': ''}),
             'forma_pagamento': forms.Select(attrs={'class': 'form-select'}),
             'data_vencimento': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date', 'class': 'form-control'}),
             'detalhamento': forms.TextInput(attrs={'class': 'form-control'}),
@@ -95,6 +111,15 @@ class ProcessoForm(forms.ModelForm):
             if reservado != tipo_atual:
                 qs = qs.exclude(tipo_pagamento__iexact=reservado)
         self.fields['tipo_pagamento'].queryset = qs
+        subtipos = SubtiposDePagamento.objects.filter(tipo_pagamento__in=qs).select_related('tipo_pagamento')
+        if self.instance and self.instance.pk and self.instance.subtipo_pagamento_id:
+            subtipos = subtipos.filter(ativo=True) | SubtiposDePagamento.objects.filter(
+                pk=self.instance.subtipo_pagamento_id
+            )
+        else:
+            subtipos = subtipos.filter(ativo=True)
+        self.fields['subtipo_pagamento'].queryset = subtipos.distinct()
+        self.fields['subtipo_pagamento'].empty_label = '— sem subtipo —'
 
         contribuinte = DadosContribuinte.objects.first()
         if contribuinte:

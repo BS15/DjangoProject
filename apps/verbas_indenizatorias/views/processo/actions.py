@@ -119,6 +119,8 @@ def _montar_post_capa_com_campos_canonicos(request, processo):
 
     data["processo-tipo_pagamento"] = str(tipo_pagamento_verbas.id)
     data["processo-extraorcamentario"] = ""
+    # A capa de verbas não exibe o subtipo: mantém o que o processo já tem.
+    data["processo-subtipo_pagamento"] = str(processo.subtipo_pagamento_id or "")
 
     return data
 

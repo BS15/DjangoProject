@@ -8,6 +8,7 @@ from django.db import transaction
 
 from apps.pagamentos.domain_models import (
     FormasDePagamento,
+    SubtiposDePagamento,
     TiposDeDocumento,
     TiposDePagamento,
 )
@@ -51,15 +52,16 @@ DOCUMENTOS_GERAIS_CANONICOS = [
     "COMPROVANTE DE PAGAMENTO",
 ]
 
-# Documentos semeados por tipo. IMPOSTOS, VERBAS INDENIZATÓRIAS e SUPRIMENTO DE FUNDOS
-# ficam de fora: seus documentos são criados pelos próprios módulos (retencoes, verbas,
-# suprimentos) com nomes fixos no código.
+# Documentos semeados por tipo, oferecidos a todo processo do tipo. IMPOSTOS, VERBAS
+# INDENIZATÓRIAS e SUPRIMENTO DE FUNDOS ficam de fora: seus documentos são criados pelos
+# próprios módulos (retencoes, verbas, suprimentos) com nomes fixos no código.
 DOCUMENTOS_POR_TIPO_CANONICOS = {
     "CONTAS FIXAS": [
         "BOLETO BANCÁRIO",
         "FATURA",
         "RELATÓRIO",
         "ORDEM DE COMPRA (OC)",
+        "CONSULTA DE ADESÃO AO SIMPLES NACIONAL E MEI",
     ],
     "COMPRAS EVENTUAIS": [
         "ORDEM DE COMPRA (OC)",
@@ -67,11 +69,6 @@ DOCUMENTOS_POR_TIPO_CANONICOS = {
         "CONSULTA DE ADESÃO AO SIMPLES NACIONAL E MEI",
     ],
     "REMUNERAÇÃO": [
-        "RELAÇÃO DE FUNCIONÁRIOS (RH)",
-        "RECIBO DE FÉRIAS (RH)",
-        "RELATÓRIO DE 13º SALÁRIO (RH)",
-        "TERMO DE RESCISÃO (TRCT)",
-        "RECIBO",
         "COMPROVANTE DE PAGAMENTO (REMESSA)",
     ],
     "ENCARGOS DA FOLHA": [
@@ -79,9 +76,6 @@ DOCUMENTOS_POR_TIPO_CANONICOS = {
         "RELAÇÃO DA FOLHA (RH)",
     ],
     "REPASSES": [
-        "SOLICITAÇÃO DE REPASSE DA PROCURADORIA JURÍDICA",
-        "RELATÓRIO DE RECEBIMENTOS",
-        "RELATÓRIO DE COMPARTILHAMENTO",
         "RECIBO",
     ],
     "RESTITUIÇÕES": [
@@ -93,8 +87,6 @@ DOCUMENTOS_POR_TIPO_CANONICOS = {
     ],
     "CONSIGNAÇÕES": [
         "RELAÇÃO DE DESCONTOS EM FOLHA (RH)",
-        "GUIA OU BOLETO DA CONSIGNATÁRIA",
-        "DECISÃO JUDICIAL (PENSÃO ALIMENTÍCIA)",
     ],
     "CAUÇÕES E GARANTIAS": [
         "COMPROVANTE DE DEPÓSITO DA CAUÇÃO",
@@ -103,16 +95,55 @@ DOCUMENTOS_POR_TIPO_CANONICOS = {
         "DESPACHO DE AUTORIZAÇÃO",
     ],
     "SENTENÇAS JUDICIAIS": [
-        "OFÍCIO REQUISITÓRIO (PRECATÓRIO/RPV)",
         "DECISÃO JUDICIAL",
         "PARECER JURÍDICO",
-        "GUIA DE DEPÓSITO JUDICIAL",
     ],
-    "CUSTAS E TARIFAS": [
-        "GUIA DE CUSTAS OU EMOLUMENTOS",
-        "EXTRATO BANCÁRIO",
-        "DEMONSTRATIVO DE TARIFAS",
-    ],
+}
+
+# Subtipos por tipo, cada um com os documentos que só ele exige (somados aos do tipo e aos
+# gerais). Segue o plano de classificação documental; a natureza da despesa (telefonia,
+# imóvel etc.) não vira subtipo: é etiqueta ou elemento de despesa. O município do ISS também
+# não: é atributo da retenção.
+SUBTIPOS_PAGAMENTO_CANONICOS = {
+    "IMPOSTOS": {
+        "IMPOSTOS FEDERAIS": [],
+        "IMPOSTOS MUNICIPAIS (ISS)": [],
+    },
+    "ENCARGOS DA FOLHA": {
+        "FGTS": [],
+        "INSS": [],
+        "IRRF SOBRE A FOLHA": [],
+        "PASEP": [],
+    },
+    "REMUNERAÇÃO": {
+        "SALÁRIO": ["RELAÇÃO DE FUNCIONÁRIOS (RH)"],
+        "BOLSA ESTÁGIO": ["RELAÇÃO DE FUNCIONÁRIOS (RH)", "RECIBO"],
+        "FÉRIAS": ["RECIBO DE FÉRIAS (RH)"],
+        "13º SALÁRIO - ADIANTAMENTO": ["RELATÓRIO DE 13º SALÁRIO (RH)", "RECIBO"],
+        "13º SALÁRIO - 2ª PARCELA": ["RELATÓRIO DE 13º SALÁRIO (RH)"],
+        "RESCISÃO": ["TERMO DE RESCISÃO (TRCT)"],
+    },
+    "REPASSES": {
+        "HONORÁRIOS ADVOCATÍCIOS": [
+            "SOLICITAÇÃO DE REPASSE DA PROCURADORIA JURÍDICA",
+            "RELATÓRIO DE RECEBIMENTOS",
+        ],
+        "COTA-PARTE COFECI": ["RELATÓRIO DE COMPARTILHAMENTO", "OUTROS RELATÓRIOS"],
+    },
+    "CONSIGNAÇÕES": {
+        "CONTRIBUIÇÃO SINDICAL": ["GUIA OU BOLETO DA CONSIGNATÁRIA"],
+        "EMPRÉSTIMO CONSIGNADO": ["GUIA OU BOLETO DA CONSIGNATÁRIA"],
+        "PENSÃO ALIMENTÍCIA": ["DECISÃO JUDICIAL DE PENSÃO ALIMENTÍCIA"],
+    },
+    "SENTENÇAS JUDICIAIS": {
+        "PRECATÓRIO": ["OFÍCIO REQUISITÓRIO"],
+        "REQUISIÇÃO DE PEQUENO VALOR (RPV)": ["OFÍCIO REQUISITÓRIO"],
+        "DEPÓSITO JUDICIAL": ["GUIA DE DEPÓSITO JUDICIAL"],
+    },
+    "CUSTAS E TARIFAS": {
+        "CUSTAS JUDICIAIS E CARTORÁRIAS": ["GUIA DE CUSTAS OU EMOLUMENTOS"],
+        "TARIFAS BANCÁRIAS": ["EXTRATO BANCÁRIO", "DEMONSTRATIVO DE TARIFAS"],
+    },
 }
 
 GRUPOS_PERMISSOES = {
@@ -193,9 +224,10 @@ class Command(BaseCommand):
         formas_atualizadas = 0
         tipos_criados = 0
         tipos_atualizados = 0
+        subtipos_criados = 0
+        subtipos_atualizados = 0
         docs_criados = 0
         docs_atualizados = 0
-        docs_reatribuidos = 0
         grupos_criados = 0
         grupos_atualizados = 0
         grupos_legados_removidos = 0
@@ -279,62 +311,77 @@ class Command(BaseCommand):
                     docs_atualizados += 1
 
         tipos_por_nome = {t.tipo_pagamento: t for t in TiposDePagamento.objects.filter(
-            tipo_pagamento__in=list(DOCUMENTOS_POR_TIPO_CANONICOS)
+            tipo_pagamento__in=TIPOS_PAGAMENTO_CANONICOS
         )}
-        docs_existentes = list(TiposDeDocumento.objects.select_related("tipo_pagamento"))
-        for nome_tipo, documentos in DOCUMENTOS_POR_TIPO_CANONICOS.items():
+
+        subtipos_existentes = list(SubtiposDePagamento.objects.all())
+        subtipos_por_chave = {}
+        for nome_tipo, subtipos in SUBTIPOS_PAGAMENTO_CANONICOS.items():
             tipo = tipos_por_nome[nome_tipo]
-            for nome_doc in documentos:
-                doc_vinculado = next(
+            for nome_subtipo in subtipos:
+                subtipo = next(
                     (
-                        d
-                        for d in docs_existentes
-                        if d.tipo_pagamento_id == tipo.id
-                        and _normalizar_rotulo(d.tipo_documento) == _normalizar_rotulo(nome_doc)
+                        st for st in subtipos_existentes
+                        if st.tipo_pagamento_id == tipo.id
+                        and _normalizar_rotulo(st.subtipo_pagamento) == _normalizar_rotulo(nome_subtipo)
                     ),
                     None,
                 )
-                if doc_vinculado:
-                    mudou = False
-                    if doc_vinculado.tipo_documento != nome_doc:
-                        doc_vinculado.tipo_documento = nome_doc
-                        mudou = True
-                    if not doc_vinculado.ativo:
-                        doc_vinculado.ativo = True
-                        mudou = True
-                    if mudou:
-                        doc_vinculado.save(update_fields=["tipo_documento", "ativo"])
-                        docs_atualizados += 1
-                        self.stdout.write(f"Documento atualizado ({nome_tipo}): {nome_doc}")
-                    continue
+                if subtipo is None:
+                    subtipo = SubtiposDePagamento.objects.create(
+                        tipo_pagamento=tipo, subtipo_pagamento=nome_subtipo, ativo=True
+                    )
+                    subtipos_criados += 1
+                    self.stdout.write(f"Subtipo criado: {nome_tipo} / {nome_subtipo}")
+                elif subtipo.subtipo_pagamento != nome_subtipo or not subtipo.ativo:
+                    subtipo.subtipo_pagamento = nome_subtipo
+                    subtipo.ativo = True
+                    subtipo.save(update_fields=["subtipo_pagamento", "ativo"])
+                    subtipos_atualizados += 1
+                    self.stdout.write(f"Subtipo atualizado: {nome_tipo} / {nome_subtipo}")
+                subtipos_por_chave[(nome_tipo, nome_subtipo)] = subtipo
 
-                # Documento "geral" (sem tipo) de mesmo nome: vincula ao primeiro tipo que o declara.
-                doc_geral = next(
-                    (
-                        d
-                        for d in docs_existentes
-                        if d.tipo_pagamento_id is None
-                        and _normalizar_rotulo(d.tipo_documento) == _normalizar_rotulo(nome_doc)
-                    ),
-                    None,
-                )
-                if doc_geral:
-                    doc_geral.tipo_pagamento = tipo
-                    doc_geral.tipo_documento = nome_doc
-                    doc_geral.ativo = True
-                    doc_geral.save(update_fields=["tipo_pagamento", "tipo_documento", "ativo"])
-                    docs_reatribuidos += 1
-                    self.stdout.write(f"Documento reatribuído para {nome_tipo}: {nome_doc}")
-                    continue
+        documentos_alvo = [
+            (tipos_por_nome[nome_tipo], None, nome_doc)
+            for nome_tipo, documentos in DOCUMENTOS_POR_TIPO_CANONICOS.items()
+            for nome_doc in documentos
+        ] + [
+            (tipos_por_nome[nome_tipo], subtipos_por_chave[(nome_tipo, nome_subtipo)], nome_doc)
+            for nome_tipo, subtipos in SUBTIPOS_PAGAMENTO_CANONICOS.items()
+            for nome_subtipo, documentos in subtipos.items()
+            for nome_doc in documentos
+        ]
+        for tipo, subtipo, nome_doc in documentos_alvo:
+            subtipo_id = subtipo.id if subtipo else None
+            rotulo = f"{tipo} / {subtipo}" if subtipo else str(tipo)
+            doc_vinculado = next(
+                (
+                    d
+                    for d in docs_existentes
+                    if d.tipo_pagamento_id == tipo.id
+                    and d.subtipo_pagamento_id == subtipo_id
+                    and _normalizar_rotulo(d.tipo_documento) == _normalizar_rotulo(nome_doc)
+                ),
+                None,
+            )
+            if doc_vinculado:
+                if doc_vinculado.tipo_documento != nome_doc or not doc_vinculado.ativo:
+                    doc_vinculado.tipo_documento = nome_doc
+                    doc_vinculado.ativo = True
+                    doc_vinculado.save(update_fields=["tipo_documento", "ativo"])
+                    docs_atualizados += 1
+                    self.stdout.write(f"Documento atualizado ({rotulo}): {nome_doc}")
+                continue
 
-                novo = TiposDeDocumento.objects.create(
-                    tipo_pagamento=tipo,
-                    tipo_documento=nome_doc,
-                    ativo=True,
-                )
-                docs_existentes.append(novo)
-                docs_criados += 1
-                self.stdout.write(f"Documento criado ({nome_tipo}): {nome_doc}")
+            novo = TiposDeDocumento.objects.create(
+                tipo_pagamento=tipo,
+                subtipo_pagamento=subtipo,
+                tipo_documento=nome_doc,
+                ativo=True,
+            )
+            docs_existentes.append(novo)
+            docs_criados += 1
+            self.stdout.write(f"Documento criado ({rotulo}): {nome_doc}")
 
         for nome_grupo, permissoes in GRUPOS_PERMISSOES.items():
             grupo, created = Group.objects.get_or_create(name=nome_grupo)
@@ -381,7 +428,8 @@ class Command(BaseCommand):
                 "Headstart concluído. "
                 f"Formas (criadas={formas_criadas}, atualizadas={formas_atualizadas}) | "
                 f"Tipos (criadas={tipos_criados}, atualizadas={tipos_atualizados}) | "
-                f"Docs por tipo (criadas={docs_criados}, atualizadas={docs_atualizados}, reatribuidas={docs_reatribuidos}) | "
+                f"Subtipos (criados={subtipos_criados}, atualizados={subtipos_atualizados}) | "
+                f"Docs (criados={docs_criados}, atualizados={docs_atualizados}) | "
                 f"Grupos (criados={grupos_criados}, atualizados={grupos_atualizados}, legados_removidos={grupos_legados_removidos}, "
                 f"permissoes_vinculadas={permissoes_vinculadas}, permissoes_ausentes={permissoes_ausentes})"
             )

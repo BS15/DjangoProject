@@ -141,6 +141,13 @@ class Processo(ObjetoComWorkflow):
     data_pagamento = models.DateField(blank=True, null=True)
     forma_pagamento = models.ForeignKey("pagamentos.FormasPagamento", on_delete=models.PROTECT, blank=False, null=False)
     tipo_pagamento = models.ForeignKey("pagamentos.TiposPagamento", on_delete=models.PROTECT, blank=False, null=False)
+    subtipo_pagamento = models.ForeignKey(
+        "pagamentos.SubtiposPagamento",
+        on_delete=models.PROTECT,
+        blank=True,
+        null=True,
+        verbose_name="Subtipo de Pagamento",
+    )
     observacao = models.CharField(max_length=200, blank=True, null=True)
     conta = models.ForeignKey(
         "cadastros.ContasBancarias",
@@ -182,6 +189,7 @@ class Processo(ObjetoComWorkflow):
         "data_pagamento",
         "forma_pagamento_id",
         "tipo_pagamento_id",
+        "subtipo_pagamento_id",
         "observacao",
         "detalhamento",
         "conta_id",
@@ -391,6 +399,8 @@ class Processo(ObjetoComWorkflow):
 
         if not self.tipo_pagamento_id:
             errors["tipo_pagamento"] = "Tipo de pagamento é obrigatório."
+        elif self.subtipo_pagamento_id and self.subtipo_pagamento.tipo_pagamento_id != self.tipo_pagamento_id:
+            errors["subtipo_pagamento"] = "O subtipo não pertence ao tipo de pagamento escolhido."
 
         # O estado é definido pelo motor (iniciar_fluxo) na criação; persistido sem estado é erro.
         if self.pk and not self.estado:
