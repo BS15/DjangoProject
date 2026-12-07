@@ -4,11 +4,11 @@ O formulário calcula no navegador a quantidade de diárias (datas) e o valor to
 do cargo do beneficiário, buscado na API) e, na complementação, carrega as diárias iniciais do
 beneficiário — também pela API. Regressões:
 
-* BUG-043: o JS chamava ``/api/...`` sem o prefixo ``/verbas/`` (404): valor total sempre vazio e
+* BUG-059: o JS chamava ``/api/...`` sem o prefixo ``/verbas/`` (404): valor total sempre vazio e
   lista de diárias iniciais sempre vazia, o que impedia pedir complementação;
-* BUG-044: ``Diaria.calcular_valor_total`` devolvia 3 casas (R$ 300,00 × 2,5) e o ``full_clean()``
+* BUG-060: ``Diaria.calcular_valor_total`` devolvia 3 casas (R$ 300,00 × 2,5) e o ``full_clean()``
   do ``save()`` reprovava: toda diária inicial de beneficiário com valor tabelado falhava ao salvar;
-* BUG-045: a data da solicitação (padrão hoje) era renderizada ``07/12/2026`` num
+* BUG-061: a data da solicitação (padrão hoje) era renderizada ``07/12/2026`` num
   ``<input type="date">``, que a descarta: campo obrigatório vazio bloqueava o envio.
 """
 

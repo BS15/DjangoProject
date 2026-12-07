@@ -2,7 +2,7 @@
 
 Com ``LANGUAGE_CODE = 'pt-br'``, um ``DateInput`` sem ``format`` renderiza ``07/12/2026``: o navegador
 descarta o valor e o campo aparece vazio — no cadastro (data padrão perdida) e, pior, na edição
-(data já gravada some e o campo obrigatório bloqueia o envio). Regressão de BUG-045.
+(data já gravada some e o campo obrigatório bloqueia o envio). Regressão de BUG-061.
 """
 
 import importlib
