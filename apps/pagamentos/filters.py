@@ -101,7 +101,13 @@ class ContingenciaFilter(BaseStyledFilterSet):
 
     class Meta:
         model = Contingencia
-        fields = ['data_solicitacao']
+        fields = []
+
+    # O campo é DateTimeField: compara só a data (o filtro automático exigia hora exata).
+    data_solicitacao = django_filters.DateFilter(
+        lookup_expr='date', label="Data da Solicitação",
+        widget=django_filters.widgets.forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+    )
 
 
 class ArquivamentoFilter(BaseStyledFilterSet):
@@ -128,6 +134,14 @@ class AEmpenharFilter(ProcessoFilter):
         label='Tipo de Pagamento',
         empty_label='Todos',
     )
+
+    # A fila só tem processos em A EMPENHAR, ainda sem documento orçamentário nem
+    # pagamento: estes filtros herdados nunca mudariam o resultado.
+    n_nota_empenho = None
+    ano_exercicio = None
+    data_empenho = None
+    data_pagamento = None
+    estado = None
 
     class Meta(ProcessoFilter.Meta):
         # Evita herdar filtros automáticos de todos os campos do modelo (incluindo

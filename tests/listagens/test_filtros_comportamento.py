@@ -123,10 +123,10 @@ def test_arquivamento_filter_expoe_apenas_criterios_operacionais():
 
 
 def test_a_empenhar_nao_herda_filtros_automaticos_do_modelo():
-    declarados_na_base = {
-        nome for nome, f in ProcessoFilter.declared_filters.items()
-    }
-    assert set(AEmpenharFilter.base_filters) == declarados_na_base | {"tipo_pagamento"}
+    # Sem empenho, pagamento nem status: a fila só tem processos em A EMPENHAR, sem documento orçamentário.
+    sem_efeito_na_fila = {"n_nota_empenho", "ano_exercicio", "data_empenho", "data_pagamento", "estado"}
+    declarados_na_base = set(ProcessoFilter.declared_filters)
+    assert set(AEmpenharFilter.base_filters) == (declarados_na_base - sem_efeito_na_fila) | {"tipo_pagamento"}
 
 
 def test_a_empenhar_filtra_por_tipo_de_pagamento(builder):
@@ -315,3 +315,19 @@ def test_documento_fiscal_filter(cenario_fiscal):
     assert _filtrar(DocumentoFiscalFilter, {"numero_nota_fiscal": "2002"}, qs) == [c["nf_b"].pk]
     assert _filtrar(DocumentoFiscalFilter, {"nome_emitente__nome": "aurora"}, qs) == [c["nf_a"].pk]
     assert _filtrar(DocumentoFiscalFilter, {"atestada": "false"}, qs) == [c["nf_b"].pk]
+
+
+def test_contingencia_filter_por_data_ignora_hora(builder, persona_factory):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    ana = persona_factory("ana").user
+    processo = builder.criar()
+    c = Contingencia.objects.create(processo=processo, solicitante=ana, justificativa="x",
+                                    dados_propostos={}, status="PENDENTE_SUPERVISOR")
+    hoje = timezone.localdate(c.data_solicitacao)
+    qs = Contingencia.objects.all()
+
+    assert _filtrar(ContingenciaFilter, {"data_solicitacao": hoje.isoformat()}, qs) == [c.pk]
+    assert _filtrar(ContingenciaFilter, {"data_solicitacao": (hoje - timedelta(days=1)).isoformat()}, qs) == []
