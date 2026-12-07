@@ -16,6 +16,7 @@ stateDiagram-v2
     PROCESSO_A_EMPENHAR --> PROCESSO_PAGO_EM_CONFERENCIA : empenho, liquidação pela concessão, autorização, lançamento, comprovante
     PROCESSO_PAGO_EM_CONFERENCIA --> PRESTACAO_ABERTA : suprido lança despesas
     PRESTACAO_ABERTA --> PRESTACAO_ENVIADA : enviar_prestacao_suprimento_action (suprido)
+    PRESTACAO_ENVIADA --> PRESTACAO_ABERTA : devolver_prestacao_suprimento_action (operador, com motivo)
     PRESTACAO_ENVIADA --> PRESTACAO_ENCERRADA : aprovar_prestacao_suprimento_action (operador, nunca o suprido)
     PRESTACAO_ENCERRADA --> SUPRIMENTO_ENCERRADO : _atualizar_status_apos_fechamento
     SUPRIMENTO_ENCERRADO --> PROCESSO_PAGO_A_CONTABILIZAR : conferir (guarda prestacao_suprimento_encerrada)
@@ -152,6 +153,15 @@ Na aprovação:
 4. A conferência do processo (`conferir`), até então barrada pela guarda `prestacao_suprimento_encerrada`, fica liberada.
 
 A fila de revisão tem link no menu lateral e no painel de suprimentos.
+
+### Devolução para correção
+
+**POST:** `devolver_prestacao_suprimento_action` · **Service:** `devolver_prestacao_suprimento`
+**Permissão:** `suprimentos.pode_gerir_prestacao_contas_suprimento` (nunca o suprido nem quem enviou)
+
+Transição: `ENVIADA → ABERTA`, com motivo obrigatório. O suprido vê o motivo em destaque no hub,
+volta a lançar despesas e reenvia a prestação (aceitando de novo o termo de fidedignidade). No
+reenvio, o comprovante de devolução já anexado continua valendo; anexar outro o substitui.
 
 ---
 

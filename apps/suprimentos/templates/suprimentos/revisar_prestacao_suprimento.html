@@ -169,6 +169,16 @@
                     <i class="bi bi-check2-circle"></i> Aprovar e Encerrar
                 </button>
             </form>
+            <hr class="my-3">
+            <form method="post" action="{% url 'suprimentos:devolver_prestacao_suprimento_action' prestacao.id %}">
+                {% csrf_token %}
+                <label for="motivo_devolucao" class="form-label fw-semibold small">Devolver ao suprido para correção</label>
+                <textarea id="motivo_devolucao" name="motivo" class="form-control form-control-sm mb-2" rows="3" required
+                          placeholder="O que o suprido precisa corrigir (nota ilegível, despesa fora do período...)"></textarea>
+                <button type="submit" class="btn btn-outline-danger fw-bold w-100">
+                    <i class="bi bi-arrow-counterclockwise"></i> Devolver para Correção
+                </button>
+            </form>
         </div>
     </div>
     {% endif %}

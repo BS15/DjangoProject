@@ -423,6 +423,17 @@ class PrestacaoContasSuprimento(models.Model):
         related_name='prestacoes_suprimento_submetidas',
     )
 
+    # Última devolução para correção (ENVIADA → ABERTA): o suprido vê o motivo no hub.
+    motivo_devolucao = models.TextField("Motivo da devolução para correção", blank=True, default="")
+    devolvido_em = models.DateTimeField(null=True, blank=True)
+    devolvido_por = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='prestacoes_suprimento_devolvidas',
+    )
+
     criado_em = models.DateTimeField(auto_now_add=True)
     encerrado_em = models.DateTimeField(null=True, blank=True)
     encerrado_por = models.ForeignKey(

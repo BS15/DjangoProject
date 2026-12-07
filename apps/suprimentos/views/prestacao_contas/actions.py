@@ -18,6 +18,7 @@ from apps.pagamentos.services.cancelamentos import (
 from apps.suprimentos.forms import DespesaSuprimentoForm, EnviarPrestacaoSuprimentoForm
 from apps.suprimentos.models import PrestacaoContasSuprimento, SuprimentoDeFundos
 from apps.suprimentos.services.prestacao import (
+    devolver_prestacao_suprimento,
     encerrar_prestacao_suprimento,
     enviar_prestacao_suprimento,
     obter_ou_criar_prestacao_suprimento,
@@ -155,6 +156,26 @@ def aprovar_prestacao_suprimento_action(request: HttpRequest, pk: int) -> HttpRe
 
 
 @require_POST
+@permission_required("suprimentos.pode_gerir_prestacao_contas_suprimento", raise_exception=True)
+def devolver_prestacao_suprimento_action(request: HttpRequest, pk: int) -> HttpResponse:
+    """Revisor devolve a prestação ao suprido para correção, com o motivo."""
+    prestacao: Any = get_object_or_404(PrestacaoContasSuprimento.objects.select_related("suprimento__suprido"), pk=pk)
+
+    if _e_suprido(request.user, prestacao.suprimento) or prestacao.submetido_por_id == request.user.pk:
+        raise PermissionDenied("Quem prestou as contas não pode revisar a própria prestação.")
+
+    try:
+        devolver_prestacao_suprimento(prestacao, request.user, request.POST.get("motivo"))
+    except ValidationError as exc:
+        for msg in exc.messages:
+            messages.error(request, msg)
+        return redirect("suprimentos:revisar_prestacao_detail", pk=prestacao.id)
+
+    messages.warning(request, f"Prestação do suprimento #{prestacao.suprimento_id} devolvida ao suprido para correção.")
+    return redirect("suprimentos:revisar_prestacoes_list")
+
+
+@require_POST
 @permission_required(
     ["suprimentos.acesso_backoffice", "suprimentos.pode_gerenciar_concessao_suprimento"], raise_exception=True
 )
@@ -186,5 +207,6 @@ __all__ = [
     "adicionar_despesa_action",
     "aprovar_prestacao_suprimento_action",
     "cancelar_suprimento_action",
+    "devolver_prestacao_suprimento_action",
     "enviar_prestacao_suprimento_action",
 ]

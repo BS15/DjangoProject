@@ -34,7 +34,9 @@ def enviar_prestacao_suprimento(prestacao, comprovante, data_devolucao, user):
     suprimento = prestacao.suprimento
     saldo = suprimento.saldo_remanescente
 
-    if saldo > 0 and not comprovante:
+    # No reenvio (prestação devolvida para correção) vale o comprovante já anexado.
+    comprovante_existente = bool(prestacao.comprovante_devolucao and prestacao.comprovante_devolucao.name)
+    if saldo > 0 and not (comprovante or comprovante_existente):
         raise ValidationError(
             "O comprovante de devolução do saldo remanescente é obrigatório."
         )
@@ -155,4 +157,34 @@ def encerrar_prestacao_suprimento(prestacao, user):
             user.pk,
         )
 
+    return prestacao
+
+
+def devolver_prestacao_suprimento(prestacao, user, motivo):
+    """Revisor devolve a prestação enviada ao suprido para correção (ENVIADA → ABERTA).
+
+    O suprido volta a poder lançar despesas e reenviar; o termo de fidedignidade precisa ser aceito de novo.
+    """
+    from apps.suprimentos.models import PrestacaoContasSuprimento
+
+    motivo = (motivo or "").strip()
+    if not motivo:
+        raise ValidationError("Informe o motivo da devolução para correção.")
+    if prestacao.status != PrestacaoContasSuprimento.STATUS_ENVIADA:
+        raise ValidationError("Só é possível devolver uma prestação que aguarda revisão.")
+
+    prestacao.status = PrestacaoContasSuprimento.STATUS_ABERTA
+    prestacao.termo_fidedignidade_assinado = False
+    prestacao.motivo_devolucao = motivo
+    prestacao.devolvido_em = timezone.now()
+    prestacao.devolvido_por = user
+    prestacao.save(update_fields=[
+        "status", "termo_fidedignidade_assinado", "motivo_devolucao", "devolvido_em", "devolvido_por",
+    ])
+    logger.info(
+        "mutation=devolver_prestacao_suprimento suprimento_id=%s prestacao_id=%s user_id=%s",
+        prestacao.suprimento_id,
+        prestacao.pk,
+        user.pk,
+    )
     return prestacao

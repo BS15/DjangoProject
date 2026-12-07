@@ -117,3 +117,41 @@ def test_suprimento_da_concessao_ao_encerramento(personas, suprido):
     assert prestacao.status == PrestacaoContasSuprimento.STATUS_ENCERRADA
     assert suprimento.status.status_choice == "ENCERRADO"
     assert DevolucaoProcessual.objects.get(processo=processo).valor_devolvido == Decimal("320.00")
+
+
+def test_revisor_devolve_para_correcao_e_suprido_ve_o_motivo(personas, suprido, builder):
+    from apps.suprimentos.models import StatusChoicesSuprimentoDeFundos
+    from apps.suprimentos.services.prestacao import (
+        enviar_prestacao_suprimento,
+        obter_ou_criar_prestacao_suprimento,
+    )
+
+    operador = personas["operador"]
+    processo = builder.criar(EstadoProcesso.A_EMPENHAR, tipo="SUPRIMENTO DE FUNDOS", credor=suprido.credor,
+                             valor=Decimal("100.00"))
+    suprimento = SuprimentoDeFundos.objects.create(
+        suprido=suprido.credor, valor_liquido=Decimal("100.00"), taxa_saque=Decimal(0),
+        inicio_periodo="2026-01-01", fim_periodo="2026-01-31",
+        status=StatusChoicesSuprimentoDeFundos.objects.get_or_create(status_choice="ABERTO")[0], processo=processo,
+    )
+    posicionar(processo, EstadoProcesso.PAGO_EM_CONFERENCIA)
+    suprimento.despesas.create(data="2026-01-10", estabelecimento="Loja", detalhamento="Item", nota_fiscal="9",
+                               valor=Decimal("100.00"))
+    prestacao = enviar_prestacao_suprimento(obter_ou_criar_prestacao_suprimento(suprimento), None, None, suprido.user)
+
+    with navegador(operador.client) as nav:
+        pagina = nav.abrir(reverse("suprimentos:revisar_prestacao_detail", args=[prestacao.pk]))
+        page = pagina.page
+        page.fill("#motivo_devolucao", "Falta a nota da Loja")
+        pagina.agir("devolve", page.click, "text=Devolver para Correção")
+        page.wait_for_load_state()
+        pagina.assert_sem_problemas()
+
+    prestacao.refresh_from_db()
+    assert prestacao.status == PrestacaoContasSuprimento.STATUS_ABERTA
+
+    with navegador(suprido.client) as nav:
+        pagina = nav.abrir(reverse("suprimentos:suprimento_detail", args=[suprimento.pk]))
+        assert "Falta a nota da Loja" in pagina.page.inner_text("#alerta-devolucao")
+        assert pagina.page.locator("button[data-bs-target='#modalEnviarPrestacao']").count() == 1
+        pagina.assert_sem_problemas()

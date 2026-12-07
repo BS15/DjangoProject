@@ -15,6 +15,16 @@
 {% endblock %}
 
 {% block detail_body %}
+    {% if prestacao_aberta and prestacao.motivo_devolucao %}
+    <div class="alert alert-danger shadow-sm" role="alert" id="alerta-devolucao">
+        <h6 class="fw-bold mb-1"><i class="bi bi-arrow-counterclockwise"></i> Prestação devolvida para correção</h6>
+        <p class="mb-1">{{ prestacao.motivo_devolucao|linebreaksbr }}</p>
+        <small class="text-muted">
+            {% if prestacao.devolvido_por %}{{ prestacao.devolvido_por.get_full_name|default:prestacao.devolvido_por.username }}, {% endif %}{{ prestacao.devolvido_em|date:"d/m/Y H:i" }}.
+            Corrija as despesas e envie a prestação novamente.
+        </small>
+    </div>
+    {% endif %}
     {% if pode_editar %}
     <div class="card shadow-sm mb-4 border-primary">
         <div class="card-header bg-primary text-white">
@@ -112,6 +122,8 @@
                 {% if prestacao.submetido_em %}
                 <div class="text-muted mt-1">Enviada em {{ prestacao.submetido_em|date:"d/m/Y H:i" }}</div>
                 {% endif %}
+            {% elif prestacao.motivo_devolucao %}
+                <span class="badge bg-danger">Devolvida para correção</span>
             {% else %}
                 <span class="badge bg-secondary">Em Aberto</span>
             {% endif %}
@@ -194,6 +206,11 @@
                         </label>
                         {{ form_enviar_prestacao.comprovante_devolucao }}
                         <div class="form-text text-muted">{{ form_enviar_prestacao.comprovante_devolucao.help_text }}</div>
+                        {% if prestacao.comprovante_devolucao %}
+                        <div class="form-text text-success">
+                            <i class="bi bi-paperclip"></i> Já há um comprovante anexado no envio anterior; anexe outro só para substituí-lo.
+                        </div>
+                        {% endif %}
                     </div>
 
                     {# Data da devolução #}

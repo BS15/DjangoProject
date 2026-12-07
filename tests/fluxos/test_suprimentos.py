@@ -583,3 +583,76 @@ class TestCancelamentoSuprimento:
         self._cancelar(operador, suprimento, justificativa="Duplicidade")
         _despesa(suprido, suprimento)
         assert not DespesaSuprimento.objects.exists()
+
+
+# ---------------------------------------------------------------------------
+# Devolução da prestação para correção
+# ---------------------------------------------------------------------------
+@pytest.mark.excecao
+class TestDevolucaoParaCorrecao:
+    def _devolver(self, persona, prestacao, motivo="Nota fiscal ilegível"):
+        return persona.post(reverse("suprimentos:devolver_prestacao_suprimento_action", args=[prestacao.pk]),
+                            {"motivo": motivo})
+
+    def _enviada(self, novo_suprimento, suprido, **kw):
+        suprimento = novo_suprimento(valor="500.00", taxa="0", **kw)
+        _despesa(suprido, suprimento, valor="200.00")
+        _enviar(suprido, suprimento, comprovante_devolucao=pdf_upload("gru.pdf"), data_devolucao="2026-02-01")
+        return suprimento, _prestacao(suprimento)
+
+    def test_operador_devolve_e_suprido_corrige_e_reenvia(self, novo_suprimento, suprido, operador):
+        suprimento, prestacao = self._enviada(novo_suprimento, suprido)
+        tela = operador.get(reverse("suprimentos:revisar_prestacao_detail", args=[prestacao.pk])).content.decode()
+        assert reverse("suprimentos:devolver_prestacao_suprimento_action", args=[prestacao.pk]) in tela
+
+        assert self._devolver(operador, prestacao).status_code == 302
+        prestacao.refresh_from_db()
+        assert prestacao.status == PrestacaoContasSuprimento.STATUS_ABERTA
+        assert prestacao.motivo_devolucao == "Nota fiscal ilegível"
+        assert prestacao.devolvido_por == operador.user
+        assert prestacao.termo_fidedignidade_assinado is False
+
+        hub = _hub(suprido, suprimento).content.decode()
+        assert "Nota fiscal ilegível" in hub
+        assert reverse("suprimentos:enviar_prestacao_suprimento_action", args=[suprimento.pk]) in hub
+
+        _despesa(suprido, suprimento, valor="100.00")  # correção: nova despesa
+        _enviar(suprido, suprimento)  # reenvio sem novo arquivo: vale o comprovante já anexado
+        prestacao.refresh_from_db()
+        assert prestacao.status == PrestacaoContasSuprimento.STATUS_ENVIADA
+        assert suprimento.despesas.count() == 2
+
+        _aprovar(operador, prestacao)
+        assert _status_suprimento(suprimento) == "ENCERRADO"
+        assert DevolucaoProcessual.objects.get(processo=suprimento.processo).valor_devolvido == Decimal("200.00")
+
+    def test_devolucao_exige_motivo(self, novo_suprimento, suprido, operador):
+        _, prestacao = self._enviada(novo_suprimento, suprido)
+        resposta = self._devolver(operador, prestacao, motivo="  ")
+        assert resposta.status_code < 500
+        prestacao.refresh_from_db()
+        assert prestacao.status == PrestacaoContasSuprimento.STATUS_ENVIADA
+
+    def test_so_prestacao_enviada_e_devolvida(self, novo_suprimento, operador):
+        from apps.suprimentos.services.prestacao import (
+            obter_ou_criar_prestacao_suprimento,
+        )
+
+        prestacao = obter_ou_criar_prestacao_suprimento(novo_suprimento())
+        self._devolver(operador, prestacao)
+        prestacao.refresh_from_db()
+        assert prestacao.motivo_devolucao == ""
+
+    @pytest.mark.parametrize("papel", SEM_PAPEL_NO_SUPRIMENTO)
+    def test_grupos_sem_papel_nao_devolvem(self, novo_suprimento, suprido, personas, papel):
+        _, prestacao = self._enviada(novo_suprimento, suprido)
+        assert self._devolver(personas[papel], prestacao).status_code == 403
+        assert self._devolver(suprido, prestacao).status_code == 403
+        prestacao.refresh_from_db()
+        assert prestacao.status == PrestacaoContasSuprimento.STATUS_ENVIADA
+
+    def test_operador_que_e_o_suprido_nao_devolve_a_propria(self, novo_suprimento, persona_factory, builder):
+        operador_suprido = persona_factory("op_supr", grupos=["FUNCIONARIO(A) CONTAS A PAGAR"], perms=PERMS_SUPRIDO)
+        credor = builder.credor(usuario=operador_suprido.user, tipo="PF")
+        _, prestacao = self._enviada(novo_suprimento, operador_suprido, credor=credor)
+        assert self._devolver(operador_suprido, prestacao).status_code == 403
