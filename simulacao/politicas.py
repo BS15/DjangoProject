@@ -272,10 +272,12 @@ class ContasAPagar(TrabalhoDeVerbas, TrabalhoDeSuprimento, Politica):
             if processo.pk in self.aguardando_providencia:
                 return None
         if "empenhar" in acoes:
+            caso = self.ctx.acervo.casos.get(self.ctx.caso_do_processo.get(processo.pk, ""))
+            data = caso.data_do_empenho(self.ctx.dia) if caso else self.ctx.dia
             pdf = pdf_do_documento("Nota de empenho (SISCAC)", {"numero": f"2027NE{processo.pk:06d}",
-                                   "credor": str(processo.credor), "data": self.ctx.dia}, "SIM")
-            return self.balcao.empenhar(processo, numero=f"2027NE{processo.pk:06d}", data=self.ctx.dia,
-                                        ano=self.ctx.dia.year, pdf=pdf)
+                                   "credor": str(processo.credor), "data": data}, "SIM")
+            return self.balcao.empenhar(processo, numero=f"2027NE{processo.pk:06d}", data=data,
+                                        ano=data.year, pdf=pdf)
         if processo.estado == "aguardando_liquidacao":
             sem_fiscal = [n for n in processo.notas_fiscais.filter(atestada=False)
                           if not getattr(getattr(n, "liquidacao", None), "fiscal_contrato_id", None)]
@@ -392,6 +394,18 @@ def ultima_recusa_do_ordenador(processo):
     return ultimo if ultimo is not None and ultimo.transicao == "recusar_autorizacao" else None
 
 
+def ultima_recusa_da_contabilidade(processo):
+    """Registro da recusa, se a última tramitação do processo foi a contabilidade devolvendo-o à conferência."""
+    from django.contrib.contenttypes.models import ContentType
+
+    from commons.workflow.models import TransicaoRegistro
+
+    ultimo = TransicaoRegistro.objects.filter(
+        content_type=ContentType.objects.get_for_model(processo), object_id=processo.pk,
+    ).order_by("-criado_em", "-pk").first()
+    return ultimo if ultimo is not None and ultimo.transicao == "recusar_contabilizacao" else None
+
+
 class Fiscal(Politica):
     nome = "fiscal"
 
@@ -425,9 +439,27 @@ class Conferente(Politica):
 
     nome = "conferente"
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.recusas_vistas: dict[int, tuple[int, int]] = {}  # processo → (registro da recusa, nº de documentos)
+
     def _conferir(self, processo, item):
         if "conferir" not in item.acoes or self.balcao.bloqueios(f"processo:{processo.pk}", "conferir"):
             return None
+        recusa = ultima_recusa_da_contabilidade(processo)
+        if recusa is not None:
+            # Devolvido pela contabilidade: reconferir sem nada novo no processo seria pingue-pongue.
+            n_docs = processo.documentos.count()
+            vista = self.recusas_vistas.get(processo.pk)
+            if vista is None or vista[0] != recusa.pk:
+                self.recusas_vistas[processo.pk] = (recusa.pk, n_docs)
+                self.ctx.achado("aguardando_providencia",
+                                f"processo:{processo.pk} voltou da contabilidade ({recusa.justificativa or 'sem motivo'}); "
+                                "o conferente espera a providência antes de reconferir",
+                                self.ctx.caso_do_processo.get(processo.pk, ""), agente=self.balcao.chave)
+                return None
+            if vista[1] == n_docs:
+                return None
         return self.balcao.conferir(processo)
 
     def trabalhar(self) -> list[Resultado]:

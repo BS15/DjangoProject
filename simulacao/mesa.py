@@ -25,7 +25,7 @@ from commons.workflow.api import get_workflow
 from .balcao import Balcao, Resultado
 from .balcao_verbas import ACOES_VERBAS_MAPEADAS, objeto_da_ref, ref_de
 from .carga import Acervo, Caso
-from .ia import LimiteDeCusto
+from .ia import ParadaDaIA
 from .politicas import POLITICAS, Contexto, politica_para
 from .progresso import NULO
 from .relogio import no_dia
@@ -196,9 +196,9 @@ class Mesa:
                                 self._registrar(rodada, dia, agente, resultado)
                                 mudou |= resultado.mudou_estado or (
                                     resultado.ok and resultado.acao in ACOES_DE_PROGRESSO)
-                except LimiteDeCusto as exc:
+                except ParadaDaIA as exc:
                     rodada.motivo_parada = f"agentes Claude: {exc}"
-                    self.progresso.aviso(f"Limite de custo atingido ({exc}): escrevendo o relatório parcial")
+                    self.progresso.aviso(f"Agentes Claude parados ({exc}): escrevendo o relatório parcial")
                     break
                 if dia >= ultima_chegada and self._tudo_terminado():
                     rodada.motivo_parada = "todos os processos dos casos chegaram a um estado final"

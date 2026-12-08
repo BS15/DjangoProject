@@ -70,7 +70,10 @@ class BalcaoVerbas:
 
     def _transicao_obj(self, acao, obj, chamada, *, esperado_mudar=True, **kwargs):
         antes = obj.estado
-        resultado = self._resultado_obj(acao, obj, chamada(), antes, **kwargs)
+        resposta = chamada()
+        resultado = self._resultado_obj(acao, obj, resposta, antes, **kwargs)
+        if not resultado.ok and resultado.mudou_estado and resposta is not None and resposta.so_avisos:
+            resultado.ok = True  # a transição aconteceu; a tela só avisou (ex.: "Reembolso cancelado")
         if esperado_mudar and resultado.ok and not resultado.mudou_estado:
             resultado.ok = False
             resultado.observacao = "a tela respondeu sem erro, mas a verba não mudou de estado"

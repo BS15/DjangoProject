@@ -153,6 +153,8 @@ class Balcao(BalcaoVerbas, BalcaoSuprimento):
         antes = processo.estado
         resposta = chamada()
         resultado = self._resultado(acao, processo, resposta, antes)
+        if not resultado.ok and resultado.mudou_estado and resposta is not None and resposta.so_avisos:
+            resultado.ok = True  # a transição aconteceu; a tela só avisou
         if esperado_mudar and resultado.ok and not resultado.mudou_estado:
             resultado.ok = False
             resultado.observacao = "a tela respondeu sem erro, mas o processo não mudou de estado"

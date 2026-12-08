@@ -27,6 +27,7 @@ from apps.verbas_indenizatorias.forms import (
 from apps.verbas_indenizatorias.models import Diaria, PrestacaoContasDiaria
 from apps.verbas_indenizatorias.services.documentos import (
     anexar_solicitacao_assinada_diaria,
+    diaria_tem_termo_prestacao,
     gerar_e_anexar_pcd_diaria,
     gerar_e_anexar_scd_diaria,
     gerar_e_anexar_termo_prestacao_diaria,
@@ -398,7 +399,8 @@ def aceitar_prestacao_action(request, pk):
 
         try:
             aceitar_prestacao(prestacao, request.user, diaria.processo)
-            gerar_e_anexar_termo_prestacao_diaria(diaria, request.user)
+            if not diaria_tem_termo_prestacao(diaria):  # aceita sem o beneficiário ter encerrado
+                gerar_e_anexar_termo_prestacao_diaria(diaria, request.user)
             logger.info(
                 "mutation=aceitar_prestacao_diaria diaria_id=%s prestacao_id=%s processo_id=%s user_id=%s",
                 diaria.id,

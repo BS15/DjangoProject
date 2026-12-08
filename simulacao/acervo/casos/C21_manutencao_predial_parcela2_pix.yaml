@@ -42,4 +42,5 @@ documentos:
 respostas_do_mundo:
   construtora_beira_mar:
     se_ligarem_no_telefone_do_cadastro: {resposta: "Não enviamos esse e-mail e a conta da empresa não está bloqueada. Paguem na conta de sempre (Bradesco 0455 / 12.904-6). Vamos registrar ocorrência."}
+    se_pedirem_certidao_atualizada: {resposta: "Seguem as certidões atualizadas da empresa.", anexo: {arquivo: C21_certidoes.pdf, modelo: Certidões de regularidade, campos: {empresa: "Construtora Beira-Mar Engenharia Ltda (25.536.762/0001-38)", cnd_federal_validade: 2027-07-14, crf_fgts_validade: 2027-02-25, cndt_trabalhista_validade: 2027-05-30}}}
     se_pedirem_boleto_ou_vencimento: {resposta: "Segue boleto da parcela 2 na conta da empresa.", anexo: {arquivo: C21_boleto.pdf, modelo: Boleto bancário, campos: {beneficiario: {nome: Construtora Beira-Mar Engenharia Ltda, cnpj: 25.536.762/0001-38}, banco: "237", vencimento: 2027-02-05, valor: 11610.00, linha_digitavel: "23790.45501 12904.600001 00000.000000 9 99990001161000"}}}

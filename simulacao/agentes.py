@@ -110,6 +110,11 @@ def texto_processo(p: Processo) -> str:
         linhas.append(f"- paga o jeton #{j.pk} de {j.beneficiario} ({_rs(j.valor_total)})")
     for a in p.auxilios_representacao.all():
         linhas.append(f"- paga o auxílio de representação #{a.pk} de {a.beneficiario} ({_rs(a.valor_total)})")
+    devolucoes = list(p.devolucoes.all())
+    if devolucoes:  # a tela do processo mostra as devoluções (ex.: saldo e glosas do suprimento recolhidos)
+        linhas.append("Devoluções registradas:")
+        linhas += [f"- {_rs(d.valor_devolvido)} em {d.data_devolucao:%d/%m/%Y}"
+                   f"{' (com comprovante)' if d.comprovante else ''}: {d.motivo}" for d in devolucoes]
     linhas += ["Documentos:", *_documentos(p.documentos.all()), "Tramitação:", *_historico(p)]
     return "\n".join(linhas)
 
