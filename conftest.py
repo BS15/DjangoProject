@@ -21,6 +21,14 @@ from apps.pagamentos.domain_models import (
 from commons.workflow.carga import posicionar
 
 
+def pytest_configure(config):
+    """Hasher rápido em toda a suíte (inclusive ``apps/*/tests`` e ``commons/*/tests``, fora de
+    ``tests/``): o PBKDF2 padrão custa ~0,2 s por usuário criado."""
+    from django.conf import settings
+
+    settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
+
+
 def _pdf_bytes(paginas=1):
     writer = PdfWriter()
     for _ in range(paginas):

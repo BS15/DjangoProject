@@ -27,6 +27,9 @@ jobs:
           pip install -r requirements.txt
           pip install ruff==0.16.9 coverage pytest-django
 
+      - name: Install Test Runners (xdist + cov)
+        run: pip install pytest-xdist pytest-cov
+
       - name: 1. Static Analysis (Ruff)
         run: ruff check .
 
@@ -49,8 +52,8 @@ jobs:
         env:
           DJANGO_SETTINGS_MODULE: DjangoProject.settings
         run: |
-          coverage run -m pytest
-          coverage report -m
+          # -n auto: um worker por núcleo; pytest-cov junta a cobertura dos workers.
+          pytest -n auto --cov --cov-report=term-missing
           
   e2e:
     name: Browser Tests (Playwright)
@@ -78,7 +81,7 @@ jobs:
           DJANGO_SETTINGS_MODULE: DjangoProject.settings
           # Navegador ausente é falha aqui, não skip (ver tests/e2e/conftest.py).
           E2E_OBRIGATORIO: '1'
-        run: pytest tests/e2e -m e2e
+        run: pytest tests/e2e -m e2e -n auto
 
   deploy:
     name: Deploy to Production

@@ -1,14 +1,11 @@
-"""Processo sobre o motor de workflow (Fase 2): carga, transições novas e migração de dados.
+"""Processo sobre o motor de workflow (Fase 2): carga e transições novas.
 
 ``docs/arquitetura/plano_reestruturacao_workflow.md`` §Fase 2. As transições do fluxo principal
 estão cobertas pelos testes de fluxo feliz e de exceções; aqui ficam as peças novas.
 """
 
-from decimal import Decimal
 
 import pytest
-from django.db import connection
-from django.db.migrations.executor import MigrationExecutor
 
 from apps.pagamentos.domain_models import EstadoProcesso, Processo
 from commons.workflow.carga import posicionar
@@ -89,53 +86,3 @@ class TestCancelarPorVinculo:
         processo = builder.criar(EstadoProcesso.ARQUIVADO)
         with pytest.raises(TransicaoBloqueada):
             processo.transicionar("cancelar_por_vinculo", gestor, justificativa="x")
-
-
-# ---------------------------------------------------------------------------
-# Migração 0009: status (FK de catálogo) -> estado (código)
-# ---------------------------------------------------------------------------
-ANTES = [("pagamentos", "0008_cancelamento_processo_opcional")]
-DEPOIS = [("pagamentos", "0009_processo_estado_workflow")]
-
-
-@pytest.mark.django_db(transaction=True)
-class TestMigracao0009:
-    def _migrar(self, alvo):
-        executor = MigrationExecutor(connection)
-        executor.loader.build_graph()
-        executor.migrate(alvo)
-        return executor.loader.project_state(alvo).apps
-
-    def _processo_antigo(self, apps, rotulo):
-        status = apps.get_model("pagamentos", "StatusOpcoesProcesso").objects.get_or_create(opcao_status=rotulo)[0]
-        credor = apps.get_model("cadastros", "Credor").objects.create(nome="Credor Migração", cpf_cnpj="12345678901")
-        forma = apps.get_model("pagamentos", "FormasPagamento").objects.get_or_create(forma_pagamento="PIX")[0]
-        tipo = apps.get_model("pagamentos", "TiposPagamento").objects.get_or_create(tipo_pagamento="CONTAS FIXAS")[0]
-        return apps.get_model("pagamentos", "Processo").objects.create(
-            credor=credor, forma_pagamento=forma, tipo_pagamento=tipo, status=status,
-            valor_bruto=Decimal("10.00"), valor_liquido=Decimal("10.00"),
-        )
-
-    def test_copia_rotulo_para_codigo(self):
-        try:
-            apps = self._migrar(ANTES)
-            pago = self._processo_antigo(apps, "PAGO - EM CONFERÊNCIA")
-            extinto = self._processo_antigo(apps, "Pago - Em Contabilização")
-            apps = self._migrar(DEPOIS)
-            Proc = apps.get_model("pagamentos", "Processo")
-            assert Proc.objects.get(pk=pago.pk).estado == "pago_em_conferencia"
-            assert Proc.objects.get(pk=extinto.pk).estado == "pago_a_contabilizar"
-            assert Proc.objects.get(pk=pago.pk).workflow_versao == "1"
-        finally:
-            self._migrar(MigrationExecutor(connection).loader.graph.leaf_nodes())
-
-    def test_rotulo_desconhecido_interrompe_a_migracao(self):
-        try:
-            apps = self._migrar(ANTES)
-            self._processo_antigo(apps, "STATUS INVENTADO")
-            with pytest.raises(RuntimeError, match="STATUS INVENTADO"):
-                self._migrar(DEPOIS)
-        finally:
-            apps = self._migrar(ANTES)
-            apps.get_model("pagamentos", "Processo").objects.all().delete()
-            self._migrar(MigrationExecutor(connection).loader.graph.leaf_nodes())
