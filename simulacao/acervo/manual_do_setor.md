@@ -26,6 +26,9 @@ ilustrativos são da simulação.
 - O órgão trabalha com restos a pagar. Despesa de um exercício empenhada ou paga no seguinte (ex.: serviço de
   dezembro, empenho de janeiro) segue o fluxo normal: não há ato formal de reconhecimento de dívida e o GeCap
   não exige documento a mais. A distinção é só contábil, no SISCAC. Não recuse nem peça documento por isso.
+- Prática conhecida do setor: às vezes o empenho é emitido depois da despesa (empenho com data posterior à
+  nota ou ao serviço), justamente para dispensar o reconhecimento de dívida. Aceite: não recuse e não peça
+  documento por isso. Se quiser, registre uma observação de baixa gravidade.
 
 ## Certidões de regularidade
 - São um documento que o setor pode juntar ao processo (contas fixas, compras eventuais). Não são requisito
