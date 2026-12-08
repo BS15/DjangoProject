@@ -114,16 +114,17 @@ def prestacao_suprimento_encerrada(obj):
     return []
 
 
-@guarda("segregacao_de_funcoes", "Quem executou certas etapas do processo não executa esta (configurável).")
-def segregacao_de_funcoes(obj, *, etapas: list, usuario=None):
-    """Segregação de funções: barra quem já executou uma das ``etapas`` (códigos de transição) no mesmo
-    registro. Regra do órgão: só vale com ``PAGAMENTOS_SEGREGACAO_DE_FUNCOES`` ligada na instalação."""
+@guarda("executor_diferente", "Quem executou certas etapas do registro não executa esta (ligada por configuração).")
+def executor_diferente(obj, *, etapas: list, ligada_por: str = "", usuario=None):
+    """Segregação de funções numa transição: barra quem já executou uma das ``etapas`` (códigos de
+    transição) no mesmo registro. ``ligada_por`` nomeia a configuração (settings) que liga a regra,
+    uma por uso, para cada etapa do fluxo ter a sua; vazio = sempre ligada."""
     from django.conf import settings
     from django.contrib.contenttypes.models import ContentType
 
     from commons.workflow.models import TransicaoRegistro
 
-    if not getattr(settings, "PAGAMENTOS_SEGREGACAO_DE_FUNCOES", False) or not getattr(usuario, "pk", None):
+    if (ligada_por and not getattr(settings, ligada_por, False)) or not getattr(usuario, "pk", None):
         return []
     feitas = sorted(set(TransicaoRegistro.objects.filter(
         content_type=ContentType.objects.get_for_model(obj), object_id=obj.pk, usuario=usuario,

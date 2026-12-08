@@ -264,8 +264,9 @@ transicoes:
       # Suprimento e diária: pagos antes da aplicação/viagem; a conferência espera a prestação.
       - prestacao_suprimento_encerrada: {}
       - prestacoes_das_diarias_aceitas: {}
-      # Só vale com PAGAMENTOS_SEGREGACAO_DE_FUNCOES ligada na instalação (CRECI-SC: ligada).
-      - segregacao_de_funcoes: {etapas: [lancar, registrar_comprovante]}
+      # Segregação de funções na conferência: quem lançou ou pagou não confere. Só vale com a
+      # configuração PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU ligada na instalação (CRECI-SC: ligada).
+      - executor_diferente: {etapas: [lancar, registrar_comprovante], ligada_por: PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU}
     efeitos:
       - integrar_dominios_vinculados: {}
       - pagar_verbas_vinculadas: {}
