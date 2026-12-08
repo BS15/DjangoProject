@@ -1,0 +1,143 @@
+# Workflow do valor a receber — versão 1.
+#
+# ValorAReceber herda ObjetoComWorkflow (WORKFLOW = "valor_a_receber"). Um único fluxo para todo
+# dinheiro que volta ao conselho, com dois campos que decidem o caminho:
+#
+# * quem devolve: credor ou servidor;
+# * natureza:
+#     acerto regular  rotina, sem culpa (saldo de suprimento, diária não utilizada, devolução em
+#                     cancelamento após o pagamento, ajuste de credor). Nasce direto em A RECEBER
+#                     (estado de entrada), em geral criado pelo fluxo de origem.
+#     irregularidade  há alguém a responsabilizar (glosa, multa e juros por atraso, pagamento a maior
+#                     ou indevido por erro). Nasce EM APURAÇÃO. O contraditório (notificação, prazo de
+#                     defesa, decisão do ordenador) é o caminho previsto, mas o gestor pode cobrar
+#                     direto com justificativa registrada (``dispensar_contraditorio``), a não ser que
+#                     a instalação o torne obrigatório (VALORES_RECEBER_CONTRADITORIO_OBRIGATORIO).
+#                     Ajustes fora do fluxo (valor, devedor, natureza) vão por contingência.
+#
+# Restituição (conselho → terceiro) e reembolso (conselho → pessoa) são saídas: não entram aqui.
+#
+# Recebimentos (DevolucaoProcessual) podem ser parciais: o serviço registra cada um e, quando a soma
+# cobre o valor, dispara a transição automática ``quitar``.
+#
+# O código NÃO depende dos códigos de estado (ver apps/valores_receber/fluxo.py):
+# * chama as transições pela ``acao``: notificar, registrar_defesa, rejeitar_defesa, acolher_defesa,
+#   dispensar_contraditorio, quitar, cancelar; automáticas: quitar, descartar;
+# * agrupa estados por etiquetas:
+#     editavel        dados do registro (devedor, valor, motivo) ainda podem ser corrigidos;
+#     aceita_recebimento  recebimentos podem ser registrados (cobrança liberada);
+#     em_aberto       conta como valor ainda a receber nos totais;
+#     contraditorio   aguardando defesa ou decisão.
+# * a lista fica no painel cuja ``url`` é valores_receber:lista.
+# Os blocos de domínio estão em apps/valores_receber/workflow_regras.py.
+
+workflow: valor_a_receber
+versao: 1
+modelo: valores_receber.ValorAReceber
+
+papeis:
+  gestor_valores_a_receber:
+    descricao: Registra valores a receber, notifica o devedor, junta a defesa e registra recebimentos.
+    permissoes: [valores_receber.pode_gerir_valores_a_receber]
+  julgador_contraditorio:
+    descricao: Decide a defesa do devedor (acolhe e cancela, ou rejeita e libera a cobrança).
+    permissoes: [valores_receber.pode_decidir_contraditorio]
+
+paineis:
+  valores_a_receber:
+    titulo: Valores a receber
+    estados: [apurado, notificado, em_decisao, a_receber]
+    papel: gestor_valores_a_receber
+    url: valores_receber:lista
+    icone: bi-cash-coin
+    menu: false  # link próprio na barra lateral
+
+estados:
+  apurado:
+    rotulo: EM APURAÇÃO
+    inicial: true
+    etiquetas: [editavel, em_aberto]
+    cor: secondary
+  notificado:
+    rotulo: AGUARDANDO DEFESA
+    etiquetas: [em_aberto, contraditorio]
+    cor: warning
+  em_decisao:
+    rotulo: DEFESA EM DECISÃO
+    etiquetas: [em_aberto, contraditorio]
+    cor: info
+  a_receber:
+    rotulo: A RECEBER
+    entrada: true
+    etiquetas: [aceita_recebimento, em_aberto]
+    cor: primary
+  recebido:
+    rotulo: RECEBIDO
+    final: true
+    cor: success
+  cancelado:
+    rotulo: CANCELADO
+    final: true
+    cor: dark
+
+transicoes:
+  notificar:
+    de: apurado
+    para: notificado
+    papel: gestor_valores_a_receber
+    rotulo: Notificar o devedor (abre prazo de defesa)
+    guardas:
+      - devedor_definido: {}
+      - notificacao_anexada: {}
+  registrar_defesa:
+    de: notificado
+    para: em_decisao
+    papel: gestor_valores_a_receber
+    rotulo: Juntar a defesa apresentada
+    guardas:
+      - defesa_anexada: {}
+  dispensar_contraditorio:
+    de: [apurado, notificado]
+    para: a_receber
+    papel: gestor_valores_a_receber
+    rotulo: Cobrar sem contraditório (justificar)
+    exige_justificativa: true
+    guardas:
+      - devedor_definido: {}
+      - contraditorio_dispensavel: {}
+  rejeitar_defesa:
+    de: [notificado, em_decisao]
+    para: a_receber
+    papel: julgador_contraditorio
+    rotulo: Rejeitar a defesa e liberar a cobrança
+    exige_justificativa: true
+    guardas:
+      - defesa_apresentada_ou_prazo_vencido: {}
+  acolher_defesa:
+    de: em_decisao
+    para: cancelado
+    papel: julgador_contraditorio
+    rotulo: Acolher a defesa (nada a cobrar)
+    exige_justificativa: true
+  quitar:
+    de: a_receber
+    para: recebido
+    papel: gestor_valores_a_receber
+    rotulo: Quitado (recebimentos cobrem o valor)
+    automatica: true
+    guardas:
+      - recebimentos_cobrem_valor: {}
+  cancelar:
+    de: [apurado, notificado, a_receber]
+    para: cancelado
+    papel: gestor_valores_a_receber
+    rotulo: Cancelar (registrado por engano ou valor não devido)
+    exige_justificativa: true
+    guardas:
+      - sem_recebimentos: {}
+  descartar:
+    de: apurado
+    para: cancelado
+    papel: gestor_valores_a_receber
+    rotulo: "Descartado pelo fluxo de origem (guia substituída sem encargos)"
+    automatica: true

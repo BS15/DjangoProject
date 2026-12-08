@@ -458,50 +458,6 @@ class DocumentoComprovacao(DocumentoBase):
     history = HistoricalRecords()
 
 
-class DevolucaoDiaria(models.Model):
-    """Devolução parcial registrada para ajuste de diária sem edição direta do título pago."""
-
-    diaria = models.ForeignKey('Diaria', on_delete=models.PROTECT, related_name='devolucoes')
-    valor_devolvido = models.DecimalField(max_digits=12, decimal_places=2, validators=[MinValueValidator(Decimal('0.01'))])
-    data_devolucao = models.DateField()
-    motivo = models.TextField()
-    registrado_por = models.ForeignKey(User, on_delete=models.PROTECT)
-    criado_em = models.DateTimeField(auto_now_add=True)
-    history = HistoricalRecords()
-
-    def clean(self):
-        """Valida que a soma das devoluções da diária não excede o seu valor total."""
-        if not (self.diaria_id and self.valor_devolvido):
-            return
-
-        valor_total = self.diaria.valor_total
-        if valor_total is None:
-            raise DjangoValidationError(
-                {'valor_devolvido': 'A diária não possui valor total calculado; não é possível registrar devolução.'}
-            )
-
-        ja_devolvido = (
-            DevolucaoDiaria.objects.filter(diaria_id=self.diaria_id)
-            .exclude(pk=self.pk)
-            .aggregate(total=models.Sum('valor_devolvido'))['total']
-        ) or Decimal(0)
-
-        if self.valor_devolvido > valor_total:
-            raise DjangoValidationError(
-                {'valor_devolvido': 'Valor devolvido não pode exceder o valor total da diária.'}
-            )
-        if ja_devolvido + self.valor_devolvido > valor_total:
-            saldo = valor_total - ja_devolvido
-            raise DjangoValidationError(
-                {
-                    'valor_devolvido': (
-                        f'A soma das devoluções excederia o valor total da diária. '
-                        f'Já devolvido: R$ {ja_devolvido:.2f}; saldo disponível: R$ {max(saldo, Decimal(0)):.2f}.'
-                    )
-                }
-            )
-
-
 STATUS_CONTINGENCIA_DIARIA = [
     ("PENDENTE_SUPERVISOR", "Pendente Supervisor"),
     ("APROVADA", "Aprovada"),

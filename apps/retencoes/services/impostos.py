@@ -330,12 +330,28 @@ def agrupar_retencoes_em_recolhimentos(retencoes, usuario) -> ResultadoAgrupamen
     - Par sem recolhimento: cria processo de IMPOSTOS, relação (ordem 1) e recolhimento.
     - Par com recolhimento cujo processo ainda não foi enviado para autorização e sem guia
       anexada: inclui as retenções nele (D8).
-    - Demais casos, retenções sem competência e blocos de valor zero: recusados com mensagem.
+    - Demais casos, retenções sem competência, de processo encerrado sem pagamento (cancelado) e
+      blocos de valor zero: recusados com mensagem.
 
     Deve ser chamada dentro de ``transaction.atomic()``.
     """
     DocumentoPagamentoImposto = apps.get_model("retencoes", "DocumentoPagamentoImposto")
     resultado = ResultadoAgrupamento()
+
+    # Retenção de processo encerrado sem pagamento (ex.: cancelado) não tem imposto a recolher: fica fora,
+    # com aviso, e o resto do lote segue (a guarda do workflow também a recusa).
+    from apps.pagamentos import fluxo as fluxo_pagamento
+
+    encerrados = set(fluxo_pagamento.estados_encerrados_sem_pagamento())
+    de_processo_encerrado = [r for r in retencoes
+                             if r.nota_fiscal_id and r.nota_fiscal.processo.estado in encerrados]
+    if de_processo_encerrado:
+        processos = sorted({r.nota_fiscal.processo_id for r in de_processo_encerrado})
+        resultado.recusas.append(
+            f"{len(de_processo_encerrado)} retenção(ões) de processo encerrado sem pagamento "
+            f"({', '.join(f'#{p}' for p in processos)}) não podem ser recolhidas: o pagamento não aconteceu."
+        )
+        retencoes = [r for r in retencoes if r not in de_processo_encerrado]
 
     blocos, sem_competencia = separar_em_blocos_de_recolhimento(retencoes)
     if sem_competencia:

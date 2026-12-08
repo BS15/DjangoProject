@@ -470,3 +470,46 @@ def test_conferencia_so_libera_retencao_recolhida(fiscal, nova_retencao):
     _anexar(fiscal, retencao)
     retencao.refresh_from_db()
     assert retencao.estado in fluxo.estados_com_etiqueta(fluxo.RECOLHIDA)
+
+
+# ---------------------------------------------------------------------------
+# Simulação de retenções (rodada 6, 2026-12-08): nota cancelada e transmissão da Reinf
+# ---------------------------------------------------------------------------
+def _retencao_de_processo_cancelado(builder, codigo="1708"):
+    codigo, _ = CodigosImposto.objects.get_or_create(
+        codigo=codigo, defaults={"aliquota": Decimal("1.50"), "regra_competencia": "pagamento"})
+    processo = builder.criar(EstadoProcesso.CANCELADO_ANULADO)
+    nota = builder.nota_fiscal(processo, valor=Decimal("1000.00"))
+    return RetencaoImposto.objects.create(
+        nota_fiscal=nota, beneficiario=builder.credor(), codigo=codigo, valor=Decimal("60.00"),
+        data_pagamento=HOJE, rendimento_tributavel=Decimal("1000.00"),
+    )
+
+
+def test_retencao_de_processo_cancelado_nao_vai_para_recolhimento(fiscal, builder, nova_retencao):
+    """A NF foi cancelada e o processo também: não houve pagamento, não há imposto a recolher. No mesmo lote,
+    a retenção válida segue para o recolhimento."""
+    cancelada = _retencao_de_processo_cancelado(builder)
+    valida = nova_retencao(Decimal("100.00"))
+
+    resposta = _agrupar(fiscal, cancelada, valida)
+
+    assert _processo_agrupado(cancelada) is None
+    assert cancelada.estado == get_workflow(cancelada).definicao.estado_inicial.codigo
+    processo = _processo_agrupado(valida)
+    assert processo is not None and processo.valor_liquido == Decimal("100.00")
+    mensagens = [str(m) for m in resposta.wsgi_request._messages]
+    assert any("processo encerrado sem pagamento" in m for m in mensagens)
+
+
+def test_guarda_recusa_agrupar_retencao_de_processo_cancelado(fiscal, builder, nova_retencao):
+    from commons.workflow.excecoes import TransicaoBloqueada
+
+    cancelada = _retencao_de_processo_cancelado(builder)
+    outra = nova_retencao()
+    agrupar_retencoes_em_recolhimentos([outra], fiscal.user)
+    outra.refresh_from_db()
+    RetencaoImposto.objects.filter(pk=cancelada.pk).update(processo_pagamento=outra.processo_pagamento)
+    cancelada.refresh_from_db()
+    with pytest.raises(TransicaoBloqueada, match="não há imposto a recolher"):
+        cancelada.transicionar("agrupar", fiscal.user)

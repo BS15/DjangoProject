@@ -130,8 +130,8 @@
                         <a href="{% url 'verbas_indenizatorias:contingencias_diarias_list' %}" class="btn btn-outline-warning btn-sm">
                             <i class="bi bi-exclamation-triangle"></i> Contingências de Diárias
                         </a>
-                        <a href="{% url 'verbas_indenizatorias:devolucoes_diarias_list' %}" class="btn btn-outline-danger btn-sm">
-                            <i class="bi bi-arrow-return-left"></i> Devoluções de Diárias
+                        <a href="{% url 'valores_receber:lista' %}?motivo=diaria_nao_utilizada" class="btn btn-outline-danger btn-sm">
+                            <i class="bi bi-arrow-return-left"></i> Diárias a devolver
                         </a>
                         {% endif %}
                     </div>

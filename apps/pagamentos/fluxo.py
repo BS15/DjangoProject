@@ -79,6 +79,11 @@ def estados_finais() -> tuple[str, ...]:
     return _uniao(lambda d: [c for c, e in d.estados.items() if e.final])
 
 
+def estados_encerrados_sem_pagamento() -> tuple[str, ...]:
+    """Estados finais sem selo de pós-pagamento (ex.: cancelado/anulado): o pagamento não aconteceu."""
+    return _uniao(lambda d: [c for c, e in d.estados.items() if e.final and not e.selado])
+
+
 def origens(acao: str) -> tuple[str, ...]:
     """Estados (de qualquer versão) de onde parte a ação; vazio se nenhuma versão a tem."""
     return _uniao(lambda d: d.origens_da_acao(acao))

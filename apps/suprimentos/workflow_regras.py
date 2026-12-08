@@ -71,41 +71,43 @@ def processo_do_suprimento_pago(obj):
 
 @efeito(
     "registrar_devolucao_saldo_suprimento",
-    "Registra no processo a devolução do saldo remanescente, com o comprovante da prestação.",
+    "Registra nos valores a receber (já recebidos) o saldo devolvido e as glosas, com os comprovantes da prestação.",
 )
 def registrar_devolucao_saldo_suprimento(obj, *, contexto):
-    from apps.pagamentos.models import Devolucao
+    """Um valor a receber por comprovante: o depósito do envio (saldo não utilizado, acerto regular) e
+    cada complementar (glosa na revisão, irregularidade cujo contraditório foi a devolução para correção).
+    Todos nascem quitados: o dinheiro já voltou antes da aprovação."""
     from apps.suprimentos.models import AnexoCorrecaoSuprimento
+    from apps.valores_receber.models import ValorAReceber
+    from apps.valores_receber.services import registrar_valor_ja_recebido
 
     prestacao = obj
     suprimento = prestacao.suprimento
     saldo = suprimento.saldo_remanescente
     if saldo <= 0:
         return
-    glosas = f" Despesas glosadas na revisão: R$ {suprimento.valor_glosado}." if suprimento.valor_glosado else ""
     complementares = list(prestacao.anexos_correcao.filter(tipo=AnexoCorrecaoSuprimento.DEVOLUCAO))
-    # Um registro por comprovante: o depósito do envio e cada complementar (pedido depois de glosa).
     principal = saldo - sum((a.valor or 0) for a in complementares)
     if prestacao.valor_devolucao is not None:
         principal = min(principal, prestacao.valor_devolucao)
-    lancamentos = [(principal, prestacao.comprovante_devolucao, prestacao.data_devolucao, "saldo remanescente")]
-    lancamentos += [(a.valor or 0, a.arquivo, a.data, "devolução complementar") for a in complementares]
-    for valor, arquivo_campo, data, rotulo in lancamentos:
+    lancamentos = [(principal, prestacao.comprovante_devolucao, prestacao.data_devolucao,
+                    ValorAReceber.MOTIVO_SALDO_SUPRIMENTO, ValorAReceber.ACERTO_REGULAR,
+                    f"Saldo não utilizado do suprimento #{suprimento.pk}. Despesas aceitas: R$ {suprimento.valor_gasto}.")]
+    glosa = (f"Despesas glosadas na revisão da prestação do suprimento #{suprimento.pk}: "
+             f"R$ {suprimento.valor_glosado}.")
+    lancamentos += [(a.valor or 0, a.arquivo, a.data, ValorAReceber.MOTIVO_GLOSA_PRESTACAO,
+                     ValorAReceber.IRREGULARIDADE, glosa) for a in complementares]
+    for valor, arquivo_campo, data, motivo, natureza, descricao in lancamentos:
         if valor <= 0:
             continue
         with arquivo_campo.open("rb") as arquivo:
             conteudo = arquivo.read()
         nome = arquivo_campo.name.rsplit("/", 1)[-1] or f"comprovante_saldo_suprimento_{suprimento.pk}.pdf"
-        Devolucao.objects.create(
-            processo=suprimento.processo,
-            valor_devolvido=valor,
-            data_devolucao=data or timezone.now().date(),
-            motivo=(
-                f"Devolução automática ({rotulo}) do suprimento #{suprimento.pk}. "
-                f"Despesas aceitas: R$ {suprimento.valor_gasto}.{glosas} "
-                f"Valor devolvido: R$ {valor}."
-            ),
-            comprovante=ContentFile(conteudo, name=nome),
+        registrar_valor_ja_recebido(
+            processo=suprimento.processo, motivo=motivo, natureza=natureza, valor=valor, descricao=descricao,
+            comprovante=ContentFile(conteudo, name=nome), data=data or timezone.now().date(),
+            usuario=contexto.usuario, devedor=suprimento.suprido, suprimento=suprimento,
+            chave_origem=f"prestacao_suprimento:{prestacao.pk}",
         )
     logger.info(
         "mutation=auto_devolucao_suprimento suprimento_id=%s processo_id=%s valor=%s user_id=%s",
