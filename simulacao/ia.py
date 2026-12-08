@@ -6,8 +6,16 @@ analista da prestação) conversa com o Claude pelo
 ``agentes.py``): o agente só faz o que a tela deixaria aquela pessoa fazer.
 
 Escolha por papel: ``--agente ordenador=claude-opus-5-5`` no comando ``simular`` (``--agente todos`` liga
-todos os setores) ou a variável ``SIMULACAO_MODELO_<PAPEL>``. Sem nada, ou com
-``deterministico``, o papel segue a política determinística da Fase 0. Credencial: ``ant auth login``
+todos os setores) ou a variável ``SIMULACAO_MODELO_<PAPEL>``. Sem modelo, cada papel usa o seu padrão
+(``MODELOS_POR_PAPEL``: Opus só para quem decide, modelos mais baratos para os papéis simples);
+``todos=opus`` põe todos no mesmo modelo. Sem nada, ou com ``deterministico``, o papel segue a política
+determinística da Fase 0. O esforço (``effort``) também é por papel: ``--esforco papel=nivel`` ou
+``SIMULACAO_ESFORCO_<PAPEL>``.
+
+Custo: as ferramentas e a persona (fixas por papel) ganham um ponto de cache explícito, lido de uma
+conversa para a outra; a conversa que cresce usa o cache automático.
+
+Credencial: ``ant auth login``
 (conta do Claude Console, separada do claude.ai) ou ``ANTHROPIC_API_KEY``. Onde esse nome é reservado (sessões do
 Claude Code na nuvem o removem), use ``SIMULACAO_ANTHROPIC_API_KEY``.
 """
@@ -26,6 +34,22 @@ PAPEIS_IA = ("contas_a_pagar", "fiscal", "ordenador", "contador", "conselheiro",
              "analista_prestacao")
 TODOS = ("contas_a_pagar", "fiscal", "ordenador", "contador", "conselheiro", "proponente", "beneficiario")
 MODELO_PADRAO = "claude-opus-5-5"
+# Modelo de cada papel quando o comando não diz qual. Opus só para quem decide (ordenador, contas a pagar,
+# que também confere, contador e analista da prestação); os papéis de rotina vão para modelos mais baratos.
+MODELOS_POR_PAPEL = {
+    "contas_a_pagar": "claude-opus-5-5",
+    "ordenador": "claude-opus-5-5",
+    "contador": "claude-opus-5-5",
+    "analista_prestacao": "claude-opus-5-5",
+    "conselheiro": "claude-sonnet-5-5",
+    "fiscal": "claude-sonnet-5-5",
+    "beneficiario": "claude-sonnet-5-5",
+    "proponente": "claude-haiku-5-5",
+}
+NIVEIS_ESFORCO = ("low", "medium", "high", "xhigh", "max")
+# Esforço (output_config.effort) por papel. "medium" é o padrão do Opus 5.5 e do Haiku 5.5; no Sonnet 5.5 o
+# padrão seria "high", que gasta mais saída sem ganho visível nesses papéis. O proponente só autoriza.
+ESFORCO_POR_PAPEL = {papel: "medium" for papel in PAPEIS_IA} | {"proponente": "low"}
 # Nome alternativo da chave, para ambientes que reservam ANTHROPIC_API_KEY (ex.: Claude Code na nuvem).
 VARIAVEL_CHAVE_ALTERNATIVA = "SIMULACAO_ANTHROPIC_API_KEY"
 APELIDOS = {"claude": MODELO_PADRAO, "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5",
@@ -99,6 +123,10 @@ class Conversa:
 @dataclass
 class ConfigIA:
     modelos: dict[str, str] = field(default_factory=dict)
+    esforcos: dict[str, str] = field(default_factory=dict)
+    # Não chama o agente quando nada do que ele vê mudou desde a última conversa dele (ver agentes.executar).
+    pular_sem_novidade: bool = True
+    puladas: list[tuple[str, str, str]] = field(default_factory=list)  # (dia, papel, agente)
     cliente: Any = None
     limite_usd: float = 5.0
     max_iteracoes: int = 25  # 15 cortou o expediente do contas a pagar na rodada de 08/12
@@ -107,29 +135,55 @@ class ConfigIA:
     progresso: Any = None  # simulacao.progresso.Progresso: mostra a conversa no terminal enquanto roda
 
     @classmethod
-    def montar(cls, agentes: list[str] | None = None, *, ambiente=None, cliente=None, limite_usd=None):
-        """``agentes`` = ["ordenador=claude-opus-5-5", "beneficiario"]; o ambiente completa o que faltar."""
+    def montar(cls, agentes: list[str] | None = None, *, ambiente=None, cliente=None, limite_usd=None,
+               esforcos: list[str] | None = None, pular_sem_novidade: bool = True):
+        """``agentes`` = ["ordenador=claude-opus-5-5", "beneficiario"]; o ambiente completa o que faltar.
+
+        Precedência do modelo: argumento com modelo > ``SIMULACAO_MODELO_<PAPEL>`` > ``MODELOS_POR_PAPEL``.
+        ``esforcos`` = ["contas_a_pagar=low", "todos=medium"], idem com ``SIMULACAO_ESFORCO_<PAPEL>``."""
         ambiente = os.environ if ambiente is None else ambiente
-        modelos = {}
-        for papel in PAPEIS_IA:
-            valor = ambiente.get(f"SIMULACAO_MODELO_{papel.upper()}", "")
-            if valor:
-                modelos[papel] = valor
+        do_ambiente = {p: v for p in PAPEIS_IA if (v := ambiente.get(f"SIMULACAO_MODELO_{p.upper()}", ""))}
+        modelos = dict(do_ambiente)
         for item in agentes or []:
             papel, _, modelo = item.partition("=")
-            papel = papel.strip().lower()
+            papel, modelo = papel.strip().lower(), modelo.strip()
             if papel == "todos":
-                modelos.update({p: modelo.strip() or MODELO_PADRAO for p in TODOS})
+                for p in TODOS:
+                    if modelo:
+                        modelos[p] = modelo
+                    else:
+                        modelos.setdefault(p, MODELOS_POR_PAPEL[p])
                 continue
             if papel not in PAPEIS_IA:
                 raise ValueError(f"Papel sem agente Claude: {papel} (use {', '.join(PAPEIS_IA)} ou todos)")
-            modelos[papel] = modelo.strip() or MODELO_PADRAO
+            modelos[papel] = modelo or do_ambiente.get(papel) or MODELOS_POR_PAPEL[papel]
         modelos = {p: APELIDOS.get(m, m) for p, m in modelos.items() if m and m != "deterministico"}
         if not modelos:
             return None
         if limite_usd is None:
             limite_usd = float(ambiente.get("SIMULACAO_LIMITE_USD", 5))
-        return cls(modelos=modelos, cliente=cliente, limite_usd=limite_usd)
+        niveis = dict(ESFORCO_POR_PAPEL)
+        niveis.update({p: v.strip().lower() for p in PAPEIS_IA
+                       if (v := ambiente.get(f"SIMULACAO_ESFORCO_{p.upper()}", "")).strip()})
+        for item in esforcos or []:
+            papel, _, nivel = item.partition("=")
+            papel, nivel = papel.strip().lower(), nivel.strip().lower()
+            if papel not in (*PAPEIS_IA, "todos"):
+                raise ValueError(f"Papel sem agente Claude: {papel} (use {', '.join(PAPEIS_IA)} ou todos)")
+            niveis.update(dict.fromkeys(PAPEIS_IA if papel == "todos" else (papel,), nivel))
+        invalidos = sorted({n for n in niveis.values() if n not in NIVEIS_ESFORCO})
+        if invalidos:
+            raise ValueError(f"Esforço inválido: {', '.join(invalidos)} (use {', '.join(NIVEIS_ESFORCO)})")
+        return cls(modelos=modelos, esforcos={p: niveis[p] for p in modelos}, cliente=cliente,
+                   limite_usd=limite_usd, pular_sem_novidade=pular_sem_novidade)
+
+    def pular(self, papel: str, agente: str, dia) -> None:
+        """Registra o expediente em que o agente não foi chamado porque nada mudou para ele."""
+        self.puladas.append((str(dia), papel, agente))
+        progresso = self.progresso or NULO
+        aviso = getattr(progresso, "conversa_pulada", None)
+        if aviso:
+            aviso(papel, agente)
 
     def ativo(self, papel: str) -> bool:
         return papel in self.modelos
@@ -184,9 +238,13 @@ class ConfigIA:
         runner = self._cliente().beta.messages.tool_runner(
             model=modelo,
             max_tokens=self.max_tokens,
-            system=persona,  # fixo por papel: entra no cache
+            # Ferramentas + persona são fixas por papel e pessoa: o ponto explícito no fim da persona deixa esse
+            # prefixo pronto para a próxima conversa do papel (lido a 0,05× em vez de reescrito a 1,25×). O cache
+            # automático (cache_control no topo) acompanha a conversa que cresce a cada ferramenta.
+            system=[{"type": "text", "text": persona, "cache_control": {"type": "ephemeral"}}],
             cache_control={"type": "ephemeral"},
             thinking={"type": "adaptive"},
+            output_config={"effort": self.esforcos.get(conversa.papel, "medium")},
             tools=kit.ferramentas,
             messages=[{"role": "user", "content": pedido}],
             max_iterations=self.max_iteracoes,

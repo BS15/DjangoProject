@@ -441,6 +441,9 @@ class KitContasAPagar(FerramentasDeSuprimento, FerramentasDePrestacao, Kit):
             return texto_reembolso(obj)
         return super().detalhar(ref)
 
+    def novidades_fora_do_sistema(self) -> str:
+        return "\n".join([super().novidades_fora_do_sistema(), self.ver_caixa_postal()])
+
     # -------------------------------------------------------- ferramentas
     def ver_caixa_postal(self) -> str:
         """Lista os expedientes que chegaram (e-mail, protocolo, sistema) e ainda não viraram processo, com os

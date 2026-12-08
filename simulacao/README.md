@@ -9,6 +9,8 @@ Plano completo e fases: `relatorios/plano_agentes_setores.md` (pasta do projeto,
 ```bash
 python manage.py simular                 # todos os casos
 python manage.py simular C01 C02 C08     # só alguns
+python manage.py simular --fluxo verbas  # só um fluxo: processo, verbas (diárias) ou suprimento
+python manage.py simular --repetir-de simulacao/saidas/20261208-101500   # só os que não deram CONFERE
 python manage.py simular --manter-banco  # grava no banco para navegar no resultado (banco descartável!)
 python manage.py simular --zerar-banco --manter-banco   # flush antes (só com DEBUG=True)
 ```
@@ -46,13 +48,33 @@ Papéis que podem decidir com IA (`--agente <papel>[=modelo]`, repetível, ou `S
 | `analista_prestacao` | Só a análise da prestação, com o resto do contas a pagar determinístico |
 
 `--agente todos` liga os sete primeiros (cobre processo e diária de ponta a ponta). O suprimento de fundos
-segue determinístico. Modelo padrão `claude-opus-5-5` (aceita `opus`, `sonnet`, `haiku` ou o id completo;
-`deterministico` desliga).
+segue determinístico.
+
+**Modelo e esforço por papel.** Sem modelo, cada papel usa o seu padrão (`MODELOS_POR_PAPEL` em `ia.py`):
+
+| Papel | Modelo padrão | Esforço padrão |
+|---|---|---|
+| `contas_a_pagar`, `ordenador`, `contador`, `analista_prestacao` | `claude-opus-5-5` (decidem) | `medium` |
+| `conselheiro`, `fiscal`, `beneficiario` | `claude-sonnet-5-5` | `medium` |
+| `proponente` | `claude-haiku-5-5` | `low` |
+
+`--agente todos=opus` põe todos no Opus (como era antes); `--agente fiscal=haiku` troca um papel
+(aceita `opus`, `sonnet`, `haiku` ou o id completo; `deterministico` desliga). Precedência: argumento com modelo >
+`SIMULACAO_MODELO_<PAPEL>` > padrão do papel. Esforço: `--esforco contas_a_pagar=low`, `--esforco todos=high` ou
+`SIMULACAO_ESFORCO_<PAPEL>` (`low`, `medium`, `high`, `xhigh`, `max`).
 
 Isso **gasta créditos da API**. A rodada para sozinha no teto `--limite-usd` (padrão US$ 5, ou
-`SIMULACAO_LIMITE_USD`). O agente só é chamado no dia em que tem item na fila; cada item sai da fila do
-agente depois de 2 expedientes sem decisão ou 4 na mesma etapa. As personas (o prompt de cada papel) ficam
-em `acervo/personas/`, junto das outras regras do órgão.
+`SIMULACAO_LIMITE_USD`). Para gastar menos:
+
+- O agente só é chamado no dia em que tem item na fila **e** algo mudou desde o início da última conversa dele
+  (estado, documentos e tramitação dos itens, caixa postal, respostas, arquivos em mãos). Quem olhou a fila e
+  não mexeu em nada não é chamado de novo para ver a mesma coisa. `--chamar-sem-novidade` volta ao comportamento
+  antigo. Cada item ainda sai da fila do agente depois de 2 expedientes sem decisão ou 4 na mesma etapa.
+- As ferramentas e a persona (fixas por papel) têm um ponto de cache explícito, lido de uma conversa para a
+  outra; a conversa que cresce usa o cache automático. O relatório mostra tokens lidos e escritos no cache.
+- Depois de uma mudança, rode só os casos afetados (ids, `--fluxo` ou `--repetir-de`).
+
+As personas (o prompt de cada papel) ficam em `acervo/personas/`, junto das outras regras do órgão.
 
 ### Acompanhar a rodada
 

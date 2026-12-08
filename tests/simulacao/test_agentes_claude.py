@@ -203,8 +203,12 @@ def test_ordenador_recusa_e_contas_a_pagar_corrige(tmp_path, cerebro):
     assert (tmp_path / "agentes.jsonl").exists()
     # O prompt de sistema é a persona do acervo (regras do órgão ficam fora do código), com cache.
     req = cerebro.requisicoes[0]
-    assert "ordenador(a) de despesa" in req["system"] and "CRECI-SC" in req["system"]
+    (sistema,) = req["system"]
+    assert "ordenador(a) de despesa" in sistema["text"] and "CRECI-SC" in sistema["text"]
+    # Ponto explícito no fim de ferramentas + persona (lido entre conversas) e cache automático da conversa.
+    assert sistema["cache_control"] == {"type": "ephemeral"}
     assert req["cache_control"] == {"type": "ephemeral"}
+    assert req["output_config"] == {"effort": "medium"}
 
 
 def test_prestacao_devolvida_e_aceita_com_declaracao(tmp_path, cerebro):
@@ -228,6 +232,7 @@ def test_prestacao_devolvida_e_aceita_com_declaracao(tmp_path, cerebro):
 
 def test_limite_de_custo_para_a_rodada(tmp_path, cerebro):
     ia = _ia(cerebro, ["ordenador"], limite=0.0001)
+    ia.pular_sem_novidade = False  # o roteiro não decide: sem isso o 2º expediente nem chamaria o agente
     rodada, _, _ = rodar(["C07"], saida=tmp_path, ia=ia)
     assert rodada.motivo_parada.startswith("agentes Claude: gasto")
     assert len(ia.conversas) == 1
