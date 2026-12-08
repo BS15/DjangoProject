@@ -63,6 +63,12 @@
                             <label class="form-label small">{{ form_calculo.distancia_km.label }}</label>
                             {{ form_calculo.distancia_km }}
                         </div>
+                        {% if form_calculo.distancia_ida_km %}
+                        <div class="col-12">
+                            <label class="form-label small">{{ form_calculo.distancia_ida_km.label }}</label>
+                            {{ form_calculo.distancia_ida_km }}
+                        </div>
+                        {% endif %}
                         {% if form_calculo.destino_nao_limitrofe %}
                         <div class="col-12 form-check ms-1">
                             {{ form_calculo.destino_nao_limitrofe }}

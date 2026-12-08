@@ -202,7 +202,8 @@ VERBAS_PERCENTUAL_REEMBOLSO_COMBUSTIVEL = os.getenv('VERBAS_PERCENTUAL_REEMBOLSO
 
 # Regras de verbas que dependem da norma de cada órgão. O código base não as impõe: ficam
 # desligadas por padrão e cada instalação as liga aqui (CRECI-SC: ver .env.example).
-# - Distância mínima (km totais informados no reembolso) para haver reembolso de combustível.
+# - Distância mínima de ida (origem → destino, km) para haver reembolso de combustível; o contas a
+#   pagar informa a ida além do total rodado.
 VERBAS_REEMBOLSO_DISTANCIA_MINIMA_KM = os.getenv('VERBAS_REEMBOLSO_DISTANCIA_MINIMA_KM', '') or None
 # - Exigir que o contas a pagar confirme que o destino não é município limítrofe nem da mesma
 #   região metropolitana, aglomeração urbana ou microrregião da origem.

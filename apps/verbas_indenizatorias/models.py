@@ -649,6 +649,12 @@ class ReembolsoCombustivel(VerbaComWorkflow):
         validators=[MinValueValidator(Decimal("0.001"))], null=True, blank=True,
         help_text="Preço médio no estado para o período da viagem. Informado pelo contas a pagar.",
     )
+    distancia_ida_km = models.DecimalField(
+        "Distância de Ida (KM)", max_digits=7, decimal_places=2, validators=[MinValueValidator(Decimal("0.1"))],
+        null=True, blank=True,
+        help_text="Só a ida, da cidade de origem ao destino. Usada quando a instalação fixa distância mínima "
+                  "(VERBAS_REEMBOLSO_DISTANCIA_MINIMA_KM).",
+    )
     destino_nao_limitrofe = models.BooleanField(
         "Destino não é limítrofe nem da mesma região metropolitana",
         default=False,
@@ -674,6 +680,7 @@ class ReembolsoCombustivel(VerbaComWorkflow):
         "cidade_origem",
         "cidade_destino",
         "distancia_km",
+        "distancia_ida_km",
         "preco_combustivel",
         "destino_nao_limitrofe",
         "percentual_reembolso",
@@ -741,10 +748,14 @@ class ReembolsoCombustivel(VerbaComWorkflow):
         if self.distancia_km is None:
             return errors
         minima = getattr(settings, "VERBAS_REEMBOLSO_DISTANCIA_MINIMA_KM", None)
-        if minima not in (None, "") and self.distancia_km <= Decimal(str(minima)):
-            errors["distancia_km"] = (
-                f"Reembolso de combustível só é devido para distância percorrida acima de {minima} km."
-            )
+        if minima not in (None, ""):
+            # A distância mínima vale para a ida (origem → destino), não para o total rodado.
+            if self.distancia_ida_km is None:
+                errors["distancia_ida_km"] = "Informe a distância de ida (origem → destino), em km."
+            elif self.distancia_ida_km <= Decimal(str(minima)):
+                errors["distancia_ida_km"] = (
+                    f"Reembolso de combustível só é devido para distância de ida acima de {minima} km."
+                )
         if getattr(settings, "VERBAS_REEMBOLSO_EXIGE_DESTINO_NAO_LIMITROFE", False) and not self.destino_nao_limitrofe:
             errors["destino_nao_limitrofe"] = (
                 "Confirme que o destino não é município limítrofe nem da mesma região metropolitana, "
