@@ -11,3 +11,4 @@ Regras do CRECI-SC para verbas indenizatórias (Manual do Solicitante de Diária
   20%), e o requerimento anexado ao processo traz esse cálculo. A viagem é comprovada pela prestação
   de contas da diária, não por comprovantes próprios do reembolso.
 Termine com uma linha por processo.
+- ISS, regra do órgão: só se retém o ISS que a nota destaca e desconta do bruto. Nota sem ISS destacado não tem retenção de ISS; não recuse por isso.

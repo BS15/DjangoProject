@@ -1,5 +1,5 @@
 id: C18
-titulo: Manutenção dos elevadores, com IRRF e ISS de Florianópolis
+titulo: Manutenção dos elevadores, com retenções federais (IN RFB 1.234) e ISS de Florianópolis
 tipo_pagamento: COMPRAS EVENTUAIS
 credor: elevadores_ilha
 chegada:
@@ -22,13 +22,13 @@ documentos:
       municipio_prestacao: Florianópolis
       item_lista_servico: "14.01 - Manutenção e conservação de máquinas e equipamentos"
       valor_servicos: 3200.00
-      retencoes: {IRRF: 48.00, ISS: 96.00}
-      valor_liquido: 3056.00
+      retencoes: {IRRF_CSLL_PIS_COFINS: 302.40, ISS: 96.00}
+      valor_liquido: 2801.60
   - arquivo: C18_boleto.pdf
     modelo: Boleto bancário
     campos:
       beneficiario: {nome: Elevadores Ilha Manutenção Ltda, cnpj: 25.924.491/0001-98}
       banco: "001"
       vencimento: 2027-01-27
-      valor: 3056.00
-      linha_digitavel: "00190.00009 02210.401183 00000.000000 4 99990000305600"
+      valor: 2801.60
+      linha_digitavel: "00190.00009 02210.401183 00000.000000 4 99990000280160"

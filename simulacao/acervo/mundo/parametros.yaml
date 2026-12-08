@@ -6,8 +6,14 @@ mes_de_chegada: 2027-01
 retencoes:
   inss_cessao_mao_de_obra: {aliquota: 0.11, base: valor_bruto, aplica_a: [limpeza, vigilancia]}
   federais_servicos_limpeza_vigilancia: {codigo: "6190", aliquota: 0.0945, aplica_a: [limpeza, vigilancia]}
-  federais_servicos_profissionais: {codigo: "1708", aliquota: 0.015, aplica_a: [manutencao, manutencao_elevadores]}   # só IRRF, ilustrativo
+  # O CRECI-SC aplica a IN RFB 1.234/2012 nos pagamentos a PJ não optante do Simples (confirmado pelo Gui, 08/12/2026).
+  # Alíquotas e códigos do Anexo I da IN (conferir o enquadramento de cada serviço com a contabilidade).
+  federais_servicos_em_geral: {codigo: "6190", aliquota: 0.0945, aplica_a: [manutencao, manutencao_elevadores, jardinagem]}
+  federais_obras_com_materiais: {codigo: "6147", aliquota: 0.0585, aplica_a: [manutencao_predial]}
   inss_construcao_civil: {aliquota: 0.11, base: valor_bruto, aplica_a: [manutencao_predial]}   # ilustrativo
+  # Regra do CRECI-SC para o ISS (Gui, 08/12/2026, prática do setor): retém o ISS só quando a nota o destaca e o
+  # desconta do valor bruto; nota sem ISS destacado = sem retenção de ISS. O setor não recalcula a alíquota.
+  regra_iss_do_orgao: reter_somente_o_destacado_na_nota
   # ISS não tem alíquota única: cada prefeitura fixa a sua por item da lista de serviços (LC 116/2003),
   # entre 2% e 5%. A alíquota devida é a do município do local da prestação (regra geral) para o item do
   # serviço. Tabela ILUSTRATIVA: confirmar na legislação de cada município.
@@ -105,6 +111,7 @@ codigos_imposto:
   - {codigo: "1162", chave_na_nota: INSS, serie_reinf: S2000, regra_competencia: emissao, aliquota: 11.00}
   - {codigo: "1708", chave_na_nota: IRRF, serie_reinf: S4000, regra_competencia: pagamento, aliquota: 1.50}
   - {codigo: "6190", chave_na_nota: IRRF_CSLL_PIS_COFINS, serie_reinf: S4000, regra_competencia: pagamento, aliquota: 9.45}
+  - {codigo: "6147", chave_na_nota: IRRF_CSLL_PIS_COFINS_COM_MATERIAIS, serie_reinf: S4000, regra_competencia: pagamento, aliquota: 5.85}
   # ISS: um código por município (recolhimento); sem alíquota no código, que varia por serviço (tabela acima).
   - {codigo: "ISS-FLN", chave_na_nota: ISS, municipio: Florianópolis, subtipo: "ISS - FLORIANÓPOLIS", regra_competencia: emissao}
   - {codigo: "ISS-SJ", chave_na_nota: ISS, municipio: São José, subtipo: "ISS - SÃO JOSÉ", regra_competencia: emissao}
