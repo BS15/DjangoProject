@@ -1,0 +1,33 @@
+id: C18
+titulo: Manutenção dos elevadores, com IRRF e ISS de Florianópolis
+tipo_pagamento: COMPRAS EVENTUAIS
+credor: elevadores_ilha
+chegada:
+  data: 2027-01-11
+  canal: email
+  de: joao_pereira
+  para: elisa_souza
+  mensagem: >-
+    NF da troca do quadro de comando do elevador social, serviço concluído em 07/01 e testado.
+    Boleto em anexo.
+documentos:
+  - arquivo: C18_nfse_5521.pdf
+    modelo: NFS-e
+    campos:
+      numero: "5521"
+      data_emissao: 2027-01-08
+      emitente: {nome: Elevadores Ilha Manutenção Ltda, cnpj: 25.924.491/0001-98, municipio: Joinville, regime: Lucro Presumido}
+      tomador: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}
+      discriminacao: "Manutenção corretiva: substituição do quadro de comando do elevador social (mão de obra técnica)"
+      municipio_prestacao: Florianópolis
+      valor_servicos: 3200.00
+      retencoes: {IRRF: 48.00, ISS: 96.00}
+      valor_liquido: 3056.00
+  - arquivo: C18_boleto.pdf
+    modelo: Boleto bancário
+    campos:
+      beneficiario: {nome: Elevadores Ilha Manutenção Ltda, cnpj: 25.924.491/0001-98}
+      banco: "001"
+      vencimento: 2027-01-27
+      valor: 3056.00
+      linha_digitavel: "00190.00009 02210.401183 00000.000000 4 99990000305600"

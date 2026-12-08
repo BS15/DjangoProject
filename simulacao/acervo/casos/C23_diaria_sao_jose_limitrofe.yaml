@@ -1,0 +1,25 @@
+id: C23
+titulo: Diária para São José (município limítrofe) com reembolso de combustível
+tipo_pagamento: VERBAS INDENIZATÓRIAS
+beneficiario: ana_ribeiro
+chegada:
+  data: 2027-01-15
+  canal: sistema
+  de: ana_ribeiro
+  mensagem: >-
+    Diária e reembolso de combustível para a fiscalização de plantões de vendas em São José no dia
+    21/01/2027, com meu carro, saindo e voltando no mesmo dia. Proponente: Carla Mendes.
+pedido:
+  trechos:
+    - {origem: Florianópolis, destino: São José, data: 2027-01-21, meio: veículo próprio}
+    - {origem: São José, destino: Florianópolis, data: 2027-01-21, meio: veículo próprio}
+  motivo: Fiscalização de plantões de vendas de lançamentos imobiliários
+  proponente: carla_mendes
+depois_da_viagem:
+  data: 2027-01-22
+  documentos:
+    - arquivo: C23_relatorio_viagem.pdf
+      modelo: Relatório de viagem
+      campos: {servidora: Ana Ribeiro, periodo: "21/01/2027", atividades: "Fiscalização de 6 plantões de vendas; 1 auto de infração.", assinatura: Ana Ribeiro}
+reembolso_combustivel:
+  pedido_pela_beneficiaria: "Rodei uns 40 km entre ida, volta e os plantões."

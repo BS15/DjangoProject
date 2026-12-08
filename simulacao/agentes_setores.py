@@ -336,7 +336,7 @@ class KitContasAPagar(FerramentasDeSuprimento, FerramentasDePrestacao, Kit):
         return [self.ver_caixa_postal, self.ler_documento_recebido, self.ver_caixa_de_entrada, *Kit.funcoes(self),
                 self.opcoes_de_cadastro, self.cadastrar_processo, self.anexar_documento_recebido, self.remover_documento,
                 self.registrar_nota_fiscal, self.atestar_nota_sem_fiscal, self.empenhar, self.executar_etapa,
-                self.registrar_comprovante, self.cancelar_processo, self.consultar_distancia,
+                self.registrar_comprovante, self.cancelar_processo, self.cancelar_reembolso, self.consultar_distancia,
                 self.consultar_preco_gasolina, self.informar_calculo_reembolso, self.revisar_verba,
                 self.agrupar_verba, *self.ferramentas_de_prestacao(), *self.ferramentas_de_suprimento(),
                 self.contatar]
@@ -672,6 +672,15 @@ class KitContasAPagar(FerramentasDeSuprimento, FerramentasDePrestacao, Kit):
         """
         return self._acao(self.balcao.cancelar(self._objeto(ref), justificativa))
 
+    def cancelar_reembolso(self, ref: str, justificativa: str) -> str:
+        """Cancela um reembolso de combustível que não é devido (ex.: regra da instalação nega).
+
+        Args:
+            ref: reembolso:<número>.
+            justificativa: Motivo do cancelamento.
+        """
+        return self._acao(self.balcao.cancelar_reembolso(self._objeto(ref), justificativa))
+
     def consultar_distancia(self, origem: str, destino: str) -> str:
         """Consulta a distância rodoviária entre duas cidades no serviço de mapas (só ida).
 
@@ -682,7 +691,11 @@ class KitContasAPagar(FerramentasDeSuprimento, FerramentasDePrestacao, Kit):
         distancias = self.ctx.acervo.parametros.get("distancias_rodoviarias_km", {}) or {}
         alvo = {_sem_acento(origem).strip(), _sem_acento(destino).strip()}
         chave = next((k for k in distancias if {_sem_acento(x) for x in k.split("-")} == alvo), None)
-        return f"{distancias[chave]} km (ida)" if chave else "O mapa não encontrou essa rota."
+        limitrofes = self.ctx.acervo.parametros.get("municipios_limitrofes", {}) or {}
+        vizinhos = any(_sem_acento(b).strip() in {_sem_acento(x) for x in (limitrofes.get(a) or [])}
+                       for a, b in ((origem.strip(), destino), (destino.strip(), origem)))
+        aviso = " Os dois municípios são limítrofes (mesma região metropolitana)." if vizinhos else ""
+        return (f"{distancias[chave]} km (ida).{aviso}" if chave else "O mapa não encontrou essa rota.")
 
     def consultar_preco_gasolina(self, mes: str) -> str:
         """Consulta o preço médio da gasolina no estado no mês (levantamento oficial de preços).

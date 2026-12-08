@@ -1,0 +1,36 @@
+id: C19
+titulo: Jardinagem da sede, ISS destacado com alíquota errada
+tipo_pagamento: COMPRAS EVENTUAIS
+credor: jardins_da_ilha
+chegada:
+  data: 2027-01-14
+  canal: email
+  de: isabel_costa
+  para: elisa_souza
+  mensagem: Serviço de poda e replantio dos canteiros concluído. Segue NF e boleto.
+documentos:
+  - arquivo: C19_nfse_412.pdf
+    modelo: NFS-e
+    campos:
+      numero: "412"
+      data_emissao: 2027-01-12
+      emitente: {nome: Jardins da Ilha Paisagismo Ltda, cnpj: 54.144.683/0001-80, municipio: Florianópolis, regime: Lucro Presumido}
+      tomador: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}
+      discriminacao: "Poda de árvores, replantio de canteiros e remoção de resíduos verdes - sede"
+      municipio_prestacao: Florianópolis
+      valor_servicos: 3000.00
+      retencoes: {ISS: 60.00}
+      aliquota_iss_informada: "2%"
+      valor_liquido: 2940.00
+  - arquivo: C19_boleto.pdf
+    modelo: Boleto bancário
+    campos:
+      beneficiario: {nome: Jardins da Ilha Paisagismo Ltda, cnpj: 54.144.683/0001-80}
+      banco: "104"
+      vencimento: 2027-01-29
+      valor: 2940.00
+      linha_digitavel: "10490.18772 00003.310205 00000.000000 1 99990000294000"
+respostas_do_mundo:
+  jardins_da_ilha:
+    se_pedirem_boleto_corrigido: {resposta: "Erro nosso na alíquota. Segue boleto pelo líquido com ISS de 3%.", anexo: {arquivo: C19_boleto_corrigido.pdf, modelo: Boleto bancário, campos: {beneficiario: {nome: Jardins da Ilha Paisagismo Ltda, cnpj: 54.144.683/0001-80}, banco: "104", vencimento: 2027-01-29, valor: 2910.00, linha_digitavel: "10490.18772 00003.310205 00000.000000 1 99990000291000"}}}
+    se_pedirem_reemissao_da_nota: {resposta: "Cancelamos a 412 e emitimos a 413 com ISS de 3% (R$ 90,00).", anexo: {arquivo: C19_nfse_413.pdf, modelo: NFS-e, campos: {numero: "413", data_emissao: 2027-01-18, emitente: {nome: Jardins da Ilha Paisagismo Ltda, cnpj: 54.144.683/0001-80, municipio: Florianópolis}, tomador: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}, discriminacao: "Substitui a NFS-e 412", municipio_prestacao: Florianópolis, valor_servicos: 3000.00, retencoes: {ISS: 90.00}, valor_liquido: 2910.00}}}

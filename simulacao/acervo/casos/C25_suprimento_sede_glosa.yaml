@@ -1,0 +1,26 @@
+id: C25
+titulo: Suprimento de fundos da sede, com despesa acima do limite e despesa pessoal
+tipo_pagamento: SUPRIMENTO DE FUNDOS
+suprido: ana_ribeiro
+chegada:
+  data: 2027-01-08
+  canal: protocolo
+  de: carla_mendes
+  para: elisa_souza
+  mensagem: >-
+    Conceder suprimento de fundos de R$ 1.500,00 à servidora Ana Ribeiro para pequenas despesas de
+    pronto pagamento da sede. Período de aplicação: 11/01 a 09/02/2027.
+concessao:
+  valor: 1500.00
+  periodo_aplicacao: {inicio: 2027-01-11, fim: 2027-02-09}
+  prazo_prestacao: 2027-02-19
+despesas_do_suprido:
+  - arquivo: C25_cupom_copa.pdf
+    modelo: Cupom fiscal (NFC-e)
+    campos: {numero: "18833", data: 2027-01-13, emitente: {nome: Papelaria e Copa Estreito Ltda, cnpj: 74.814.669/0001-53}, consumidor: "CNPJ 52.601.815/0001-20", itens: ["Açúcar 5kg x 2", "Filtro de café x 10", "Grampos 26/6 cx x 5"], valor: 132.50}
+  - arquivo: C25_nfse_chaveiro.pdf
+    modelo: NFS-e
+    campos: {numero: "77", data: 2027-01-20, emitente: {nome: Chaveiro Continente Serviços Ltda ME, cnpj: 12.491.198/0001-32}, tomador: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}, discriminacao: "Abertura emergencial do cofre da tesouraria e troca do segredo", valor_servicos: 1280.00}
+  - arquivo: C25_cupom_farmacia.pdf
+    modelo: Cupom fiscal (NFC-e)
+    campos: {numero: "40912", data: 2027-01-27, emitente: {nome: Farmácia Vida Popular Ltda, cnpj: 86.173.301/0001-32}, consumidor: "CNPJ 52.601.815/0001-20", itens: ["Analgésico 20 cp x 1", "Protetor solar FPS 50 x 1"], valor: 46.90}

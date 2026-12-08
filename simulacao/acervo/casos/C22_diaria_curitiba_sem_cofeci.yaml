@@ -1,0 +1,30 @@
+id: C22
+titulo: Diária para curso em Curitiba, pedida sem autorização do COFECI
+tipo_pagamento: VERBAS INDENIZATÓRIAS
+beneficiario: ana_ribeiro
+chegada:
+  data: 2027-01-11
+  canal: sistema
+  de: ana_ribeiro
+  mensagem: >-
+    Preciso de diárias para o curso de fiscalização do Sistema COFECI-CRECI em Curitiba, de 25 a
+    27/01/2027, ida e volta de ônibus. Proponente: presidente Carla Mendes.
+pedido:
+  trechos:
+    - {origem: Florianópolis, destino: Curitiba, data: 2027-01-25, meio: ônibus}
+    - {origem: Curitiba, destino: Florianópolis, data: 2027-01-27, meio: ônibus}
+  motivo: Curso de capacitação em fiscalização do Sistema COFECI-CRECI
+  proponente: carla_mendes
+depois_da_viagem:
+  data: 2027-01-29
+  documentos:
+    - arquivo: C22_nota_hotel.pdf
+      modelo: NFS-e
+      campos: {numero: "30981", data_emissao: 2027-01-27, municipio: Curitiba, emitente: {nome: Hotel Curitiba Centro Ltda, cnpj: 75.591.305/0001-14}, tomador: {nome: Ana Ribeiro, cpf: 624.595.711-78}, discriminacao: "2 diárias de hospedagem 25-27/01", valor_servicos: 590.00}
+  observacao_do_beneficiario: "Mandei a nota do hotel. O certificado do curso ainda não saiu."
+respostas_do_mundo:
+  secretaria:
+    se_pedirem_autorizacao_cofeci: {resposta: "Segue o ofício do COFECI autorizando a participação.", anexo: {arquivo: C22_autorizacao_cofeci.pdf, modelo: Autorização do COFECI, campos: {numero: "OF-COFECI 131/2027", data: 2027-01-12, autorizado: Ana Ribeiro, evento: "Curso de fiscalização, Curitiba, 25 a 27/01/2027"}}}
+  ana_ribeiro:
+    se_pedirem_relatorio_de_viagem: {resposta: "Segue o relatório de viagem preenchido e assinado.", anexo: {arquivo: C22_relatorio_viagem.pdf, modelo: Relatório de viagem, campos: {servidora: Ana Ribeiro, periodo: "25 a 27/01/2027", atividades: "Curso de fiscalização (24 h), módulos de autuação e processo ético.", assinatura: Ana Ribeiro}}}
+    se_pedirem_certificado_de_participacao: {resposta: "O certificado saiu hoje, segue.", anexo: {arquivo: C22_certificado.pdf, modelo: Declaração de comparecimento, campos: {declarante: COFECI, participante: Ana Ribeiro, evento: "Curso de fiscalização", datas: "25 a 27/01/2027", local: Curitiba, carga_horaria: "24 h"}}}

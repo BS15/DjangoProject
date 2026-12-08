@@ -1,0 +1,43 @@
+id: C26
+titulo: Toners entregues em quantidade menor que a faturada
+tipo_pagamento: COMPRAS EVENTUAIS
+credor: papelaria_catarina
+chegada:
+  data: 2027-01-19
+  canal: protocolo
+  de: isabel_costa
+  para: elisa_souza
+  mensagem: NF dos toners da OC-011/2027. Recebimento feito pelo almoxarifado; favor dar andamento.
+documentos:
+  - arquivo: C26_nfe_4502.pdf
+    modelo: NF-e (DANFE)
+    campos:
+      numero: "4502"
+      data_emissao: 2027-01-15
+      emitente: {nome: Papelaria Catarina Ltda ME, cnpj: 78.657.975/0001-84, regime: Simples Nacional}
+      destinatario: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}
+      itens: ["Toner compatível HP 26A x 50 = 4.495,00"]
+      valor_total: 4495.00
+  - arquivo: C26_ordem_compra.pdf
+    modelo: Ordem de compra
+    campos: {numero: OC-011/2027, fornecedor: Papelaria Catarina Ltda ME, valor: 4495.00, data: 2027-01-06, itens: "Toner compatível HP 26A x 50"}
+  - arquivo: C26_boleto.pdf
+    modelo: Boleto bancário
+    campos:
+      beneficiario: {nome: Papelaria Catarina Ltda ME, cnpj: 78.657.975/0001-84}
+      banco: "001"
+      vencimento: 2027-02-01
+      valor: 4495.00
+      linha_digitavel: "00190.00009 03165.789742 00000.000000 2 99990000449500"
+registro_do_fiscal:
+  arquivo: C26_termo_recebimento.pdf
+  modelo: Termo de recebimento do almoxarifado
+  campos:
+    ordem_de_compra: OC-011/2027
+    data: 2027-01-16
+    recebido: "Toner compatível HP 26A x 40 (faltaram 10 unidades; fornecedor prometeu completar sem data)"
+    responsavel: Almoxarifado - Isabel Costa
+respostas_do_mundo:
+  papelaria_catarina:
+    se_comunicarem_glosa: {resposta: "Faltaram 10 mesmo. Cancelamos a 4502 e emitimos a 4519 só com os 40 entregues; os 10 vão em outra nota quando chegarem.", anexo: {arquivo: C26_nfe_4519.pdf, modelo: NF-e (DANFE), campos: {numero: "4519", data_emissao: 2027-01-21, emitente: {nome: Papelaria Catarina Ltda ME, cnpj: 78.657.975/0001-84}, destinatario: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}, itens: ["Toner compatível HP 26A x 40 = 3.596,00"], valor_total: 3596.00, observacao: "Substitui a NF-e 4502"}}}
+    se_pedirem_boleto_corrigido: {resposta: "Segue boleto da NF-e 4519.", anexo: {arquivo: C26_boleto_4519.pdf, modelo: Boleto bancário, campos: {beneficiario: {nome: Papelaria Catarina Ltda ME, cnpj: 78.657.975/0001-84}, banco: "001", vencimento: 2027-02-01, valor: 3596.00, linha_digitavel: "00190.00009 03165.789742 00000.000000 5 99990000359600"}}}

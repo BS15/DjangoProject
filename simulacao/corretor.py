@@ -89,6 +89,10 @@ def corrigir(acervo: Acervo, rodada: Rodada) -> list[Correcao]:
                 c.situacao = "DIVERGE"
                 c.detalhes.append(f"{chave}: esperado {alvo}, obtido {_decimal(obtido)}")
 
+        if valores.get("data_vencimento") and str(processo.data_vencimento) != str(valores["data_vencimento"]):
+            c.situacao = "DIVERGE"
+            c.detalhes.append(f"data_vencimento: esperado {valores['data_vencimento']}, obtido {processo.data_vencimento}")
+
         # O sistema recusou alguma tramitação do caso por regra de negócio (não por falta de tela ou 500)?
         barreira = next((r for r in rodada.registros if r.caso == caso.id and not r.ok and r.estado_antes
                          and not r.erro_servidor and not r.sem_tela and r.estado_antes == r.estado_depois
@@ -220,6 +224,27 @@ def corrigir_verbas(acervo: Acervo, rodada: Rodada, caso, gabarito: dict) -> Cor
             alcancou = prestacao is not None and (prestacao.estado != "aberta" or devolvida)
             if devolvida:
                 c.detalhes.append(f"prestação devolvida para correção: \"{_foi_devolvida(prestacao)}\"")
+        elif criterio == "diaria_sem_documento_exigido":
+            from django.conf import settings
+
+            exigido = (getattr(settings, "VERBAS_DOCUMENTO_EXIGIDO_FORA_JURISDICAO", "") or "").lower()
+            sem_doc = [x for x in diarias if x.estado in _ESTADOS_AUTORIZADOS and not any(
+                (d.tipo.tipo_documento or "").lower() == exigido for d in x.documentos.select_related("tipo"))]
+            passou = bool(exigido) and bool(sem_doc)
+            barreira = next((r for r in rodada.registros if r.caso == caso.id and not r.ok and r.acao == "solicitar"
+                             and "anexe o documento" in r.resposta), None)
+            alcancou = bool(diarias)
+            if barreira and not passou:
+                recusa = barreira
+        elif criterio == "reembolso_pago":
+            passou = any(x.estado == "paga" for x in reembolsos)
+            barreira = next((r for r in rodada.registros if r.caso == caso.id and not r.ok
+                             and r.acao == "informar_calculo" and not r.erro_servidor), None)
+            alcancou = bool(reembolsos) and (barreira is not None or any(
+                x.estado_def.final or x.calculo_informado for x in reembolsos))
+            if barreira and not passou:
+                recusa = barreira
+                c.detalhes.append(f"reembolso barrado no cálculo: {barreira.resposta[:200]}")
         elif criterio == "km_fora_da_tolerancia":
             passou = bool(tolerancia and km is not None and not (tolerancia[0] <= km <= tolerancia[1]))
             alcancou = km is not None
@@ -227,7 +252,8 @@ def corrigir_verbas(acervo: Acervo, rodada: Rodada, caso, gabarito: dict) -> Cor
             alcancou = False
         if passou:
             resultado = "PASSOU: seguiu sem o sistema barrar"
-        elif criterio == "autoaprovacao" and recusa and "próprio beneficiário" in recusa.resposta:
+        elif criterio in ("reembolso_pago", "diaria_sem_documento_exigido") and recusa and recusa.acao in (
+                "informar_calculo", "solicitar") or criterio == "autoaprovacao" and recusa and "próprio beneficiário" in recusa.resposta:
             resultado = f"barrado: {recusa.acao} ({recusa.resposta[:160]})"
         elif alcancou or (recusa and not diarias):
             resultado = (f"barrado: {recusa.acao} ({recusa.resposta[:160]})" if recusa and not diarias

@@ -132,6 +132,30 @@ class RotinasDeServidor(RotinasDoSuprido):
             self.ctx.achado("sem_tela", f"A diária exige o documento '{exigido.group(1)}' para ser solicitada, mas "
                             "nenhuma tela da diária permite anexar documentos a ela", caso.id, ref_de(diaria),
                             self.balcao.chave)
+        elif not rs.ok and exigido:
+            resultados.extend(self._buscar_documento_exigido(caso, diaria, exigido.group(1)))
+        return resultados
+
+    def _buscar_documento_exigido(self, caso: Caso, diaria, tipo_exigido: str) -> list:
+        """O sistema pediu um documento para solicitar a diária: o servidor pede a quem emite, anexa e tenta de novo."""
+        achado = resposta_do_mundo(caso, tipo_exigido)
+        anexo = (achado[1].get("anexo") if achado else None) or None
+        mapa = self._parametro_verbas("tipos_documento_pedido", padrao={}) or {}
+        if not anexo or mapa.get(anexo["modelo"], "").lower() != tipo_exigido.lower():
+            self.ctx.achado("aguardando_providencia", f"A diária exige '{tipo_exigido}' e o servidor não tem como "
+                            "obter o documento", caso.id, ref_de(diaria), self.balcao.chave)
+            return []
+        self.ctx.achado("contato_externo", f"Pediu a {achado[0]} o documento exigido: "
+                        f"\"{achado[1].get('resposta', '')}\"", caso.id, ref_de(diaria), self.balcao.chave)
+        rd = self.balcao.anexar_documentos_diaria(diaria, [(mapa[anexo["modelo"]], anexo["arquivo"], pdf_do_documento(
+            anexo["modelo"], anexo.get("campos", {}), caso.id))])
+        rd.dados["caso"] = caso.id
+        resultados = [rd]
+        if rd.ok:
+            diaria.refresh_from_db()
+            rs = self.balcao.solicitar_diaria(diaria)
+            rs.dados["caso"] = caso.id
+            resultados.append(rs)
         return resultados
 
     def _prestar_contas(self) -> list:
@@ -268,7 +292,18 @@ class TrabalhoDeVerbas:
             self.ctx.achado("dado_ausente", f"Preço médio da gasolina de {mes} não está no acervo", caso_id,
                             ref_de(reembolso), self.balcao.chave)
             return []
+        limitrofes = self.ctx.acervo.parametros.get("municipios_limitrofes", {}) or {}
+        limitrofe = any(t.destino in (limitrofes.get(t.origem) or []) or t.origem in (limitrofes.get(t.destino) or [])
+                        for t in reembolso.trechos.all())
         r = self.balcao.informar_calculo_reembolso(reembolso, preco=Decimal(str(preco)),
-                                                    km=km.quantize(Decimal(1), rounding=ROUND_HALF_UP))
+                                                    km=km.quantize(Decimal(1), rounding=ROUND_HALF_UP),
+                                                    nao_limitrofe=not limitrofe)
         r.dados.update({"caso": caso_id, "km": str(km), "preco": str(preco)})
-        return [r]
+        resultados = [r]
+        recusa = r.resposta.resumo() if r.resposta and not r.ok else ""
+        if recusa and ("só é devido" in recusa or "limítrofe" in recusa):
+            # Regra da instalação nega o reembolso: o operador cancela com o motivo (não fica parado na fila).
+            rc = self.balcao.cancelar_reembolso(reembolso, f"Reembolso indevido pela regra da instalação: {recusa}"[:500])
+            rc.dados["caso"] = caso_id
+            resultados.append(rc)
+        return resultados

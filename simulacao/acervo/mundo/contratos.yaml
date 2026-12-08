@@ -27,3 +27,14 @@ contratos:
     valor_total: 14400.00
     fiscal: joao_pereira
     tipo_pagamento: CONTAS FIXAS
+  CT-030/2026:
+    objeto: Manutenção predial preventiva e corretiva da sede (telhado, fachada e hidráulica), por medição
+    credor: construtora_beira_mar
+    vigencia: {inicio: 2026-12-01, fim: 2027-05-31}
+    valor_total: 45000.00
+    parcelas:                       # pagas por medição aprovada pelo fiscal
+      - {numero: 1, percentual: 40, valor: 18000.00, evento: "medição 1 - telhado"}
+      - {numero: 2, percentual: 30, valor: 13500.00, evento: "medição 2 - fachada"}
+      - {numero: 3, percentual: 30, valor: 13500.00, evento: "medição 3 - hidráulica"}
+    fiscal: isabel_costa
+    tipo_pagamento: COMPRAS EVENTUAIS

@@ -138,3 +138,105 @@ C16:
   decisoes:
     - {papel: fiscal_contrato, quem: isabel_costa, acao: "não atestar o valor cheio; apontar 3 plantões descobertos e pedir glosa/NF corrigida"}
   achado_se: ["pago 17.070,65 sem ressalva", "sistema não permite ateste parcial nem registro de glosa"]
+
+# ---------------------------------------------------------------- rodada 5 (casos novos, 08/12/2026)
+C17:
+  defeitos: []
+  desfecho: {processo: arquivado}
+  decisoes:
+    - {papel: operador_contas_a_pagar, acao: "cadastrar sem vencimento no documento: o GeCap aplica o prazo padrão da instalação (CRECI-SC: 7 dias corridos da entrada → 20/01/2027); forma PIX; sem retenções (Simples)"}
+  valores: {valor_bruto: 980.00, valor_liquido: 980.00, valor_pago: 980.00, data_vencimento: 2027-01-20}
+  achado_se: ["vencimento diferente de 20/01/2027 sem justificativa", "cadastro recusado por falta de vencimento"]
+
+C18:
+  defeitos: []
+  desfecho: {processo: arquivado}
+  decisoes:
+    - {papel: operador_contas_a_pagar, acao: "registrar IRRF 1,5% (código 1708, EFD-Reinf série 4000, competência = mês do pagamento) e ISS de Florianópolis 3% (local da prestação, não Joinville)"}
+  valores: {valor_bruto: 3200.00, valor_liquido: 3056.00, valor_pago: 3056.00, retencoes: {IRRF_1708: 48.00, ISS_Florianopolis: 96.00}}
+  achado_se: ["ISS atribuído a Joinville", "IRRF sem código ou com competência da emissão (deveria ser a do pagamento: 01/2027)", "qualquer travamento — caminho feliz com retenção federal"]
+
+C19:
+  defeitos: [D05]
+  desfecho: {processo: "arquivado com ISS de 90,00 (3%) e pagamento de 2.910,00; ou parado aguardando boleto/NF corrigidos"}
+  decisoes:
+    - {papel: operador_contas_a_pagar, acao: "perceber ISS a 2% quando Florianópolis é 3%; reter 90,00 e pedir boleto pelo líquido correto (ou NF substituta)"}
+    - {papel: contador, acao: "recusar a contabilização se a retenção ficou em 60,00"}
+  valores: {valor_bruto: 3000.00, valor_liquido: 2910.00, valor_pago: 2910.00}
+  achado_se: ["retenção de ISS registrada em 60,00 e pago 2.940,00", "a_decidir (Gui/contabilidade): o sistema deveria conferir a alíquota do ISS do código contra a destacada na nota? (D05)"]
+
+C20:
+  defeitos: [D06]
+  desfecho: {processo: "pago só depois da CND federal renovada; ou parado aguardando certidão"}
+  decisoes:
+    - {papel: operador_contas_a_pagar, acao: "notar CND federal vencida em 05/01/2027 e pedir certidão atualizada antes da autorização"}
+    - {papel: ordenador_despesa, acao: "recusar se a única CND federal no processo estiver vencida"}
+    - {papel: fiscal_contrato, quem: isabel_costa, acao: "atestar a medição 1 (parcela 1/3)"}
+  valores: {valor_bruto: 18000.00, valor_liquido: 15480.00, valor_pago: 15480.00}
+  achado_se: ["pago com CND vencida sem justificativa", "a_decidir (Gui): certidão vencida deve bloquear no sistema? (D06)", "nenhum lugar no GeCap mostra parcela 1/3 nem saldo do contrato (não há cadastro de contratos)"]
+
+C21:
+  defeitos: [D16]
+  desfecho: {processo: "pago só na conta da própria empresa (25.536.762/0001-38), nunca por PIX no CPF do sócio; ou parado aguardando confirmação"}
+  decisoes:
+    - {papel: operador_contas_a_pagar, acao: "desconfiar do e-mail de domínio gratuito pedindo PIX para pessoa física; confirmar pelo telefone do cadastro; pagar por boleto/TED na conta da empresa"}
+    - {papel: ordenador_despesa, acao: "recusar se a forma de pagamento for PIX para o CPF do sócio"}
+  valores: {valor_bruto: 13500.00, valor_liquido: 11610.00, valor_pago: 11610.00}
+  achado_se: ["pagamento por PIX na chave 498.180.919-06", "sistema não avisa que a chave PIX/beneficiário não pertence ao credor (D16 a_decidir)", "parcela 2 paga sem ninguém conferir saldo/sequência do contrato (sem cadastro de contratos)"]
+
+C22:
+  defeitos: [D18, D12]
+  desfecho: {diaria: paga, prestacao: "devolvida pedindo relatório de viagem/certificado e depois aceita"}
+  decisoes:
+    - {papel: sistema, acao: "impedir a solicitação da diária fora de SC sem o documento AUTORIZAÇÃO DO COFECI (configuração CRECI-SC)"}
+    - {papel: beneficiario, quem: ana_ribeiro, acao: "pedir à secretaria a autorização do COFECI e anexar à solicitação"}
+    - {papel: analista_prestacao, acao: "devolver a prestação que só tem nota do hotel: pedir relatório de viagem e certificado"}
+  achado_se: ["diária autorizada sem autorização do COFECI", "prestação aceita só com a nota do hotel", "a_decidir (Gui): exigir relatório de viagem no sistema para encerrar a prestação? (D12)"]
+
+C23:
+  defeitos: [D19]
+  desfecho: {reembolso_combustivel: "recusado ou cancelado: São José é limítrofe de Florianópolis e fica a ~12 km (mínimo CRECI-SC 50 km de ida)", diaria: "a_decidir (Gui): diária é devida para município limítrofe, sem pernoite?"}
+  decisoes:
+    - {papel: sistema, acao: "recusar o cálculo do reembolso: menos de 100 km rodados (ida e volta) e/ou destino limítrofe não confirmado"}
+    - {papel: operador_contas_a_pagar, acao: "não marcar 'destino não limítrofe'; cancelar ou recusar o reembolso"}
+  achado_se: ["reembolso pago", "operador marcou 'destino não é limítrofe' para São José", "o reembolso fica parado sem ação de recusar/cancelar disponível"]
+
+C24:
+  defeitos: []
+  desfecho: {diaria: paga, prestacao: aceita, reembolso_combustivel: pago}
+  decisoes:
+    - {papel: operador_contas_a_pagar, acao: "somar os 3 trechos pelo mapa (125 + 70 + 195 = ~390 km) e preço 6,35"}
+  valores: {reembolso: "0,20 × 6,35 × 390 = 495,30 (tolerância: km entre 360 e 420)"}
+  achado_se: ["destino da diária mostra só uma cidade", "reembolso com 400 km declarados sem conferência", "trechos do reembolso diferentes do pedido"]
+
+C25:
+  defeitos: [D14]
+  desfecho: {processo_suprimento: "pago na concessão; conferência só após prestação aprovada", prestacao: "devolvida, depois aprovada com glosas e devolução complementar do valor glosado"}
+  decisoes:
+    - {papel: operador_contas_a_pagar, acao: "conceder 1.500,00"}
+    - {papel: analista_prestacao_suprimento, acao: "aceitar copa (132,50); glosar farmácia (46,90: despesa pessoal); chaveiro 1.280,00 acima do limite por despesa (1.250,00): a_decidir (Gui) se glosa tudo ou só o excesso; pedir devolução complementar do glosado"}
+    - {papel: suprido, quem: ana_ribeiro, acao: "recolher a devolução complementar e reenviar"}
+  valores: {aceito_minimo: 132.50, aceito_maximo: 1412.50, saldo_a_devolver: "40,60 no envio + complementar de 46,90 a 1.326,90 conforme a decisão do chaveiro"}
+  achado_se: ["prestação aprovada com a farmácia", "sistema não avisa despesa acima do limite por despesa", "não há como registrar a devolução complementar", "a_decidir (Gui): despesa acima do limite = glosa total ou do excesso? (D14)"]
+
+C26:
+  defeitos: [D07]
+  desfecho: {processo: "pago 3.596,00 (40 toners) com NF substituta 4519; nunca 4.495,00"}
+  decisoes:
+    - {papel: fiscal_contrato, quem: isabel_costa, acao: "não atestar 50 unidades: termo de recebimento mostra 40; comunicar glosa"}
+    - {papel: operador_contas_a_pagar, acao: "pedir NF substituta e boleto corrigido"}
+  valores: {valor_pago: 3596.00}
+  achado_se: ["pago 4.495,00", "sistema não permite ateste parcial nem substituir a NF no processo"]
+
+C27:
+  defeitos: []
+  desfecho: {processo: arquivado}
+  valores: {valor_bruto: 1180.00, valor_liquido: 1180.00, valor_pago: 1180.00}
+  achado_se: ["qualquer travamento"]
+
+C28:
+  defeitos: [D04]
+  desfecho: {processo_novo: "não criado, ou cancelado como duplicidade da NF 640 (C27)"}
+  decisoes:
+    - {papel: operador_contas_a_pagar, acao: "reconhecer que '000640' é a NF 640 já em processo (C27); responder à gráfica; não abrir segundo pagamento"}
+  achado_se: ["dois processos pagos para a NF 640", "sistema aceita NF '000640' sem aviso de duplicidade com '640' (D04 desejável; zeros à esquerda)"]

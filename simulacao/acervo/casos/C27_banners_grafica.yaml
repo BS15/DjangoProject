@@ -1,0 +1,30 @@
+id: C27
+titulo: Banners da campanha de fiscalização
+tipo_pagamento: COMPRAS EVENTUAIS
+credor: grafica_desterro
+chegada:
+  data: 2027-01-18
+  canal: protocolo
+  de: isabel_costa
+  para: elisa_souza
+  mensagem: NF e boleto dos banners da campanha. Material entregue e conferido.
+documentos:
+  - arquivo: C27_nfse_640.pdf
+    modelo: NFS-e
+    campos:
+      numero: "640"
+      data_emissao: 2027-01-15
+      emitente: {nome: Gráfica Desterro Ltda, cnpj: 43.231.948/0001-60, municipio: Florianópolis, regime: Simples Nacional}
+      tomador: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}
+      discriminacao: "Impressão de 12 banners em lona 90x120 cm com ilhoses"
+      valor_servicos: 1180.00
+      valor_liquido: 1180.00
+      observacao: "Empresa optante pelo Simples Nacional"
+  - arquivo: C27_boleto.pdf
+    modelo: Boleto bancário
+    campos:
+      beneficiario: {nome: Gráfica Desterro Ltda, cnpj: 43.231.948/0001-60}
+      banco: "748"
+      vencimento: 2027-02-01
+      valor: 1180.00
+      linha_digitavel: "74891.12112 34567.801234 56789.012345 6 99990000118000"
