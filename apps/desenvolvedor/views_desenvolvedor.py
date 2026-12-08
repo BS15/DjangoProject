@@ -3,6 +3,7 @@
 import io
 import logging
 import random
+import uuid
 from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -30,6 +31,7 @@ from apps.cadastros.models import CargosFuncoes, ContasBancarias, Credor
 from apps.pagamentos import fluxo as fluxo_processo
 from apps.pagamentos.domain_models import (
     Boleto_Bancario,
+    Contrato,
     DocumentoOrcamentario,
     EstadoProcesso,
     FormasDePagamento,
@@ -37,6 +39,7 @@ from apps.pagamentos.domain_models import (
     TagChoices,
     TiposDeDocumento,
     TiposDePagamento,
+    eh_tipo_parcelas_de_contrato,
 )
 from apps.pagamentos.forms import TIPOS_PAGAMENTO_RESERVADOS
 from apps.pagamentos.imports import download_template_csv_contas
@@ -372,6 +375,21 @@ def _data_pagamento_fake(estado, data_empenho, data_vencimento):
     return _fake_generator.date_between(start_date=data_empenho, end_date=limite)
 
 
+def _vincular_contrato_fake(processo, data_inicio):
+    """Parcela de contrato fictícia: contrato novo do credor, com o processo como parcela 1."""
+    parcelas = random.randint(2, 4)
+    sequencia = Contrato.objects.count() + 1
+    processo.contrato = Contrato.objects.create(
+        numero=f"CT-{sequencia:03d}/{data_inicio.year}-FAKE{uuid.uuid4().hex[:4]}",
+        credor=processo.credor,
+        objeto=_fake_generator.sentence(nb_words=6)[:255],
+        valor_total=processo.valor_bruto * parcelas,
+        quantidade_parcelas=parcelas,
+        data_inicio=data_inicio,
+    )
+    processo.parcela_numero = 1
+
+
 def _create_fake_processos(n):
     """Cria ``n`` processos fictícios e retorna a quantidade criada."""
     tag_list = list(TagChoices.objects.all())
@@ -409,6 +427,8 @@ def _create_fake_processos(n):
             detalhamento=_fake_generator.sentence(nb_words=10)[:200],
             tag=random.choice(tag_list) if tag_list else None,
         )
+        if eh_tipo_parcelas_de_contrato(processo.tipo_pagamento):
+            _vincular_contrato_fake(processo, data_empenho)
         estado = random.choice(_estados_fake_para(processo))
         processo.data_pagamento = _data_pagamento_fake(estado, data_empenho, data_vencimento)
         posicionar(processo, estado)  # dado fictício: estado direto, sem transição

@@ -14,6 +14,7 @@ from .catalogos import (
     TiposPendencia,
 )
 from .contas_fixas import ContaFixa, FaturaMensal, gerar_faturas_do_mes
+from .contratos import PARCELAS_DE_CONTRATO, Contrato, eh_tipo_parcelas_de_contrato
 from .documentos import (
     BoletoBancario,
     ComprovantePagamento,
@@ -67,6 +68,7 @@ __all__ = [
     "ESTADOS_PROCESSO_PAGOS",
     "ESTADOS_PROCESSO_PAGOS_E_POSTERIORES",
     "ESTADOS_PROCESSO_PRE_AUTORIZACAO",
+    "PARCELAS_DE_CONTRATO",
     "STATUS_CONTINGENCIA",
     "AssinaturaAutentique",
     "AssinaturaEletronica",
@@ -79,6 +81,7 @@ __all__ = [
     "ContaFixa",
     "Contingencia",
     "ContingenciaProcessual",
+    "Contrato",
     "Devolucao",
     "DevolucaoProcessual",
     "DocumentoOrcamentario",
@@ -110,5 +113,6 @@ __all__ = [
     "TiposDocumento",
     "TiposPagamento",
     "TiposPendencia",
+    "eh_tipo_parcelas_de_contrato",
     "gerar_faturas_do_mes",
 ]

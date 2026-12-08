@@ -86,6 +86,18 @@ Cadastre a capa inicial. Documentos, fiscais e pendências serão informados nas
 	<div class="col-md-4"><label class="form-label">Conta Bancária</label>{{ processo_form.conta }}</div>
 </div>
 
+<div class="row g-3 mt-1" data-bloco-parcela-contrato>
+	<div class="col-md-8">
+		<label class="form-label">Contrato</label>{{ processo_form.contrato }}
+		<div class="form-text text-muted small">{{ processo_form.contrato.help_text }}</div>
+		{% if processo_form.contrato.errors %}<div class="text-danger small mt-1">{{ processo_form.contrato.errors|striptags }}</div>{% endif %}
+	</div>
+	<div class="col-md-4">
+		<label class="form-label">Nº da parcela</label>{{ processo_form.parcela_numero }}
+		{% if processo_form.parcela_numero.errors %}<div class="text-danger small mt-1">{{ processo_form.parcela_numero.errors|striptags }}</div>{% endif %}
+	</div>
+</div>
+
 <div class="row g-3 mt-1">
 	<div class="col-md-4"><label class="form-label">Data do Empenho</label>{{ processo_form.data_empenho }}</div>
 	<div class="col-md-4"><label class="form-label">Vencimento</label>{{ processo_form.data_vencimento }}</div>
@@ -129,6 +141,7 @@ Cadastre a capa inicial. Documentos, fiscais e pendências serão informados nas
 {% block extra_js %}
 {{ block.super }}
 {% include "pagamentos/partials/_filtro_subtipo_pagamento.html" %}
+{% include "pagamentos/partials/_campos_parcela_contrato.html" %}
 <script>
 document.addEventListener("DOMContentLoaded", function () {
 	const extraCheckbox = document.getElementById("{{ processo_form.extraorcamentario.id_for_label }}");

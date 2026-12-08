@@ -151,6 +151,22 @@ class Processo(ObjetoComWorkflow):
         verbose_name="Subtipo de Pagamento",
     )
     observacao = models.CharField(max_length=200, blank=True, null=True)
+    # Parcela de contrato (tipo PARCELAS DE CONTRATO): contrato e número da parcela. Regras em
+    # domain_models/contratos.py (credor do contrato, parcela única, soma até o valor total).
+    contrato = models.ForeignKey(
+        "pagamentos.Contrato",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="processos",
+        verbose_name="Contrato",
+    )
+    parcela_numero = models.PositiveSmallIntegerField(
+        "Nº da parcela",
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1)],
+    )
     conta = models.ForeignKey(
         "cadastros.ContasBancarias",
         on_delete=models.SET_NULL,
@@ -192,6 +208,8 @@ class Processo(ObjetoComWorkflow):
         "forma_pagamento_id",
         "tipo_pagamento_id",
         "subtipo_pagamento_id",
+        "contrato_id",
+        "parcela_numero",
         "observacao",
         "detalhamento",
         "conta_id",
@@ -405,6 +423,14 @@ class Processo(ObjetoComWorkflow):
             errors["tipo_pagamento"] = "Tipo de pagamento é obrigatório."
         elif self.subtipo_pagamento_id and self.subtipo_pagamento.tipo_pagamento_id != self.tipo_pagamento_id:
             errors["subtipo_pagamento"] = "O subtipo não pertence ao tipo de pagamento escolhido."
+
+        if self.tipo_pagamento_id or self.contrato_id:
+            from apps.pagamentos.domain_models.contratos import (
+                validar_parcela_de_contrato,
+            )
+
+            for campo, mensagem in validar_parcela_de_contrato(self).items():
+                errors.setdefault(campo, mensagem)
 
         # O estado é definido pelo motor (iniciar_fluxo) na criação; persistido sem estado é erro.
         if self.pk and not self.estado:

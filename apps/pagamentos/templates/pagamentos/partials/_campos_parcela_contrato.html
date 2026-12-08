@@ -1,0 +1,26 @@
+{# Mostra contrato e nº da parcela só quando o tipo escolhido é PARCELAS DE CONTRATO. #}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+	const tipo = document.querySelector("select[data-tipo-parcelas-contrato]");
+	const campos = Array.from(document.querySelectorAll("[data-parcela-contrato]"));
+	if (!campos.length) {
+		return;
+	}
+
+	function blocoDo(campo) {
+		return campo.closest("[data-bloco-parcela-contrato]") || campo.closest(".mb-3") || campo.parentElement;
+	}
+
+	function alternar() {
+		const ativo = Boolean(tipo) && tipo.value === tipo.dataset.tipoParcelasContrato;
+		campos.forEach(function (campo) {
+			blocoDo(campo).hidden = !ativo && !campo.value;
+		});
+	}
+
+	if (tipo) {
+		tipo.addEventListener("change", alternar);
+	}
+	alternar();
+});
+</script>

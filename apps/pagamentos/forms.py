@@ -8,7 +8,11 @@ from django.forms import inlineformset_factory
 from django.utils import timezone
 
 from apps.cadastros.models import ContasBancarias
-from apps.pagamentos.domain_models import ContaFixa
+from apps.pagamentos.domain_models import (
+    ContaFixa,
+    Contrato,
+    eh_tipo_parcelas_de_contrato,
+)
 from apps.pagamentos.models import (
     ComprovanteDePagamento,
     Devolucao,
@@ -88,6 +92,8 @@ class ProcessoForm(forms.ModelForm):
             'conta': forms.Select(attrs={'class': 'form-select'}),
             'tipo_pagamento': forms.Select(attrs={'class': 'form-select'}),
             'subtipo_pagamento': SubtipoPagamentoSelect(attrs={'class': 'form-select', 'data-subtipo-pagamento': ''}),
+            'contrato': forms.Select(attrs={'class': 'form-select', 'data-parcela-contrato': ''}),
+            'parcela_numero': forms.NumberInput(attrs={'class': 'form-control', 'min': 1, 'data-parcela-contrato': ''}),
             'forma_pagamento': forms.Select(attrs={'class': 'form-select'}),
             'data_vencimento': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date', 'class': 'form-control'}),
             'detalhamento': forms.TextInput(attrs={'class': 'form-control'}),
@@ -155,6 +161,19 @@ class ProcessoForm(forms.ModelForm):
             subtipos = subtipos.filter(ativo=True)
         self.fields['subtipo_pagamento'].queryset = subtipos.distinct()
         self.fields['subtipo_pagamento'].empty_label = '— sem subtipo —'
+
+        # Contrato e parcela: só no tipo PARCELAS DE CONTRATO (o script da capa esconde nos demais).
+        # Lista os contratos ativos e mantém o atual, mesmo inativo.
+        contratos = Contrato.objects.filter(ativo=True)
+        if self.instance and self.instance.pk and self.instance.contrato_id:
+            contratos = contratos | Contrato.objects.filter(pk=self.instance.contrato_id)
+        self.fields['contrato'].queryset = contratos.select_related('credor').distinct().order_by('numero')
+        self.fields['contrato'].help_text = (
+            'Parcela de contrato (medição ou etapa já executada): o credor deve ser o contratado.'
+        )
+        for opcao_tipo in qs:
+            if eh_tipo_parcelas_de_contrato(opcao_tipo):
+                self.fields['tipo_pagamento'].widget.attrs['data-tipo-parcelas-contrato'] = str(opcao_tipo.pk)
 
         contribuinte = DadosContribuinte.objects.first()
         if contribuinte:
@@ -415,6 +434,55 @@ class DevolucaoForm(forms.ModelForm):
             'motivo': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
             'comprovante': forms.ClearableFileInput(attrs={'class': 'form-control'}),
         }
+
+
+class ContratoForm(forms.ModelForm):
+    """Cadastro de contrato pago em parcelas."""
+
+    class Meta:
+        model = Contrato
+        fields = [
+            "numero", "credor", "objeto", "valor_total", "quantidade_parcelas",
+            "data_inicio", "data_fim", "fiscal", "ativo",
+        ]
+        widgets = {
+            "numero": forms.TextInput(attrs={"class": "form-control"}),
+            "credor": forms.Select(attrs={"class": "form-select"}),
+            "objeto": forms.TextInput(attrs={"class": "form-control"}),
+            "valor_total": forms.NumberInput(attrs={"class": "form-control", "step": "0.01", "min": "0.01"}),
+            "quantidade_parcelas": forms.NumberInput(attrs={"class": "form-control", "min": 1}),
+            "data_inicio": forms.DateInput(format='%Y-%m-%d', attrs={"class": "form-control", "type": "date"}),
+            "data_fim": forms.DateInput(format='%Y-%m-%d', attrs={"class": "form-control", "type": "date"}),
+            "fiscal": forms.Select(attrs={"class": "form-select"}),
+            "ativo": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        """Fiscal: só usuários do grupo FISCAL DE CONTRATO."""
+        super().__init__(*args, **kwargs)
+        from django.contrib.auth import get_user_model
+
+        self.fields["fiscal"].queryset = (
+            get_user_model().objects.filter(groups__name="FISCAL DE CONTRATO").order_by("first_name", "last_name")
+        )
+        self.fields["credor"].queryset = self.fields["credor"].queryset.order_by("nome")
+
+    def clean_valor_total(self):
+        """O valor total não pode ficar abaixo do já comprometido em parcelas."""
+        valor = self.cleaned_data.get("valor_total")
+        if valor is not None and self.instance.pk and valor < self.instance.valor_comprometido:
+            raise forms.ValidationError(
+                f"As parcelas cadastradas já somam R$ {self.instance.valor_comprometido}; "
+                "o valor total não pode ser menor."
+            )
+        return valor
+
+    def clean_credor(self):
+        """Contrato com parcelas não troca de contratado."""
+        credor = self.cleaned_data.get("credor")
+        if self.instance.pk and credor and credor.pk != self.instance.credor_id and self.instance.processos.exists():
+            raise forms.ValidationError("O contrato já tem parcelas em processos; o contratado não pode mudar.")
+        return credor
 
 
 class ContaFixaForm(forms.ModelForm):

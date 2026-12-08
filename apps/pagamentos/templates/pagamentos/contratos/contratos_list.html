@@ -1,0 +1,57 @@
+{% extends "layouts/base_detail.html" %}
+
+{% block page_title %}Contratos{% endblock %}
+
+{% block detail_header %}
+<div class="d-flex justify-content-between align-items-center">
+    <div>
+        <h3 class="mb-0 fw-bold text-primary"><i class="bi bi-file-earmark-text-fill"></i> Contratos</h3>
+        <p class="text-muted mb-0">Contratos pagos em parcelas (medição ou etapa): valor total, pago e saldo</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'pagamentos:contrato_create' %}" class="btn btn-success"><i class="bi bi-plus-lg"></i> Novo Contrato</a>
+        <a href="{% url 'pagamentos:home_detail' %}" class="btn btn-outline-secondary"><i class="bi bi-house"></i> Voltar à Home</a>
+    </div>
+</div>
+{% endblock %}
+
+{% block detail_body %}
+<div class="card shadow-sm border-0">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Contrato</th>
+                        <th>Contratado</th>
+                        <th>Objeto</th>
+                        <th class="text-end">Valor total</th>
+                        <th class="text-end">Pago</th>
+                        <th class="text-end">Saldo</th>
+                        <th class="text-center">Parcelas</th>
+                        <th>Vigência</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for contrato in contratos %}
+                    <tr{% if not contrato.ativo %} class="text-muted"{% endif %}>
+                        <td class="fw-bold">{{ contrato.numero }}{% if not contrato.ativo %} <span class="badge bg-secondary">inativo</span>{% endif %}</td>
+                        <td>{{ contrato.credor.nome }}</td>
+                        <td class="small">{{ contrato.objeto }}</td>
+                        <td class="text-end">R$ {{ contrato.valor_total|floatformat:"2g" }}</td>
+                        <td class="text-end">R$ {{ contrato.valor_pago|floatformat:"2g" }}</td>
+                        <td class="text-end fw-bold">R$ {{ contrato.saldo|floatformat:"2g" }}</td>
+                        <td class="text-center">{{ contrato.processos_validos.count }}{% if contrato.quantidade_parcelas %} / {{ contrato.quantidade_parcelas }}{% endif %}</td>
+                        <td class="small">{{ contrato.data_inicio|date:"d/m/Y" }} a {{ contrato.data_fim|date:"d/m/Y"|default:"—" }}</td>
+                        <td><a href="{% url 'pagamentos:contrato_detail' pk=contrato.pk %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil"></i> Abrir</a></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="9" class="text-center text-muted py-4">Nenhum contrato cadastrado.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

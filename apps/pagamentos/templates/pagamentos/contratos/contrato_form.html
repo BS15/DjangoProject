@@ -1,0 +1,65 @@
+{% extends "layouts/base_form.html" %}
+
+{% block page_title %}{% if contrato %}Contrato {{ contrato.numero }}{% else %}Novo Contrato{% endif %}{% endblock %}
+{% block page_heading %}<i class="bi bi-file-earmark-text"></i> {% if contrato %}Contrato {{ contrato.numero }}{% else %}Novo Contrato{% endif %}{% endblock %}
+{% block page_subtitle %}Contrato pago em parcelas: cada parcela é um processo do tipo PARCELAS DE CONTRATO, pago depois da medição ou etapa executada (sem pagamento antecipado).{% endblock %}
+
+{% block page_actions %}
+<a href="{% url 'pagamentos:contratos_list' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Voltar</a>
+{% endblock %}
+
+{% block form_action %}{% if contrato %}{% url 'pagamentos:edit_contrato_action' pk=contrato.pk %}{% else %}{% url 'pagamentos:add_contrato_action' %}{% endif %}{% endblock %}
+
+{% block form_fields %}
+{% if contrato %}
+<div class="row g-3 mb-4">
+    <div class="col-md-4"><div class="border rounded p-2"><div class="small text-muted">Pago</div><div class="fw-bold">R$ {{ contrato.valor_pago|floatformat:"2g" }}</div></div></div>
+    <div class="col-md-4"><div class="border rounded p-2"><div class="small text-muted">Comprometido em parcelas</div><div class="fw-bold">R$ {{ contrato.valor_comprometido|floatformat:"2g" }}</div></div></div>
+    <div class="col-md-4"><div class="border rounded p-2"><div class="small text-muted">Saldo</div><div class="fw-bold">R$ {{ contrato.saldo|floatformat:"2g" }}</div></div></div>
+</div>
+{% endif %}
+{% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+<div class="row g-3 mb-4">
+    {% for field in form %}
+    {% if field.name == "ativo" %}
+    <div class="col-md-4 d-flex align-items-end">
+        <div class="form-check">
+            {{ field }}
+            <label class="form-check-label fw-bold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        </div>
+    </div>
+    {% else %}
+    <div class="{% if field.name == 'objeto' %}col-md-12{% else %}col-md-4{% endif %}">
+        <label class="form-label fw-bold" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="text-danger">*</span>{% endif %}</label>
+        {{ field }}
+        {% if field.help_text %}<div class="form-text text-muted small">{{ field.help_text }}</div>{% endif %}
+        {% if field.errors %}<div class="text-danger small mt-1">{{ field.errors|striptags }}</div>{% endif %}
+    </div>
+    {% endif %}
+    {% endfor %}
+</div>
+
+{% if contrato %}
+<h6 class="text-secondary border-bottom pb-2 mb-3">Parcelas</h6>
+<table class="table table-sm align-middle">
+    <thead class="table-light"><tr><th>Parcela</th><th>Processo</th><th class="text-end">Valor bruto</th><th>Situação</th></tr></thead>
+    <tbody>
+    {% for processo in parcelas %}
+        <tr>
+            <td>{{ processo.parcela_numero }}{% if contrato.quantidade_parcelas %} / {{ contrato.quantidade_parcelas }}{% endif %}</td>
+            <td><a href="{% url 'pagamentos:process_detail' pk=processo.pk %}">#{{ processo.pk }}</a></td>
+            <td class="text-end">R$ {{ processo.valor_bruto|floatformat:"2g" }}</td>
+            <td class="small">{{ processo.rotulo_estado }}</td>
+        </tr>
+    {% empty %}
+        <tr><td colspan="4" class="text-muted">Nenhuma parcela cadastrada. Próxima: {{ contrato.proxima_parcela }}.</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+{% endblock %}
+
+{% block form_actions %}
+<a href="{% url 'pagamentos:contratos_list' %}" class="btn btn-secondary px-4">Cancelar</a>
+<button type="submit" class="btn btn-success px-4 fw-bold"><i class="bi bi-check-lg"></i> Salvar Contrato</button>
+{% endblock %}

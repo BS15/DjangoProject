@@ -231,6 +231,16 @@ def pagamento_ate_o_vencimento(obj, *, data: str = "hoje", mensagem: str = ""):
     return []
 
 
+@guarda(
+    "parcela_de_contrato_valida",
+    "Parcela de contrato: contrato e parcela informados, credor do contrato, parcela única, soma até o valor total.",
+)
+def parcela_de_contrato_valida(obj):
+    from apps.pagamentos.domain_models.contratos import validar_parcela_de_contrato
+
+    return list(validar_parcela_de_contrato(obj).values())
+
+
 # ---------------------------------------------------------------------------- efeitos
 @efeito("gerar_termo_processo", "Gera o PDF do termo e o anexa ao processo (sem duplicar).")
 def gerar_termo_processo(obj, *, contexto, modelo: str, arquivo: str, tipo_documento: str):

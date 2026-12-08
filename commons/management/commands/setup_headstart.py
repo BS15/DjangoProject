@@ -41,6 +41,9 @@ TIPOS_PAGAMENTO_CANONICOS = [
     "CAUÇÕES E GARANTIAS",
     "SENTENÇAS JUDICIAIS",
     "CUSTAS E TARIFAS",
+    # Parcela de contrato paga por medição ou etapa do cronograma (Lei 14.133, arts. 92, V e VI, e
+    # 145): o processo informa o contrato (cadastro Contratos) e o número da parcela.
+    "PARCELAS DE CONTRATO",
 ]
 
 # Documentos gerais (sem tipo), oferecidos a qualquer processo. O código os busca pelo nome
@@ -84,6 +87,13 @@ DOCUMENTOS_POR_TIPO_CANONICOS = {
     ],
     "COMPRAS EVENTUAIS": [
         "ORDEM DE COMPRA (OC)",
+        "BOLETO BANCÁRIO",
+        "CONSULTA DE ADESÃO AO SIMPLES NACIONAL E MEI",
+        "CERTIDÕES DE REGULARIDADE (CND FEDERAL, CRF/FGTS, CNDT)",
+    ],
+    "PARCELAS DE CONTRATO": [
+        "BOLETIM DE MEDIÇÃO",
+        "TERMO DE RECEBIMENTO PROVISÓRIO (ATESTE DA ETAPA)",
         "BOLETO BANCÁRIO",
         "CONSULTA DE ADESÃO AO SIMPLES NACIONAL E MEI",
         "CERTIDÕES DE REGULARIDADE (CND FEDERAL, CRF/FGTS, CNDT)",

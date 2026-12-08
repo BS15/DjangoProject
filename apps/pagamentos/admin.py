@@ -7,6 +7,7 @@ from .models import (
     AssinaturaEletronica,
     BoletoBancario,
     ContingenciaProcessual,
+    Contrato,
     DevolucaoProcessual,
     DocumentoOrcamentarioProcessual,
     DocumentoProcesso,
@@ -80,6 +81,7 @@ class ReuniaoConselhoAdmin(admin.ModelAdmin):
     ordering = ('-numero',)
 
 
+admin.site.register(Contrato, SimpleHistoryAdmin)
 admin.site.register(BoletoBancario, SimpleHistoryAdmin)
 admin.site.register(DocumentoProcesso, SimpleHistoryAdmin)
 admin.site.register(DocumentoOrcamentarioProcessual, SimpleHistoryAdmin)

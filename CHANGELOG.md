@@ -13,6 +13,14 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e o 
 _Mudanças em desenvolvimento ativo que ainda não foram versionadas._
 
 ### Adicionado
+- Pagamento de contrato em parcelas: tipo PARCELAS DE CONTRATO e cadastro de **Contratos** (menu Suporte),
+  com número, contratado, objeto, valor total (com aditivos), parcelas previstas, vigência e fiscal. O
+  processo da parcela informa o contrato e o número da parcela; o sistema exige credor igual ao contratado,
+  não repete parcela, respeita o número de parcelas previstas e não deixa a soma das parcelas passar do
+  valor total (na capa e na guarda `parcela_de_contrato_valida` do envio para autorização). A tela do
+  contrato mostra pago, comprometido e saldo. Base legal: Lei 14.133/2021, arts. 92, V e VI (medição),
+  46, §9º (etapas do cronograma) e 145 (vedação de pagamento antecipado). `[CLEAN SLATE]` migração
+  `pagamentos.0003`.
 - Subtipos de pagamento (`SubtiposPagamento`): o processo pode ter um subtipo opcional, coerente com o seu
   tipo, e cada subtipo pode ter documentos próprios. A capa oferece só os subtipos do tipo escolhido, e o
   hub de documentos passa a oferecer os documentos gerais, os do tipo e os do subtipo. O `setup_headstart`

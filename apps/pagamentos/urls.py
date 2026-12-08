@@ -102,6 +102,8 @@ from apps.pagamentos.views.support.contingencia.panels import (
     add_contingencia_view,
     painel_contingencias_view,
 )
+from apps.pagamentos.views.support.contratos import actions as contrato_actions
+from apps.pagamentos.views.support.contratos import panels as contrato_panels
 from apps.pagamentos.views.support.core import home_page, process_detail_view
 from apps.pagamentos.views.support.devolucao import (
     painel_devolucoes_view,
@@ -161,6 +163,13 @@ urlpatterns = [
     path('contas-fixas/<int:pk>/editar/action/', conta_actions.edit_conta_fixa_action, name='edit_conta_fixa_action'),
     path('contas-fixas/<int:pk>/excluir/action/', conta_actions.excluir_conta_fixa_action, name='excluir_conta_fixa_action'),
     path('contas-fixas/<int:fatura_id>/vincular/action/', conta_actions.vincular_processo_fatura_action, name='vincular_processo_fatura_action'),
+
+    # Contratos pagos em parcelas (tipo PARCELAS DE CONTRATO)
+    path('contratos/', contrato_panels.contratos_list_view, name='contratos_list'),
+    path('contratos/novo/', contrato_panels.add_contrato_view, name='contrato_create'),
+    path('contratos/novo/action/', contrato_actions.add_contrato_action, name='add_contrato_action'),
+    path('contratos/<int:pk>/', contrato_panels.contrato_detail_view, name='contrato_detail'),
+    path('contratos/<int:pk>/editar/action/', contrato_actions.edit_contrato_action, name='edit_contrato_action'),
 
     # Relatórios e Assinaturas (do antigo backoffice)
     path('relatorios/', relatorio_views.painel_relatorios_view, name='relatorios_list'),

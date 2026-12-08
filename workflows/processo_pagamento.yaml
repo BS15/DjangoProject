@@ -210,6 +210,9 @@ transicoes:
           mensagem: >-
             Para enviar para autorização o processo precisa ter valor apurado: informe ao menos um
             documento fiscal com valor na gestão fiscal do processo.
+      # Parcela de contrato: credor do contrato, parcela única e soma até o valor total (o valor
+      # bruto só fica conhecido com as notas). Processos de outros tipos passam direto.
+      - parcela_de_contrato_valida: {}
   autorizar:
     de: a_pagar_enviado_autorizacao
     para: a_pagar_autorizado
