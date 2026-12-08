@@ -61,6 +61,23 @@ class Caso:
     def documentos(self) -> list[Documento]:
         return [Documento(d["arquivo"], d["modelo"], d.get("campos", {})) for d in self.dados.get("documentos", [])]
 
+    def data_do_empenho(self, hoje: dt.date) -> dt.date:
+        """Data da nota de empenho: prévia à despesa (Lei 4.320, art. 60), como o órgão faz de verdade.
+
+        Contrato: empenho estimativo/global no 1º dia útil do ano. Compra ou serviço avulso: uma semana antes do
+        documento mais antigo do caso (ordem de compra, nota). Nunca antes do ano corrente nem depois de hoje.
+        """
+        inicio_do_ano = dt.date(hoje.year, 1, 2)
+        while inicio_do_ano.weekday() >= 5:
+            inicio_do_ano += dt.timedelta(days=1)
+        if self.dados.get("contrato"):
+            return min(inicio_do_ano, hoje)
+        datas = [v for d in self.documentos for k, v in d.campos.items()
+                 if k in ("data", "data_emissao") and isinstance(v, dt.date)]
+        if not datas:
+            return hoje
+        return min(max(min(datas) - dt.timedelta(days=7), inicio_do_ano), hoje)
+
     @property
     def fluxo(self) -> str:
         tipo = self.tipo_pagamento

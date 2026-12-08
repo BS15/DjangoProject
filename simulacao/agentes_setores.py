@@ -624,10 +624,11 @@ class KitContasAPagar(FerramentasDeSuprimento, FerramentasDePrestacao, Kit):
         """
         processo = self._objeto(ref)
         numero = f"{self.ctx.dia.year}NE{processo.pk:06d}"
+        caso = self.ctx.acervo.casos.get(self._caso(ref))
+        data = caso.data_do_empenho(self.ctx.dia) if caso else self.ctx.dia
         pdf = pdf_do_documento("Nota de empenho (SISCAC)", {"numero": numero, "credor": str(processo.credor),
-                               "data": self.ctx.dia}, "SIM")
-        return self._acao(self.balcao.empenhar(processo, numero=numero, data=self.ctx.dia, ano=self.ctx.dia.year,
-                                               pdf=pdf))
+                               "data": data}, "SIM")
+        return self._acao(self.balcao.empenhar(processo, numero=numero, data=data, ano=data.year, pdf=pdf))
 
     def executar_etapa(self, ref: str, etapa: str) -> str:
         """Executa uma etapa simples da esteira do processo.
@@ -761,7 +762,8 @@ class KitContasAPagar(FerramentasDeSuprimento, FerramentasDePrestacao, Kit):
                 anexo = resposta.get("anexo")
                 if anexo:
                     self.pol.recebidos[anexo["arquivo"]] = (anexo, caso)
-                    texto += f" (arquivo recebido: {anexo['arquivo']})"
+                    texto += (f" (arquivo recebido: {anexo['arquivo']}; para juntá-lo ao processo use "
+                              f"anexar_documento_recebido com arquivo={anexo['arquivo']})")
                 self.pol.mensagens_recebidas.append(texto)
                 textos.append(texto)
             texto = " | ".join(textos)

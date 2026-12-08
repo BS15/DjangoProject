@@ -37,8 +37,16 @@ PRECOS = {
 }
 
 
-class LimiteDeCusto(Exception):
-    """A rodada atingiu o teto de gasto com a API: a mesa para e o relatório diz onde parou."""
+class ParadaDaIA(Exception):
+    """Os agentes Claude não podem seguir: a mesa para e escreve o relatório parcial dizendo onde parou."""
+
+
+class LimiteDeCusto(ParadaDaIA):
+    """A rodada atingiu o teto de gasto com a API."""
+
+
+class ApiIndisponivel(ParadaDaIA):
+    """A API recusou ou falhou depois das novas tentativas do SDK (ex.: conta sem crédito, chave inválida)."""
 
 
 @dataclass
@@ -153,6 +161,11 @@ class ConfigIA:
         except KeyboardInterrupt:
             conversa.parada = "interrompida (Ctrl+C)"
             raise
+        except Exception as exc:
+            if not _erro_da_api(exc):
+                raise
+            conversa.parada = f"erro da API: {_descrever_erro(exc)}"
+            raise ApiIndisponivel(f"a API falhou ({_descrever_erro(exc)}) com US$ {self.usd:.2f} gastos") from exc
         finally:
             progresso.conversa_fim(conversa)
         return conversa
@@ -185,3 +198,21 @@ class ConfigIA:
             if parada == "tool_use":  # o runner parou no meio do trabalho: bateu em max_iterations
                 parada = f"limite de {self.max_iteracoes} iterações (trabalho do dia incompleto)"
             conversa.parada = conversa.parada or parada
+
+
+def _erro_da_api(exc: Exception) -> bool:
+    try:
+        import anthropic
+    except ImportError:  # pragma: no cover - sem SDK não há conversa
+        return False
+    return isinstance(exc, anthropic.APIError)
+
+
+def _descrever_erro(exc: Exception) -> str:
+    status = getattr(exc, "status_code", None)
+    corpo = getattr(exc, "body", None)
+    mensagem = ""
+    if isinstance(corpo, dict):
+        mensagem = (corpo.get("error") or {}).get("message", "") if isinstance(corpo.get("error"), dict) else ""
+    mensagem = mensagem or str(exc)
+    return f"HTTP {status}: {mensagem}"[:300] if status else mensagem[:300]

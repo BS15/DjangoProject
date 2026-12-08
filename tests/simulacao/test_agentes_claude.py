@@ -223,6 +223,22 @@ def test_limite_de_custo_para_a_rodada(tmp_path, cerebro):
     assert len(ia.conversas) == 1
 
 
+def test_api_sem_credito_para_a_rodada_com_relatorio_parcial(tmp_path):
+    """Conta sem crédito (400 da API): a mesa para e escreve o relatório, em vez de derrubar o comando."""
+
+    def sem_credito(request):
+        return httpx.Response(400, json={"type": "error", "error": {
+            "type": "invalid_request_error", "message": "Your credit balance is too low to access the Anthropic API."}})
+
+    cliente = anthropic.Anthropic(api_key="teste", max_retries=0,
+                                  http_client=httpx.Client(transport=httpx.MockTransport(sem_credito)))
+    ia = ConfigIA.montar(["ordenador"], ambiente={}, cliente=cliente, limite_usd=5)
+    rodada, _, caminho = rodar(["C07"], saida=tmp_path, ia=ia)
+    assert rodada.motivo_parada.startswith("agentes Claude: a API falhou (HTTP 400: Your credit balance")
+    assert ia.conversas[0].parada.startswith("erro da API: HTTP 400")
+    assert caminho.exists()
+
+
 # --------------------------------------------------------------------------- todos os setores
 class CerebroDosSetores(CerebroRoteirizado):
     """Faz todos os papéis. Lê o acervo e o banco (como a pessoa leria os PDFs e as telas) para preencher as

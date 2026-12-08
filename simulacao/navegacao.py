@@ -30,6 +30,14 @@ class Resposta:
         return not self.erro_servidor and not self.sem_tela and self.status < 400 and not self.erros
 
     @property
+    def so_avisos(self) -> bool:
+        """A tela respondeu só com aviso (warning), sem erro: a ação pode ter valido (ex.: "Reembolso cancelado")."""
+        return (not self.erro_servidor and not self.sem_tela and self.status < 400
+                and any(n == "warning" for n, _ in self.mensagens) and not any(n == "error" for n, _ in self.mensagens)
+                and not (self.json and (self.json.get("status") in ("error", "blocked")
+                                        or self.json.get("sucesso") is False)))
+
+    @property
     def erros(self) -> list[str]:
         textos = [t for nivel, t in self.mensagens if nivel in ("error", "warning")]
         if self.json and (self.json.get("status") in ("error", "blocked") or self.json.get("sucesso") is False):
