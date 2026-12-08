@@ -229,7 +229,8 @@ class DespesaSuprimento(models.Model):
         """Avisos para quem revisa a prestação; quem decide (glosar ou devolver) é o analista.
 
         Regra decidida em 08/12/2026: o sistema aponta o que consegue detectar (estabelecimento com CPF,
-        valor acima do limite por despesa da instalação, SUPRIMENTOS_LIMITE_POR_DESPESA) e não bloqueia.
+        valor acima do limite por despesa da instalação, SUPRIMENTOS_LIMITE_POR_DESPESA, e data fora do
+        período entre o recebimento do numerário e o fim da aplicação) e não bloqueia.
         Em nome de quem a nota foi emitida (órgão ou suprido) não é campo da despesa: o revisor confere no PDF.
         """
         from decimal import Decimal, InvalidOperation
@@ -247,6 +248,15 @@ class DespesaSuprimento(models.Model):
         if limite > 0 and self.valor is not None and self.valor > limite:
             limite_fmt = f"{limite:.2f}".replace(".", ",")
             alertas.append(f"Valor acima do limite por despesa (R$ {limite_fmt}).")
+        # A nota não pode ser anterior ao recebimento do numerário nem posterior ao fim do período de aplicação.
+        suprimento = self.suprimento if self.suprimento_id else None
+        if suprimento is not None and self.data:
+            datas_iniciais = [d for d in (suprimento.data_recibo, suprimento.inicio_periodo) if d]
+            inicio = max(datas_iniciais) if datas_iniciais else None
+            if inicio and self.data < inicio:
+                alertas.append(f"Data anterior ao recebimento do numerário/início da aplicação ({inicio:%d/%m/%Y}).")
+            if suprimento.fim_periodo and self.data > suprimento.fim_periodo:
+                alertas.append(f"Data posterior ao fim do período de aplicação ({suprimento.fim_periodo:%d/%m/%Y}).")
         return alertas
 
     history = HistoricalRecords()

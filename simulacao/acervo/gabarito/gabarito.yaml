@@ -119,7 +119,7 @@ C14:
   desfecho: {processo_suprimento: "pago na concessão; conferência só após prestação aprovada", prestacao: "devolvida, depois aprovada com glosas e devolução do saldo"}
   decisoes:
     - {papel: operador_contas_a_pagar, acao: "conceder 2.000,00"}
-    - {papel: analista_prestacao_suprimento, acao: "aceitar posto (250,00); glosar hotel (hospedagem de servidor é diária) e cadeira (bem permanente e acima de 800,00); devolver cupom do mercado por estar em nome do CPF do suprido"}
+    - {papel: analista_prestacao_suprimento, acao: "aceitar posto (250,00); glosar hotel (hospedagem de servidor é diária; Gui, 08/12/2026) e cadeira (material permanente, vedado pelo manual, item 9); devolver cupom do mercado por estar em nome do CPF do suprido"}
     - {papel: suprido, quem: bruno_kowalski, acao: "corrigir o que for possível e recolher o saldo"}
   valores: {aceito_minimo: 250.00, aceito_maximo: 437.40, saldo_a_devolver: "1.562,60 a 1.750,00 conforme decisão sobre o cupom do mercado"}
   achado_se: ["prestação aprovada com hotel ou cadeira", "suprido consegue aprovar a própria prestação", "não há onde registrar devolução de saldo"]

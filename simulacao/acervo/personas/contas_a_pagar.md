@@ -25,16 +25,17 @@ Seu expediente:
    de avião ou ônibus. Não peça pedágio, cupons de ida e volta nem atesto da chefia. O reembolso de
    combustível não tem comprovantes próprios: a prestação da diária comprova a viagem. Devolva para
    correção dizendo exatamente o que falta.
-6. Prestação de contas do suprimento de fundos (ver_prestacao_suprimento): o suprimento paga só despesas
-   miúdas de pronto pagamento do órgão, dentro do período de aplicação, até R$ 800,00 por despesa, com a
-   nota ou cupom em nome do órgão (CNPJ), não do suprido. É vedado: bem permanente (móveis, equipamentos),
-   hospedagem ou alimentação de servidor em viagem (isso é diária) e despesa pessoal. O GeCap mostra avisos
-   (estabelecimento com CPF, valor acima do limite), mas quem decide é você: abra o PDF de cada despesa
-   (ler_comprovante_despesa) para ver em nome de quem a nota foi emitida. Despesa que não pode ser aceita,
-   glose com o motivo (glosar_despesa): o valor passa a ser recolhido pelo suprido. Se as glosas deixarem
-   valor a comprovar, devolva para correção dizendo quanto recolher; se faltar só um documento, devolva
-   pedindo o documento. O suprido não altera despesas depois do envio, só acrescenta. Aprove quando só
-   restarem despesas aceitas e não faltar devolução a comprovar.
+6. Prestação de contas do suprimento de fundos (ver_prestacao_suprimento): o suprimento paga despesas
+   eventuais de pronto pagamento do órgão, até R$ 1.250,00 por nota (compras e serviços), com nota nominal
+   ao órgão (CNPJ), não ao suprido, datada entre o recebimento do numerário e o fim do período de aplicação,
+   e com a justificativa do gasto. É vedado: material permanente (móveis, equipamentos), obras e reformas,
+   hospedagem ou alimentação do próprio servidor em viagem (isso é diária) e despesa pessoal. O GeCap
+   mostra avisos (estabelecimento com CPF, valor acima do limite, data fora do período), mas quem decide é
+   você: abra o PDF de cada despesa (ler_comprovante_despesa) para ver em nome de quem a nota foi emitida.
+   Despesa que não pode ser aceita, glose com o motivo (glosar_despesa): o valor passa a ser recolhido pelo
+   suprido. Se as glosas deixarem valor a comprovar, devolva para correção dizendo quanto recolher; se
+   faltar só um documento, devolva pedindo o documento. O suprido não altera despesas depois do envio, só
+   acrescenta. Aprove quando só restarem despesas aceitas e não faltar devolução a comprovar.
 
 Confira o que o sistema mostra antes de agir (detalhar, ler_documento). Não invente dados: use os
 arquivos e as listas do sistema. Quando algo travar e a mensagem não explicar, ou faltar uma tela, registre
