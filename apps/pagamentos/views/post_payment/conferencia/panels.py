@@ -7,6 +7,7 @@ from django.views.decorators.http import require_GET
 from apps.pagamentos.domain_models import Contingencia, Processo
 from apps.pagamentos.ui import CONFERENCIA
 from apps.pagamentos.views.acesso_fluxo import pode_operar_tela, tela_de_painel
+from apps.retencoes import fluxo as fluxo_retencao
 from apps.retencoes.models import RetencaoImposto
 from commons.shared.query_tools import (
     aplicar_filtro_por_opcao,
@@ -24,7 +25,7 @@ def painel_conferencia_view(request):
         tem_pendencia=Exists(Contingencia.objects.filter(processo=OuterRef("pk"))),
         tem_retencao=Exists(
             RetencaoImposto.objects.filter(nota_fiscal__processo=OuterRef("pk")).exclude(
-                status__status_choice__iexact="RECOLHIDA"
+                estado__in=fluxo_retencao.estados_com_etiqueta(fluxo_retencao.RECOLHIDA)
             )
         ),
     )

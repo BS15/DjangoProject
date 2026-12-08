@@ -129,14 +129,14 @@ def _serializar_pendencias_processo_auditoria(processo):
 def _serializar_retencoes_processo_auditoria(processo):
     """Serializa retenções fiscais vinculadas às notas do processo."""
     retencoes_list = []
-    notas = processo.notas_fiscais.prefetch_related("retencoes__status", "retencoes__codigo").all()
+    notas = processo.notas_fiscais.prefetch_related("retencoes__codigo").all()
     for nf in notas:
         for ret in nf.retencoes.all():
             retencoes_list.append(
                 {
                     "codigo": str(ret.codigo),
                     "valor": str(ret.valor),
-                    "status": str(ret.status) if ret.status else "-",
+                    "status": ret.rotulo_estado or "-",
                 }
             )
     return retencoes_list

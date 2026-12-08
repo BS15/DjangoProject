@@ -3,7 +3,6 @@
 import logging
 
 from django.contrib import messages
-from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse
@@ -11,17 +10,19 @@ from django.shortcuts import redirect
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from apps.retencoes import fluxo
 from apps.retencoes.models import RetencaoImposto
 from apps.retencoes.services.impostos import (
     agrupar_retencoes_em_recolhimentos,
     registrar_recolhimento,
 )
+from apps.retencoes.views.acesso import acao_de_fluxo
 
 logger = logging.getLogger(__name__)
 
 
 @require_POST
-@permission_required("retencoes.pode_agrupar_retencoes", raise_exception=True)
+@acao_de_fluxo(fluxo.ACAO_AGRUPAR, "retencoes.pode_agrupar_retencoes")
 def preparar_revisao_agrupamento_action(request: HttpRequest) -> HttpResponse:
     """Recebe a seleção de retenções e redireciona para a página de revisão do agrupamento."""
     selecionados = request.POST.getlist("retencao_ids") or request.POST.getlist("itens_selecionados")
@@ -36,7 +37,7 @@ def preparar_revisao_agrupamento_action(request: HttpRequest) -> HttpResponse:
 
 
 @require_POST
-@permission_required("retencoes.pode_agrupar_retencoes", raise_exception=True)
+@acao_de_fluxo(fluxo.ACAO_AGRUPAR, "retencoes.pode_agrupar_retencoes")
 def agrupar_retencoes_action(request: HttpRequest) -> HttpResponse:
     """Agrupa as retenções selecionadas: um processo de recolhimento por (código, competência)."""
     selecionados = [i for i in (request.POST.getlist("retencao_ids") or request.POST.getlist("itens_selecionados"))
@@ -46,17 +47,26 @@ def agrupar_retencoes_action(request: HttpRequest) -> HttpResponse:
         messages.warning(request, "Nenhum item selecionado para agrupar.")
         return redirect('retencoes:impostos_list')
 
-    with transaction.atomic():
-        retencoes = list(
-            RetencaoImposto.objects.select_for_update()
-            .select_related("codigo", "status", "beneficiario", "nota_fiscal")
-            .filter(id__in=selecionados, processo_pagamento__isnull=True)
-        )
-        if not retencoes:
-            messages.warning(request, "Nenhuma retenção elegível para agrupamento foi encontrada.")
-            return redirect('retencoes:impostos_list')
+    try:
+        with transaction.atomic():
+            retencoes = list(
+                RetencaoImposto.objects.select_for_update()
+                .select_related("codigo", "beneficiario", "nota_fiscal")
+                .filter(
+                    id__in=selecionados,
+                    processo_pagamento__isnull=True,
+                    estado__in=fluxo.estados_com_etiqueta(fluxo.AGRUPAVEL),
+                )
+            )
+            if not retencoes:
+                messages.warning(request, "Nenhuma retenção elegível para agrupamento foi encontrada.")
+                return redirect('retencoes:impostos_list')
 
-        resultado = agrupar_retencoes_em_recolhimentos(retencoes)
+            resultado = agrupar_retencoes_em_recolhimentos(retencoes, request.user)
+    except ValidationError as exc:
+        for msg in exc.messages:
+            messages.error(request, msg)
+        return redirect('retencoes:impostos_list')
 
     for recusa in resultado.recusas:
         messages.warning(request, recusa)
@@ -83,7 +93,7 @@ def agrupar_retencoes_action(request: HttpRequest) -> HttpResponse:
 
 
 @require_POST
-@permission_required("retencoes.pode_registrar_recolhimento", raise_exception=True)
+@acao_de_fluxo(fluxo.ACAO_REGISTRAR_RECOLHIMENTO, "retencoes.pode_registrar_recolhimento")
 def anexar_documentos_retencoes_action(request: HttpRequest) -> HttpResponse:
     """Anexa guia e comprovante ao recolhimento (código × competência) informado."""
     destino = reverse("retencoes:impostos_list") + "?visao=recolhimento"
@@ -101,6 +111,7 @@ def anexar_documentos_retencoes_action(request: HttpRequest) -> HttpResponse:
             int(recolhimento_id),
             request.FILES.get("guia_arquivo"),
             request.FILES.get("comprovante_arquivo"),
+            request.user,
         )
     except ValidationError as exc:
         for msg in exc.messages:

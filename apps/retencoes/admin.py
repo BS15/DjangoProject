@@ -8,7 +8,6 @@ from .models import (
     DocumentoFiscal,
     DocumentoPagamentoImposto,
     RetencaoImposto,
-    StatusChoicesRetencoes,
 )
 
 
@@ -22,5 +21,11 @@ class CodigosImpostoAdmin(admin.ModelAdmin):
 
 admin.site.register(DocumentoFiscal, SimpleHistoryAdmin)
 admin.site.register(DocumentoPagamentoImposto, SimpleHistoryAdmin)
-admin.site.register(RetencaoImposto, SimpleHistoryAdmin)
-admin.site.register(StatusChoicesRetencoes)
+
+
+@admin.register(RetencaoImposto)
+class RetencaoImpostoAdmin(SimpleHistoryAdmin):
+    """Retenções: o estado só muda pelo motor de workflow (workflows/retencao_imposto.yaml)."""
+    list_display = ('id', 'codigo', 'valor', 'competencia', 'estado', 'processo_pagamento')
+    list_filter = ('estado',)
+    readonly_fields = ('estado', 'workflow_versao')

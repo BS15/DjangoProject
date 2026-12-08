@@ -31,7 +31,6 @@ from apps.retencoes.models import (
     DocumentoFiscal,
     LiquidacaoDocumentoFiscal,
     RetencaoImposto,
-    StatusChoicesRetencoes,
 )
 from commons.shared.document_services import reordenar_documentos
 
@@ -539,14 +538,6 @@ def _salvar_retencoes(nota, body):
     if any(ret.processo_pagamento_id for ret in alteradas + removidas):
         return _erro_fiscal(MENSAGEM_RETENCAO_AGRUPADA, status=409)
 
-    # Resolve the "A RETER" status once, only if new records will be created.
-    status_a_reter = None
-    if len(incoming) > len(existing):
-        status_a_reter, _ = StatusChoicesRetencoes.objects.get_or_create(
-            status_choice__iexact="A RETER",
-            defaults={"status_choice": "A RETER"},
-        )
-
     # Update in-place — preserves IDs and HistoricalRecords.
     for ret, (codigo_id, rendimento_valor, imposto_valor, beneficiario_id) in zip(existing, incoming):
         if ret not in alteradas:
@@ -571,7 +562,6 @@ def _salvar_retencoes(nota, body):
             rendimento_tributavel=rendimento_valor,
             valor=imposto_valor,
             beneficiario_id=beneficiario_id,
-            status=status_a_reter,
         )
 
     # Delete rows that were removed on the frontend.
