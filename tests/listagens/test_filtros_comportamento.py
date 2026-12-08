@@ -31,7 +31,6 @@ from apps.retencoes.models import (
     CodigosImposto,
     DocumentoFiscal,
     RetencaoImposto,
-    StatusChoicesRetencoes,
 )
 
 
@@ -204,12 +203,10 @@ def test_credor_filter(db):
 # Retenções (painel fiscal)
 # ---------------------------------------------------------------------------
 @pytest.fixture
-def cenario_fiscal(builder):
+def cenario_fiscal(builder, persona_factory):
     """Duas notas em processos distintos, com retenções de códigos/status diferentes."""
     ir = CodigosImposto.objects.create(codigo="FLT-IR", is_active=True)
     iss = CodigosImposto.objects.create(codigo="FLT-ISS", is_active=True)
-    aberta, _ = StatusChoicesRetencoes.objects.get_or_create(status_choice="FLT ABERTA", defaults={"is_active": True})
-    paga, _ = StatusChoicesRetencoes.objects.get_or_create(status_choice="FLT PAGA", defaults={"is_active": True})
 
     emitente_a = builder.credor(nome="Gráfica Aurora", tipo="PJ")
     emitente_b = builder.credor(nome="Limpeza Boreal", tipo="PJ")
@@ -229,11 +226,13 @@ def cenario_fiscal(builder):
     nf_b.save()
 
     ret_a = RetencaoImposto.objects.create(nota_fiscal=nf_a, beneficiario=emitente_a, codigo=ir,
-                                           valor=Decimal("15.00"), status=aberta)
+                                           valor=Decimal("15.00"))
     ret_b = RetencaoImposto.objects.create(nota_fiscal=nf_b, beneficiario=emitente_b, codigo=iss,
-                                           valor=Decimal("25.00"), status=paga)
+                                           valor=Decimal("25.00"), processo_pagamento=proc_b)
+    # Estados vêm do motor (workflows/retencao_imposto.yaml): ret_b é agrupada, ret_a segue a reter.
+    ret_b.transicionar("agrupar", persona_factory("admin", superuser=True).user)
     return {
-        "ir": ir, "iss": iss, "aberta": aberta, "paga": paga,
+        "ir": ir, "iss": iss, "aberta": ret_a.estado, "paga": ret_b.estado,
         "emitente_a": emitente_a, "proc_a": proc_a, "proc_b": proc_b,
         "nf_a": nf_a, "nf_b": nf_b, "ret_a": ret_a, "ret_b": ret_b,
     }
@@ -246,7 +245,7 @@ def test_retencao_nota_filter(cenario_fiscal):
     assert _filtrar(RetencaoNotaFilter, {"mes": "4", "ano": "2026"}, qs) == [c["nf_b"].pk]
     assert _filtrar(RetencaoNotaFilter, {"processo": str(c["proc_a"].pk)}, qs) == [c["nf_a"].pk]
     assert _filtrar(RetencaoNotaFilter, {"imposto": c["iss"].pk}, qs) == [c["nf_b"].pk]
-    assert _filtrar(RetencaoNotaFilter, {"status": c["aberta"].pk}, qs) == [c["nf_a"].pk]
+    assert _filtrar(RetencaoNotaFilter, {"status": c["aberta"]}, qs) == [c["nf_a"].pk]
     assert _filtrar(RetencaoNotaFilter, {"beneficiario": c["emitente_a"].pk}, qs) == [c["nf_a"].pk]
     assert _filtrar(RetencaoNotaFilter, {"emitente": "AURORA"}, qs) == [c["nf_a"].pk]
 
@@ -258,7 +257,7 @@ def test_retencao_processo_filter(cenario_fiscal):
     assert _filtrar(RetencaoProcessoFilter, {"credor": "boreal"}, qs) == [c["proc_b"].pk]
     assert _filtrar(RetencaoProcessoFilter, {"processo": str(c["proc_a"].pk)}, qs) == [c["proc_a"].pk]
     assert _filtrar(RetencaoProcessoFilter, {"mes": "1"}, qs) == [c["proc_a"].pk]
-    assert _filtrar(RetencaoProcessoFilter, {"status": c["paga"].pk}, qs) == [c["proc_b"].pk]
+    assert _filtrar(RetencaoProcessoFilter, {"status": c["paga"]}, qs) == [c["proc_b"].pk]
 
 
 def test_retencao_individual_filter(cenario_fiscal):

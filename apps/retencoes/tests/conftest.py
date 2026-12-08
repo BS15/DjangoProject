@@ -19,7 +19,6 @@ from apps.retencoes.models import (
     DadosContribuinte,
     DocumentoFiscal,
     RetencaoImposto,
-    StatusChoicesRetencoes,
 )
 from commons.workflow.carga import posicionar
 
@@ -104,18 +103,6 @@ def codigo_imposto_factory(db):
             is_active=True,
             serie_reinf=serie_reinf,
         )
-    return factory
-
-
-@pytest.fixture
-def status_retencao_factory(db):
-    """Factory para criar status de retenção."""
-    def factory(status_choice="ABERTA"):
-        obj, _ = StatusChoicesRetencoes.objects.get_or_create(
-            status_choice=status_choice,
-            defaults={"is_active": True}
-        )
-        return obj
     return factory
 
 

@@ -27,6 +27,7 @@ from apps.retencoes.models import (
 )
 from apps.retencoes.services.impostos import agrupar_retencoes_em_recolhimentos
 from commons.workflow.api import get_workflow
+from commons.workflow.models import TransicaoRegistro
 from tests.conftest import avancar, pdf_bytes, status_de
 
 pytestmark = pytest.mark.django_db
@@ -90,11 +91,11 @@ def nova_retencao(builder):
 
 
 @pytest.fixture
-def retencao_agrupada(nova_retencao):
+def retencao_agrupada(nova_retencao, fiscal):
     """Semeia o resultado do §4 pelo serviço, para testar §5/§6 isolados do agrupamento via HTTP."""
     def criar(**kwargs):
         retencao = nova_retencao(**kwargs)
-        agrupar_retencoes_em_recolhimentos([retencao])
+        agrupar_retencoes_em_recolhimentos([retencao], fiscal.user)
         retencao.refresh_from_db()
         return retencao
     return criar
@@ -321,7 +322,8 @@ def test_retencao_agrupada_muda_de_status(fiscal, nova_retencao):
     _agrupar(fiscal, r1)
     r1.refresh_from_db()
     assert r1.processo_pagamento is not None
-    assert r1.status is not None and r1.status.status_choice.upper() == "AGRUPADA"
+    assert r1.rotulo_estado == "AGRUPADA"
+    assert TransicaoRegistro.do_objeto(r1).filter(transicao="agrupar", usuario=fiscal.user).exists()
 
 
 def test_retencao_recolhida_apos_anexar_guia_e_comprovante(fiscal, nova_retencao):
@@ -329,7 +331,8 @@ def test_retencao_recolhida_apos_anexar_guia_e_comprovante(fiscal, nova_retencao
     _agrupar(fiscal, r1)
     _anexar(fiscal, r1)
     r1.refresh_from_db()
-    assert r1.status.status_choice.upper() == "RECOLHIDA"
+    assert r1.rotulo_estado == "RECOLHIDA"
+    assert TransicaoRegistro.do_objeto(r1).filter(transicao="registrar_recolhimento", usuario=fiscal.user).exists()
 
 
 def test_agrupamento_separa_por_competencia(fiscal, nova_retencao):
@@ -365,7 +368,7 @@ def test_painel_reinf_esta_no_menu():
 # ---------------------------------------------------------------------------
 # Subtipo do processo de recolhimento (ISS por prefeitura, INSS de terceiros, tributos federais)
 # ---------------------------------------------------------------------------
-def test_recolhimento_recebe_subtipo_configurado_no_codigo(nova_retencao):
+def test_recolhimento_recebe_subtipo_configurado_no_codigo(nova_retencao, fiscal):
     def subtipo(nome):  # subtipos de ISS vêm da configuração da instalação (IMPOSTOS_MUNICIPIOS_ISS)
         impostos = TiposDePagamento.objects.get(tipo_pagamento="IMPOSTOS")
         return SubtiposDePagamento.objects.get_or_create(tipo_pagamento=impostos, subtipo_pagamento=nome)[0]
@@ -376,7 +379,7 @@ def test_recolhimento_recebe_subtipo_configurado_no_codigo(nova_retencao):
     floripa.refresh_from_db()
     blumenau.refresh_from_db()
 
-    agrupar_retencoes_em_recolhimentos([floripa, blumenau])
+    agrupar_retencoes_em_recolhimentos([floripa, blumenau], fiscal.user)
 
     assert _processo_agrupado(floripa).subtipo_pagamento == subtipo("ISS - FLORIANÓPOLIS")
     assert _processo_agrupado(blumenau).subtipo_pagamento == subtipo("ISS - BLUMENAU")
@@ -386,19 +389,77 @@ def test_recolhimento_recebe_subtipo_configurado_no_codigo(nova_retencao):
     ("1162", "S2000", "INSS DE TERCEIROS"),
     ("1708", "S4000", "TRIBUTOS FEDERAIS"),
 ])
-def test_codigo_da_reinf_sem_subtipo_segue_a_serie(nova_retencao, codigo, serie, esperado):
+def test_codigo_da_reinf_sem_subtipo_segue_a_serie(nova_retencao, fiscal, codigo, serie, esperado):
     retencao = nova_retencao(codigo=codigo)
     CodigosImposto.objects.filter(codigo=codigo).update(serie_reinf=serie)
     retencao.refresh_from_db()
 
-    agrupar_retencoes_em_recolhimentos([retencao])
+    agrupar_retencoes_em_recolhimentos([retencao], fiscal.user)
 
     assert _processo_agrupado(retencao).subtipo_pagamento.subtipo_pagamento == esperado
 
 
-def test_codigo_sem_subtipo_e_fora_da_reinf_fica_sem_subtipo(nova_retencao):
+def test_codigo_sem_subtipo_e_fora_da_reinf_fica_sem_subtipo(nova_retencao, fiscal):
     retencao = nova_retencao(codigo="9999")
 
-    agrupar_retencoes_em_recolhimentos([retencao])
+    agrupar_retencoes_em_recolhimentos([retencao], fiscal.user)
 
     assert _processo_agrupado(retencao).subtipo_pagamento is None
+
+
+# ---------------------------------------------------------------------------
+# Ciclo da retenção no motor de workflow (workflows/retencao_imposto.yaml)
+# ---------------------------------------------------------------------------
+def test_retencao_nasce_no_estado_inicial_do_workflow(nova_retencao):
+    retencao = nova_retencao()
+    assert retencao.estado == get_workflow(retencao).definicao.estado_inicial.codigo
+    assert TransicaoRegistro.do_objeto(retencao).filter(transicao="__inicio__").exists()
+
+
+def test_agrupar_sem_processo_de_recolhimento_e_bloqueado(fiscal, nova_retencao):
+    from commons.workflow.excecoes import TransicaoBloqueada
+
+    retencao = nova_retencao()
+    with pytest.raises(TransicaoBloqueada, match="processo de recolhimento"):
+        retencao.transicionar("agrupar", fiscal.user)
+
+
+def test_recolher_sem_guia_e_comprovante_e_bloqueado(fiscal, retencao_agrupada):
+    from commons.workflow.excecoes import TransicaoBloqueada
+
+    retencao = retencao_agrupada()
+    with pytest.raises(TransicaoBloqueada, match="guia e comprovante"):
+        retencao.transicionar("registrar_recolhimento", fiscal.user)
+
+
+def test_estado_nao_muda_fora_do_motor(nova_retencao):
+    from django.core.exceptions import ValidationError
+
+    retencao = nova_retencao()
+    with pytest.raises(ValidationError):
+        RetencaoImposto.objects.filter(pk=retencao.pk).update(estado="recolhida")
+    retencao.estado = "recolhida"
+    with pytest.raises(ValidationError):
+        retencao.save()
+
+
+def test_usuario_sem_papel_nao_agrupa(persona_factory, nova_retencao):
+    retencao = nova_retencao()
+    intruso = persona_factory("sem_papel")
+    resposta = _agrupar(intruso, retencao)
+    assert resposta.status_code == 403
+    retencao.refresh_from_db()
+    assert retencao.processo_pagamento_id is None
+
+
+def test_conferencia_so_libera_retencao_recolhida(fiscal, nova_retencao):
+    """O painel de conferência marca o processo com retenção ainda não recolhida (etiqueta `recolhida`)."""
+    from apps.retencoes import fluxo
+
+    retencao = nova_retencao()
+    _agrupar(fiscal, retencao)
+    retencao.refresh_from_db()
+    assert retencao.estado not in fluxo.estados_com_etiqueta(fluxo.RECOLHIDA)
+    _anexar(fiscal, retencao)
+    retencao.refresh_from_db()
+    assert retencao.estado in fluxo.estados_com_etiqueta(fluxo.RECOLHIDA)

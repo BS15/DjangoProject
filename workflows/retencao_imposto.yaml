@@ -1,0 +1,59 @@
+# Workflow da retenção de imposto — versão 1.
+#
+# RetencaoImposto herda ObjetoComWorkflow (WORKFLOW = "retencao_imposto", INICIAR_AO_CRIAR): toda
+# retenção lançada na nota fiscal nasce no estado inicial e só muda por transição do motor.
+#
+# Ciclo (plano_correcao_retencoes.md, D5): a retenção é lançada na nota, agrupada num processo de
+# recolhimento (um por código de imposto × competência) e dada como recolhida quando o recolhimento
+# recebe guia e comprovante. A EFD-Reinf não depende do estado (série 4000 = competência pela data de
+# pagamento, R-2010 = data de emissão; quem transmite é o contador).
+#
+# O código NÃO depende dos códigos de estado abaixo (ver apps/retencoes/fluxo.py):
+# * ações chamam a transição pela `acao` (padrão: o código): `agrupar`, `registrar_recolhimento`;
+# * agrupamentos vêm de etiquetas:
+#     agrupavel   retenção ainda sem processo de recolhimento: pode ser agrupada e editada na nota;
+#     recolhida   imposto já recolhido: não segura a conferência do processo que reteve.
+# Os blocos de domínio estão em apps/retencoes/workflow_regras.py.
+
+workflow: retencao_imposto
+versao: 1
+modelo: retencoes.RetencaoImposto
+
+papeis:
+  agrupador_retencoes:
+    descricao: Revisa as retenções lançadas e as agrupa em processos de recolhimento.
+    permissoes: [retencoes.pode_agrupar_retencoes]
+  registrador_recolhimento:
+    descricao: Anexa guia e comprovante ao recolhimento (código × competência).
+    permissoes: [retencoes.pode_registrar_recolhimento]
+
+estados:
+  a_reter:
+    rotulo: A RETER
+    inicial: true
+    etiquetas: [agrupavel]
+    cor: warning
+  agrupada:
+    rotulo: AGRUPADA
+    cor: primary
+  recolhida:
+    rotulo: RECOLHIDA
+    final: true
+    etiquetas: [recolhida]
+    cor: success
+
+transicoes:
+  agrupar:
+    de: a_reter
+    para: agrupada
+    papel: agrupador_retencoes
+    rotulo: Agrupar em processo de recolhimento
+    guardas:
+      - vinculada_a_processo_de_recolhimento: {}
+  registrar_recolhimento:
+    de: agrupada
+    para: recolhida
+    papel: registrador_recolhimento
+    rotulo: Registrar recolhimento (guia e comprovante)
+    guardas:
+      - guia_e_comprovante_do_recolhimento: {}

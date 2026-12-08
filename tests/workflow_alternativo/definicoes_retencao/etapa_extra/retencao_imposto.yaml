@@ -1,0 +1,51 @@
+# Cenário de configurabilidade: retenção com códigos renomeados e uma etapa a mais.
+#
+# Todos os códigos de estado e de transição mudam; as ações (`acao:`) e as etiquetas que o código
+# consulta continuam. Depois do registro da guia e do comprovante, o controle interno (por grupo)
+# confere o recolhimento antes de a retenção contar como recolhida.
+
+workflow: retencao_imposto
+versao: 1
+modelo: retencoes.RetencaoImposto
+
+papeis:
+  fiscal_tributos:
+    permissoes: [retencoes.pode_agrupar_retencoes]
+  tesouraria_tributos:
+    permissoes: [retencoes.pode_registrar_recolhimento]
+  controle_interno:
+    grupos: ["CONTROLE INTERNO"]
+
+estados:
+  lancada:
+    rotulo: LANÇADA NA NOTA
+    inicial: true
+    etiquetas: [agrupavel]
+  em_guia:
+    rotulo: EM GUIA DE RECOLHIMENTO
+  guia_paga:
+    rotulo: GUIA PAGA - A CONFERIR
+  quitada:
+    rotulo: RECOLHIMENTO CONFERIDO
+    final: true
+    etiquetas: [recolhida]
+
+transicoes:
+  incluir_em_guia:
+    acao: agrupar
+    de: lancada
+    para: em_guia
+    papel: fiscal_tributos
+    guardas:
+      - vinculada_a_processo_de_recolhimento: {}
+  pagar_guia:
+    acao: registrar_recolhimento
+    de: em_guia
+    para: guia_paga
+    papel: tesouraria_tributos
+    guardas:
+      - guia_e_comprovante_do_recolhimento: {}
+  conferir_recolhimento:
+    de: guia_paga
+    para: quitada
+    papel: controle_interno
