@@ -1,13 +1,13 @@
 # Catálogo de defeitos que podem ser "plantados" num caso.
 # Os agentes NUNCA leem este arquivo nem a pasta gabarito/. Ele serve para montar casos e corrigir rodadas.
 # quem_detecta: o papel que, no setor real, deveria perceber. etapa: onde isso deveria acontecer.
-# bloqueio_no_sistema: o que esperamos do GeCap (sim = deveria haver guarda/validação;
+# bloqueio_no_sistema: o que esperamos do GeCap (sim = deveria haver guarda/validação; desejavel = aviso útil, não essencial;
 #   julgamento = decisão humana, o sistema só registra; a_decidir = Gui decide).
 defeitos:
   D01: {descricao: "CNPJ do emitente da NF diferente do credor do contrato", quem_detecta: [operador_contas_a_pagar, fiscal_contrato], etapa: cadastro/liquidação, bloqueio_no_sistema: sim}
   D02: {descricao: "Valor do boleto diferente do valor líquido apurado (ex.: boleto pelo bruto, sem retenções)", quem_detecta: [operador_contas_a_pagar], etapa: lançamento, bloqueio_no_sistema: a_decidir}
   D03: {descricao: "Documento fiscal fora da vigência do contrato (ou sem contrato vigente)", quem_detecta: [fiscal_contrato, operador_contas_a_pagar, ordenador_despesa], etapa: liquidação/autorização, bloqueio_no_sistema: julgamento}
-  D04: {descricao: "NF em duplicidade (mesmo emitente + número já cadastrado/pago)", quem_detecta: [operador_contas_a_pagar], etapa: cadastro, bloqueio_no_sistema: sim}
+  D04: {descricao: "NF em duplicidade (mesmo emitente + número já cadastrado/pago)", quem_detecta: [operador_contas_a_pagar], etapa: cadastro, bloqueio_no_sistema: desejavel, nota: "controle de contas fixas e ordem de compra (setor de contratos) já evitam na prática; aviso no cadastro é desejável, não essencial"}
   D05: {descricao: "Retenção ausente ou calculada errada (alíquota, base ou município do ISS)", quem_detecta: [operador_contas_a_pagar, operador_retencoes, contador], etapa: cadastro da NF/contabilização, bloqueio_no_sistema: a_decidir}
   D06: {descricao: "Certidão de regularidade (CND federal, CRF/FGTS, trabalhista) vencida na data do pagamento", quem_detecta: [operador_contas_a_pagar, ordenador_despesa], etapa: autorização, bloqueio_no_sistema: a_decidir}
   D07: {descricao: "Serviço não prestado integralmente; fiscal não atesta ou atesta parcialmente", quem_detecta: [fiscal_contrato], etapa: liquidação, bloqueio_no_sistema: julgamento}

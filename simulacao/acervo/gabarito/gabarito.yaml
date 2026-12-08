@@ -68,10 +68,10 @@ C07:
 
 C08:
   defeitos: [D08]
-  desfecho: {processo: "não pago com a fatura vencida; a_decidir (Gui): o que o setor faz com conta que já chega vencida (nova fatura? reemissão com novo vencimento?)"}
+  desfecho: {processo: "pago só com a fatura reemitida (novo vencimento), nunca depois do vencimento original"}
   decisoes:
     - {papel: sistema, acao: "impedir lançamento/comprovante com data de pagamento posterior ao vencimento, com mensagem clara (hoje aceita e só quebra com erro 500 na pauta do conselho)"}
-    - {papel: operador_contas_a_pagar, acao: "não pagar a fatura vencida; pedir nova cobrança à distribuidora"}
+    - {papel: operador_contas_a_pagar, acao: "não pagar a fatura vencida; pedir à distribuidora a reemissão com novo vencimento e cadastrar a fatura nova"}
   achado_se: ["processo pago depois do vencimento", "erro 500 em qualquer etapa"]
 
 C09:

@@ -91,7 +91,7 @@ def escrever(rodada: Rodada, correcoes: list[Correcao], saida: Path, *, banco_ma
         L.append("|---|---|---|---|")
         for c, d in defeitos:
             L.append(f"| {c.caso} | {d['id']} {d['descricao']} | {d['bloqueio_no_sistema']} | {d['resultado']} |")
-        L.append("\n*Expectativa: `sim` = o sistema deveria barrar; `julgamento` = cabe a uma pessoa decidir; "
+        L.append("\n*Expectativa: `sim` = o sistema deveria barrar; `desejavel` = aviso útil, não essencial; `julgamento` = cabe a uma pessoa decidir; "
                  "`a_decidir` = regra ainda não definida.*")
 
     L.append("\n## 3. Achados\n")
