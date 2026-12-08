@@ -147,3 +147,57 @@ class TestAutoaprovacao:
         assert any("próprio beneficiário" in m for m in mensagens(resposta))
         diaria.refresh_from_db()
         assert diaria.estado == EstadoVerba.SOLICITADA
+
+
+# ---------------------------------------------------------------------------
+# Achados da primeira rodada com agentes Claude (C01 + C09, todos os setores)
+# ---------------------------------------------------------------------------
+def _texto_pdf(conteudo):
+    import io
+
+    from pypdf import PdfReader
+
+    return " ".join(pagina.extract_text() or "" for pagina in PdfReader(io.BytesIO(conteudo)).pages)
+
+
+class TestAchadosDaRodadaComAgentes:
+    def test_agrupar_recusa_verba_sem_valor(self, builder, personas):
+        diaria = diaria_veiculo_proprio(builder.credor(tipo="PF"), estado=EstadoVerba.REVISADA)
+        diaria.valor_total = None  # cargo sem tabela de valores: nada a calcular
+        diaria._bypass_domain_seal = True
+        diaria.save(update_fields=["valor_total"])
+        resposta = personas["operador"].post(reverse("verbas_indenizatorias:agrupar_verbas_detail", args=["diaria"]),
+                                             {"verbas_selecionadas": [diaria.pk]}, follow=True)
+        diaria.refresh_from_db()
+        assert diaria.processo is None and diaria.estado == EstadoVerba.REVISADA
+        assert any("sem valor calculado" in m for m in mensagens(resposta))
+
+    def test_pcd_sem_numero_siscac_mostra_o_numero_da_diaria(self, builder):
+        from apps.verbas_indenizatorias.pdf_generators import PCDDocument
+
+        diaria = diaria_veiculo_proprio(builder.credor(tipo="PF"), numero_siscac=None)
+        texto = _texto_pdf(PCDDocument(diaria, letterhead_path="").generate())
+        assert "None" not in texto and f"Nº {diaria.pk}" in texto
+
+    def test_termo_de_prestacao_lista_o_tipo_do_documento(self, builder):
+        from apps.verbas_indenizatorias.models import DocumentoComprovacao
+        from apps.verbas_indenizatorias.pdf_generators import (
+            TermoPrestacaoContasDocument,
+        )
+
+        diaria = diaria_veiculo_proprio(builder.credor(tipo="PF"), estado=EstadoVerba.PAGA)
+        prestacao = PrestacaoContasDiaria.objects.create(diaria=diaria)
+        tipo, _ = TiposDocumento.objects.get_or_create(tipo_documento="BILHETE DE PASSAGEM")
+        DocumentoComprovacao.objects.create(prestacao=prestacao, tipo=tipo, arquivo=pdf_upload("bilhete.pdf"))
+        texto = _texto_pdf(TermoPrestacaoContasDocument(diaria, letterhead_path="").generate())
+        assert "BILHETE DE PASSAGEM" in texto and "Sem tipo" not in texto
+
+    def test_recusa_com_descricao_longa_diz_qual_campo_falhou(self, builder, personas):
+        from apps.pagamentos.domain_models import TiposDePendencias
+
+        processo = builder.em_status(EstadoProcesso.A_PAGAR_ENVIADO_PARA_AUTORIZACAO)
+        tipo, _ = TiposDePendencias.objects.get_or_create(tipo_pendencia="DOCUMENTAÇÃO INCOMPLETA")
+        resposta = personas["ordenador"].post(reverse("pagamentos:recusar_autorizacao_action", args=[processo.pk]),
+                                              {"tipo": tipo.pk, "descricao": "x" * 250}, follow=True)
+        aviso = " ".join(mensagens(resposta))
+        assert "Erro ao registrar recusa" in aviso and "200" in aviso

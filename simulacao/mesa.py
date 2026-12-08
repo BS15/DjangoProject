@@ -27,6 +27,7 @@ from .balcao_verbas import ACOES_VERBAS_MAPEADAS, objeto_da_ref, ref_de
 from .carga import Acervo, Caso
 from .ia import LimiteDeCusto
 from .politicas import POLITICAS, Contexto, politica_para
+from .relogio import no_dia
 from .semente import Mundo
 
 # Ações que fazem o trabalho andar sem mudar o estado de nada (criação, anexos, despesas, cálculo).
@@ -178,13 +179,14 @@ class Mesa:
                 break
             self.ctx.dia = dia
             rodada.dias.append(dia)
-            self._entregar_chegadas(dia)
             mudou = False
             try:
-                for agente in self.agentes:
-                    for resultado in agente.rotinas_pessoais() + agente.trabalhar():
-                        self._registrar(rodada, dia, agente, resultado)
-                        mudou |= resultado.mudou_estado or (resultado.ok and resultado.acao in ACOES_DE_PROGRESSO)
+                with no_dia(dia):  # o sistema enxerga o dia simulado como "hoje"
+                    self._entregar_chegadas(dia)
+                    for agente in self.agentes:
+                        for resultado in agente.rotinas_pessoais() + agente.trabalhar():
+                            self._registrar(rodada, dia, agente, resultado)
+                            mudou |= resultado.mudou_estado or (resultado.ok and resultado.acao in ACOES_DE_PROGRESSO)
             except LimiteDeCusto as exc:
                 rodada.motivo_parada = f"agentes Claude: {exc}"
                 break

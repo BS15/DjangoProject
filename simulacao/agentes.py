@@ -19,6 +19,7 @@ import json
 import unicodedata
 
 from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import ObjectDoesNotExist
 
 from apps.pagamentos.domain_models import Processo
 from apps.pagamentos.models import TiposDocumento
@@ -28,6 +29,7 @@ from apps.verbas_indenizatorias.models import (
     Diaria,
     MeiosDeTransporte,
     PrestacaoContasDiaria,
+    ReembolsoCombustivel,
 )
 from commons.workflow.models import TransicaoRegistro
 
@@ -98,10 +100,30 @@ def texto_processo(p: Processo) -> str:
         linhas.append(f"- NF {n.numero_nota_fiscal}/{n.serie_nota_fiscal or '-'} de {n.nome_emitente or '—'} "
                       f"(CNPJ {n.cnpj_emitente}), emissão {n.data_emissao:%d/%m/%Y}, bruto {_rs(n.valor_bruto)}, "
                       f"líquido {_rs(n.valor_liquido)}, {'atestada' if n.atestada else 'NÃO atestada'}")
-    diarias = list(p.diarias.all())
-    for d in diarias:
-        linhas.append(f"- paga a diária:{d.pk} de {d.beneficiario} ({_rs(d.valor_total)})")
+    for d in p.diarias.all():
+        linhas.append(f"- paga a diaria:{d.pk} de {d.beneficiario} ({_rs(d.valor_total)})")
+    for r in p.reembolsos_combustivel.all():
+        linhas.append(f"- paga o reembolso:{r.pk} (combustível da diaria:{r.diaria_id}) de {r.beneficiario} "
+                      f"({_rs(r.valor_total)})")
+    for j in p.jetons.all():
+        linhas.append(f"- paga o jeton #{j.pk} de {j.beneficiario} ({_rs(j.valor_total)})")
+    for a in p.auxilios_representacao.all():
+        linhas.append(f"- paga o auxílio de representação #{a.pk} de {a.beneficiario} ({_rs(a.valor_total)})")
     linhas += ["Documentos:", *_documentos(p.documentos.all()), "Tramitação:", *_historico(p)]
+    return "\n".join(linhas)
+
+
+def texto_reembolso(r) -> str:
+    linhas = [
+        f"reembolso:{r.pk} — {r.rotulo_estado} (combustível da diaria:{r.diaria_id})",
+        (f"Beneficiário: {r.beneficiario}; de {r.cidade_origem} para {r.cidade_destino}; "
+         f"saída {r.data_saida:%d/%m/%Y}, retorno {r.data_retorno:%d/%m/%Y}"),
+        (f"Distância total: {r.distancia_km or '—'} km; preço médio do combustível: {r.preco_combustivel or '—'}; "
+         f"valor {_rs(r.valor_total)}"),
+        f"Processo de pagamento: {'processo:' + str(r.processo_id) if r.processo_id else 'ainda não agrupado'}",
+        "Trechos:", *[f"- {t}" for t in r.trechos.all()],
+        "Documentos:", *_documentos(r.documentos.all()), "Tramitação:", *_historico(r),
+    ]
     return "\n".join(linhas)
 
 
@@ -136,6 +158,8 @@ def _documento_do_objeto(obj, documento_id: int):
                 or (prestacao.documentos.filter(pk=documento_id).first() if prestacao else None))
     if isinstance(obj, PrestacaoContasDiaria):
         return obj.documentos.filter(pk=documento_id).first() or obj.diaria.documentos.filter(pk=documento_id).first()
+    if isinstance(obj, ReembolsoCombustivel):
+        return obj.documentos.filter(pk=documento_id).first()
     return None
 
 
@@ -212,9 +236,18 @@ class Kit:
 
     def _objeto(self, ref: str):
         ref = ref.strip()
-        if ref not in self.refs_visiveis():
-            raise PermissionError(f"{ref} não aparece para você (itens visíveis: {', '.join(sorted(self.refs_visiveis())) or 'nenhum'})")
-        return objeto_da_ref(ref)
+        visiveis = self.refs_visiveis()
+        if ref in visiveis:
+            return objeto_da_ref(ref)
+        # A verba paga por um processo da sua caixa também pode ser consultada (a tela do processo a lista).
+        try:
+            obj = objeto_da_ref(ref)
+        except (KeyError, ValueError, ObjectDoesNotExist):
+            obj = None
+        processo_id = getattr(obj, "processo_id", None)
+        if processo_id and f"processo:{processo_id}" in visiveis:
+            return obj
+        raise PermissionError(f"{ref} não aparece para você (itens visíveis: {', '.join(sorted(visiveis)) or 'nenhum'})")
 
     # ----------------------------------------------------------- ferramentas
     def detalhar(self, ref: str) -> str:
@@ -228,6 +261,8 @@ class Kit:
             return texto_processo(obj)
         if isinstance(obj, PrestacaoContasDiaria):
             return texto_diaria(obj.diaria)
+        if isinstance(obj, ReembolsoCombustivel):
+            return texto_reembolso(obj)
         return texto_diaria(obj)
 
     def ler_documento(self, ref: str, documento: int) -> str:

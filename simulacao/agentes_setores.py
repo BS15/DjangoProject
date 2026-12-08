@@ -30,9 +30,10 @@ from apps.verbas_indenizatorias.models import (
     PrestacaoContasDiaria,
     ReembolsoCombustivel,
 )
+from commons.workflow.api import get_workflow
 
 from .agentes import FerramentasDePrestacao, Kit, _rs, _sem_acento, _texto_pdf
-from .balcao import Resultado, processo_da_ref, reuniao_aberta
+from .balcao import Resultado, processo_da_ref, ref_processo, reuniao_aberta
 from .balcao_verbas import ref_de
 from .carga import Caso, resposta_do_mundo
 from .documentos import pdf_do_documento
@@ -152,7 +153,8 @@ class KitConselheiro(_Recusas, Kit):
     cabecalho = "Processos contabilizados aguardando o Conselho Fiscal:"
 
     def funcoes(self):
-        return [self.ver_caixa_de_entrada, *super().funcoes(), self.aprovar_no_conselho, self.recusar_no_conselho]
+        return [self.ver_caixa_de_entrada, *super().funcoes(), self.pautar_no_conselho, self.aprovar_no_conselho,
+                self.recusar_no_conselho]
 
     def refs_visiveis(self):
         return {f"processo:{p.pk}" for p in self._caixa("aprovar_conselho")}
@@ -176,8 +178,23 @@ class KitConselheiro(_Recusas, Kit):
             reuniao = reuniao_aberta()
         return reuniao
 
+    def pautar_no_conselho(self, refs: list[str]) -> str:
+        """Só põe os processos na pauta da reunião aberta (cria a reunião se não houver), sem aprovar nem recusar.
+        O Conselho só delibera (aprova ou recusa) processo que está na pauta.
+
+        Args:
+            refs: Lista de processo:<número> a pautar.
+        """
+        processos = [self._objeto(r) for r in refs]
+        reuniao = self._reuniao()
+        if reuniao is None:
+            return "Não foi possível abrir uma reunião do Conselho."
+        resultados = self.balcao.pautar_no_conselho(processos, reuniao)
+        return "\n".join(self._acao(r, decide=False) for r in resultados)
+
     def aprovar_no_conselho(self, refs: list[str]) -> str:
-        """Põe os processos na pauta da reunião aberta (cria a reunião se não houver) e aprova cada um.
+        """Põe os processos na pauta da reunião aberta (se ainda não estiverem; cria a reunião se não houver)
+        e aprova cada um.
 
         Args:
             refs: Lista de processo:<número> a aprovar.
@@ -189,7 +206,8 @@ class KitConselheiro(_Recusas, Kit):
         return "\n".join(self._acao(r) for r in self.balcao.aprovar_conselho_em_reuniao(processos, reuniao))
 
     def recusar_no_conselho(self, ref: str, justificativa: str) -> str:
-        """Recusa o processo no Conselho Fiscal, com pendência.
+        """Recusa o processo no Conselho Fiscal, com pendência. O processo precisa estar na pauta
+        (use pautar_no_conselho antes).
 
         Args:
             ref: processo:<número>.
@@ -481,7 +499,16 @@ class KitContasAPagar(FerramentasDePrestacao, Kit):
         """
         if etapa not in ETAPAS_SIMPLES:
             return f"Etapa desconhecida: {etapa}. Use uma de: {', '.join(ETAPAS_SIMPLES)}."
-        return self._acao(getattr(self.balcao, etapa)(self._objeto(ref)))
+        processo = self._objeto(ref)
+        # Como na tela: o botão só aparece quando a etapa está disponível para você no estado atual.
+        disponiveis = [t.acao for t in get_workflow(processo).transicoes_disponiveis(processo, self.balcao.usuario)]
+        if etapa not in disponiveis:
+            motivos = self.balcao.bloqueios(ref_processo(processo), etapa)
+            return (f"O sistema não oferece '{etapa}' para {ref_processo(processo)} agora "
+                    f"(estado: {processo.rotulo_estado}). Etapas disponíveis para você: "
+                    f"{', '.join(disponiveis) or 'nenhuma'}."
+                    + (f" Motivos informados pelo sistema: {'; '.join(motivos)}" if motivos else ""))
+        return self._acao(getattr(self.balcao, etapa)(processo))
 
     def registrar_comprovante(self, ref: str, valor_pago: str) -> str:
         """Registra o comprovante bancário do pagamento feito hoje.

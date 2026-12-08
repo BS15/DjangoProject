@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from html.parser import HTMLParser
 
 from django.test import Client
+from django.utils import timezone
 
 
 @dataclass
@@ -102,8 +103,18 @@ class Sessao:
         self.usuario = usuario
         self.client = Client()
         self.client.force_login(usuario)
+        self._dia_do_login = timezone.localdate()
+
+    def _manter_login(self):
+        # O relógio da simulação avança dias; renova o login a cada dia para a sessão não vencer
+        # (o login renovado mantém os dados guardados na sessão).
+        hoje = timezone.localdate()
+        if hoje != self._dia_do_login:
+            self.client.force_login(self.usuario)
+            self._dia_do_login = hoje
 
     def _chamar(self, metodo, url, **kwargs) -> Resposta:
+        self._manter_login()
         try:
             r = getattr(self.client, metodo)(url, **kwargs)
         except Exception as exc:  # noqa: BLE001 — um 500 é achado, não deve parar a simulação

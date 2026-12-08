@@ -367,15 +367,35 @@ class Balcao(BalcaoVerbas, BalcaoSuprimento):
             {"numero": str(numero), "trimestre_referencia": trimestre, "data_reuniao": data.isoformat()},
         )
 
-    def aprovar_conselho_em_reuniao(self, processos: list, reuniao) -> list[Resultado]:
-        """Monta a pauta com os processos, inicia a análise e aprova cada um (como o conselheiro)."""
-        antes = {p.pk: p.estado for p in processos}
-        pauta = self.sessao.submeter(
+    def _montar_pauta(self, processos: list, reuniao):
+        fora = [p.pk for p in processos if p.reuniao_conselho_id != reuniao.pk]
+        if not fora:
+            return None
+        return self.sessao.submeter(
             reverse("pagamentos:montar_pauta_reuniao_detail", args=[reuniao.pk]),
             reverse("pagamentos:montar_pauta_reuniao_action", args=[reuniao.pk]),
-            {"processos_selecionados": [p.pk for p in processos]},
+            {"processos_selecionados": fora},
         )
-        if not pauta.ok:
+
+    def pautar_no_conselho(self, processos: list, reuniao) -> list[Resultado]:
+        """Só põe os processos na pauta da reunião (tela Montar pauta), sem deliberar."""
+        antes = {p.pk: p.estado for p in processos}
+        pauta = self._montar_pauta(processos, reuniao)
+        resultados = []
+        for p in processos:
+            resultado = self._resultado("pautar_conselho", p, pauta, antes[p.pk])
+            p.refresh_from_db()
+            if p.reuniao_conselho_id != reuniao.pk:
+                resultado.ok = False
+                resultado.observacao = "o processo não entrou na pauta"
+            resultados.append(resultado)
+        return resultados
+
+    def aprovar_conselho_em_reuniao(self, processos: list, reuniao) -> list[Resultado]:
+        """Monta a pauta com os processos (os que ainda não estão nela), inicia a análise e aprova cada um."""
+        antes = {p.pk: p.estado for p in processos}
+        pauta = self._montar_pauta(processos, reuniao)
+        if pauta is not None and not pauta.ok:
             return [self._resultado("aprovar_conselho", p, pauta, antes[p.pk]) for p in processos]
         inicio = self.sessao.post(reverse("pagamentos:iniciar_conselho_reuniao_action", args=[reuniao.pk]),
                                   {"processo_ids": [p.pk for p in processos]}, seguir=False)

@@ -15,6 +15,13 @@ python manage.py simular --zerar-banco --manter-banco   # flush antes (só com D
 
 Por padrão tudo roda numa transação desfeita no fim: **o banco não muda**. Leva cerca de 1 segundo por caso.
 
+O banco precisa começar **sem processos nem diárias** (os agentes veriam esses itens nas filas, com arquivos que
+não existem). Se ele tiver dados do gerador de dados fictícios, recrie: `rm db.sqlite3 && python manage.py migrate`
+(ou use `--zerar-banco`; `--aceitar-dados-existentes` roda assim mesmo).
+
+Durante cada dia simulado o sistema enxerga aquele dia como "hoje" (`simulacao/relogio.py`): a tramitação fica
+registrada na data simulada e as guardas de prazo (vencimento) usam essa data.
+
 ### Com agentes Claude
 
 ```bash

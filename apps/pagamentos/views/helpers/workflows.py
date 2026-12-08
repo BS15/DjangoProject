@@ -240,7 +240,9 @@ def _recusar_processo_view(
             if fila and fila.ativa_para(request, pk):
                 return fila.seguir(request, processo)
         else:
-            messages.warning(request, "Erro ao registrar recusa. Verifique os dados da pendência.")
+            erros = "; ".join(f"{form.fields[campo].label if campo in form.fields else campo}: {' '.join(msgs)}"
+                              for campo, msgs in form.errors.items())
+            messages.warning(request, f"Erro ao registrar recusa. {erros or 'Verifique os dados da pendência.'}")
             return _voltar_apos_erro(request, pk, redirect_to, fila)
     return redirect(redirect_to)
 

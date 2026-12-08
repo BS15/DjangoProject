@@ -101,6 +101,8 @@ class Command(BaseCommand):
                             help="Grava no banco configurado para navegar no resultado depois (use banco descartável).")
         parser.add_argument("--zerar-banco", action="store_true",
                             help="Apaga TODOS os dados do banco configurado antes (flush). Só em desenvolvimento.")
+        parser.add_argument("--aceitar-dados-existentes", action="store_true",
+                            help="Roda mesmo com processos ou diárias já no banco (os agentes vão vê-los nas filas).")
         parser.add_argument("--max-dias", type=int, default=45)
         parser.add_argument("--agente", action="append", default=[], metavar="PAPEL[=MODELO]",
                             help="Papel decidido por agente Claude: ordenador, beneficiario, analista_prestacao "
@@ -118,6 +120,18 @@ class Command(BaseCommand):
 
         if opts["manter_banco"] and User.objects.filter(username="elisa_souza").exists():
             raise CommandError("O banco já tem uma simulação gravada. Use um banco limpo ou --zerar-banco.")
+        if not opts["aceitar_dados_existentes"]:
+            from apps.pagamentos.domain_models import Processo
+            from apps.verbas_indenizatorias.models import Diaria
+
+            n_processos, n_diarias = Processo.objects.count(), Diaria.objects.count()
+            if n_processos or n_diarias:
+                raise CommandError(
+                    f"O banco já tem {n_processos} processo(s) e {n_diarias} diária(s) (ex.: dados fictícios do "
+                    "gerador). Os agentes veriam esses itens nas filas, com arquivos que não existem no "
+                    "armazenamento, e o relatório ficaria poluído. Use um banco vazio "
+                    "(rm db.sqlite3 && python manage.py migrate), ou --zerar-banco, "
+                    "ou --aceitar-dados-existentes para rodar assim mesmo.")
         try:
             ia = ConfigIA.montar(opts["agente"], limite_usd=opts["limite_usd"])
         except ValueError as exc:

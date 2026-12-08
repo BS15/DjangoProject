@@ -344,7 +344,7 @@ class PendenciaForm(forms.ModelForm):
         fields = ['tipo', 'descricao']
         widgets = {
             'tipo': forms.Select(attrs={'class': 'form-select form-select-sm'}),
-            'descricao': forms.TextInput(attrs={'class': 'form-control form-control-sm', 'placeholder': 'Descreva a pendência detalhadamente...'}),
+            'descricao': forms.TextInput(attrs={'class': 'form-control form-control-sm', 'placeholder': 'Descreva a pendência detalhadamente...', 'maxlength': 200}),
         }
 
     def save(self, commit=True):

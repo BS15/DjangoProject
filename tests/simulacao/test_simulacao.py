@@ -53,13 +53,13 @@ def test_boleto_pelo_bruto_e_barrado_e_o_setor_corrige(tmp_path):
 
 
 def test_diagnostico_explica_onde_o_caso_parou(tmp_path):
-    """C08: a conta chega vencida; o sistema barra o comprovante e o processo para no lançamento."""
+    """C08: a conta chega vencida; com o relógio no dia simulado, o sistema já barra o lançamento."""
     rodada, correcoes, _ = rodar(["C08"], saida=tmp_path)
 
     (c08,) = correcoes
-    assert c08.estado == "LANÇADO - AGUARDANDO COMPROVANTE"
+    assert c08.estado == "A PAGAR - AUTORIZADO"
     (diag,) = rodada.diagnosticos
-    saida = next(s for s in diag["saidas"] if s["acao"] == "registrar_comprovante")
+    saida = next(s for s in diag["saidas"] if s["acao"] == "lancar")
     assert saida["quem_pode"]
     assert any("Pagamento em atraso não é permitido" in falha for falha in diag["ultimas_falhas"])
 

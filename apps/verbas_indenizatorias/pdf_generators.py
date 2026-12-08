@@ -76,7 +76,7 @@ class PCDDocument(BasePDFDocument):
         c.drawCentredString(width / 2.0, y, "PROPOSTA DE CONCESSÃO DE DIÁRIAS (PCD)")
         y -= 18
         c.setFont("Helvetica-Bold", 11)
-        c.drawCentredString(width / 2.0, y, f"Nº {diaria.numero_siscac}")
+        c.drawCentredString(width / 2.0, y, f"Nº {diaria.numero_siscac or diaria.id}")
         y -= 16
         c.setFont("Helvetica", 10)
         c.drawCentredString(width / 2.0, y, f"Tipo: {diaria.get_tipo_solicitacao_display()}")
@@ -681,7 +681,7 @@ class TermoPrestacaoContasDocument(BasePDFDocument):
         else:
             for indice, documento in enumerate(documentos, start=1):
                 nome_arquivo = _safe_text(getattr(getattr(documento, "arquivo", None), "name", None), "Sem arquivo")
-                tipo = _safe_text(getattr(documento.tipo, "tipo", None), "Sem tipo")
+                tipo = _safe_text(getattr(documento.tipo, "tipo_documento", None), "Sem tipo")
                 y = _draw_wrapped_text(
                     c,
                     f"{indice}. {nome_arquivo} ({tipo})",
