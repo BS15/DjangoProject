@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth.decorators import login_required, permission_required
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import get_object_or_404, render
@@ -121,6 +122,9 @@ def gerenciar_diaria_view(request, pk):
         'pode_pedir_reembolso': pode_pedir_reembolso(request.user, diaria),
         'pode_solicitar': _pode_editar_solicitacao(request.user, diaria) and diaria.estado == 'rascunho',
         'backoffice_diarias': _e_backoffice_de_diarias(request.user),
+        'documentos_diaria': diaria.documentos.select_related('tipo').all(),
+        'documento_exigido_fora_jurisdicao': (
+            getattr(settings, 'VERBAS_DOCUMENTO_EXIGIDO_FORA_JURISDICAO', '') or '').strip().upper(),
     }
     return render(request, 'verbas/gerenciar_diaria.html', context)
 
@@ -253,6 +257,22 @@ def minha_prestacao_list_view(request):
     return render(request, 'verbas/minha_prestacao_list.html', context)
 
 
+def _motivo_da_ultima_devolucao(prestacao):
+    """Motivo da devolução para correção, enquanto a prestação está de volta com o beneficiário."""
+    if prestacao is None or prestacao.estado != PrestacaoContasDiaria.ESTADO_ABERTA:
+        return ""
+    from django.contrib.contenttypes.models import ContentType
+
+    from commons.workflow.models import TransicaoRegistro
+
+    registro = TransicaoRegistro.objects.filter(
+        content_type=ContentType.objects.get_for_model(prestacao), object_id=prestacao.pk,
+    ).order_by("-criado_em", "-pk").first()
+    if registro is None or registro.transicao != "devolver_para_correcao":
+        return ""
+    return registro.justificativa
+
+
 @require_GET
 @login_required
 def gerenciar_prestacao_view(request, pk):
@@ -276,6 +296,7 @@ def gerenciar_prestacao_view(request, pk):
         'tipos_documento': _get_tipos_documento_verbas(),
         'pode_editar': pode_editar,
         'comprovante_formset': comprovante_formset,
+        'motivo_devolucao': _motivo_da_ultima_devolucao(prestacao),
         'total_docs_prestacao': prestacao.documentos.count() if prestacao.pk else 0,
     }
     return render(request, 'verbas/gerenciar_prestacao.html', context)
@@ -381,6 +402,7 @@ def revisar_prestacao_view(request, pk):
         'processo_vinculado': diaria.processo,
         # Aceita a partir de aberta ou encerrada (pelo beneficiário); aceita uma vez só.
         'pode_aceitar': prestacao.estado != PrestacaoContasDiaria.ESTADO_ACEITA,
+        'pode_devolver': prestacao.estado == PrestacaoContasDiaria.ESTADO_ENCERRADA,
         'in_review_queue': indice_atual >= 0,
         'queue_position': indice_atual + 1 if indice_atual >= 0 else 1,
         'queue_length': len(fila),

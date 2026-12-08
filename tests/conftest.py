@@ -329,7 +329,7 @@ class ProcessoBuilder:
             valor_liquido=valor,
             forma_pagamento=self.forma_pagamento(forma),
             tipo_pagamento=self.tipo_pagamento(tipo),
-            data_vencimento=date(2026, 3, 1),
+            data_vencimento=date(2099, 12, 31),  # futuro: pagamento após o vencimento é vedado
             data_pagamento=date(2026, 2, 1),
             **extra,
         )

@@ -1,7 +1,11 @@
 """Formulários de entrada e validação para o fluxo principal de processos."""
 
+import datetime
+
 from django import forms
+from django.conf import settings
 from django.forms import inlineformset_factory
+from django.utils import timezone
 
 from apps.cadastros.models import ContasBancarias
 from apps.pagamentos.domain_models import ContaFixa
@@ -18,6 +22,14 @@ from apps.pagamentos.models import (
 )
 from apps.pagamentos.validators import validar_regras_processo
 from apps.retencoes.models import DadosContribuinte
+
+
+def vencimento_padrao(hoje=None):
+    """Entrada + PAGAMENTOS_VENCIMENTO_PADRAO_DIAS (dias corridos), ou None se a instalação não usa prazo padrão."""
+    dias = int(getattr(settings, "PAGAMENTOS_VENCIMENTO_PADRAO_DIAS", 0) or 0)
+    if dias <= 0:
+        return None
+    return (hoje or timezone.localdate()) + datetime.timedelta(days=dias)
 
 SUPRIMENTO_DE_FUNDOS = 'SUPRIMENTO DE FUNDOS'
 VERBAS_INDENIZATORIAS = 'VERBAS INDENIZATÓRIAS'
@@ -98,6 +110,19 @@ class ProcessoForm(forms.ModelForm):
             else:
                 self.fields[field_name].required = False
 
+        # Nota sem boleto nem vencimento: com prazo padrão configurado na instalação, o cadastro sugere
+        # entrada + N dias e aceita o campo vazio (aplica o prazo); o operador pode trocar a data.
+        self._vencimento_padrao = None
+        if not (self.instance and self.instance.pk) and 'data_vencimento' in self.fields:
+            self._vencimento_padrao = vencimento_padrao()
+            if self._vencimento_padrao:
+                self.fields['data_vencimento'].required = False
+                self.fields['data_vencimento'].initial = self._vencimento_padrao
+                self.fields['data_vencimento'].help_text = (
+                    f"Sem vencimento no documento: prazo padrão de {settings.PAGAMENTOS_VENCIMENTO_PADRAO_DIAS} "
+                    "dias corridos a partir da entrada. Altere se o credor informar outra data."
+                )
+
         # Estados com bloqueio de formulário (definição do workflow) travam o credor.
         self.credor_travado = bool(self.instance and self.instance.pk and self.instance.bloqueio != "nenhum")
 
@@ -138,6 +163,13 @@ class ProcessoForm(forms.ModelForm):
             )
         else:
             self.fields['conta'].queryset = ContasBancarias.objects.none()
+
+    def clean_data_vencimento(self):
+        """Vazio no cadastro com prazo padrão configurado: aplica entrada + N dias."""
+        data = self.cleaned_data.get('data_vencimento')
+        if not data and getattr(self, '_vencimento_padrao', None):
+            return self._vencimento_padrao
+        return data
 
     def clean_credor(self):
         """Preserva o credor original quando o processo está em estágio bloqueado."""
@@ -344,7 +376,7 @@ class PendenciaForm(forms.ModelForm):
         fields = ['tipo', 'descricao']
         widgets = {
             'tipo': forms.Select(attrs={'class': 'form-select form-select-sm'}),
-            'descricao': forms.TextInput(attrs={'class': 'form-control form-control-sm', 'placeholder': 'Descreva a pendência detalhadamente...'}),
+            'descricao': forms.TextInput(attrs={'class': 'form-control form-control-sm', 'placeholder': 'Descreva a pendência detalhadamente...', 'maxlength': 200}),
         }
 
     def save(self, commit=True):

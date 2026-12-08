@@ -193,6 +193,9 @@ class RelatorioPrestacaoContasSuprimentoDocument(BasePDFDocument):
             est_str = _safe_text(despesa.estabelecimento, "-")[:22]
             det_str = _safe_text(despesa.detalhamento, "-")[:28]
             val_str = format_brl_currency(despesa.valor)
+            if despesa.glosada:
+                det_str = f"GLOSADA: {det_str}"[:28]
+                val_str = f"({val_str})"
 
             c.drawString(col_data, y, data_str)
             c.drawString(col_nf, y, nf_str)
@@ -218,10 +221,22 @@ class RelatorioPrestacaoContasSuprimentoDocument(BasePDFDocument):
         c.setFont("Helvetica", 10)
         c.drawString(margin_left, y, f"Numerário Liberado:     {format_brl_currency(valor_liberado)}")
         y -= 13
-        c.drawString(margin_left, y, f"Total de Despesas:      {format_brl_currency(valor_gasto)}")
+        valor_glosado = suprimento.valor_glosado or 0
+        if valor_glosado:
+            c.drawString(margin_left, y, f"Despesas Apresentadas:  {format_brl_currency(suprimento.valor_apresentado)}")
+            y -= 13
+            c.drawString(margin_left, y, f"Glosas na Revisão:      {format_brl_currency(valor_glosado)}")
+            y -= 13
+            for despesa in despesas:
+                if despesa.glosada:
+                    y = _draw_wrapped_text(c, f"NF {despesa.nota_fiscal}: {despesa.motivo_glosa}", margin_left + 12,
+                                           y, text_width - 12, font_name="Helvetica", font_size=8, leading=10,
+                                           justify=False)
+            c.setFont("Helvetica", 10)
+        c.drawString(margin_left, y, f"Despesas Aceitas:       {format_brl_currency(valor_gasto)}")
         y -= 13
         c.setFont("Helvetica-Bold", 10)
-        c.drawString(margin_left, y, f"Saldo Remanescente:     {format_brl_currency(saldo)}")
+        c.drawString(margin_left, y, f"Saldo a Devolver:       {format_brl_currency(saldo)}")
         y -= 22
 
         c.setLineWidth(0.5)

@@ -54,7 +54,8 @@
 				</div>
 				<div>
 					<label class="form-label fw-semibold" for="descricao-recusa-{{ processo.id }}">Descrição</label>
-					<input type="text" name="descricao" id="descricao-recusa-{{ processo.id }}" class="form-control form-control-sm" required>
+					<input type="text" name="descricao" id="descricao-recusa-{{ processo.id }}" class="form-control form-control-sm" maxlength="200" required>
+					<div class="form-text">Até 200 caracteres.</div>
 				</div>
 			</div>
 			<div class="modal-footer">

@@ -213,6 +213,19 @@ VERBAS_REEMBOLSO_EXIGE_DESTINO_NAO_LIMITROFE = os.getenv(
 # - Tipo de documento exigido na diária com destino fora da jurisdição do órgão (vazio = nenhum).
 VERBAS_DOCUMENTO_EXIGIDO_FORA_JURISDICAO = os.getenv('VERBAS_DOCUMENTO_EXIGIDO_FORA_JURISDICAO', '')
 
+# Segregação de funções no processo de pagamento: quem lançou o pagamento ou registrou o comprovante
+# não confere o mesmo processo (guarda executor_diferente na transição conferir de workflows/processo_pagamento.yaml).
+# Desligada por padrão; CRECI-SC: ligada.
+PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU = os.getenv(
+    'PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU', 'False'
+).lower() in ('true', '1', 'yes')
+# Nota sem boleto nem vencimento: o cadastro do processo aplica entrada + N dias corridos (0 = desligado,
+# o vencimento continua obrigatório). Regra da instalação (CRECI-SC: 7 dias, pagamentos semanais).
+PAGAMENTOS_VENCIMENTO_PADRAO_DIAS = int(os.getenv('PAGAMENTOS_VENCIMENTO_PADRAO_DIAS', '0') or 0)
+# Suprimento de fundos: limite por despesa (R$). A revisão da prestação avisa quando uma despesa passa
+# dele; não bloqueia (quem decide é o analista). Vazio = sem limite.
+SUPRIMENTOS_LIMITE_POR_DESPESA = os.getenv('SUPRIMENTOS_LIMITE_POR_DESPESA', '')
+
 # ---------------------------------------------------------------------------
 # Institutional identity settings
 # ---------------------------------------------------------------------------
@@ -226,6 +239,8 @@ ORGAO_NOME_COMPLETO = os.getenv('ORGAO_NOME_COMPLETO', '')
 ORGAO_CNPJ = os.getenv('ORGAO_CNPJ', '')
 ORGAO_BANCO_AGENCIA = os.getenv('ORGAO_BANCO_AGENCIA', '')
 ORGAO_BANCO_CONTA = os.getenv('ORGAO_BANCO_CONTA', '')
+# Cidade da sede, para "Local e Data" dos termos gerados (vazio: linha em branco para preencher).
+ORGAO_CIDADE = os.getenv('ORGAO_CIDADE', '')
 
 # ---------------------------------------------------------------------------
 # Reverse-proxy / Docker settings

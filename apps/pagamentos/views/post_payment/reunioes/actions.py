@@ -3,6 +3,7 @@
 import logging
 
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
@@ -73,13 +74,21 @@ def montar_pauta_reuniao_action(request: HttpRequest, reuniao_id: int) -> HttpRe
             estado__in=fluxo.origens("aprovar_conselho"),
         )
         updated = 0
+        invalidos = []
         for processo in processos:
             processo.reuniao_conselho = reuniao
-            processo.full_clean()
+            try:
+                processo.full_clean()
+            except ValidationError as exc:
+                # Um processo com dado inconsistente não derruba a pauta inteira (era erro 500).
+                invalidos.append(f"#{processo.pk}: {' '.join(exc.messages)}")
+                continue
             processo.save(update_fields=["reuniao_conselho"])
             updated += 1
 
-    ignorados = len(set(processos_ids)) - updated
+    for invalido in invalidos:
+        messages.error(request, f"Processo {invalido} Não foi incluído na pauta.")
+    ignorados = len(set(processos_ids)) - updated - len(invalidos)
     if updated:
         messages.success(request, f"{updated} processo(s) adicionado(s) à pauta.")
     if ignorados:

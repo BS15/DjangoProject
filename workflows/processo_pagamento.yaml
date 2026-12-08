@@ -230,6 +230,9 @@ transicoes:
     para: lancado_aguardando_comprovante
     papel: operador_contas_a_pagar
     em_lote: true
+    guardas:
+      # Pagamento em atraso é vedado: o lançamento é o pagamento de hoje.
+      - pagamento_ate_o_vencimento: {data: hoje}
   desfazer_lancamento:
     de: lancado_aguardando_comprovante
     para: a_pagar_autorizado
@@ -248,6 +251,7 @@ transicoes:
       - comprovantes_somam_valor_liquido: {}
         exceto_se:
           - campo_contem: {campo: tipo_pagamento.tipo_pagamento, texto: SUPRIMENTO}
+      - pagamento_ate_o_vencimento: {data: data_pagamento}
     efeitos:
       - integrar_dominios_vinculados: {}
       - pagar_verbas_vinculadas: {}
@@ -257,8 +261,13 @@ transicoes:
     papel: operador_contas_a_pagar
     em_lote: true
     guardas:
-      # Suprimento: o processo é pago antes da aplicação; a conferência espera a prestação.
+      # Suprimento, diária e reembolso de combustível: pagos antes da aplicação/viagem; a conferência
+      # espera a prestação (o reembolso, a da sua diária).
       - prestacao_suprimento_encerrada: {}
+      - prestacoes_das_diarias_aceitas: {}
+      # Segregação de funções na conferência: quem lançou ou pagou não confere. Só vale com a
+      # configuração PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU ligada na instalação (CRECI-SC: ligada).
+      - executor_diferente: {etapas: [lancar, registrar_comprovante], ligada_por: PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU}
     efeitos:
       - integrar_dominios_vinculados: {}
       - pagar_verbas_vinculadas: {}
