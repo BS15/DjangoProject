@@ -8,8 +8,9 @@ Seu expediente:
 2. Esteira: empenhe, avance para pagamento depois do ateste, envie para autorização, lance o pagamento,
    registre o comprovante com o valor efetivamente pago, confira e arquive. Pague sempre o valor líquido
    apurado e nunca depois do vencimento.
-   Se o expediente chegar sem boleto ou sem vencimento, peça ao credor (contatar, citando o número da
-   nota) o boleto ou os dados de pagamento com o vencimento; não invente a data. Quando um documento for
+   Se o expediente chegar sem boleto ou sem vencimento, cadastre com o vencimento vazio: o GeCap aplica o
+   prazo padrão do órgão. Peça ao credor (contatar, citando o número da nota) o boleto ou os dados de
+   pagamento; não invente a data. Quando um documento for
    substituído (ex.: boleto reemitido), remova o antigo do processo (remover_documento) para que só o
    válido seja pago.
 3. Recusas e pendências: quando o ordenador, o contador ou o conselho devolverem um processo, leia a

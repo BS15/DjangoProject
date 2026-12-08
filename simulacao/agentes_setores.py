@@ -390,7 +390,8 @@ class KitContasAPagar(FerramentasDePrestacao, Kit):
             credor: CPF/CNPJ ou nome do credor, como no cadastro.
             tipo_pagamento: Como na lista de tipos de pagamento.
             forma_pagamento: Como na lista de formas de pagamento.
-            data_vencimento: AAAA-MM-DD.
+            data_vencimento: AAAA-MM-DD, como no boleto ou na fatura. Vazio se o documento não traz
+                vencimento: o sistema aplica o prazo padrão da instalação, se houver, ou recusa.
             detalhamento: Resumo do objeto do pagamento.
         """
         caso = self.ctx.acervo.casos.get(expediente.split(":")[-1].strip())
@@ -405,7 +406,8 @@ class KitContasAPagar(FerramentasDePrestacao, Kit):
         if faltando:
             return f"Não achei na lista: {', '.join(faltando)}. Consulte opcoes_de_cadastro."
         r = self.balcao.criar_processo(credor=cred, tipo_pagamento=tipo, forma_pagamento=forma,
-                                       data_vencimento=_data(data_vencimento), detalhamento=detalhamento)
+                                       data_vencimento=_data(data_vencimento) if str(data_vencimento or "").strip() else None,
+                                       detalhamento=detalhamento)
         r.dados["caso"] = caso.id
         if r.ok and r.ref:
             self.ctx.vincular(caso, processo_da_ref(r.ref))
