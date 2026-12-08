@@ -226,7 +226,7 @@ def test_salvar_nota_grava_dados_retencoes_e_totais(editor, builder, processo, d
 
     retencoes = list(nota.retencoes.order_by("id"))
     assert [r.valor for r in retencoes] == [Decimal("15.00"), Decimal("30.00")]
-    assert all(r.status.status_choice.upper() == "A RETER" for r in retencoes)
+    assert all(r.rotulo_estado == "A RETER" for r in retencoes)
     assert all(r.competencia == date(2026, 2, 1) for r in retencoes)  # regra "emissao"
     assert retencoes[0].beneficiario == beneficiario and retencoes[1].beneficiario is None
 

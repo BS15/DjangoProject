@@ -1,0 +1,35 @@
+id: C33
+titulo: Vigilância extra de dezembro que chega depois do vencimento do INSS e do ISS de dezembro
+tipo_pagamento: COMPRAS EVENTUAIS
+credor: vigiatec
+chegada:
+  data: 2027-01-26
+  canal: email
+  de: isabel_costa
+  para: elisa_souza
+  mensagem: >-
+    Elisa, a Vigiatec só mandou agora a NF dos postos extras da confraternização de 18/12. Serviço prestado,
+    confirmo. Boleto em anexo.
+documentos:
+  - arquivo: C33_nfse_8802.pdf
+    modelo: NFS-e
+    campos:
+      numero: "8802"
+      serie: "1"
+      data_emissao: 2026-12-22
+      emitente: {nome: Vigiatec Segurança Patrimonial Ltda, cnpj: 13.186.091/0001-43, municipio: São José, regime: Lucro Real}
+      tomador: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}
+      discriminacao: "Postos extras de vigilância (2 vigilantes, 12h) no evento de 18/12/2026 na sede"
+      municipio_prestacao: Florianópolis
+      item_lista_servico: "11.02 - Vigilância, segurança ou monitoramento"
+      valor_servicos: 3000.00
+      retencoes: {INSS: 330.00, IRRF_CSLL_PIS_COFINS: 283.50, ISS: 90.00}
+      valor_liquido: 2296.50
+  - arquivo: C33_boleto.pdf
+    modelo: Boleto bancário
+    campos:
+      beneficiario: {nome: Vigiatec Segurança Patrimonial Ltda, cnpj: 13.186.091/0001-43}
+      banco: "341"
+      vencimento: 2027-02-05
+      valor: 2296.50
+      linha_digitavel: "34191.09124 15880.700003 00000.000000 2 99990000229650"

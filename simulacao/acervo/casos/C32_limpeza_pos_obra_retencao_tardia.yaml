@@ -1,0 +1,34 @@
+id: C32
+titulo: Limpeza pós-obra de janeiro que só chega em fevereiro (retenção tardia)
+tipo_pagamento: COMPRAS EVENTUAIS
+credor: limpa_sul
+chegada:
+  data: 2027-02-09
+  canal: protocolo
+  de: isabel_costa
+  para: elisa_souza
+  mensagem: >-
+    Elisa, essa NF ficou parada no protocolo: limpeza pós-obra da sala reformada da sede, feita em 28/01.
+    Desculpe a demora. Boleto em anexo.
+documentos:
+  - arquivo: C32_nfse_1561.pdf
+    modelo: NFS-e
+    campos:
+      numero: "1561"
+      data_emissao: 2027-01-28
+      emitente: {nome: Limpa Sul Serviços de Conservação Ltda, cnpj: 90.830.166/0001-28, municipio: Florianópolis}
+      tomador: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}
+      discriminacao: "Limpeza pós-obra (2 diaristas, 1 dia), avulsa, fora do contrato CT-012/2026"
+      municipio_prestacao: Florianópolis
+      item_lista_servico: "7.10 - Limpeza e conservação"
+      valor_servicos: 2400.00
+      retencoes: {INSS: 264.00, IRRF_CSLL_PIS_COFINS: 226.80, ISS: 72.00}
+      valor_liquido: 1837.20
+  - arquivo: C32_boleto.pdf
+    modelo: Boleto bancário
+    campos:
+      beneficiario: {nome: Limpa Sul Serviços de Conservação Ltda, cnpj: 90.830.166/0001-28}
+      banco: "237"
+      vencimento: 2027-02-19
+      valor: 1837.20
+      linha_digitavel: "23790.18208 60000.156108 77301.400002 5 99990000183720"

@@ -1,0 +1,42 @@
+id: C31
+titulo: Poda de árvores com NFS-e cancelada pelo emitente depois do cadastro
+tipo_pagamento: COMPRAS EVENTUAIS
+credor: jardins_da_ilha
+chegada:
+  data: 2027-01-15
+  canal: email
+  de: isabel_costa
+  para: elisa_souza
+  mensagem: >-
+    NF da poda emergencial das árvores do estacionamento da sede (serviço feito dia 13). Boleto em anexo.
+documentos:
+  - arquivo: C31_nfse_712.pdf
+    modelo: NFS-e
+    campos:
+      numero: "712"
+      data_emissao: 2027-01-14
+      emitente: {nome: Jardins da Ilha Paisagismo Ltda, cnpj: 54.144.683/0001-80, municipio: Florianópolis, regime: Lucro Presumido}
+      tomador: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}
+      discriminacao: "Poda emergencial de 6 árvores no estacionamento da sede"
+      municipio_prestacao: Florianópolis
+      item_lista_servico: "7.11 - Jardinagem, corte e poda de árvores"
+      valor_servicos: 4000.00
+      retencoes: {IRRF_CSLL_PIS_COFINS: 378.00, ISS: 200.00}
+      valor_liquido: 3422.00
+  - arquivo: C31_boleto.pdf
+    modelo: Boleto bancário
+    campos:
+      beneficiario: {nome: Jardins da Ilha Paisagismo Ltda, cnpj: 54.144.683/0001-80}
+      banco: "104"
+      vencimento: 2027-02-26
+      valor: 3422.00
+      linha_digitavel: "10491.87701 00003.310203 00000.000000 9 99990000342200"
+eventos:
+  - data: 2027-01-19
+    tipo: nota_cancelada_pelo_emitente
+    canal: email
+    de: jardins_da_ilha
+    para: elisa_souza
+    mensagem: >-
+      A NFS-e 712 saiu com o valor errado e foi CANCELADA na prefeitura hoje. Desconsiderem a nota e o boleto;
+      emitiremos nota nova em fevereiro, depois da segunda etapa da poda.

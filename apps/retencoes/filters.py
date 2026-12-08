@@ -4,11 +4,11 @@ import django_filters
 
 from apps.cadastros.models import Credor
 from apps.pagamentos.domain_models import Processo
+from apps.retencoes.fluxo import escolhas_de_estado
 from apps.retencoes.models import (
     CodigosImposto,
     DocumentoFiscal,
     RetencaoImposto,
-    StatusChoicesRetencoes,
 )
 from commons.shared.filters import (
     BaseStyledFilterSet,
@@ -17,6 +17,11 @@ from commons.shared.filters import (
     month_filter,
     year_filter,
 )
+
+
+def _escolhas_estado_retencao():
+    """Estados vêm da definição (workflows/retencao_imposto.yaml), não de catálogo no banco."""
+    return escolhas_de_estado()
 
 
 class NumeroInvalidoEsvaziaMixin:
@@ -55,10 +60,11 @@ class RetencaoNotaFilter(NumeroInvalidoEsvaziaMixin, BaseStyledFilterSet):
         queryset=CodigosImposto.objects.filter(is_active=True),
         label='Tipo de Imposto'
     )
-    status = django_filters.ModelChoiceFilter(
-        field_name='retencoes__status',
-        queryset=StatusChoicesRetencoes.objects.filter(is_active=True),
-        label='Status'
+    status = django_filters.ChoiceFilter(
+        field_name='retencoes__estado',
+        choices=_escolhas_estado_retencao,
+        label='Status',
+        empty_label='Todos',
     )
 
     class Meta:
@@ -80,10 +86,11 @@ class RetencaoProcessoFilter(NumeroInvalidoEsvaziaMixin, BaseStyledFilterSet):
         queryset=CodigosImposto.objects.filter(is_active=True),
         label='Tipo de Imposto'
     )
-    status = django_filters.ModelChoiceFilter(
-        field_name='notas_fiscais__retencoes__status',
-        queryset=StatusChoicesRetencoes.objects.filter(is_active=True),
-        label='Status'
+    status = django_filters.ChoiceFilter(
+        field_name='notas_fiscais__retencoes__estado',
+        choices=_escolhas_estado_retencao,
+        label='Status',
+        empty_label='Todos',
     )
 
     class Meta:
@@ -113,10 +120,11 @@ class RetencaoIndividualFilter(NumeroInvalidoEsvaziaMixin, BaseStyledFilterSet):
         queryset=CodigosImposto.objects.filter(is_active=True),
         label='Tipo de Imposto'
     )
-    status = django_filters.ModelChoiceFilter(
-        field_name='status',
-        queryset=StatusChoicesRetencoes.objects.filter(is_active=True),
-        label='Status'
+    status = django_filters.ChoiceFilter(
+        field_name='estado',
+        choices=_escolhas_estado_retencao,
+        label='Status',
+        empty_label='Todos',
     )
 
     class Meta:

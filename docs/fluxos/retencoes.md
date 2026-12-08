@@ -8,11 +8,21 @@ Este documento descreve o fluxo canônico de [retenções de impostos](/negocio/
 
 ```mermaid
 stateDiagram-v2
-    [*] --> A_RETER : salvar_nota_fiscal_action
-    A_RETER --> AGRUPADA : agrupar_retencoes_action (1 processo por código × competência)
-    AGRUPADA --> RECOLHIDA : anexar_documentos_retencoes_action (guia + comprovante do recolhimento)
-    RECOLHIDA --> [*] : turnpike do processo de IMPOSTOS satisfeito
+    [*] --> a_reter : salvar_nota_fiscal_action
+    a_reter --> agrupada : agrupar (agrupar_retencoes_action, 1 processo por código × competência)
+    agrupada --> recolhida : registrar_recolhimento (anexar_documentos_retencoes_action, guia + comprovante)
+    recolhida --> [*] : turnpike do processo de IMPOSTOS satisfeito
 ```
+
+**Motor de workflow:** `RetencaoImposto` é `ObjetoComWorkflow` com a definição
+`workflows/retencao_imposto.yaml` (rótulos `A RETER`, `AGRUPADA`, `RECOLHIDA`). O estado só muda
+pelo motor, com trilha em `TransicaoRegistro`. O código chama as ações `agrupar` e
+`registrar_recolhimento` e consulta as etiquetas `agrupavel` (pode ser agrupada) e `recolhida` (não
+segura a conferência do processo que reteve), nunca os códigos de estado (`apps/retencoes/fluxo.py`).
+Guardas: `vinculada_a_processo_de_recolhimento` e `guia_e_comprovante_do_recolhimento`
+(`apps/retencoes/workflow_regras.py`). Acesso às ações: permissão Django de sempre **ou** o papel do
+YAML (`apps/retencoes/views/acesso.py`). Uma etapa a mais no YAML (ex.: conferência da guia pelo
+controle interno) não quebra as telas (`tests/workflow_alternativo/test_configurabilidade_retencao.py`).
 
 **Regra de recolhimento:** cada **código de imposto em cada competência** tem exatamente um
 recolhimento — relação + guia + comprovante — pago por **um único processo** de IMPOSTOS
@@ -71,7 +81,7 @@ fornecedor e continua sob `pagamentos.pode_editar_processos_pagamento`.
 - Atualiza retenções existentes **in-place** (ordenadas por `id`), preservando ids e histórico.
 - Cria novas linhas quando o payload contém mais itens que os já persistidos; linhas totalmente em branco são ignoradas.
 - Remove linhas excedentes quando o payload diminui.
-- Define `status = "A RETER"` **somente na criação**; atualizações preservam o status vigente.
+- Retenção nova entra no estado inicial do workflow (`A RETER`); atualizações preservam o estado vigente.
 - Recalcula a **competência** de todas as retenções da nota (regra do código: emissão ou pagamento).
 - Recalcula `nota.valor_liquido` e sincroniza totais do processo fiscal.
 - Retenções **já agrupadas** em processo de recolhimento não podem ser alteradas nem removidas
@@ -167,7 +177,7 @@ Dentro de `transaction.atomic()` com `select_for_update`, o serviço
 3. Para cada bloco com total positivo:
    - **Par sem recolhimento:** cria o `Processo` de recolhimento (credor `"Órgão Arrecadador (A Definir)"`, tipo `"IMPOSTOS"`, forma `GERENCIADOR/BOLETO BANCÁRIO`, status `"A PAGAR - PENDENTE AUTORIZAÇÃO"`, `valor_bruto` = `valor_liquido` = soma do bloco), anexa a relação PDF (ordem 1) e cria o recolhimento apontando para ela.
    - **Par com recolhimento — retenção tardia (D8):** se o processo do par ainda **não foi enviado para autorização** (`A EMPENHAR`, `AGUARDANDO LIQUIDAÇÃO` ou `A PAGAR - PENDENTE AUTORIZAÇÃO`) e a guia não foi anexada, as retenções entram nele: valores recalculados e relação regenerada. Caso contrário o bloco é **recusado** com mensagem (tratar por contingência ou guia complementar).
-4. As retenções vinculadas passam a `AGRUPADA`.
+4. As retenções vinculadas executam a ação `agrupar` pelo motor (passam a `AGRUPADA`).
 
 Com um único processo resultante, redireciona para o seu detalhe (`pagamentos:process_detail`); com vários, para a visão `recolhimento` do painel. O detalhe, e não a edição, é o destino porque o operador de retenções tem acesso de leitura aos processos de pagamento, mas não os edita (segregação de funções).
 
@@ -204,7 +214,7 @@ Com um único processo resultante, redireciona para o seu detalhe (`pagamentos:p
 1. Valida os dois arquivos (`validar_arquivo_seguro`).
 2. Recusa a operação se o recolhimento já tiver guia e comprovante (substituição exige ação explícita).
 3. Cria guia e comprovante como `DocumentoProcesso` do processo de recolhimento (tipos `GUIA DE RECOLHIMENTO DE IMPOSTOS` e `COMPROVANTE DE RECOLHIMENTO DE IMPOSTOS`, ao fim da lista de documentos) e aponta o recolhimento para eles.
-4. As retenções do processo passam a `RECOLHIDA`.
+4. As retenções do processo executam a ação `registrar_recolhimento` pelo motor (passam a `RECOLHIDA`).
 
 O CSV mensal e as ordens fixas 97–99 deixaram de existir: a relação gerada no agrupamento já é a relação do recolhimento.
 

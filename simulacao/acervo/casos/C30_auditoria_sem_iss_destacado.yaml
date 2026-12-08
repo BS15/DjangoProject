@@ -1,0 +1,34 @@
+id: C30
+titulo: Auditoria contábil de empresa de Blumenau, sem ISS destacado na nota
+tipo_pagamento: COMPRAS EVENTUAIS
+credor: auditoria_vale
+chegada:
+  data: 2027-01-14
+  canal: email
+  de: gabriela_rocha
+  para: elisa_souza
+  mensagem: >-
+    Elisa, segue a NFS-e da auditoria do balanço 2026 (relatório já entregue à contabilidade) e o boleto.
+documentos:
+  - arquivo: C30_nfse_388.pdf
+    modelo: NFS-e
+    campos:
+      numero: "388"
+      data_emissao: 2027-01-13
+      emitente: {nome: Vale Auditoria e Consultoria Contábil Ltda, cnpj: 83.220.023/0001-39, municipio: Blumenau, regime: Lucro Presumido}
+      tomador: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}
+      discriminacao: "Auditoria das demonstrações contábeis do exercício 2026 (trabalho realizado no escritório do prestador)"
+      municipio_prestacao: Blumenau
+      item_lista_servico: "17.19 - Contabilidade, inclusive serviços técnicos e auxiliares"
+      valor_servicos: 8000.00
+      retencoes: {IRRF_CSLL_PIS_COFINS: 756.00}
+      valor_liquido: 7244.00
+      observacao: "ISS devido ao município de Blumenau, recolhido pelo prestador"
+  - arquivo: C30_boleto.pdf
+    modelo: Boleto bancário
+    campos:
+      beneficiario: {nome: Vale Auditoria e Consultoria Contábil Ltda, cnpj: 83.220.023/0001-39}
+      banco: "001"
+      vencimento: 2027-01-28
+      valor: 7244.00
+      linha_digitavel: "00190.03505 28114.900003 00000.000000 3 99990000724400"

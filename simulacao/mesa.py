@@ -32,7 +32,7 @@ from .relogio import no_dia
 from .semente import Mundo
 
 # Ações que fazem o trabalho andar sem mudar o estado de nada (criação, anexos, despesas, cálculo).
-ACOES_DE_PROGRESSO = {"criar_processo", "cadastrar_diaria", "pedir_reembolso", "conceder_suprimento",
+ACOES_DE_PROGRESSO = {"criar_processo", "gerar_lote_reinf", "cadastrar_diaria", "pedir_reembolso", "conceder_suprimento",
                       "lancar_despesa", "anexar_comprovantes", "informar_calculo", "anexar_documento"}
 
 
@@ -43,6 +43,7 @@ def _datas_agendadas(caso: Caso) -> list[dt.date]:
         datas.append(depois["data"])
     datas += [d.get("campos", {}).get("data") for d in caso.dados.get("despesas_do_suprido", [])
               if d.get("campos", {}).get("data")]
+    datas += [e["data"] for e in caso.dados.get("eventos", []) if e.get("data")]
     fim = ((caso.dados.get("concessao") or {}).get("periodo_aplicacao") or {}).get("fim")
     if fim:
         datas.append(fim + dt.timedelta(days=1))
@@ -89,7 +90,7 @@ def _dias_uteis(inicio: dt.date):
 
 
 class Mesa:
-    def __init__(self, acervo: Acervo, mundo: Mundo, casos: list[Caso], *, max_dias=45, dias_sem_progresso=4,
+    def __init__(self, acervo: Acervo, mundo: Mundo, casos: list[Caso], *, max_dias=60, dias_sem_progresso=4,
                  ia=None, progresso=None):
         self.progresso = progresso or NULO
         self.acervo = acervo
@@ -108,7 +109,21 @@ class Mesa:
     def _agente(self, chave):
         return next((a for a in self.agentes if a.balcao.chave == chave), None)
 
+    def _entregar_eventos(self, dia):
+        """Acontecimentos do mundo depois da chegada (ex.: o credor cancela a NF): vão ao contas a pagar."""
+        for caso in self.casos:
+            for i, evento in enumerate(caso.dados.get("eventos", [])):
+                chave = f"{caso.id}#evento{i}"
+                if evento.get("data") and evento["data"] <= dia and chave not in self._entregues:
+                    self._entregues.add(chave)
+                    agente = self._agente(evento.get("para")) or next(
+                        a for a in self.agentes if a.nome == "contas_a_pagar")
+                    agente.eventos.append((caso, evento))
+                    self.progresso.aviso(f"{caso.id}: {evento.get('tipo')} ({evento.get('de', '')}) → "
+                                         f"{agente.balcao.chave}")
+
     def _entregar_chegadas(self, dia):
+        self._entregar_eventos(dia)
         for caso in self.casos:
             # Chegada em fim de semana ou feriado entra no próximo dia útil.
             if caso.data_chegada <= dia and caso.id not in self._entregues:
@@ -141,8 +156,32 @@ class Mesa:
         self.progresso.resultado(agente.nome, agente.balcao.chave, resultado, caso)
 
     def _processos_dos_casos(self):
+        """Processos dos casos e os de recolhimento que recolhem retenções das notas deles."""
         ids = [pk for pks in self.ctx.processos_do_caso.values() for pk in pks]
-        return list(Processo.objects.filter(pk__in=ids))
+        return list(Processo.objects.filter(pk__in=ids)) + list(
+            Processo.objects.filter(impostos_recolhidos__nota_fiscal__processo__in=ids).exclude(pk__in=ids).distinct())
+
+    def _retencoes_dos_casos(self):
+        from apps.retencoes.models import RetencaoImposto
+
+        ids = [pk for pks in self.ctx.processos_do_caso.values() for pk in pks]
+        return list(RetencaoImposto.objects.filter(nota_fiscal__processo__in=ids).select_related(
+            "codigo", "nota_fiscal__processo"))
+
+    def _esperando_o_mes(self, dia) -> bool:
+        """Retenção de competência ainda aberta (o operador só agrupa no mês seguinte) ou competência já fechada
+        cujo lote da EFD-Reinf ainda não saiu (sai até o dia configurado): os dias parados são espera."""
+        from .politicas_retencoes import configuracao, inicio_do_mes, mes_seguinte
+
+        inicio = inicio_do_mes(dia)
+        retencoes = self._retencoes_dos_casos()
+        if any(r.competencia and r.competencia >= inicio and not r.estado_def.final for r in retencoes):
+            return True
+        limite = int(configuracao(self.ctx).get("reinf_ate_o_dia", 15))
+        competencias = {r.competencia for r in retencoes
+                        if r.competencia and r.codigo.serie_reinf in ("S2000", "S4000")}
+        return any(c < inicio and c.strftime("%Y-%m") not in self.ctx.lotes_reinf
+                   and dia <= mes_seguinte(c).replace(day=limite) for c in competencias)
 
     def _objetos_dos_casos(self):
         """Verbas e suprimentos tramitados pelos casos (além dos processos)."""
@@ -171,7 +210,15 @@ class Mesa:
             if caso.fluxo != "processo" and caso.id not in self.ctx.refs_do_caso:
                 return False
         return (all(p.estado_def.final for p in self._processos_dos_casos())
-                and all(self._objeto_terminado(o) for o in self._objetos_dos_casos()))
+                and all(self._objeto_terminado(o) for o in self._objetos_dos_casos())
+                and all(self._retencao_terminada(r) for r in self._retencoes_dos_casos())
+                and not self._esperando_o_mes(self.ctx.dia))
+
+    @staticmethod
+    def _retencao_terminada(retencao) -> bool:
+        """Recolhida, ou de processo que terminou sem pagamento (não há o que recolher)."""
+        processo = retencao.nota_fiscal.processo
+        return retencao.estado_def.final or (processo.estado_def.final and not processo.estado_def.selado)
 
     def executar(self) -> Rodada:
         rodada = Rodada(casos=self.casos, contexto=self.ctx)
@@ -205,7 +252,7 @@ class Mesa:
                 if dia >= ultima_chegada and self._tudo_terminado():
                     rodada.motivo_parada = "todos os processos dos casos chegaram a um estado final"
                     break
-                parados = 0 if mudou else parados + 1
+                parados = 0 if mudou or self._esperando_o_mes(dia) else parados + 1
                 if dia >= ultima_chegada and parados >= self.dias_sem_progresso:
                     rodada.motivo_parada = f"{parados} dias úteis seguidos sem nenhuma mudança (travamento)"
                     break

@@ -4,7 +4,9 @@ Regra de negócio (plano_correcao_retencoes.md, D3/D4/D8): cada **código de imp
 competência** tem exatamente um recolhimento (relação + guia + comprovante), pago por um único
 processo de IMPOSTOS. O recolhimento é ``DocumentoPagamentoImposto``.
 
-Ciclo da retenção (D5): A RETER ──agrupar──► AGRUPADA ──guia + comprovante──► RECOLHIDA.
+Ciclo da retenção (D5) no motor de workflow (``workflows/retencao_imposto.yaml``): a retenção nasce
+no estado inicial, vai para o processo de recolhimento pela ação ``agrupar`` e é dada como recolhida
+pela ação ``registrar_recolhimento`` quando o recolhimento recebe guia e comprovante.
 """
 
 from collections import OrderedDict
@@ -27,6 +29,7 @@ from apps.pagamentos.domain_models import (
     TiposDeDocumento,
     TiposDePagamento,
 )
+from apps.retencoes.fluxo import ACAO_AGRUPAR, ACAO_REGISTRAR_RECOLHIMENTO
 from apps.retencoes.services.impostos_relatorios import (
     gerar_relatorio_retencoes_agrupamento_pdf,
 )
@@ -38,10 +41,6 @@ if TYPE_CHECKING:
 DOC_GUIA = "GUIA DE RECOLHIMENTO DE IMPOSTOS"
 DOC_COMPROVANTE = "COMPROVANTE DE RECOLHIMENTO DE IMPOSTOS"
 DOC_RELATORIO_AGRUPAMENTO = "RELATÓRIO DE RETENÇÕES AGRUPADAS"
-
-STATUS_RETENCAO_A_RETER = "A RETER"
-STATUS_RETENCAO_AGRUPADA = "AGRUPADA"
-STATUS_RETENCAO_RECOLHIDA = "RECOLHIDA"
 
 CREDOR_ORGAO_ARRECADADOR = "Órgão Arrecadador (A Definir)"
 FORMA_PAGAMENTO_GUIA = "GERENCIADOR/BOLETO BANCÁRIO"
@@ -75,22 +74,18 @@ def _get_tipo_documento_impostos(nome_tipo: str) -> TiposDeDocumento:
     return tipo_documento
 
 
-def obter_status_retencao(nome: str):
-    """Retorna (criando se preciso) o status do catálogo de retenções."""
-    StatusChoicesRetencoes = apps.get_model("retencoes", "StatusChoicesRetencoes")
-    status, _ = StatusChoicesRetencoes.objects.get_or_create(
-        status_choice__iexact=nome,
-        defaults={"status_choice": nome},
-    )
-    return status
+def _executar_acao_nas_retencoes(retencoes, acao: str, usuario):
+    """Executa ``acao`` pelo motor em cada retenção de onde ela parte (as demais ficam como estão).
 
+    Uma etapa a mais no YAML (ex.: conferência da guia) não quebra o serviço: a ação só roda nas
+    retenções cujo estado a tem como saída. Bloqueio de papel ou guarda levanta
+    ``TransicaoBloqueada`` (um ``ValidationError``) e desfaz a transação do chamador.
+    """
+    from apps.retencoes import fluxo
 
-def _definir_status_retencoes(retencoes, nome: str):
-    status = obter_status_retencao(nome)
-    RetencaoImposto = apps.get_model("retencoes", "RetencaoImposto")
-    RetencaoImposto.objects.filter(pk__in=[r.pk for r in retencoes]).update(status=status)
     for retencao in retencoes:
-        retencao.status = status
+        if fluxo.acao_disponivel(retencao, acao):
+            retencao.transicionar(acao, usuario)
 
 
 def _competencia_label(competencia) -> str:
@@ -224,18 +219,18 @@ def _criar_processo_recolhimento(bloco: BlocoRecolhimento):
     )
 
 
-def _vincular_retencoes(retencoes, processo):
+def _vincular_retencoes(retencoes, processo, usuario):
     RetencaoImposto = apps.get_model("retencoes", "RetencaoImposto")
     RetencaoImposto.objects.filter(pk__in=[r.pk for r in retencoes]).update(processo_pagamento=processo)
     for retencao in retencoes:
         retencao.processo_pagamento = processo
-    _definir_status_retencoes(retencoes, STATUS_RETENCAO_AGRUPADA)
+    _executar_acao_nas_retencoes(retencoes, ACAO_AGRUPAR, usuario)
 
 
-def _incluir_retencoes_tardias(recolhimento, bloco: BlocoRecolhimento):
+def _incluir_retencoes_tardias(recolhimento, bloco: BlocoRecolhimento, usuario):
     """D8: inclui retenções no processo do par ainda não enviado e regenera relação e valores."""
     processo = recolhimento.processo_recolhimento
-    _vincular_retencoes(bloco.retencoes, processo)
+    _vincular_retencoes(bloco.retencoes, processo, usuario)
 
     total = processo.impostos_recolhidos.aggregate(total=Sum("valor"))["total"] or Decimal(0)
     processo.valor_bruto = total
@@ -252,8 +247,10 @@ def _incluir_retencoes_tardias(recolhimento, bloco: BlocoRecolhimento):
         recolhimento.save(update_fields=["relatorio", "updated_at"])
 
 
-def agrupar_retencoes_em_recolhimentos(retencoes) -> ResultadoAgrupamento:
+def agrupar_retencoes_em_recolhimentos(retencoes, usuario) -> ResultadoAgrupamento:
     """Agrupa retenções (já travadas e ainda não agrupadas) em um processo por (código, competência).
+
+    ``usuario`` executa a ação ``agrupar`` de cada retenção pelo motor (papel conferido lá).
 
     - Par sem recolhimento: cria processo de IMPOSTOS, relação (ordem 1) e recolhimento.
     - Par com recolhimento cujo processo ainda não foi enviado para autorização e sem guia
@@ -285,7 +282,7 @@ def agrupar_retencoes_em_recolhimentos(retencoes) -> ResultadoAgrupamento:
         )
         if recolhimento is None:
             processo = _criar_processo_recolhimento(bloco)
-            _vincular_retencoes(bloco.retencoes, processo)
+            _vincular_retencoes(bloco.retencoes, processo, usuario)
             relatorio = anexar_relatorio_agrupamento_retencoes_no_processo(processo, bloco.retencoes)
             DocumentoPagamentoImposto.objects.create(
                 codigo_imposto=bloco.codigo,
@@ -298,7 +295,7 @@ def agrupar_retencoes_em_recolhimentos(retencoes) -> ResultadoAgrupamento:
 
         processo = recolhimento.processo_recolhimento
         if _aceita_retencao_tardia(processo) and not recolhimento.guia_e_comprovante_anexados:
-            _incluir_retencoes_tardias(recolhimento, bloco)
+            _incluir_retencoes_tardias(recolhimento, bloco, usuario)
             resultado.processos_atualizados.append(processo)
         else:
             resultado.recusas.append(
@@ -317,8 +314,8 @@ def _proxima_ordem(processo) -> int:
     return (processo.documentos.aggregate(m=Max("ordem"))["m"] or 0) + 1
 
 
-def registrar_recolhimento(recolhimento_id: int, guia, comprovante) -> "DocumentoPagamentoImposto":
-    """Anexa guia e comprovante ao recolhimento e marca suas retenções como RECOLHIDA.
+def registrar_recolhimento(recolhimento_id: int, guia, comprovante, usuario) -> "DocumentoPagamentoImposto":
+    """Anexa guia e comprovante ao recolhimento e executa ``registrar_recolhimento`` nas retenções.
 
     Os arquivos viram ``DocumentoProcesso`` do processo de recolhimento. Re-anexação é recusada:
     substituir documentos exige ação explícita (fora deste fluxo).
@@ -363,7 +360,11 @@ def registrar_recolhimento(recolhimento_id: int, guia, comprovante) -> "Document
         )
         recolhimento.save(update_fields=["guia", "comprovante", "updated_at"])
 
-        _definir_status_retencoes(list(processo.impostos_recolhidos.all()), STATUS_RETENCAO_RECOLHIDA)
+        _executar_acao_nas_retencoes(
+            list(processo.impostos_recolhidos.select_for_update().order_by("pk")),
+            ACAO_REGISTRAR_RECOLHIMENTO,
+            usuario,
+        )
 
     return recolhimento
 
@@ -410,7 +411,6 @@ __all__ = [
     "ResultadoAgrupamento",
     "agrupar_retencoes_em_recolhimentos",
     "anexar_relatorio_agrupamento_retencoes_no_processo",
-    "obter_status_retencao",
     "pares_com_recolhimento_completo",
     "registrar_recolhimento",
     "separar_em_blocos_de_recolhimento",

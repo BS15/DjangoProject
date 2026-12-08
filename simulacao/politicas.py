@@ -23,6 +23,7 @@ from .balcao import Balcao, Resultado, processo_da_ref, reuniao_aberta
 from .balcao_verbas import ref_de
 from .carga import Acervo, Caso, dinheiro, resposta_do_mundo
 from .documentos import pdf_do_documento
+from .politicas_retencoes import RotinaReinfDoContador, TrabalhoDeRetencoes
 from .politicas_suprimento import TrabalhoDeSuprimento
 from .politicas_verbas import RotinasDeServidor, TrabalhoDeVerbas
 from .semente import Mundo, codigo_imposto_para
@@ -35,6 +36,7 @@ POLITICA_POR_GRUPO = {
     "FISCAL DE CONTRATO": "fiscal",
     "CONTADOR(A)": "contador",
     "CONSELHEIRO(A) FISCAL": "conselheiro",
+    "OPERADOR(A) DE RETENÇÕES": "operador_retencoes",
 }
 
 
@@ -51,6 +53,14 @@ class Contexto:
         self.caso_da_ref: dict[str, str] = {}  # verbas e suprimentos ("diaria:3") → caso
         self.refs_do_caso: dict[str, list[str]] = {}
         self.achados: list[dict] = []
+        # Retenções: processo de recolhimento → casos cujas notas ele recolhe; lotes da EFD-Reinf por
+        # competência ("2027-01" → {dia, xmls, por, no_prazo}); recusas de agrupamento; desvios plantados.
+        self.casos_do_recolhimento: dict[int, set[str]] = {}
+        self.lotes_reinf: dict[str, dict] = {}
+        self.reinf_transmitido: dict[str, str] = {}
+        self.tentativas_reinf: dict[str, dt.date] = {}
+        self.retencoes_recusadas: dict[int, str] = {}
+        self.desvios_feitos: dict[str, str] = {}
         self.ia = None  # ConfigIA quando algum papel é agente Claude (Fase 1)
 
     def vincular(self, caso: Caso, processo: Processo):
@@ -61,6 +71,19 @@ class Contexto:
         ref = ref_de(obj)
         self.caso_da_ref[ref] = caso.id
         self.refs_do_caso.setdefault(caso.id, []).append(ref)
+
+    def vincular_recolhimento(self, retencao):
+        """Retenção agrupada: o processo de recolhimento passa a contar como processo dos casos que reteram."""
+        from .politicas_retencoes import rotulo_competencia
+
+        processo_id = retencao.processo_pagamento_id
+        caso = self.caso_do_processo.get(retencao.nota_fiscal.processo_id, "") if retencao.nota_fiscal_id else ""
+        self.casos_do_recolhimento.setdefault(processo_id, set())
+        if caso:
+            self.casos_do_recolhimento[processo_id].add(caso)
+        # Na linha do tempo, o recolhimento aparece como um "caso" próprio: RET <código> <competência>.
+        self.caso_do_processo.setdefault(
+            processo_id, f"RET {retencao.codigo.codigo} {rotulo_competencia(retencao.competencia)}")
 
     def achado(self, tipo: str, descricao: str, caso: str = "", ref: str = "", agente: str = ""):
         self.achados.append({"dia": str(self.dia), "tipo": tipo, "descricao": descricao, "caso": caso,
@@ -85,6 +108,7 @@ class Politica(RotinasDeServidor):
         self.conversas_sem_decisao: dict[str, int] = {}
         self.conversas_por_item: dict[str, int] = {}
         self.devolucoes_atendidas: dict[int, bool] = {}  # devolução de prestação → resolvida?
+        self.eventos: list[tuple[Caso, dict]] = []  # acontecimentos do mundo depois da chegada (ex.: NF cancelada)
 
     def trabalhar(self) -> list[Resultado]:
         return []
@@ -132,6 +156,7 @@ class ContasAPagar(TrabalhoDeVerbas, TrabalhoDeSuprimento, Politica):
                                 agente=self.balcao.chave)
                 continue
             resultados.extend(self._abrir_processo(caso))
+        resultados.extend(self._tratar_eventos())
         resultados.extend(self.tratar_verbas())
         resultados.extend(self.revisar_prestacoes_suprimento())
         resultados.extend(self._uma_acao_por_item(self._tratar))
@@ -143,6 +168,11 @@ class ContasAPagar(TrabalhoDeVerbas, TrabalhoDeSuprimento, Politica):
         from .agentes_setores import KitContasAPagar, trabalho_por_kit
 
         resultados = []
+        while self.eventos:  # o aviso do credor chega como mensagem na caixa postal do agente
+            caso, evento = self.eventos.pop(0)
+            self.mensagens_recebidas.append(
+                f"[{self.ctx.dia:%d/%m}] {evento.get('canal', 'e-mail')} de {evento.get('de', 'credor')} "
+                f"(expediente:{caso.id}): {evento.get('mensagem', '')}")
         while self.caixa_postal:
             caso = self.caixa_postal.pop(0)
             if caso.fluxo == "suprimento":
@@ -153,6 +183,27 @@ class ContasAPagar(TrabalhoDeVerbas, TrabalhoDeSuprimento, Politica):
                 self.ctx.achado("nao_coberto", f"Fluxo '{caso.fluxo}' não é tratado pelo contas a pagar", caso.id,
                                 agente=self.balcao.chave)
         return resultados + trabalho_por_kit(self, KitContasAPagar)
+
+    def _tratar_eventos(self) -> list[Resultado]:
+        """O credor avisa que cancelou a nota: o setor cancela o processo que ainda não foi pago."""
+        resultados = []
+        while self.eventos:
+            caso, evento = self.eventos.pop(0)
+            if evento.get("tipo") != "nota_cancelada_pelo_emitente":
+                continue
+            for pk in self.ctx.processos_do_caso.get(caso.id, []):
+                processo = Processo.objects.get(pk=pk)
+                if processo.estado_def.final:
+                    continue
+                if "cancelar" not in self.balcao.acoes_disponiveis(processo):
+                    self.ctx.achado("aguardando_providencia", f"NF cancelada pelo emitente, mas o processo "
+                                    f"#{pk} ({processo.rotulo_estado}) não pode mais ser cancelado", caso.id,
+                                    f"processo:{pk}", self.balcao.chave)
+                    continue
+                r = self.balcao.cancelar(processo, (evento.get("mensagem") or "NF cancelada pelo emitente")[:200])
+                r.dados["caso"] = caso.id
+                resultados.append(r)
+        return resultados
 
     # -------------------------------------------------------------- cadastro
     def _parametro(self, *chaves, padrao=None):
@@ -243,7 +294,9 @@ class ContasAPagar(TrabalhoDeVerbas, TrabalhoDeSuprimento, Politica):
                 self.ctx.achado("codigo_imposto_ausente", f"Retenção '{chave}' ({municipio}) sem código cadastrado",
                                 caso.id, f"processo:{processo.pk}", self.balcao.chave)
                 continue
-            retencoes.append((codigo, base, dinheiro(valor_retido)))
+            # Base própria da retenção quando a nota a discrimina (ex.: INSS sobre a mão de obra: base_inss).
+            base_propria = campos.get(f"base_{chave.lower()}")
+            retencoes.append((codigo, dinheiro(base_propria) if base_propria else base, dinheiro(valor_retido)))
         documento = processo.documentos.get(pk=documento_pk)
         data_emissao = campos.get("data_emissao") or campos.get("data") or self.ctx.dia
         r = self.balcao.registrar_nota_fiscal(
@@ -467,16 +520,30 @@ class Conferente(Politica):
         return self._uma_acao_por_item(self._conferir)
 
 
-class Contador(Politica):
+class Contador(RotinaReinfDoContador, Politica):
     nome = "contador"
 
     def trabalhar(self) -> list[Resultado]:
         if self.ctx.ia and self.ctx.ia.ativo("contador"):
             from .agentes_setores import KitContador, trabalho_por_kit
 
-            return trabalho_por_kit(self, KitContador)
+            return trabalho_por_kit(self, KitContador) + self.transmitir_reinf()
         return self._uma_acao_por_item(
-            lambda processo, item: self.balcao.contabilizar(processo) if "contabilizar" in item.acoes else None)
+            lambda processo, item: self.balcao.contabilizar(processo) if "contabilizar" in item.acoes else None
+        ) + self.transmitir_reinf()
+
+
+class OperadorRetencoes(TrabalhoDeRetencoes, Politica):
+    """Agrupa as retenções do mês fechado, anexa guia e comprovante e gera o lote da EFD-Reinf."""
+
+    nome = "operador_retencoes"
+
+    def trabalhar(self) -> list[Resultado]:
+        if self.ctx.ia and self.ctx.ia.ativo("operador_retencoes"):
+            from .agentes_retencoes import KitOperadorRetencoes, trabalho_por_kit
+
+            return trabalho_por_kit(self, KitOperadorRetencoes)
+        return self.tratar_retencoes()
 
 
 class Conselheiro(Politica):
@@ -518,7 +585,7 @@ class Proponente(Politica):
 
 
 POLITICAS = {p.nome: p for p in (Politica, ContasAPagar, Conferente, Fiscal, Ordenador, Contador, Conselheiro,
-                                  Proponente)}
+                                  Proponente, OperadorRetencoes)}
 
 
 def politica_para(pessoa: dict) -> str:

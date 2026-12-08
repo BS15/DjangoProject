@@ -46,7 +46,6 @@ from apps.retencoes.models import (
     DocumentoFiscal,
     LiquidacaoDocumentoFiscal,
     RetencaoImposto,
-    StatusChoicesRetencoes,
 )
 from apps.suprimentos.pdf_generators import SUPRIMENTOS_DOCUMENT_REGISTRY
 from apps.verbas_indenizatorias.constants import EstadoVerba
@@ -265,9 +264,6 @@ def _ensure_fake_lookup_tables():
 
     for t in ["CONTAS FIXAS", "VERBAS INDENIZATÓRIAS", "IMPOSTOS"]:
         TiposDePagamento.objects.get_or_create(tipo_pagamento=t)
-
-    for s in ["A RETER", "AGRUPADA", "RECOLHIDA"]:
-        StatusChoicesRetencoes.objects.get_or_create(status_choice=s)
 
     for m in ["Veículo Próprio", "Transporte Público", "Aéreo"]:
         MeiosDeTransporte.objects.update_or_create(
@@ -534,7 +530,6 @@ def _create_fake_documentos_fiscais(n, processos):
 def _create_fake_retencoes(n, notas):
     """Cria ``n`` retenções fictícias vinculadas aos documentos fiscais informados."""
     codigos = list(CodigosImposto.objects.all())
-    status_list = list(StatusChoicesRetencoes.objects.all())
     credores = list(Credor.objects.all())
 
     if not codigos:
@@ -556,7 +551,6 @@ def _create_fake_retencoes(n, notas):
             valor=valor,
             rendimento_tributavel=rendimento,
             data_pagamento=data_pagamento,
-            status=random.choice(status_list) if status_list else None,
         )
         created += 1
     return created

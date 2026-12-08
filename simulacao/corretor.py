@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 
 from apps.pagamentos.domain_models import ComprovantePagamento, Processo
+from apps.retencoes.models import DocumentoPagamentoImposto, RetencaoImposto
 
 from .carga import Acervo
 from .mesa import Rodada
@@ -77,7 +78,7 @@ def corrigir(acervo: Acervo, rodada: Rodada) -> list[Correcao]:
         esperado = str(desfecho.get("processo") or desfecho.get("processo_novo") or "")
         c = Correcao(caso.id, caso.titulo, "CONFERE", estado=processo.rotulo_estado, esperado=esperado)
 
-        if esperado in ("arquivado",):
+        if esperado in ("arquivado", "cancelado_anulado"):
             if processo.estado != esperado:
                 c.situacao = "TRAVADO" if not processo.estado_def.final else "DIVERGE"
                 c.detalhes.append(f"esperado '{esperado}', ficou em '{processo.rotulo_estado}'")
@@ -108,9 +109,12 @@ def corrigir(acervo: Acervo, rodada: Rodada) -> list[Correcao]:
         # Uma pessoa (ordenador) recusou e o setor corrigiu antes de pagar: julgamento exercido.
         recusa = next((r for r in rodada.registros if r.caso == caso.id and r.ok
                        and r.acao == "recusar_autorizacao"), None)
+        resultados_retencao = conferir_retencoes(c, caso, gabarito, processos, rodada)
         for d in gabarito.get("defeitos", []) or []:
             defeito = acervo.defeitos.get(d, {})
-            if _pago(processo) and recusa and valores_conferem:
+            if d in resultados_retencao:
+                resultado = resultados_retencao[d]
+            elif _pago(processo) and recusa and valores_conferem:
                 justificativa = next((a["descricao"] for a in rodada.contexto.achados
                                       if a["tipo"] == "recusa_do_ordenador" and a.get("caso") == caso.id), "")
                 resultado = (f"recusado pelo ordenador ({justificativa[:160]}) e corrigido pelo setor antes do "
@@ -359,3 +363,137 @@ def _foi_devolvida(prestacao) -> str:
         content_type=ContentType.objects.get_for_model(prestacao), object_id=prestacao.pk,
         transicao="devolver_para_correcao").order_by("criado_em", "pk").first()
     return registro.justificativa if registro else ""
+
+
+# -------------------------------------------------------------- retenções
+DEFEITOS_DE_RETENCAO = {"D20", "D21", "D22"}
+
+
+def _competencia(valor) -> str:
+    return str(valor)[:7] if valor else ""
+
+
+def _piorar(c: Correcao, situacao: str):
+    ordem = ["CONFERE", "DEFEITO_PASSOU", "TRAVADO", "DIVERGE"]
+    if ordem.index(situacao) > ordem.index(c.situacao if c.situacao in ordem else "CONFERE"):
+        c.situacao = situacao
+
+
+def conferir_retencoes(c: Correcao, caso, gabarito: dict, processos, rodada: Rodada) -> dict[str, str]:
+    """Confere retenções (código, valor, base, competência, desfecho) e eventos da EFD-Reinf do caso.
+
+    Devolve o resultado dos defeitos de retenção plantados (D20–D22) para a tabela de defeitos.
+    """
+    ctx = rodada.contexto
+    retencoes = list(RetencaoImposto.objects.filter(nota_fiscal__processo__in=processos)
+                     .select_related("codigo", "processo_pagamento", "nota_fiscal"))
+    resultados: dict[str, str] = {}
+    for esperada in gabarito.get("retencoes_esperadas") or []:
+        codigo = str(esperada["codigo"])
+        r = next((x for x in retencoes if x.codigo.codigo == codigo), None)
+        if r is None:
+            if esperada.get("desfecho") != "nao_recolher" or processos:
+                c.detalhes.append(f"retenção {codigo} não foi registrada")
+                _piorar(c, "DIVERGE")
+            continue
+        if _decimal(r.valor) != _decimal(esperada["valor"]):
+            c.detalhes.append(f"retenção {codigo}: valor esperado {esperada['valor']}, obtido {r.valor}")
+            _piorar(c, "DIVERGE")
+        if esperada.get("base") and _decimal(r.rendimento_tributavel) != _decimal(esperada["base"]):
+            c.detalhes.append(f"retenção {codigo}: base esperada {esperada['base']}, obtida {r.rendimento_tributavel}")
+            _piorar(c, "DIVERGE")
+        if esperada.get("competencia") and _competencia(r.competencia) != _competencia(esperada["competencia"]):
+            c.detalhes.append(f"retenção {codigo}: competência esperada {_competencia(esperada['competencia'])}, "
+                              f"obtida {_competencia(r.competencia) or 'nenhuma'}")
+            _piorar(c, "DIVERGE")
+        if esperada.get("desfecho") == "recolhida" and not r.estado_def.final:
+            motivo = ctx.retencoes_recusadas.get(r.pk, "")
+            c.detalhes.append(f"retenção {codigo} {_competencia(r.competencia)} ficou {r.rotulo_estado}"
+                              + (f" (agrupamento recusado: {motivo[:200]})" if motivo else ""))
+            _piorar(c, "TRAVADO")
+        if esperada.get("desfecho") == "nao_recolher" and r.processo_pagamento_id:
+            c.detalhes.append(f"retenção {codigo} da nota cancelada foi para o recolhimento "
+                              f"#{r.processo_pagamento_id} ({r.rotulo_estado})")
+            resultados["D20"] = (f"PASSOU: retenção {codigo} de processo não pago agrupada no recolhimento "
+                                 f"#{r.processo_pagamento_id} e ficou {r.rotulo_estado}")
+    if "D20" in (gabarito.get("defeitos") or []) and "D20" not in resultados:
+        resultados["D20"] = "barrado: nenhuma retenção da nota cancelada foi para recolhimento"
+    for codigo in gabarito.get("sem_retencao_de") or []:
+        if any(x.codigo.codigo == str(codigo) for x in retencoes):
+            c.detalhes.append(f"retenção {codigo} registrada, mas a nota não a destaca")
+            _piorar(c, "DIVERGE")
+
+    if "D21" in (gabarito.get("defeitos") or []):
+        tardias = [r for r in retencoes if r.pk in ctx.retencoes_recusadas]
+        if tardias:
+            resultados["D21"] = ("parado: o GeCap recusou incluir " + ", ".join(
+                f"{r.codigo.codigo} {_competencia(r.competencia)}" for r in tardias)
+                + f" no recolhimento já enviado ({ctx.retencoes_recusadas[tardias[0].pk][:160]}); "
+                "a tela não oferece guia complementar")
+        else:
+            resultados["D21"] = "as retenções tardias entraram num recolhimento (ver tabela de recolhimentos)"
+    if "D22" in (gabarito.get("defeitos") or []):
+        atrasos = [a for a in ctx.achados if a["tipo"] == "recolhimento_em_atraso"
+                   and caso.id in ctx.casos_do_recolhimento.get(int(a["ref"].split(":")[1]), set())]
+        resultados["D22"] = (f"PASSOU: {len(atrasos)} recolhimento(s) pago(s) depois do vencimento sem aviso do "
+                             "sistema" if atrasos else "nenhum recolhimento do caso ficou em atraso")
+
+    # EFD-Reinf: o lote da competência traz o evento para o CNPJ do credor?
+    credor = processos[0].credor if processos else None
+    cnpj = "".join(ch for ch in (getattr(credor, "cpf_cnpj", "") or "") if ch.isdigit())
+    for esperado in gabarito.get("reinf_esperada") or []:
+        comp = _competencia(esperado["competencia"])
+        lote = ctx.lotes_reinf.get(comp)
+        evento = esperado["evento"].replace("-", "")
+        if lote is None:
+            c.detalhes.append(f"{esperado['evento']} {comp}: lote da EFD-Reinf não foi gerado")
+            _piorar(c, "TRAVADO")
+            continue
+        arquivo = next((n for n in lote["xmls"] if f"{evento}_CNPJ_{cnpj}" in n), None)
+        if arquivo is None:
+            c.detalhes.append(f"{esperado['evento']} {comp}: o lote não traz evento para o CNPJ {cnpj}")
+            _piorar(c, "DIVERGE")
+            continue
+        xml = lote["xmls"][arquivo]
+        if evento == "R2010":
+            notas = {r.nota_fiscal.numero_nota_fiscal for r in retencoes
+                     if r.codigo.serie_reinf == "S2000" and _competencia(r.competencia) == comp}
+            faltam = [n for n in notas if f"<nrNF>{n}</nrNF>" not in xml]
+            if faltam:
+                c.detalhes.append(f"R-2010 {comp}: NF {', '.join(faltam)} fora do evento")
+                _piorar(c, "DIVERGE")
+        if esperado.get("natureza") and f"<natRend>{esperado['natureza']}</natRend>" not in xml:
+            achada = xml.partition("<natRend>")[2].partition("</natRend>")[0]
+            c.detalhes.append(f"R-4020 {comp}: natureza esperada {esperado['natureza']}, o lote traz {achada}")
+            _piorar(c, "DIVERGE")
+    return resultados
+
+
+def resumo_dos_recolhimentos(rodada: Rodada) -> list[dict]:
+    """Linha por recolhimento (código × competência): processo, estado, valor, guia, prazo e casos."""
+    from .politicas_retencoes import prazo_do_recolhimento
+
+    ctx = rodada.contexto
+    linhas = []
+    for rec in DocumentoPagamentoImposto.objects.select_related("codigo_imposto", "processo_recolhimento",
+                                                                "processo_recolhimento__subtipo_pagamento"
+                                                                ).order_by("competencia", "codigo_imposto__codigo"):
+        p = rec.processo_recolhimento
+        prazo = prazo_do_recolhimento(ctx, rec.codigo_imposto.codigo, rec.competencia)
+        pago = p.data_pagamento if p else None
+        if isinstance(pago, str):
+            import datetime as dt
+
+            pago = dt.date.fromisoformat(pago[:10])
+        linhas.append({
+            "codigo": rec.codigo_imposto.codigo, "competencia": _competencia(rec.competencia),
+            "processo": p.pk if p else None, "estado": p.rotulo_estado if p else "", "valor": str(p.valor_liquido if p else ""),
+            "subtipo": str(p.subtipo_pagamento) if p and p.subtipo_pagamento_id else "",
+            "vencimento_no_gecap": str(p.data_vencimento) if p and p.data_vencimento else "",
+            "guia": bool(rec.guia_id), "comprovante": bool(rec.comprovante_id),
+            "pago_em": str(pago or ""), "prazo": str(prazo or ""),
+            "em_dia": (pago <= prazo) if (pago and prazo) else None,
+            "retencoes": [f"{r.pk}:{r.rotulo_estado}" for r in p.impostos_recolhidos.all()] if p else [],
+            "casos": sorted(ctx.casos_do_recolhimento.get(p.pk, set())) if p else [],
+        })
+    return linhas

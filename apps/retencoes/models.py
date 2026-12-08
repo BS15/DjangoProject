@@ -11,6 +11,7 @@ from django.db import models
 from simple_history.models import HistoricalRecords
 
 from commons.shared.field_validators import validar_cpf_cnpj
+from commons.workflow.models import ObjetoComWorkflow
 
 logger = logging.getLogger(__name__)
 
@@ -85,16 +86,6 @@ class CodigosImposto(models.Model):
 
     def __str__(self):
         return f"{self.codigo}"
-
-
-class StatusChoicesRetencoes(models.Model):
-    """Catálogo de status aplicáveis às retenções de imposto."""
-
-    status_choice = models.CharField(max_length=100, unique=True)
-    is_active = models.BooleanField(default=True)
-
-    def __str__(self):
-        return f"{self.status_choice}"
 
 
 class DocumentoFiscal(models.Model):
@@ -226,8 +217,15 @@ class LiquidacaoDocumentoFiscal(models.Model):
         return f"Liquidação da NF {self.documento_fiscal.numero_nota_fiscal}"
 
 
-class RetencaoImposto(models.Model):
-    """Imposto retido em nota fiscal com cálculo automático de competência."""
+class RetencaoImposto(ObjetoComWorkflow):
+    """Imposto retido em nota fiscal com cálculo automático de competência.
+
+    Ciclo de vida em ``workflows/retencao_imposto.yaml``: nasce no estado inicial ao ser lançada e
+    só muda de estado pelo motor (agrupar, registrar o recolhimento).
+    """
+
+    WORKFLOW = "retencao_imposto"
+    INICIAR_AO_CRIAR = True
 
     nota_fiscal = models.ForeignKey('DocumentoFiscal', on_delete=models.CASCADE, related_name='retencoes')
     beneficiario = models.ForeignKey('cadastros.Credor', on_delete=models.PROTECT, blank=True, null=True, verbose_name="Beneficiário", related_name='retencoes')
@@ -235,7 +233,6 @@ class RetencaoImposto(models.Model):
     data_pagamento = models.DateField(blank=True, null=True)
     codigo = models.ForeignKey('CodigosImposto', on_delete=models.PROTECT)
     valor = models.DecimalField("Valor Retido", max_digits=12, decimal_places=2, validators=[MinValueValidator(0)])
-    status = models.ForeignKey('StatusChoicesRetencoes', on_delete=models.PROTECT, blank=True, null=True)
     processo_pagamento = models.ForeignKey(
         'pagamentos.Processo',
         on_delete=models.SET_NULL,

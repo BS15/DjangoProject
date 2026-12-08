@@ -227,7 +227,7 @@
 					<td>{{ ret.beneficiario|default:"-" }}</td>
 					<td>R$ {{ ret.valor|default:"0,00" }}</td>
 					<td>{{ ret.data_pagamento|date:"d/m/Y"|default:"-" }}</td>
-					<td>{% if ret.status %}<span class="badge bg-secondary">{{ ret.status.status_choice }}</span>{% else %}-{% endif %}</td>
+					<td>{% if ret.estado %}<span class="badge bg-secondary">{{ ret.rotulo_estado }}</span>{% else %}-{% endif %}</td>
 				</tr>
 				{% empty %}
 				<tr><td colspan="6" class="text-center text-muted py-2">Sem retenções.</td></tr>

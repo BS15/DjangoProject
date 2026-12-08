@@ -52,7 +52,7 @@
 									<strong>{{ retencao.codigo|default:'Imposto' }}</strong><br>
 									<span class="text-muted">R$ {{ retencao.valor|floatformat:2 }}{% if retencao.data_pagamento %} • {{ retencao.data_pagamento|date:"d/m/Y" }}{% endif %}</span>
 								</div>
-								{% if retencao.status %}<span class="badge bg-info text-dark align-self-start">{{ retencao.status }}</span>{% endif %}
+								{% if retencao.estado %}<span class="badge bg-info text-dark align-self-start">{{ retencao.rotulo_estado }}</span>{% endif %}
 							</li>
 							{% empty %}
 							<li class="list-group-item px-0 small text-muted">Sem retenções vinculadas.</li>
