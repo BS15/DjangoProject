@@ -53,6 +53,24 @@ Isso **gasta créditos da API**. A rodada para sozinha no teto `--limite-usd` (p
 agente depois de 2 expedientes sem decisão ou 4 na mesma etapa. As personas (o prompt de cada papel) ficam
 em `acervo/personas/`, junto das outras regras do órgão.
 
+### Acompanhar a rodada
+
+Enquanto roda, o comando escreve o progresso no terminal e em `simulacao/saidas/<data-hora>/progresso.log`
+(o caminho aparece na primeira linha; dá para seguir com `tail -f` noutro terminal). Cada linha começa pelo
+tempo decorrido: dia simulado, chegadas, ações dos setores que mudam estado ou falham, cada conversa de agente
+Claude (papel, pessoa, modelo), cada ferramenta que ele chama e o custo acumulado diante do limite. Se a API
+demora, a cada 20 s aparece um aviso de que o agente ainda está pensando, para saber que não travou.
+
+| Opção | O que mostra |
+|---|---|
+| `-v 0` | Só início, fim e caminho do relatório |
+| `-v 1` (padrão) | O descrito acima |
+| `-v 2` | Também todas as ações determinísticas, o pedido do dia, tokens de cada resposta da API e respostas maiores das ferramentas |
+| `-v 3` | Também o texto que o agente escreve |
+
+Se a rodada para no limite de custo ou com **Ctrl+C**, o relatório e os arquivos abaixo são gravados com o que
+aconteceu até ali (a parada aparece no relatório). Um segundo Ctrl+C sai sem relatório.
+
 ## O que sai (por rodada, em `simulacao/saidas/<data-hora>/`)
 
 | Arquivo | Para quê |
@@ -60,6 +78,7 @@ em `acervo/personas/`, junto das outras regras do órgão.
 | `relatorio.md` | Para ler. Resultado por caso (confere / diverge / travado), defeitos plantados que o sistema barrou ou deixou passar, achados (erros 500, ações sem tela, documentos sem tipo...), diagnóstico de onde cada processo parou e linha do tempo de cada caso |
 | `resumo.json` | Para comparar rodadas (antes e depois de uma mudança no GeCap) |
 | `trace.jsonl` | Cada ação de cada agente: dia simulado, quem, o quê, estado antes/depois e a resposta da tela (mensagens, JSON, traceback) |
+| `progresso.log` | O mesmo progresso mostrado no terminal, escrito enquanto a rodada anda |
 | `agentes.jsonl` | Só com agentes Claude: cada conversa (pedido do dia, ferramentas chamadas com entrada e saída, resposta final, tokens e custo estimado) |
 
 Com `--manter-banco`, dá para entrar no GeCap como qualquer persona (usuário = chave em `acervo/mundo/pessoas.yaml`, senha `simulacao`) e ver as filas e o histórico de cada processo.

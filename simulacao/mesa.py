@@ -27,6 +27,7 @@ from .balcao_verbas import ACOES_VERBAS_MAPEADAS, objeto_da_ref, ref_de
 from .carga import Acervo, Caso
 from .ia import LimiteDeCusto
 from .politicas import POLITICAS, Contexto, politica_para
+from .progresso import NULO
 from .relogio import no_dia
 from .semente import Mundo
 
@@ -89,7 +90,8 @@ def _dias_uteis(inicio: dt.date):
 
 class Mesa:
     def __init__(self, acervo: Acervo, mundo: Mundo, casos: list[Caso], *, max_dias=45, dias_sem_progresso=4,
-                 ia=None):
+                 ia=None, progresso=None):
+        self.progresso = progresso or NULO
         self.acervo = acervo
         self.mundo = mundo
         self.casos = casos
@@ -116,12 +118,14 @@ class Mesa:
                     agente = self._agente(caso.chegada.get("de")) or self._agente(caso.dados.get("beneficiario"))
                     if agente is not None:
                         agente.caixa_postal.append(caso)
+                        self.progresso.chegada(caso, agente.balcao.chave)
                         continue
                 agente = self._agente(caso.destinatario)
                 if agente is None or agente.nome == "ociosa" and caso.fluxo == "processo":
                     # Quem recebe e não tem política (ex.: credor, recepção): vai para contas a pagar.
                     agente = next(a for a in self.agentes if a.nome == "contas_a_pagar")
                 agente.caixa_postal.append(caso)
+                self.progresso.chegada(caso, agente.balcao.chave)
 
     def _registrar(self, rodada: Rodada, dia, agente, resultado: Resultado):
         resposta = resultado.resposta
@@ -134,6 +138,7 @@ class Mesa:
             erro_servidor=resposta.erro_servidor if resposta else "", sem_tela=resposta.sem_tela if resposta else "",
             observacao=resultado.observacao, dados={k: v for k, v in resultado.dados.items() if k != "caso"},
         ))
+        self.progresso.resultado(agente.nome, agente.balcao.chave, resultado, caso)
 
     def _processos_dos_casos(self):
         ids = [pk for pks in self.ctx.processos_do_caso.values() for pk in pks]
@@ -173,30 +178,40 @@ class Mesa:
         # antes dele, dias parados são espera, não travamento.
         ultima_chegada = max(d for c in self.casos for d in _datas_agendadas(c))
         parados = 0
-        for dia in _dias_uteis(inicio):
-            if len(rodada.dias) >= self.max_dias:
-                rodada.motivo_parada = f"limite de {self.max_dias} dias úteis"
-                break
-            self.ctx.dia = dia
-            rodada.dias.append(dia)
-            mudou = False
-            try:
-                with no_dia(dia):  # o sistema enxerga o dia simulado como "hoje"
-                    self._entregar_chegadas(dia)
-                    for agente in self.agentes:
-                        for resultado in agente.rotinas_pessoais() + agente.trabalhar():
-                            self._registrar(rodada, dia, agente, resultado)
-                            mudou |= resultado.mudou_estado or (resultado.ok and resultado.acao in ACOES_DE_PROGRESSO)
-            except LimiteDeCusto as exc:
-                rodada.motivo_parada = f"agentes Claude: {exc}"
-                break
-            if dia >= ultima_chegada and self._tudo_terminado():
-                rodada.motivo_parada = "todos os processos dos casos chegaram a um estado final"
-                break
-            parados = 0 if mudou else parados + 1
-            if dia >= ultima_chegada and parados >= self.dias_sem_progresso:
-                rodada.motivo_parada = f"{parados} dias úteis seguidos sem nenhuma mudança (travamento)"
-                break
+        self.progresso.rodada(self.casos, self.max_dias)
+        try:
+            for dia in _dias_uteis(inicio):
+                if len(rodada.dias) >= self.max_dias:
+                    rodada.motivo_parada = f"limite de {self.max_dias} dias úteis"
+                    break
+                self.ctx.dia = dia
+                rodada.dias.append(dia)
+                self.progresso.dia(dia, len(rodada.dias), self.max_dias)
+                mudou = False
+                try:
+                    with no_dia(dia):  # o sistema enxerga o dia simulado como "hoje"
+                        self._entregar_chegadas(dia)
+                        for agente in self.agentes:
+                            for resultado in agente.rotinas_pessoais() + agente.trabalhar():
+                                self._registrar(rodada, dia, agente, resultado)
+                                mudou |= resultado.mudou_estado or (
+                                    resultado.ok and resultado.acao in ACOES_DE_PROGRESSO)
+                except LimiteDeCusto as exc:
+                    rodada.motivo_parada = f"agentes Claude: {exc}"
+                    self.progresso.aviso(f"Limite de custo atingido ({exc}): escrevendo o relatório parcial")
+                    break
+                if dia >= ultima_chegada and self._tudo_terminado():
+                    rodada.motivo_parada = "todos os processos dos casos chegaram a um estado final"
+                    break
+                parados = 0 if mudou else parados + 1
+                if dia >= ultima_chegada and parados >= self.dias_sem_progresso:
+                    rodada.motivo_parada = f"{parados} dias úteis seguidos sem nenhuma mudança (travamento)"
+                    break
+        except KeyboardInterrupt:
+            # Ctrl+C: para a mesa e segue para o relatório parcial (um segundo Ctrl+C sai sem relatório).
+            rodada.motivo_parada = "interrompida pelo usuário (Ctrl+C); resultado parcial"
+            self.progresso.aviso("Ctrl+C: parando a mesa e escrevendo o relatório parcial "
+                                 "(Ctrl+C de novo sai sem relatório)")
         rodada.diagnosticos = self.diagnosticar(rodada)
         return rodada
 
