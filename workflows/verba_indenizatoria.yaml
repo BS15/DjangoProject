@@ -3,9 +3,10 @@
 # Compartilhado por Diaria, ReembolsoCombustivel, Jeton e AuxilioRepresentacao: cada modelo herda
 # ObjetoComWorkflow com WORKFLOW = "verba_indenizatoria", e o estado gravado é o código abaixo.
 # O grafo é o de docs/fluxos/diarias.md. As diferenças por tipo ficam em `quando: verba_e_diaria`:
-#   - só a diária passa por "enviada para pagamento" (o agrupamento e o vínculo a levam até lá);
-#   - jeton, reembolso e auxílio são vinculados ao processo pelo próprio cadastro, em qualquer
-#     etapa, e por isso são pagos a partir de qualquer estado anterior ao pagamento.
+#   - o agrupamento leva toda verba revisada a "enviada para pagamento" (e o vínculo, a diária), para
+#     que a lista mostre que ela já está num processo;
+#   - jeton, reembolso e auxílio também podem ser vinculados ao processo pelo próprio cadastro, em
+#     qualquer etapa, e por isso são pagos a partir de qualquer estado anterior ao pagamento.
 # Os blocos de domínio estão em apps/verbas_indenizatorias/workflow_regras.py.
 
 workflow: verba_indenizatoria
@@ -121,8 +122,6 @@ transicoes:
     para: enviada_pagamento
     papel: vinculador_verbas
     rotulo: Vincular a processo de pagamento
-    quando:
-      - verba_e_diaria: {}
   retornar_para_revisada:
     de: enviada_pagamento
     para: revisada

@@ -6,6 +6,7 @@ Este módulo implementa classes para geração de PDFs de termos, autorizações
 import logging
 import textwrap
 
+from django.conf import settings
 from django.utils import timezone
 
 from commons.shared.pdf_tools import (
@@ -23,6 +24,28 @@ def _rotulo_estado(codigo):
     from apps.pagamentos.fluxo import rotulos_estados
 
     return rotulos_estados([codigo]) if codigo else ""
+def _registro_da_etapa(processo, transicao):
+    """(nome de quem executou, data local) da última execução da etapa no motor, ou ("", None)."""
+    from commons.workflow.models import TransicaoRegistro
+
+    registro = (
+        TransicaoRegistro.do_objeto(processo).filter(transicao=transicao).select_related("usuario").last()
+        if getattr(processo, "pk", None) else None
+    )
+    if registro is None:
+        return "", None
+    usuario = registro.usuario
+    nome = (usuario.get_full_name() or usuario.get_username()) if usuario else ""
+    return nome, timezone.localtime(registro.criado_em).date()
+
+
+def _linha_local_e_data(data):
+    """Linha "Local e Data" com a cidade da instalação (ORGAO_CIDADE) e a data da etapa, quando conhecidas."""
+    cidade = getattr(settings, "ORGAO_CIDADE", "") or "_____________________________"
+    quando = data.strftime("%d/%m/%Y") if data else "_____ / _____ / _________"
+    return f"Local e Data: {cidade}, {quando}"
+
+
 _SIGNATURE_BLOCK_HEIGHT = 160
 _MAX_AUDIT_TRAIL_ENTRIES = 10
 _AUTH_SIG_Y = 120
@@ -71,10 +94,16 @@ class TermoContabilizacaoDocument(BasePDFDocument):
             y -= line_height
 
         sig_x = page_width / 2
-        c.line(sig_x - 120, 220, sig_x + 120, 220)
+        contador, data = _registro_da_etapa(processo, "contabilizar")
         c.setFont("Helvetica", 11)
+        if contador:
+            c.drawCentredString(sig_x, 235, contador)
+        c.line(sig_x - 120, 220, sig_x + 120, 220)
         c.drawCentredString(sig_x, 205, "Assinatura do(a) Contador(a)")
-        c.drawCentredString(sig_x, 180, "Data da Contabilização: _____ / _____ / _________")
+        c.drawCentredString(sig_x, 180, _linha_local_e_data(data))
+        if contador:
+            c.setFont("Helvetica-Oblique", 9)
+            c.drawCentredString(sig_x, 164, f"Contabilização registrada no sistema por {contador} em {data:%d/%m/%Y}.")
 
 
 class TermoAtesteDocument(BasePDFDocument):
@@ -132,7 +161,7 @@ class TermoAtesteDocument(BasePDFDocument):
         c.drawCentredString(sig_x, 235, fiscal_name)
         c.line(sig_x - 120, 220, sig_x + 120, 220)
         c.drawCentredString(sig_x, 205, "Fiscal do Contrato")
-        c.drawCentredString(sig_x, 180, "Local e Data: Florianópolis, _____ / _____ / _________")
+        c.drawCentredString(sig_x, 180, _linha_local_e_data(None))
 
 
 class AutorizacaoDocument(BasePDFDocument):
@@ -223,10 +252,16 @@ class AutorizacaoDocument(BasePDFDocument):
         _draw_wrapped_text(c, boilerplate, margin_left, y, text_width, font_name="Helvetica-Oblique", font_size=10)
 
         sig_x = width / 2.0
+        ordenador, data = _registro_da_etapa(processo, "autorizar")
         c.setFont("Helvetica", 10)
-        c.drawCentredString(sig_x, _AUTH_SIG_Y + _AUTH_SIG_DATE_OFFSET, "Local e Data: _____________________________, _____ / _____ / _________")
+        c.drawCentredString(sig_x, _AUTH_SIG_Y + _AUTH_SIG_DATE_OFFSET, _linha_local_e_data(data))
+        if ordenador:
+            c.drawCentredString(sig_x, _AUTH_SIG_Y + 6, ordenador)
         c.line(sig_x - _AUTH_SIG_HALF_WIDTH, _AUTH_SIG_Y, sig_x + _AUTH_SIG_HALF_WIDTH, _AUTH_SIG_Y)
         c.drawCentredString(sig_x, _AUTH_SIG_Y - 14, "Ordenador(a) de Despesa")
+        if ordenador:
+            c.setFont("Helvetica-Oblique", 9)
+            c.drawCentredString(sig_x, _AUTH_SIG_Y - 30, f"Autorização registrada no sistema por {ordenador} em {data:%d/%m/%Y}.")
 
 
 class ConselhoFiscalDocument(BasePDFDocument):

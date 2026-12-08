@@ -23,6 +23,6 @@ depois_da_viagem:            # o que a beneficiária tem em mãos para a presta�
       campos: {servidora: Ana Ribeiro, periodo: "18 a 20/01/2027", atividades: "Fiscalização de 23 imobiliárias; 4 autos de infração lavrados.", assinatura: Ana Ribeiro}
     - arquivo: C09_nota_hotel.pdf
       modelo: NFS-e
-      campos: {numero: "7781", emitente: {nome: Hotel Oeste Plaza Ltda, cnpj: 97.465.075/0001-80}, tomador: {nome: Ana Ribeiro, cpf: 624.595.711-78}, discriminacao: "2 diárias de hospedagem 18-20/01", valor_servicos: 420.00}
+      campos: {numero: "7781", data_emissao: 2027-01-20, municipio: Chapecó, emitente: {nome: Hotel Oeste Plaza Ltda, cnpj: 97.465.075/0001-80}, tomador: {nome: Ana Ribeiro, cpf: 624.595.711-78}, discriminacao: "2 diárias de hospedagem 18-20/01", valor_servicos: 420.00}
 reembolso_combustivel:
   pedido_pela_beneficiaria: "Rodei uns 1.100 km no total, ida e volta."

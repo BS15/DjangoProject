@@ -11,6 +11,7 @@ import io
 import logging
 from decimal import Decimal
 
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from pypdf import PdfReader
@@ -143,17 +144,25 @@ def executor_diferente(obj, *, etapas: list, ligada_por: str = "", usuario=None)
     )]
 
 
-@guarda("prestacoes_das_diarias_aceitas", "Diárias vinculadas com a prestação de contas já aceita.")
+@guarda("prestacoes_das_diarias_aceitas", "Diárias vinculadas (ou dos reembolsos vinculados) com a prestação de contas já aceita.")
 def prestacoes_das_diarias_aceitas(obj):
-    """A diária é paga antes da viagem; a conferência espera os comprovantes da prestação aceita."""
+    """A diária é paga antes da viagem; a conferência espera os comprovantes da prestação aceita.
+
+    Vale também para o reembolso de combustível, que segue a sua diária (regra decidida em 08/12/2026):
+    o processo do reembolso só é conferido depois que a prestação da diária dele for aceita.
+    """
     from apps.verbas_indenizatorias.constants import EstadoVerba
-    from apps.verbas_indenizatorias.models import PrestacaoContasDiaria
+    from apps.verbas_indenizatorias.models import Diaria, PrestacaoContasDiaria
 
     processo = obj
-    diarias = processo.diarias.exclude(estado__in=[EstadoVerba.CANCELADO, EstadoVerba.REJEITADA])
+    inativos = [EstadoVerba.CANCELADO, EstadoVerba.REJEITADA]
+    ids_reembolsos = processo.reembolsos_combustivel.exclude(estado__in=inativos).values_list("diaria_id", flat=True)
+    diarias = Diaria.objects.filter(
+        Q(processo=processo) | Q(pk__in=ids_reembolsos)
+    ).exclude(estado__in=inativos).distinct()
     aceitas = set(PrestacaoContasDiaria.objects.filter(
         diaria__in=diarias, estado=PrestacaoContasDiaria.ESTADO_ACEITA).values_list("diaria_id", flat=True))
-    pendentes = [pk for pk in diarias.values_list("pk", flat=True) if pk not in aceitas]
+    pendentes = sorted(pk for pk in diarias.values_list("pk", flat=True) if pk not in aceitas)
     if pendentes:
         ids = ", ".join(f"#{pk}" for pk in pendentes)
         return [(

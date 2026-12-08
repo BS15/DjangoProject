@@ -119,7 +119,7 @@ def texto_reembolso(r) -> str:
         (f"Beneficiário: {r.beneficiario}; de {r.cidade_origem} para {r.cidade_destino}; "
          f"saída {r.data_saida:%d/%m/%Y}, retorno {r.data_retorno:%d/%m/%Y}"),
         (f"Distância total: {r.distancia_km or '—'} km; preço médio do combustível: {r.preco_combustivel or '—'}; "
-         f"valor {_rs(r.valor_total)}"),
+         f"percentual: {r.percentual_reembolso or '—'}%; valor {_rs(r.valor_total)}"),
         f"Processo de pagamento: {'processo:' + str(r.processo_id) if r.processo_id else 'ainda não agrupado'}",
         "Trechos:", *[f"- {t}" for t in r.trechos.all()],
         "Documentos:", *_documentos(r.documentos.all()), "Tramitação:", *_historico(r),
@@ -140,7 +140,10 @@ def texto_diaria(d: Diaria) -> str:
         "Documentos do pedido:", *_documentos(d.documentos.all()),
     ]
     for r in d.reembolsos_combustivel.all():
-        linhas.append(f"Reembolso de combustível reembolso:{r.pk}: {r.rotulo_estado}")
+        # Como o card "Reembolso de combustível" da tela da diária (que o proponente também vê).
+        valor = _rs(r.valor_total) if r.distancia_km is not None else "km e valor a informar pelo contas a pagar"
+        linhas.append(f"Reembolso de combustível reembolso:{r.pk}: {r.rotulo_estado}; {valor}")
+        linhas += [f"  - trecho {t}" for t in r.trechos.all()]
     if prestacao is not None:
         linhas += [f"Prestação de contas prestacao:{prestacao.pk}: {prestacao.rotulo_estado}",
                    "Comprovantes da prestação:", *_documentos(prestacao.documentos.all()),
@@ -365,7 +368,8 @@ class KitOrdenador(KitProponente):
 
         Args:
             ref: processo:<número>.
-            justificativa: O que está errado ou faltando, de forma objetiva (vira a pendência do processo).
+            justificativa: O que está errado ou faltando, de forma objetiva (vira a pendência do processo; até 200
+                caracteres, como na tela).
         """
         processo = self._objeto(ref)
         return self._acao(self.balcao.recusar_autorizacao(processo, justificativa))

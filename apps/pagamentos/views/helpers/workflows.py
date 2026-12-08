@@ -236,13 +236,14 @@ def _recusar_processo_view(
             except ValidationError as exc:
                 messages.error(request, " ".join(exc.messages))
                 return _voltar_apos_erro(request, pk, redirect_to, fila)
-            messages.error(request, error_message.format(processo_id=processo.id))
+            # A recusa foi registrada: é uma ação concluída, não um erro (achado da rodada de 08/12).
+            messages.success(request, error_message.format(processo_id=processo.id))
             if fila and fila.ativa_para(request, pk):
                 return fila.seguir(request, processo)
         else:
             erros = "; ".join(f"{form.fields[campo].label if campo in form.fields else campo}: {' '.join(msgs)}"
                               for campo, msgs in form.errors.items())
-            messages.warning(request, f"Erro ao registrar recusa. {erros or 'Verifique os dados da pendência.'}")
+            messages.error(request, f"Erro ao registrar recusa. {erros or 'Verifique os dados da pendência.'}")
             return _voltar_apos_erro(request, pk, redirect_to, fila)
     return redirect(redirect_to)
 

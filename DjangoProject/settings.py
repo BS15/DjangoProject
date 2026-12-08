@@ -234,6 +234,8 @@ ORGAO_NOME_COMPLETO = os.getenv('ORGAO_NOME_COMPLETO', '')
 ORGAO_CNPJ = os.getenv('ORGAO_CNPJ', '')
 ORGAO_BANCO_AGENCIA = os.getenv('ORGAO_BANCO_AGENCIA', '')
 ORGAO_BANCO_CONTA = os.getenv('ORGAO_BANCO_CONTA', '')
+# Cidade da sede, para "Local e Data" dos termos gerados (vazio: linha em branco para preencher).
+ORGAO_CIDADE = os.getenv('ORGAO_CIDADE', '')
 
 # ---------------------------------------------------------------------------
 # Reverse-proxy / Docker settings

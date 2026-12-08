@@ -36,6 +36,12 @@ def _safe_text(value, fallback="Não informado"):
     return text or fallback
 
 
+def _numero_br(valor, casas):
+    """Número com vírgula decimal e ponto de milhar (1.100,00)."""
+    texto = f"{valor:,.{casas}f}"
+    return texto.replace(",", "X").replace(".", ",").replace("X", ".")
+
+
 def _format_date(value, fallback="Não informado"):
     """Formata datas no padrão brasileiro."""
     return value.strftime('%d/%m/%Y') if value else fallback
@@ -503,6 +509,8 @@ class ReciboDocument(BasePDFDocument):
             justify=True,
         )
         y -= 16
+        y = self._draw_trechos_e_calculo_reembolso(obj, margin_left, y, text_width)
+        c.setFont("Helvetica", 11)
         c.drawString(margin_left, y, f"Valor Requerido: {valor_formatado}")
 
         sig_x = page_width / 2
@@ -511,6 +519,41 @@ class ReciboDocument(BasePDFDocument):
         c.drawCentredString(sig_x, 244, cargo)
         c.line(sig_x - 130, 232, sig_x + 130, 232)
         c.drawCentredString(sig_x, 218, "Requerente")
+
+    _MAX_TRECHOS_NO_REQUERIMENTO = 4
+
+    def _draw_trechos_e_calculo_reembolso(self, obj, x, y, text_width):
+        """Trechos em veículo próprio e a memória de cálculo (km × preço × percentual).
+
+        Quem confere o processo (ordenador, contabilidade, conselho) vê de onde vem o valor sem abrir
+        o reembolso (achado da rodada de 08/12). Campos ainda não informados aparecem como pendentes.
+        """
+        c = self.canvas
+        trechos_rel = getattr(obj, "trechos", None)
+        trechos = list(trechos_rel.all()) if trechos_rel is not None and getattr(obj, "pk", None) else []
+        c.setFont("Helvetica", 11)
+        if trechos:
+            c.drawString(x, y, "Trechos em veículo próprio:")
+            y -= 14
+            for trecho in trechos[: self._MAX_TRECHOS_NO_REQUERIMENTO]:
+                c.drawString(x + 12, y, f"{_format_date(trecho.data)}: {trecho.origem} -> {trecho.destino}")
+                y -= 14
+            if len(trechos) > self._MAX_TRECHOS_NO_REQUERIMENTO:
+                c.drawString(x + 12, y, f"... e mais {len(trechos) - self._MAX_TRECHOS_NO_REQUERIMENTO} trecho(s)")
+                y -= 14
+            y -= 4
+        km = getattr(obj, "distancia_km", None)
+        preco = getattr(obj, "preco_combustivel", None)
+        percentual = getattr(obj, "percentual_reembolso", None)
+        if km is not None and preco is not None and percentual is not None:
+            calculo = (
+                f"Cálculo: {_numero_br(km, 2)} km × R$ {_numero_br(preco, 3)} (preço médio do combustível) "
+                f"× {_numero_br(percentual, 2)}%"
+            )
+        else:
+            calculo = "Cálculo: distância e preço do combustível ainda não informados pelo setor financeiro."
+        y = _draw_wrapped_text(c, calculo, x, y, text_width, font_name="Helvetica", font_size=11, justify=False)
+        return y - 4
 
     def _draw_recibo_evento(self, obj, beneficiario, valor_formatado, tipo_verba):
         """Renderiza recibo de jeton ou auxílio com informações do evento."""

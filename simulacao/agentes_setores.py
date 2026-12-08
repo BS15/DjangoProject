@@ -103,10 +103,14 @@ class KitFiscal(Kit):
             numero_nota: Número da nota fiscal, como em ver_notas_a_atestar.
         """
         processo = self._objeto(ref)
-        nota = next((n for n in self.balcao.notas_a_atestar(processo) if n.numero_nota_fiscal == str(numero_nota)),
-                    None)
+        # Aceita o número com a série, como detalhar mostra ("1532/A"): na tela do GeCap o fiscal clica
+        # na nota, não digita o número (achado da rodada de 08/12).
+        numero = str(numero_nota).strip().split("/")[0].strip()
+        notas = self.balcao.notas_a_atestar(processo)
+        nota = next((n for n in notas if n.numero_nota_fiscal == numero), None)
         if nota is None:
-            return f"A NF {numero_nota} não aguarda o seu ateste em {ref}."
+            aguardando = ", ".join(n.numero_nota_fiscal for n in notas) or "nenhuma"
+            return f"A NF {numero_nota} não aguarda o seu ateste em {ref}. Notas aguardando: {aguardando}."
         return self._acao(self.balcao.atestar_nota(nota), ref)
 
 
@@ -142,7 +146,7 @@ class KitContador(_Recusas, Kit):
 
         Args:
             ref: processo:<número>.
-            justificativa: O que está errado (vira a pendência do processo).
+            justificativa: O que está errado (vira a pendência do processo; até 200 caracteres, como na tela).
         """
         return self._acao(self.balcao.recusar_contabilizacao(self._objeto(ref), justificativa))
 
@@ -211,7 +215,7 @@ class KitConselheiro(_Recusas, Kit):
 
         Args:
             ref: processo:<número>.
-            justificativa: Motivo da recusa (vira a pendência do processo).
+            justificativa: Motivo da recusa (vira a pendência do processo; até 200 caracteres, como na tela).
         """
         return self._acao(self.balcao.recusar_conselho(self._objeto(ref), justificativa))
 
@@ -474,8 +478,8 @@ class KitContasAPagar(FerramentasDePrestacao, Kit):
             numero_nota: Número da nota fiscal.
         """
         processo = self._objeto(ref)
-        nota = next((n for n in self.balcao.notas_a_atestar(processo) if n.numero_nota_fiscal == str(numero_nota)),
-                    None)
+        numero = str(numero_nota).strip().split("/")[0].strip()  # aceita "1532/A", como detalhar mostra
+        nota = next((n for n in self.balcao.notas_a_atestar(processo) if n.numero_nota_fiscal == numero), None)
         if nota is None:
             return f"A NF {numero_nota} de {ref} não está disponível para o seu ateste."
         return self._acao(self.balcao.atestar_nota(nota), ref)

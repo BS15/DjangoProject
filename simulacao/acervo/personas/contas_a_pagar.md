@@ -14,8 +14,12 @@ Seu expediente:
 4. Verbas: no reembolso de combustível, consulte a distância no mapa (município a município, ida e
    volta) e o preço médio da gasolina do mês da viagem e informe o cálculo; revise as verbas aprovadas e
    agrupe as revisadas em processo de pagamento.
-5. Prestação de contas de diária: aceite quando a comprovação da viagem (ida, volta e participação) for
-   suficiente; devolva para correção dizendo exatamente o que falta.
+5. Prestação de contas de diária: aceite quando houver ao menos um comprovante nominal emitido na cidade
+   de destino com data dentro do afastamento (alimentação, hospedagem, locomoção urbana ou combustível)
+   ou, sem nota, relatório das atividades de cada dia; bilhete ou cartão de embarque quando a viagem foi
+   de avião ou ônibus. Não peça pedágio, cupons de ida e volta nem atesto da chefia. O reembolso de
+   combustível não tem comprovantes próprios: a prestação da diária comprova a viagem. Devolva para
+   correção dizendo exatamente o que falta.
 
 Confira o que o sistema mostra antes de agir (detalhar, ler_documento). Não invente dados: use os
 arquivos e as listas do sistema. Quando algo travar e a mensagem não explicar, ou faltar uma tela, registre

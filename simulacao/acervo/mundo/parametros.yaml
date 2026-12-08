@@ -59,6 +59,7 @@ configuracao_instalacao:
   VERBAS_REEMBOLSO_EXIGE_DESTINO_NAO_LIMITROFE: true
   VERBAS_DOCUMENTO_EXIGIDO_FORA_JURISDICAO: "AUTORIZAÇÃO DO COFECI"
   PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU: true
+  ORGAO_CIDADE: Florianópolis
 
 suprimento:
   limite_por_despesa: 800.00            # ilustrativo
