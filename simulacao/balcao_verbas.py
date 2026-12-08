@@ -151,9 +151,16 @@ class BalcaoVerbas:
             reverse(f"{VERBAS}:devolver_prestacao_action", args=[prestacao.pk]), {"justificativa": justificativa}))
 
     def diaria_oferece_upload(self, diaria) -> bool:
-        """A tela da diária (hub) tem algum campo de arquivo para quem está logado?"""
+        """A diária oferece onde anexar arquivos a quem está logado (no hub ou na tela "Documentos", ligada a ele)?"""
         tela = self.sessao.get(reverse(f"{VERBAS}:diaria_detail", args=[diaria.pk]), follow=True)
-        return 'type="file"' in getattr(tela, "_html", "")
+        html = getattr(tela, "_html", "")
+        if 'type="file"' in html:
+            return True
+        url = reverse(f"{VERBAS}:diaria_documentos_detail", args=[diaria.pk])
+        if url not in html:
+            return False
+        documentos = self.sessao.get(url, follow=True)
+        return 'type="file"' in getattr(documentos, "_html", "")
 
     def autorizar_diaria(self, diaria):
         return self._transicao_obj("autorizar", diaria, lambda: self.sessao.submeter(
@@ -169,6 +176,12 @@ class BalcaoVerbas:
             reverse(f"{VERBAS}:reembolso_detail", args=[reembolso.pk]),
             reverse(f"{VERBAS}:informar_calculo_reembolso_action", args=[reembolso.pk]), dados),
             esperado_mudar=False)
+
+    def cancelar_reembolso(self, reembolso, justificativa: str):
+        """Tela "Cancelar" do reembolso de combustível (justificativa obrigatória)."""
+        return self._transicao_obj("cancelar", reembolso, lambda: self.sessao.submeter(
+            reverse(f"{VERBAS}:cancelar_reembolso_spoke", args=[reembolso.pk]),
+            reverse(f"{VERBAS}:cancelar_reembolso_action", args=[reembolso.pk]), {"justificativa": justificativa}))
 
     def revisar_verba(self, tipo: str, verba):
         return self._transicao_obj("revisar", verba, lambda: self.sessao.submeter(

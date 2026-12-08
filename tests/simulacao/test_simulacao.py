@@ -92,3 +92,28 @@ def test_diarias_reembolso_e_suprimento(tmp_path):
     assert c14.estado == "ENCERRADO · prestação ENCERRADA · processo ARQUIVADO"
     assert c14.situacao == "DEFEITO_PASSOU"  # a revisão ingênua aprova despesas vedadas (julgamento humano)
     assert any("saldo devolvido R$ 32.60" in d for d in c14.detalhes)
+
+
+def test_rodada5_vencimento_padrao_cofeci_e_limitrofe(tmp_path):
+    """Casos da rodada 5: NF sem vencimento recebe o prazo padrão da instalação (C17); diária fora de SC
+    sem a autorização do COFECI é barrada e o servidor busca o documento (C22); reembolso para município
+    limítrofe é barrado no cálculo e cancelado (C23); reembolso por vários trechos soma o mapa (C24)."""
+    rodada, correcoes, _ = rodar(["C17", "C22", "C23", "C24"], saida=tmp_path)
+    por_caso = {c.caso: c for c in correcoes}
+
+    assert por_caso["C17"].situacao == "CONFERE", por_caso["C17"].detalhes
+
+    d18 = next(d for d in por_caso["C22"].defeitos if d["id"] == "D18")
+    assert d18["resultado"].startswith("barrado: solicitar") and "COFECI" in d18["resultado"]
+    assert por_caso["C22"].estado.startswith("PAGA")
+    assert not any(a["tipo"] == "sem_tela" for a in rodada.contexto.achados)
+
+    c23 = por_caso["C23"]
+    assert c23.situacao == "CONFERE", c23.detalhes
+    assert c23.estado.endswith("reembolso CANCELADO / ANULADO")
+    (d19,) = c23.defeitos
+    assert d19["resultado"].startswith("barrado: informar_calculo")
+
+    c24 = por_caso["C24"]
+    assert c24.situacao == "CONFERE", c24.detalhes
+    assert any("390.00 km" in d and "R$ 495.30" in d for d in c24.detalhes)

@@ -1,0 +1,27 @@
+id: C17
+titulo: Dedetização da sede, NF sem boleto e sem vencimento
+tipo_pagamento: COMPRAS EVENTUAIS
+credor: dedetiza_sul
+chegada:
+  data: 2027-01-13
+  canal: email
+  de: isabel_costa
+  para: elisa_souza
+  mensagem: >-
+    Segue a NF da dedetização feita no sábado (09/01), serviço acompanhado por mim e sem pendências.
+    A empresa recebe por PIX (chave é o CNPJ) e não mandou boleto nem data de vencimento.
+documentos:
+  - arquivo: C17_nfse_2218.pdf
+    modelo: NFS-e
+    campos:
+      numero: "2218"
+      data_emissao: 2027-01-11
+      emitente: {nome: Dedetiza Sul Controle de Pragas Ltda ME, cnpj: 17.105.626/0001-65, municipio: Palhoça, regime: Simples Nacional}
+      tomador: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}
+      discriminacao: "Desinsetização e desratização da sede (3 pavimentos), garantia de 90 dias"
+      municipio_prestacao: Florianópolis
+      item_lista_servico: "7.13 - Dedetização, desinsetização e desratização"
+      valor_servicos: 980.00
+      valor_liquido: 980.00
+      pix: 17.105.626/0001-65
+      observacao: "Empresa optante pelo Simples Nacional"

@@ -1,0 +1,26 @@
+id: C24
+titulo: Diária no Meio-Oeste com vários destinos e reembolso de combustível por trechos
+tipo_pagamento: VERBAS INDENIZATÓRIAS
+beneficiario: bruno_kowalski
+chegada:
+  data: 2027-01-12
+  canal: sistema
+  de: bruno_kowalski
+  mensagem: >-
+    Diárias para fiscalização em Campos Novos (19/01) e Joaçaba (20 e 21/01), de carro próprio:
+    Lages → Campos Novos → Joaçaba → Lages. Proponente: Carla Mendes.
+pedido:
+  trechos:
+    - {origem: Lages, destino: Campos Novos, data: 2027-01-19, meio: veículo próprio}
+    - {origem: Campos Novos, destino: Joaçaba, data: 2027-01-20, meio: veículo próprio}
+    - {origem: Joaçaba, destino: Lages, data: 2027-01-21, meio: veículo próprio}
+  motivo: Operação de fiscalização no Meio-Oeste (Campos Novos e Joaçaba)
+  proponente: carla_mendes
+depois_da_viagem:
+  data: 2027-01-23
+  documentos:
+    - arquivo: C24_relatorio_viagem.pdf
+      modelo: Relatório de viagem
+      campos: {servidor: Bruno Kowalski, periodo: "19 a 21/01/2027", atividades: "Campos Novos: 9 imobiliárias; Joaçaba: 14 imobiliárias; 3 autos de infração.", assinatura: Bruno Kowalski}
+reembolso_combustivel:
+  pedido_pelo_beneficiario: "Lages–Campos Novos–Joaçaba–Lages, dá uns 400 km."

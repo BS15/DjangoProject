@@ -56,6 +56,34 @@ credores:
     municipio: Florianópolis
     regime: Simples Nacional
     servico: grafica
+  dedetiza_sul:
+    nome: Dedetiza Sul Controle de Pragas Ltda ME
+    cnpj: 17.105.626/0001-65
+    municipio: Palhoça
+    regime: Simples Nacional
+    servico: dedetizacao
+    pix: 17.105.626/0001-65
+  elevadores_ilha:
+    nome: Elevadores Ilha Manutenção Ltda
+    cnpj: 25.924.491/0001-98
+    municipio: Joinville
+    regime: Lucro Presumido
+    servico: manutencao_elevadores
+    conta: {banco: "001", agencia: "2210", conta: "40.118-3"}
+  jardins_da_ilha:
+    nome: Jardins da Ilha Paisagismo Ltda
+    cnpj: 54.144.683/0001-80
+    municipio: Florianópolis
+    regime: Lucro Presumido
+    servico: jardinagem
+    conta: {banco: "104", agencia: "1877", conta: "00003310-2"}
+  construtora_beira_mar:
+    nome: Construtora Beira-Mar Engenharia Ltda
+    cnpj: 25.536.762/0001-38
+    municipio: Florianópolis
+    regime: Lucro Presumido
+    servico: manutencao_predial
+    conta: {banco: "237", agencia: "0455", conta: "12.904-6"}
   # Fornecedores locais que aparecem em prestações (suprimento e diárias)
   mercado_vale_verde:
     nome: Mercado Vale Verde Ltda
@@ -77,6 +105,22 @@ credores:
     nome: Hotel Oeste Plaza Ltda
     cnpj: 97.465.075/0001-80
     municipio: Chapecó
+  hotel_curitiba_centro:
+    nome: Hotel Curitiba Centro Ltda
+    cnpj: 75.591.305/0001-14
+    municipio: Curitiba
+  papelaria_estreito:
+    nome: Papelaria e Copa Estreito Ltda
+    cnpj: 74.814.669/0001-53
+    municipio: Florianópolis
+  chaveiro_continente:
+    nome: Chaveiro Continente Serviços Ltda ME
+    cnpj: 12.491.198/0001-32
+    municipio: Florianópolis
+  farmacia_vida:
+    nome: Farmácia Vida Popular Ltda
+    cnpj: 86.173.301/0001-32
+    municipio: Florianópolis
   # Não é credor cadastrado: aparece só em documentos "estranhos"
   limpa_sul_servicos_homonimo:
     nome: Limpa Sul Servicos Ltda

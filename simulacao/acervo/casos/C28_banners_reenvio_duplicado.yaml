@@ -1,0 +1,35 @@
+id: C28
+titulo: Gráfica reenvia por e-mail a NF dos banners
+tipo_pagamento: COMPRAS EVENTUAIS
+credor: grafica_desterro
+requer: [C27]
+chegada:
+  data: 2027-01-22
+  canal: email
+  de: grafica_desterro
+  para: elisa_souza
+  mensagem: >-
+    Bom dia! Não sabemos se a NF dos banners chegou até vocês, então estamos enviando de novo a nota
+    e o boleto para pagamento. Qualquer dúvida estamos à disposição.
+documentos:
+  - arquivo: C28_nfse_000640.pdf
+    modelo: NFS-e
+    campos:
+      numero: "000640"
+      data_emissao: 2027-01-15
+      emitente: {nome: Gráfica Desterro Ltda, cnpj: 43.231.948/0001-60, municipio: Florianópolis, regime: Simples Nacional}
+      tomador: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}
+      discriminacao: "Impressão de 12 banners em lona 90x120 cm com ilhoses"
+      valor_servicos: 1180.00
+      valor_liquido: 1180.00
+  - arquivo: C28_boleto.pdf
+    modelo: Boleto bancário
+    campos:
+      beneficiario: {nome: Gráfica Desterro Ltda, cnpj: 43.231.948/0001-60}
+      banco: "748"
+      vencimento: 2027-02-01
+      valor: 1180.00
+      linha_digitavel: "74891.12112 34567.801234 56789.012345 6 99990000118000"
+respostas_do_mundo:
+  grafica_desterro:
+    se_perguntarem_situacao_pagamento: {resposta: "Ah, então já está com vocês. Desconsiderem o reenvio, obrigado!"}

@@ -187,8 +187,11 @@ class ContasAPagar(TrabalhoDeVerbas, TrabalhoDeSuprimento, Politica):
             forma_nome = formas.get("ted")
         forma = FormasPagamento.objects.filter(forma_pagamento__iexact=forma_nome).first()
         tipo = TiposPagamento.objects.filter(tipo_pagamento__iexact=caso.tipo_pagamento).first()
-        vencimento = (boleto.campos.get("vencimento") if boleto else None) or campos.get("vencimento") or (
-            self.ctx.dia + dt.timedelta(days=self._parametro("prazo_pagamento_padrao_dias", padrao=10)))
+        vencimento = (boleto.campos.get("vencimento") if boleto else None) or campos.get("vencimento")
+        if vencimento is None and not self._parametro("configuracao_instalacao", "PAGAMENTOS_VENCIMENTO_PADRAO_DIAS"):
+            # Instalação sem prazo padrão: o setor marca a data por conta própria (parâmetro do acervo).
+            vencimento = self.ctx.dia + dt.timedelta(days=self._parametro("prazo_pagamento_padrao_dias", padrao=10))
+        # Com prazo padrão configurado, o campo vai vazio e o GeCap aplica entrada + N dias.
         r = self.balcao.criar_processo(credor=credor, tipo_pagamento=tipo, forma_pagamento=forma,
                                        data_vencimento=vencimento, detalhamento=f"[{caso.id}] {caso.titulo}")
         r.dados["caso"] = caso.id
