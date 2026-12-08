@@ -226,6 +226,16 @@ PAGAMENTOS_VENCIMENTO_PADRAO_DIAS = int(os.getenv('PAGAMENTOS_VENCIMENTO_PADRAO_
 # Suprimento de fundos: limite por despesa (R$). A revisão da prestação avisa quando uma despesa passa
 # dele; não bloqueia (quem decide é o analista). Vazio = sem limite.
 SUPRIMENTOS_LIMITE_POR_DESPESA = os.getenv('SUPRIMENTOS_LIMITE_POR_DESPESA', '')
+# Avisos na concessão de suprimento de fundos (não bloqueiam: o contas a pagar confirma e segue).
+# Vazio/False = desligado. CRECI-SC (Manual de Procedimentos de Suprimento de Fundos): teto 12.500,00
+# (compras/serviços), no máximo 2 suprimentos por suprido, aplicação de até 30 dias, nada a suprido
+# em atraso ou em diligência.
+SUPRIMENTOS_LIMITE_POR_CONCESSAO = os.getenv('SUPRIMENTOS_LIMITE_POR_CONCESSAO', '')
+SUPRIMENTOS_MAXIMO_ABERTOS_POR_SUPRIDO = os.getenv('SUPRIMENTOS_MAXIMO_ABERTOS_POR_SUPRIDO', '')
+SUPRIMENTOS_PRAZO_MAXIMO_APLICACAO_DIAS = os.getenv('SUPRIMENTOS_PRAZO_MAXIMO_APLICACAO_DIAS', '')
+SUPRIMENTOS_AVISA_SUPRIDO_PENDENTE = os.getenv(
+    'SUPRIMENTOS_AVISA_SUPRIDO_PENDENTE', 'False'
+).lower() in ('true', '1', 'yes')
 
 # ---------------------------------------------------------------------------
 # Institutional identity settings
