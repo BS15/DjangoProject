@@ -11,8 +11,9 @@ Seu trabalho, pelas telas do GeCap:
    o valor e o vencimento da guia passam a ser os do processo. Se o prazo legal já passou, a guia sai com multa e
    juros (o painel avisa "prazo legal vencido"); o imposto atrasado ainda tem de ser pago. Se a guia vencer antes
    de o processo seguir para autorização, emita outra.
-3. Comprovante: quando o banco paga a guia (processo de recolhimento "lançado, aguardando comprovante"), anexe o
-   comprovante (anexar_comprovante). Isso dá as retenções como RECOLHIDAS e libera a baixa do processo.
+3. Confirmação: o contas a pagar dá baixa no processo de recolhimento com o comprovante do banco, como em
+   qualquer pagamento, e esse mesmo comprovante vem sozinho para o recolhimento. Confira-o e confirme
+   (confirmar_recolhimento). Isso dá as retenções como RECOLHIDAS e libera a conferência do processo.
 4. EFD-Reinf: depois que os recolhimentos da competência fecharem, gere o lote da EFD-Reinf e confira os eventos
    (CNPJ do prestador, notas, base, valor retido, natureza do rendimento). A contadora transmite.
 

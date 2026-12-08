@@ -233,7 +233,10 @@ class Kit:
         self.conversa = None
         self.resultados: list[Resultado] = []
         self.decididos: set[str] = set()
-        self.ferramentas = [self._embrulhar(f) for f in self.funcoes()]
+        funcoes = self.funcoes()
+        if self.registrar_pergunta_de_regra not in funcoes:  # todo agente pode perguntar e seguir em frente
+            funcoes = [*funcoes, self.registrar_pergunta_de_regra]
+        self.ferramentas = [self._embrulhar(f) for f in funcoes]
 
     cabecalho = ""
 
@@ -362,6 +365,24 @@ class Kit:
             caso = ""
         self.ctx.achado("observacao_agente", f"[{gravidade}] {texto}", caso, ref, self.balcao.chave)
         return "Observação registrada."
+
+    def registrar_pergunta_de_regra(self, pergunta: str, padrao_adotado: str, ref: str = "") -> str:
+        """Regra que o manual do setor e a tela não definem: registre a pergunta para a gestão e siga com o
+        padrão adotado. Não pare nem recuse só por falta de regra.
+
+        Args:
+            pergunta: A regra que faltou, em uma frase (ex.: "Esta despesa de 2026 empenhada em 2027 exige
+                reconhecimento de dívida?").
+            padrao_adotado: O que você fez enquanto a regra não vem (ex.: "segui com o pagamento e anotei").
+            ref: Item relacionado, se houver.
+        """
+        try:
+            caso = self._caso(ref.split(",")[0].strip()) if ref else ""
+        except (ValueError, LookupError, AttributeError):
+            caso = ""
+        self.ctx.achado("pergunta_de_regra", f"{pergunta} → padrão adotado: {padrao_adotado}", caso, ref,
+                        self.balcao.chave)
+        return "Pergunta registrada para a gestão. Siga com o padrão adotado."
 
 
 # ============================================================== proponente e ordenador
@@ -805,8 +826,12 @@ class KitBeneficiario(Kit):
 
 # ============================================================ execução
 def persona(ctx, papel: str, pessoa_chave: str) -> str:
+    """Persona do papel + o manual do setor (regras do órgão já decididas, comuns a todos os agentes)."""
     caminho = ctx.acervo.raiz / "personas" / f"{papel}.md"
     texto = caminho.read_text(encoding="utf-8")
+    manual = ctx.acervo.raiz / "manual_do_setor.md"
+    if manual.exists():
+        texto = texto.rstrip() + "\n\n" + manual.read_text(encoding="utf-8")
     pessoa = ctx.acervo.pessoas.get(pessoa_chave, {})
     orgao = ctx.acervo.orgao
     return (texto.replace("{nome}", pessoa.get("nome", pessoa_chave)).replace("{cargo}", pessoa.get("cargo", ""))

@@ -497,7 +497,7 @@ def resumo_dos_recolhimentos(rodada: Rodada) -> list[dict]:
             "processo": p.pk if p else None, "estado": p.rotulo_estado if p else "", "valor": str(p.valor_liquido if p else ""),
             "subtipo": str(p.subtipo_pagamento) if p and p.subtipo_pagamento_id else "",
             "vencimento_no_gecap": str(p.data_vencimento) if p and p.data_vencimento else "",
-            "guia": bool(rec.guia_id), "comprovante": bool(rec.comprovante_id),
+            "guia": bool(rec.guia_id), "comprovante": bool(rec.comprovante_confirmado_em),
             "pago_em": str(pago or ""), "prazo": str(prazo or ""),
             "em_dia": (pago <= prazo) if (pago and prazo) else None,
             "retencoes": [f"{r.pk}:{r.rotulo_estado}" for r in p.impostos_recolhidos.all()] if p else [],

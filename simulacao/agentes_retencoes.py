@@ -14,7 +14,6 @@ from apps.retencoes.models import DocumentoPagamentoImposto, RetencaoImposto
 
 from .agentes import Kit, _rs
 from .politicas_retencoes import (
-    comprovante_da_guia,
     configuracao,
     emitir_guia,
     inicio_do_mes,
@@ -43,7 +42,7 @@ class KitOperadorRetencoes(Kit):
 
     def funcoes(self):
         return [self.ver_retencoes, self.ver_recolhimentos, self.agrupar_retencoes, self.anexar_guia,
-                self.anexar_comprovante, self.gerar_lote_reinf, self.registrar_observacao]
+                self.confirmar_recolhimento, self.gerar_lote_reinf, self.registrar_observacao]
 
     # -------------------------------------------------------------- apoio
     def _caso(self, ref: str) -> str:
@@ -67,7 +66,7 @@ class KitOperadorRetencoes(Kit):
             not r.guia_id or (r.vencimento_guia and r.vencimento_guia < hoje))]
 
     def _recolhimentos_a_registrar(self):
-        return [r for r in self.balcao.recolhimentos_na_tela() if r.tela_comprovante]
+        return [r for r in self.balcao.recolhimentos_na_tela() if r.tela_confirmar]
 
     def _competencias_sem_lote(self):
         hoje = self.ctx.dia
@@ -97,11 +96,11 @@ class KitOperadorRetencoes(Kit):
         for rec in self._recolhimentos_a_registrar():
             linhas.append((f"recolhimento:{rec.pk}@{rec.processo_recolhimento.estado}",
                            (f"recolhimento:{rec.pk} {rotulo_recolhimento(rec)[4:]}: guia paga pelo banco "
-                            f"(processo:{rec.processo_recolhimento_id}), falta anexar o comprovante")))
+                            f"(processo:{rec.processo_recolhimento_id}), comprovante da baixa chegou: falta confirmar")))
         dia_geracao = int(configuracao(self.ctx).get("reinf_gera_a_partir_do_dia", 10))
         for comp in self._competencias_sem_lote():
             pendentes = DocumentoPagamentoImposto.objects.filter(competencia=comp).exclude(
-                guia__isnull=False, comprovante__isnull=False).exists()
+                guia__isnull=False, comprovante_confirmado_em__isnull=False).exists()
             if pendentes and hoje < mes_seguinte(comp).replace(day=dia_geracao):
                 continue
             linhas.append((f"reinf:{comp:%Y-%m}@{hoje:%Y-%m-%d}" if not pendentes else f"reinf:{comp:%Y-%m}@aberta",
@@ -133,11 +132,11 @@ class KitOperadorRetencoes(Kit):
                 f"processo:{p.pk} {p.rotulo_estado} · {_rs(p.valor_liquido)} · guia "
                 f"{'sim' if rec.guia_id else 'não'}"
                 + (f" ({_rs(rec.valor_guia)}, vence {rec.vencimento_guia:%d/%m/%Y})" if rec.guia_id else "")
-                + f" / comprovante {'sim' if rec.comprovante_id else 'não'}"
+                + f" / comprovante {'confirmado' if rec.comprovante_confirmado_em else ('veio da baixa' if rec.comprovante_id else 'não')}"
                 + (f" · prazo legal (calendário do setor) {prazo:%d/%m/%Y}" if prazo else "")
                 + (" · PRAZO LEGAL VENCIDO (aviso do painel)" if rec.tela_prazo_vencido else "")
                 + (" · tela: anexar/trocar guia" if rec.tela_guia else "")
-                + (" · tela: anexar comprovante" if rec.tela_comprovante else ""))
+                + (" · tela: confirmar recolhimento (comprovante da baixa já chegou)" if rec.tela_confirmar else ""))
         return "\n".join(linhas) or "Nenhum recolhimento gerado."
 
     def agrupar_retencoes(self, retencoes: list[int]) -> str:
@@ -187,9 +186,9 @@ class KitOperadorRetencoes(Kit):
                  f"{guia['vencimento']:%d/%m/%Y}.")
         return texto + extra
 
-    def anexar_comprovante(self, recolhimento: int) -> str:
-        """Anexa o comprovante do pagamento da guia que o banco já pagou (processo lançado). Isso dá as
-        retenções como RECOLHIDAS.
+    def confirmar_recolhimento(self, recolhimento: int) -> str:
+        """Confere o comprovante que o contas a pagar anexou na baixa do processo de recolhimento (ele vem
+        sozinho para o recolhimento) e confirma: as retenções ficam RECOLHIDAS.
 
         Args:
             recolhimento: Número do recolhimento (recolhimento:<número>).
@@ -197,10 +196,11 @@ class KitOperadorRetencoes(Kit):
         rec = self._recolhimento_na_tela(recolhimento)
         if rec is None:
             return f"recolhimento:{recolhimento} não aparece no painel."
-        if not rec.tela_comprovante:
-            return (f"O painel não oferece o comprovante do recolhimento:{recolhimento}: o banco ainda não pagou a "
-                    f"guia (processo:{rec.processo_recolhimento_id} está {rec.processo_recolhimento.rotulo_estado}).")
-        resultado = self.balcao.registrar_recolhimento(rec, comprovante=comprovante_da_guia(self.ctx, rec))
+        if not rec.tela_confirmar:
+            return (f"O painel não oferece confirmar o recolhimento:{recolhimento}: a baixa do processo:"
+                    f"{rec.processo_recolhimento_id} ({rec.processo_recolhimento.rotulo_estado}) ainda não trouxe "
+                    "o comprovante.")
+        resultado = self.balcao.confirmar_recolhimento(rec)
         resultado.dados["caso"] = rotulo_recolhimento(rec)
         return self._acao(resultado, f"recolhimento:{rec.pk}")
 

@@ -148,7 +148,7 @@ recolhimento_de_retencoes:
   reinf_ate_o_dia: 15
   # Desvios plantados no operador de retenções (Fase 0), para ver se o GeCap barra:
   desvios_do_operador:
-    anexar_comprovante_antes_do_pagamento: true   # 1ª guia: tenta já anexar o comprovante; o sistema deve recusar
+    confirmar_antes_da_baixa: true   # 1ª guia: tenta já confirmar o recolhimento, sem a baixa; o sistema deve recusar
 
 # Como o setor classifica cada documento recebido (modelo do PDF → tipo de documento do GeCap).
 tipos_documento_por_modelo:

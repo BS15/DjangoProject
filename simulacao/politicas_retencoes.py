@@ -3,7 +3,8 @@
 O operador de retenções faz o óbvio, sem julgamento: no mês seguinte à competência, agrupa tudo o que
 o painel de impostos oferece; emite e anexa a guia (valor e vencimento; multa e juros se o prazo legal
 já passou) para o processo de recolhimento poder ir para autorização; quando o banco paga a guia
-(processo lançado), anexa o comprovante; depois que os recolhimentos da competência fecham (ou no dia configurado), gera o
+e o contas a pagar dá baixa com o comprovante do banco (que vai sozinho para o recolhimento), confirma o
+recolhimento; depois que os recolhimentos da competência fecham (ou no dia configurado), gera o
 lote da EFD-Reinf. O contador transmite o lote. Assim se mede o que o próprio GeCap barra.
 
 Prazos, guias e dia da Reinf vêm do acervo (``parametros.recolhimento_de_retencoes``): são regras do
@@ -95,13 +96,6 @@ def emitir_guia(ctx, recolhimento) -> dict:
             "encargos": encargos, "caso": caso}
 
 
-def comprovante_da_guia(ctx, recolhimento) -> bytes:
-    codigo = recolhimento.codigo_imposto.codigo
-    return pdf_do_documento("Comprovante de pagamento", {
-        "favorecido": guia_do_codigo(ctx, codigo), "valor": float(recolhimento.processo_recolhimento.valor_liquido),
-        "data": ctx.dia}, rotulo_recolhimento(recolhimento))
-
-
 def registrar_atraso(ctx, recolhimento, guia: dict, chave_balcao: str, avisado: bool) -> None:
     """Achado (não bloqueio): guia emitida depois do prazo legal; anota se o GeCap avisou."""
     processo = recolhimento.processo_recolhimento
@@ -161,7 +155,7 @@ class TrabalhoDeRetencoes:
         resultados = []
         desvio = (configuracao(self.ctx).get("desvios_do_operador") or {})
         for recolhimento in self.balcao.recolhimentos_na_tela():
-            if recolhimento.processo_recolhimento is None or recolhimento.comprovante_id:
+            if recolhimento.processo_recolhimento is None or recolhimento.comprovante_confirmado_em:
                 continue
             caso = rotulo_recolhimento(recolhimento)
             if self._precisa_de_guia(recolhimento):
@@ -172,20 +166,18 @@ class TrabalhoDeRetencoes:
                                             vencimento=guia["vencimento"])
                 r.dados["caso"] = caso
                 resultados.append(r)
-                if r.ok and desvio.get("anexar_comprovante_antes_do_pagamento") \
-                        and not self.ctx.desvios_feitos.get("comprovante_antes_do_pagamento"):
-                    # Desvio plantado: o comprovante antes de o banco pagar a guia (o GeCap deve recusar).
-                    self.ctx.desvios_feitos["comprovante_antes_do_pagamento"] = ref_recolhimento(recolhimento)
-                    d = self.balcao.registrar_recolhimento(recolhimento, comprovante=comprovante_da_guia(
-                        self.ctx, recolhimento))
+                if r.ok and desvio.get("confirmar_antes_da_baixa") \
+                        and not self.ctx.desvios_feitos.get("confirmar_antes_da_baixa"):
+                    # Desvio plantado: confirmar o recolhimento antes da baixa do processo (o GeCap deve recusar).
+                    self.ctx.desvios_feitos["confirmar_antes_da_baixa"] = ref_recolhimento(recolhimento)
+                    d = self.balcao.confirmar_recolhimento(recolhimento)
                     d.dados["caso"] = caso
-                    d.dados["desvio"] = "anexar_comprovante_antes_do_pagamento"
+                    d.dados["desvio"] = "confirmar_antes_da_baixa"
                     resultados.append(d)
                 continue
-            # Só depois que o banco pagou a guia (processo lançado) a tela oferece o comprovante.
-            if recolhimento.tela_comprovante:
-                r = self.balcao.registrar_recolhimento(recolhimento, comprovante=comprovante_da_guia(
-                    self.ctx, recolhimento))
+            # O comprovante vem da baixa do processo (contas a pagar); a tela então oferece a confirmação.
+            if recolhimento.tela_confirmar:
+                r = self.balcao.confirmar_recolhimento(recolhimento)
                 r.dados["caso"] = caso
                 resultados.append(r)
         return resultados
@@ -208,7 +200,7 @@ class TrabalhoDeRetencoes:
             seguinte = mes_seguinte(competencia)
             pendentes = DocumentoPagamentoImposto.objects.filter(
                 competencia=competencia, codigo_imposto__serie_reinf__in=["S2000", "S4000"],
-            ).exclude(guia__isnull=False, comprovante__isnull=False).exists()
+            ).exclude(guia__isnull=False, comprovante_confirmado_em__isnull=False).exists()
             if hoje < seguinte.replace(day=dia_geracao) and pendentes:
                 continue
             if self.ctx.tentativas_reinf.get(chave) == hoje:

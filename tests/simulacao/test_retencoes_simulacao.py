@@ -38,8 +38,8 @@ def test_ciclo_das_retencoes_ate_a_reinf(tmp_path):
     # O processo de recolhimento nasce com o credor do código e só vai para autorização com a guia.
     assert any(r.acao == "anexar_guia" and r.ok for r in rodada.registros)
 
-    # Desvio plantado: comprovante antes de o banco pagar a guia é recusado.
-    desvio = next(r for r in rodada.registros if r.dados.get("desvio") == "anexar_comprovante_antes_do_pagamento")
+    # Desvio plantado: confirmar o recolhimento antes da baixa (sem comprovante do banco) é recusado.
+    desvio = next(r for r in rodada.registros if r.dados.get("desvio") == "confirmar_antes_da_baixa")
     assert not desvio.ok
 
     # C33: dezembro chega depois do prazo legal: a guia sai com multa e juros e o painel avisa (achado, não
@@ -85,8 +85,8 @@ class OperadorRoteirizado:
                 chamadas = [("ver_retencoes", {})]
             chamadas += [("anexar_guia", {"recolhimento": int(r)})
                          for r in re.findall(r"recolhimento:(\d+) .*falta a guia", pedido)]
-            chamadas += [("anexar_comprovante", {"recolhimento": int(r)})
-                         for r in re.findall(r"recolhimento:(\d+) .*falta anexar o comprovante", pedido)]
+            chamadas += [("confirmar_recolhimento", {"recolhimento": int(r)})
+                         for r in re.findall(r"recolhimento:(\d+) .*falta confirmar", pedido)]
             chamadas += [("gerar_lote_reinf", {"competencia": comp})
                          for comp in re.findall(r"EFD-Reinf (\d\d/\d{4})", pedido)]
         elif voltas == 1 and "retencao:" in ultimos:
@@ -118,5 +118,23 @@ def test_operador_de_retencoes_com_ia_agrupa_registra_e_gera_reinf(tmp_path):
     (c18,) = correcoes
     assert c18.situacao == "CONFERE", c18.detalhes
     ferramentas = {ch["ferramenta"] for c in ia.conversas for ch in c.chamadas}
-    assert {"ver_retencoes", "agrupar_retencoes", "anexar_guia", "anexar_comprovante", "gerar_lote_reinf"} <= ferramentas
+    assert {"ver_retencoes", "agrupar_retencoes", "anexar_guia", "confirmar_recolhimento", "gerar_lote_reinf"} <= ferramentas
     assert "2027-01" in rodada.contexto.lotes_reinf
+
+
+def test_persona_traz_o_manual_do_setor_e_agente_registra_pergunta_de_regra(tmp_path):
+    """Regras decididas ficam num manual único lido por todos os agentes; regra ausente vira pergunta no
+    relatório e o agente segue com o padrão."""
+    from simulacao.agentes import KitOrdenador, persona
+    from simulacao.carga import Acervo
+    from simulacao.politicas import Contexto
+
+    ctx = Contexto(Acervo.carregar(), mundo=None)
+    ctx.dia = None
+    texto = persona(ctx, "ordenador", "diego_farias")
+    assert "Manual do setor financeiro" in texto and "Certidões de regularidade" in texto
+
+    kit = KitOrdenador.__new__(KitOrdenador)
+    kit.ctx, kit.balcao = ctx, type("B", (), {"chave": "diego_farias"})()
+    assert "Siga com o padrão" in kit.registrar_pergunta_de_regra("Empenho posterior exige reconhecimento?", "segui")
+    assert ctx.achados[-1]["tipo"] == "pergunta_de_regra"
