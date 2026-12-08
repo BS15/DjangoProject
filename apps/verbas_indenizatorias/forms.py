@@ -9,7 +9,6 @@ from django.forms import inlineformset_factory
 from apps.verbas_indenizatorias.models import (
     _CAMPOS_PERMITIDOS_CONTINGENCIA_DIARIA,
     AuxilioRepresentacao,
-    DevolucaoDiaria,
     Diaria,
     DocumentoComprovacao,
     Jeton,
@@ -365,19 +364,6 @@ ComprovanteDiariaFormSet = inlineformset_factory(
         'arquivo': forms.ClearableFileInput(attrs={'class': 'form-control form-control-sm'}),
     },
 )
-
-
-class DevolucaoDiariaForm(forms.ModelForm):
-    """Formulário para registrar uma devolução vinculada a uma diária."""
-
-    class Meta:
-        model = DevolucaoDiaria
-        fields = ['valor_devolvido', 'data_devolucao', 'motivo']
-        widgets = {
-            'valor_devolvido': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'min': '0.01'}),
-            'data_devolucao': forms.DateInput(format='%Y-%m-%d', attrs={'class': 'form-control', 'type': 'date'}),
-            'motivo': forms.Textarea(attrs={'class': 'form-control', 'rows': 4}),
-        }
 
 
 _CAMPO_CHOICES = [('', '---------')] + sorted(

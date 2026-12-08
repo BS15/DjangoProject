@@ -103,11 +103,6 @@ from apps.pagamentos.views.support.contingencia.panels import (
     painel_contingencias_view,
 )
 from apps.pagamentos.views.support.core import home_page, process_detail_view
-from apps.pagamentos.views.support.devolucao import (
-    painel_devolucoes_view,
-    registrar_devolucao_action,
-    registrar_devolucao_view,
-)
 from apps.pagamentos.views.support.pendencia import (
     atualizar_pendencias_lote_action,
     painel_pendencias_view,
@@ -229,9 +224,6 @@ urlpatterns = [
     path('documentos/secure/<str:tipo_documento>/<int:documento_id>/', pagamentos_security_views.download_arquivo_seguro, name='arquivo_seguro_detail'),
     path('processo/<int:pk>/cancelar/', cancelar_processo_spoke_view, name='cancelar_processo_spoke_detail'),
     path('processo/<int:pk>/cancelar/confirmar/action/', cancelar_processo_action, name='cancelar_processo_action'),
-    path('processo/<int:processo_id>/devolucao/', registrar_devolucao_view, name='devolucao_create'),
-    path('processo/<int:processo_id>/devolucao/salvar/action/', registrar_devolucao_action, name='registrar_devolucao_action'),
-    path('devolucoes/', painel_devolucoes_view, name='devolucoes_list'),
 
     # Telas genéricas do fluxo (workflows/processo_pagamento.yaml): painel sem url e transições sem tela própria.
     path('processos/fluxo/<str:codigo>/', fluxo_generico.painel_fluxo_view, name='painel_fluxo'),

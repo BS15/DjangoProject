@@ -60,7 +60,6 @@ ROTAS_DETALHE_PROCESSO = [
     "pagamentos:processo_pendencias_detail",
     "pagamentos:processo_fiscais_detail",
     "pagamentos:cancelar_processo_spoke_detail",
-    "pagamentos:devolucao_create",
     "pagamentos:conferencia_processo_detail",
     "pagamentos:contabilizacao_processo_detail",
     "pagamentos:conselho_processo_detail",
@@ -87,6 +86,5 @@ def _casos_detalhe():
 @pytest.mark.parametrize("nome_rota,status", list(_casos_detalhe()))
 def test_tela_de_processo_abre_sem_erro(nome_rota, status, admin_client, builder):
     processo = builder.em_status(status)
-    kwarg = "processo_id" if nome_rota == "pagamentos:devolucao_create" else "pk"
-    resposta = admin_client.get(reverse(nome_rota, kwargs={kwarg: processo.pk}))
+    resposta = admin_client.get(reverse(nome_rota, kwargs={"pk": processo.pk}))
     assert resposta.status_code < 500, f"{nome_rota} [{status}] -> HTTP {resposta.status_code}"
