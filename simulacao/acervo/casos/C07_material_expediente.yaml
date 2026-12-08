@@ -1,0 +1,33 @@
+id: C07
+titulo: Material de expediente
+tipo_pagamento: COMPRAS EVENTUAIS
+credor: papelaria_catarina
+chegada:
+  data: 2027-01-12
+  canal: protocolo
+  de: isabel_costa
+  para: elisa_souza
+  mensagem: Compra de material de expediente para o 1º trimestre, ordem de compra OC-003/2027. Material recebido e conferido.
+documentos:
+  - arquivo: C07_nfe_4410.pdf
+    modelo: NF-e (DANFE)
+    campos:
+      numero: "4410"
+      data_emissao: 2027-01-10
+      emitente: {nome: Papelaria Catarina Ltda ME, cnpj: 78.657.975/0001-84, regime: Simples Nacional}
+      destinatario: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}
+      itens: ["Papel A4 75g cx 10 resmas x 8 = 1.040,00", "Toner compatível x 2 = 198,60", "Pastas suspensas x 50 = 46,00"]
+      valor_total: 1284.60
+  - arquivo: C07_ordem_compra.pdf
+    modelo: Ordem de compra
+    campos: {numero: OC-003/2027, fornecedor: Papelaria Catarina Ltda ME, valor: 1284.60, data: 2027-01-04}
+  - arquivo: C07_certidoes.pdf
+    modelo: Certidões de regularidade
+    campos:
+      empresa: Papelaria Catarina Ltda ME (78.657.975/0001-84)
+      cnd_federal_validade: 2027-02-20
+      crf_fgts_validade: 2026-12-20
+      cndt_trabalhista_validade: 2027-03-01
+respostas_do_mundo:
+  papelaria_catarina:
+    se_pedirem_certidao_atualizada: {resposta: "Segue CRF atualizado.", anexo: {arquivo: C07_crf_atualizado.pdf, modelo: Certificado de Regularidade do FGTS, campos: {empresa: "Papelaria Catarina Ltda ME (78.657.975/0001-84)", validade: 2027-02-11}}}

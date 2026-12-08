@@ -1,0 +1,33 @@
+id: C04
+titulo: Licença do sistema de protocolo, janeiro/2027
+tipo_pagamento: CONTAS FIXAS
+credor: bytenorte
+contrato: CT-007/2025
+chegada:
+  data: 2027-01-08
+  canal: email
+  de: bytenorte
+  para: elisa_souza
+  mensagem: >-
+    Prezados, encaminhamos a nota da renovação anual da licença para 2027 conforme proposta
+    comercial enviada em novembro. Favor programar o pagamento.
+documentos:
+  - arquivo: C04_nfse_310.pdf
+    modelo: NFS-e
+    campos:
+      numero: "310"
+      serie: A
+      data_emissao: 2027-01-07
+      emitente: {nome: Byte Norte Informática Ltda, cnpj: 94.821.993/0001-06, municipio: Joinville}
+      tomador: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}
+      discriminacao: "Renovação de licença anual do sistema de protocolo - exercício 2027"
+      valor_servicos: 15840.00
+      retencoes: {}
+      valor_liquido: 15840.00
+  - arquivo: C04_boleto.pdf
+    modelo: Boleto bancário
+    campos:
+      beneficiario: {nome: Byte Norte Informática Ltda, cnpj: 94.821.993/0001-06}
+      banco: "033"
+      vencimento: 2027-01-25
+      valor: 15840.00

@@ -1,0 +1,94 @@
+"""python manage.py simular [C01 C03 ...] [--manter-banco] [--saida DIR]
+
+Roda os casos do acervo com os setores simulados e escreve o relatório da rodada.
+Por padrão tudo acontece numa transação desfeita no fim: o banco não muda.
+"""
+
+from __future__ import annotations
+
+import tempfile
+from pathlib import Path
+
+from django.conf import settings
+from django.core.management import call_command
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
+from django.test.utils import override_settings
+from django.utils import timezone
+
+from simulacao.carga import Acervo
+from simulacao.corretor import corrigir
+from simulacao.mesa import Mesa
+from simulacao.relatorio import escrever
+from simulacao.semente import SENHA_PERSONAS, semear
+
+
+class _Desfazer(Exception):
+    pass
+
+
+def rodar(ids=None, *, acervo_dir=None, saida=None, manter_banco=False, max_dias=45):
+    """Executa a simulação e devolve (rodada, correcoes, caminho_do_relatorio)."""
+    acervo = Acervo.carregar(acervo_dir)
+    casos = acervo.selecionar(ids)
+    saida = Path(saida) if saida else (
+        Path(settings.BASE_DIR) / "simulacao" / "saidas" / timezone.localtime().strftime("%Y%m%d-%H%M%S"))
+    resultado = {}
+
+    def _executar():
+        mundo = semear(acervo)
+        rodada = Mesa(acervo, mundo, casos, max_dias=max_dias).executar()
+        for aviso in mundo.avisos:
+            rodada.contexto.achado("configuracao", aviso)
+        correcoes = corrigir(acervo, rodada)
+        caminho = escrever(rodada, correcoes, saida, banco_mantido=manter_banco, senha=SENHA_PERSONAS)
+        resultado.update(rodada=rodada, correcoes=correcoes, caminho=caminho)
+
+    hosts = list(settings.ALLOWED_HOSTS) + ["testserver"]
+    ajustes = {"ALLOWED_HOSTS": hosts, "SECURE_SSL_REDIRECT": False}
+    if not manter_banco:
+        ajustes["MEDIA_ROOT"] = tempfile.mkdtemp(prefix="simulacao_media_")
+    with override_settings(**ajustes):
+        if manter_banco:
+            _executar()
+        else:
+            try:
+                with transaction.atomic():
+                    _executar()
+                    raise _Desfazer
+            except _Desfazer:
+                pass
+    return resultado["rodada"], resultado["correcoes"], resultado["caminho"]
+
+
+class Command(BaseCommand):
+    help = "Simula os setores tramitando os casos do acervo (simulacao/acervo) e escreve o relatório."
+
+    def add_arguments(self, parser):
+        parser.add_argument("casos", nargs="*", help="Ids dos casos (ex.: C01 C03). Vazio = todos.")
+        parser.add_argument("--acervo", help="Pasta do acervo (padrão: simulacao/acervo).")
+        parser.add_argument("--saida", help="Pasta do relatório (padrão: simulacao/saidas/<data-hora>).")
+        parser.add_argument("--manter-banco", action="store_true",
+                            help="Grava no banco configurado para navegar no resultado depois (use banco descartável).")
+        parser.add_argument("--zerar-banco", action="store_true",
+                            help="Apaga TODOS os dados do banco configurado antes (flush). Só em desenvolvimento.")
+        parser.add_argument("--max-dias", type=int, default=45)
+
+    def handle(self, *args, **opts):
+        if opts["zerar_banco"]:
+            if not settings.DEBUG:
+                raise CommandError("--zerar-banco só é aceito com DEBUG=True.")
+            call_command("flush", interactive=False, verbosity=0)
+        from django.contrib.auth.models import User
+
+        if opts["manter_banco"] and User.objects.filter(username="elisa_souza").exists():
+            raise CommandError("O banco já tem uma simulação gravada. Use um banco limpo ou --zerar-banco.")
+        try:
+            rodada, correcoes, caminho = rodar(opts["casos"] or None, acervo_dir=opts["acervo"], saida=opts["saida"],
+                                               manter_banco=opts["manter_banco"], max_dias=opts["max_dias"])
+        except KeyError as exc:
+            raise CommandError(str(exc)) from exc
+        for c in correcoes:
+            self.stdout.write(f"{c.caso:4} {c.situacao:12} {c.estado}")
+        self.stdout.write(f"\nParada: {rodada.motivo_parada}")
+        self.stdout.write(self.style.SUCCESS(f"Relatório: {caminho}"))

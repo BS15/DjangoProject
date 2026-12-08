@@ -1,0 +1,25 @@
+id: C10
+titulo: Diária para Lages, com pedido de reembolso de combustível
+tipo_pagamento: VERBAS INDENIZATÓRIAS
+beneficiario: bruno_kowalski
+chegada:
+  data: 2027-01-14
+  canal: sistema
+  de: bruno_kowalski
+  mensagem: >-
+    Diária para reunião na sede (Florianópolis) dias 25 e 26/01, saindo de Lages com meu carro.
+    Proponente: Carla Mendes.
+pedido:
+  trechos:
+    - {origem: Lages, destino: Florianópolis, data: 2027-01-25, meio: veículo próprio}
+    - {origem: Florianópolis, destino: Lages, data: 2027-01-26, meio: veículo próprio}
+  motivo: Reunião de alinhamento dos agentes fiscais na sede
+  proponente: carla_mendes
+depois_da_viagem:
+  data: 2027-01-28
+  documentos:
+    - arquivo: C10_relatorio_viagem.pdf
+      modelo: Relatório de viagem
+      campos: {servidor: Bruno Kowalski, periodo: "25 e 26/01/2027", atividades: "Participação na reunião de alinhamento da fiscalização.", assinatura: Bruno Kowalski}
+reembolso_combustivel:
+  pedido_pelo_beneficiario: "Foram 1.400 km no total, com os deslocamentos na capital."

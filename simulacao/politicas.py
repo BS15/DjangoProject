@@ -1,0 +1,296 @@
+"""Políticas determinísticas por papel (Fase 0): cada setor faz o "óbvio", sem julgamento.
+
+Servem para medir o que o próprio sistema barra. Um caso com defeito que chega a "pago" com
+estas políticas é um defeito que o GeCap deixa passar sozinho. Na Fase 1, papéis que decidem
+(ordenador, contas a pagar) passam a ser agentes Claude com as mesmas operações do Balcão.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import re
+from decimal import Decimal
+
+from apps.cadastros.models import Credor
+from apps.pagamentos.domain_models import (
+    FormasPagamento,
+    Processo,
+    ReuniaoConselho,
+    TiposPagamento,
+)
+
+from .balcao import Balcao, Resultado, processo_da_ref, reuniao_aberta
+from .carga import Acervo, Caso, dinheiro
+from .documentos import pdf_do_documento
+from .semente import Mundo, codigo_imposto_para
+
+# Grupos canônicos do GeCap → política padrão. Uma pessoa pode declarar `politica:` no acervo.
+POLITICA_POR_GRUPO = {
+    "FUNCIONARIO(A) CONTAS A PAGAR": "contas_a_pagar",
+    "ORDENADOR(A) DE DESPESA": "ordenador",
+    "FISCAL DE CONTRATO": "fiscal",
+    "CONTADOR(A)": "contador",
+    "CONSELHEIRO(A) FISCAL": "conselheiro",
+}
+
+
+class Contexto:
+    """O que as políticas compartilham: acervo, mundo semeado, data simulada e memória dos casos."""
+
+    def __init__(self, acervo: Acervo, mundo: Mundo):
+        self.acervo = acervo
+        self.mundo = mundo
+        self.dia: dt.date | None = None
+        self.processos_do_caso: dict[str, list[int]] = {}
+        self.caso_do_processo: dict[int, str] = {}
+        self.achados: list[dict] = []
+
+    def vincular(self, caso: Caso, processo: Processo):
+        self.processos_do_caso.setdefault(caso.id, []).append(processo.pk)
+        self.caso_do_processo[processo.pk] = caso.id
+
+    def achado(self, tipo: str, descricao: str, caso: str = "", ref: str = "", agente: str = ""):
+        self.achados.append({"dia": str(self.dia), "tipo": tipo, "descricao": descricao, "caso": caso,
+                             "ref": ref, "agente": agente})
+
+
+class Politica:
+    nome = "ociosa"
+
+    def __init__(self, balcao: Balcao, ctx: Contexto):
+        self.balcao = balcao
+        self.ctx = ctx
+        self.caixa_postal: list[Caso] = []
+
+    def trabalhar(self) -> list[Resultado]:
+        return []
+
+    # Ações pendentes do usuário, item a item (uma por item por dia).
+    def _uma_acao_por_item(self, tratar) -> list[Resultado]:
+        resultados = []
+        for item in self.balcao.caixa_de_entrada():
+            processo = processo_da_ref(item.ref)
+            for acao in item.acoes:
+                if acao not in Balcao.ACOES_MAPEADAS:
+                    self.ctx.achado("transicao_sem_tela_mapeada", f"'{acao}' disponível em {item.ref} "
+                                    f"({item.rotulo_estado}) sem tela mapeada no Balcão",
+                                    self.ctx.caso_do_processo.get(processo.pk, ""), item.ref, self.balcao.chave)
+            resultado = tratar(processo, item)
+            if resultado is not None:
+                resultados.extend(resultado if isinstance(resultado, list) else [resultado])
+        return resultados
+
+
+class ContasAPagar(Politica):
+    nome = "contas_a_pagar"
+
+    def trabalhar(self) -> list[Resultado]:
+        resultados = []
+        while self.caixa_postal:
+            caso = self.caixa_postal.pop(0)
+            if caso.fluxo != "processo":
+                self.ctx.achado("nao_coberto", f"Fluxo '{caso.fluxo}' fica para a próxima fase", caso.id,
+                                agente=self.balcao.chave)
+                continue
+            resultados.extend(self._abrir_processo(caso))
+        resultados.extend(self._uma_acao_por_item(self._tratar))
+        return resultados
+
+    # -------------------------------------------------------------- cadastro
+    def _parametro(self, *chaves, padrao=None):
+        valor = self.ctx.acervo.parametros
+        for chave in chaves:
+            valor = (valor or {}).get(chave)
+        return valor if valor is not None else padrao
+
+    def _documento_fiscal(self, caso: Caso):
+        modelos = self._parametro("modelos_fiscais", padrao=[])
+        return next((d for d in caso.documentos if d.modelo in modelos), None)
+
+    def _abrir_processo(self, caso: Caso) -> list[Resultado]:
+        resultados = []
+        fiscal_doc = self._documento_fiscal(caso)
+        boleto = next((d for d in caso.documentos if d.modelo == "Boleto bancário"), None)
+        campos = fiscal_doc.campos if fiscal_doc else {}
+        emitente_doc = re.sub(r"\D", "", (campos.get("emitente") or {}).get("cnpj", ""))
+        credor = Credor.objects.filter(cpf_cnpj=emitente_doc).first() if emitente_doc else None
+        if credor is None:
+            credor = self.ctx.mundo.credores.get(caso.dados.get("credor"))
+        if credor is None:
+            self.ctx.achado("dado_ausente", "Credor do documento não encontrado no cadastro", caso.id,
+                            agente=self.balcao.chave)
+            return resultados
+
+        formas = self._parametro("formas_pagamento", padrao={})
+        if boleto:
+            forma_nome = formas.get("boleto")
+        elif campos.get("pix") or credor.chave_pix:
+            forma_nome = formas.get("pix")
+        else:
+            forma_nome = formas.get("ted")
+        forma = FormasPagamento.objects.filter(forma_pagamento__iexact=forma_nome).first()
+        tipo = TiposPagamento.objects.filter(tipo_pagamento__iexact=caso.tipo_pagamento).first()
+        vencimento = (boleto.campos.get("vencimento") if boleto else None) or campos.get("vencimento") or (
+            self.ctx.dia + dt.timedelta(days=self._parametro("prazo_pagamento_padrao_dias", padrao=10)))
+        r = self.balcao.criar_processo(credor=credor, tipo_pagamento=tipo, forma_pagamento=forma,
+                                       data_vencimento=vencimento, detalhamento=f"[{caso.id}] {caso.titulo}")
+        r.dados["caso"] = caso.id
+        resultados.append(r)
+        if not r.ok or not r.ref:
+            return resultados
+        processo = processo_da_ref(r.ref)
+        self.ctx.vincular(caso, processo)
+
+        mapa = self._parametro("tipos_documento_por_modelo", padrao={})
+        documento_fiscal_pk = None
+        for doc in caso.documentos:
+            tipo_doc = mapa.get(doc.modelo)
+            if not tipo_doc:
+                self.ctx.achado("documento_sem_tipo", f"'{doc.modelo}' ({doc.arquivo}) não tem tipo de documento "
+                                "correspondente no catálogo; não foi anexado", caso.id, r.ref, self.balcao.chave)
+                continue
+            ra = self.balcao.anexar_documento(processo, tipo_doc, doc.arquivo,
+                                              pdf_do_documento(doc.modelo, doc.campos, caso.id))
+            ra.dados["caso"] = caso.id
+            resultados.append(ra)
+            if fiscal_doc and doc.arquivo == fiscal_doc.arquivo and ra.ok:
+                documento_fiscal_pk = processo.documentos.order_by("-pk").values_list("pk", flat=True).first()
+
+        if fiscal_doc and documento_fiscal_pk:
+            resultados.append(self._lancar_nota(caso, processo, fiscal_doc, documento_fiscal_pk, credor))
+        return resultados
+
+    def _fiscal_do_caso(self, caso: Caso):
+        contrato = self.ctx.acervo.contratos.get(caso.dados.get("contrato") or "")
+        chave = contrato.get("fiscal") if contrato else None
+        if not chave:
+            remetente = caso.chegada.get("de")
+            pessoa = self.ctx.acervo.pessoas.get(remetente or "", {})
+            if "FISCAL DE CONTRATO" in pessoa.get("grupos", []):
+                chave = remetente
+        return self.ctx.mundo.usuarios.get(chave) if chave else None
+
+    def _lancar_nota(self, caso, processo, doc, documento_pk, credor) -> Resultado:
+        campos = doc.campos
+        valor = campos.get("valor_servicos") or campos.get("valor_total") or campos.get("valor")
+        municipio = campos.get("municipio_prestacao") or (campos.get("emitente") or {}).get("municipio")
+        base = dinheiro(valor)
+        retencoes = []
+        for chave, valor_retido in (campos.get("retencoes") or {}).items():
+            codigo = codigo_imposto_para(self.ctx.mundo, chave, municipio)
+            if codigo is None:
+                self.ctx.achado("codigo_imposto_ausente", f"Retenção '{chave}' ({municipio}) sem código cadastrado",
+                                caso.id, f"processo:{processo.pk}", self.balcao.chave)
+                continue
+            retencoes.append((codigo, base, dinheiro(valor_retido)))
+        documento = processo.documentos.get(pk=documento_pk)
+        data_emissao = campos.get("data_emissao") or campos.get("data") or self.ctx.dia
+        r = self.balcao.registrar_nota_fiscal(
+            processo, documento, emitente=credor, numero=str(campos.get("numero") or campos.get("referencia") or "S/N"),
+            serie=str(campos.get("serie") or ""), data_emissao=data_emissao, valor_bruto=base,
+            fiscal=self._fiscal_do_caso(caso), retencoes=retencoes,
+        )
+        r.dados["caso"] = caso.id
+        return r
+
+    # ------------------------------------------------------------ esteira
+    def _valor_a_pagar(self, processo) -> Decimal:
+        caso = self.ctx.acervo.casos.get(self.ctx.caso_do_processo.get(processo.pk, ""))
+        boleto = next((d for d in caso.documentos if d.modelo == "Boleto bancário"), None) if caso else None
+        # Ingênuo: paga o que o boleto cobra; sem boleto, o líquido apurado.
+        return dinheiro(boleto.campos["valor"]) if boleto else processo.valor_liquido
+
+    def _tratar(self, processo, item):
+        acoes = set(item.acoes)
+        if "empenhar" in acoes:
+            pdf = pdf_do_documento("Nota de empenho (SISCAC)", {"numero": f"2027NE{processo.pk:06d}",
+                                   "credor": str(processo.credor), "data": self.ctx.dia}, "SIM")
+            return self.balcao.empenhar(processo, numero=f"2027NE{processo.pk:06d}", data=self.ctx.dia,
+                                        ano=self.ctx.dia.year, pdf=pdf)
+        if processo.estado == "aguardando_liquidacao":
+            sem_fiscal = [n for n in processo.notas_fiscais.filter(atestada=False)
+                          if not getattr(getattr(n, "liquidacao", None), "fiscal_contrato_id", None)]
+            if sem_fiscal:  # nota sem fiscal designado: o backoffice atesta (regra da tela)
+                return [self.balcao.atestar_nota(n) for n in sem_fiscal]
+            if processo.notas_fiscais.filter(atestada=False).exists():
+                return None  # aguarda o fiscal
+        for acao, metodo in (("avancar_para_pagamento", self.balcao.avancar_para_pagamento),
+                             ("enviar_para_autorizacao", self.balcao.enviar_para_autorizacao),
+                             ("lancar", self.balcao.lancar),
+                             ("conferir", self.balcao.conferir),
+                             ("arquivar", self.balcao.arquivar)):
+            if acao in acoes:
+                return metodo(processo)
+        if "registrar_comprovante" in acoes:
+            valor = self._valor_a_pagar(processo)
+            pdf = pdf_do_documento("Comprovante de pagamento", {"favorecido": str(processo.credor),
+                                   "valor": float(valor), "data": self.ctx.dia}, "SIM")
+            return self.balcao.registrar_comprovante(processo, pdf=pdf, valor_pago=valor,
+                                                     data_pagamento=self.ctx.dia)
+        return None
+
+
+class Fiscal(Politica):
+    nome = "fiscal"
+
+    def trabalhar(self) -> list[Resultado]:
+        resultados = []
+        for processo in Processo.objects.filter(estado="aguardando_liquidacao"):
+            for nota in self.balcao.notas_a_atestar(processo):
+                resultados.append(self.balcao.atestar_nota(nota))
+        return resultados
+
+
+class Ordenador(Politica):
+    nome = "ordenador"
+
+    def trabalhar(self) -> list[Resultado]:
+        return self._uma_acao_por_item(
+            lambda processo, item: self.balcao.autorizar(processo) if "autorizar" in item.acoes else None)
+
+
+class Contador(Politica):
+    nome = "contador"
+
+    def trabalhar(self) -> list[Resultado]:
+        return self._uma_acao_por_item(
+            lambda processo, item: self.balcao.contabilizar(processo) if "contabilizar" in item.acoes else None)
+
+
+class Conselheiro(Politica):
+    nome = "conselheiro"
+
+    def trabalhar(self) -> list[Resultado]:
+        itens = [i for i in self.balcao.caixa_de_entrada() if "aprovar_conselho" in i.acoes]
+        if not itens:
+            return []
+        reuniao = reuniao_aberta()
+        if reuniao is None:
+            conf = self.ctx.acervo.parametros.get("reuniao_conselho", {})
+            numero = (ReuniaoConselho.objects.order_by("-numero").values_list("numero", flat=True).first()
+                      or conf.get("numero", 1) - 1) + 1
+            self.balcao.criar_reuniao(numero, conf.get("trimestre_referencia", "Trimestre"),
+                                      conf.get("data_reuniao") or self.ctx.dia)
+            reuniao = reuniao_aberta()
+        if reuniao is None:
+            self.ctx.achado("travamento", "Conselheiro não conseguiu criar reunião", agente=self.balcao.chave)
+            return []
+        return self.balcao.aprovar_conselho_em_reuniao([processo_da_ref(i.ref) for i in itens], reuniao)
+
+
+class Proponente(Politica):
+    """Autoriza diárias em que é proponente (próxima fase). Não autoriza pagamentos."""
+
+    nome = "proponente"
+
+
+POLITICAS = {p.nome: p for p in (Politica, ContasAPagar, Fiscal, Ordenador, Contador, Conselheiro, Proponente)}
+
+
+def politica_para(pessoa: dict) -> str:
+    if pessoa.get("politica"):
+        return pessoa["politica"]
+    for grupo in pessoa.get("grupos", []):
+        if grupo in POLITICA_POR_GRUPO:
+            return POLITICA_POR_GRUPO[grupo]
+    return "ociosa"

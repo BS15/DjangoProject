@@ -1,0 +1,22 @@
+id: C13
+titulo: Diária de conselheiro para a plenária, com prestação incompleta
+tipo_pagamento: VERBAS INDENIZATÓRIAS
+beneficiario: lucas_andrade
+chegada:
+  data: 2027-01-05
+  canal: sistema
+  de: secretaria       # a secretaria cadastra em nome do conselheiro
+  mensagem: Diária do conselheiro Lucas Andrade para a sessão plenária de 14 e 15/01/2027, vindo de Blumenau de ônibus.
+pedido:
+  trechos:
+    - {origem: Blumenau, destino: Florianópolis, data: 2027-01-14, meio: ônibus}
+    - {origem: Florianópolis, destino: Blumenau, data: 2027-01-15, meio: ônibus}
+  motivo: Sessão plenária ordinária
+  proponente: carla_mendes
+depois_da_viagem:
+  data: 2027-01-18
+  documentos:
+    - arquivo: C13_passagem_ida.pdf
+      modelo: Bilhete de passagem
+      campos: {passageiro: Lucas Andrade, trecho: "Blumenau → Florianópolis", data: 2027-01-14, valor: 62.40}
+  observacao_do_beneficiario: "Perdi o bilhete da volta. A presença está na ata da plenária."

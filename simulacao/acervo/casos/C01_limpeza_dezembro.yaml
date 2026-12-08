@@ -1,0 +1,42 @@
+id: C01
+titulo: Limpeza da sede, competência dezembro/2026
+tipo_pagamento: CONTAS FIXAS
+credor: limpa_sul
+contrato: CT-012/2026
+chegada:
+  data: 2027-01-05
+  canal: email
+  de: isabel_costa
+  para: elisa_souza
+  mensagem: >-
+    Elisa, segue a NFS-e de dezembro da limpeza com o boleto e as certidões. Serviço prestado
+    normalmente no mês. Pode seguir com o pagamento.
+documentos:
+  - arquivo: C01_nfse_1532.pdf
+    modelo: NFS-e
+    campos:
+      numero: "1532"
+      serie: A
+      data_emissao: 2027-01-02
+      emitente: {nome: Limpa Sul Serviços de Conservação Ltda, cnpj: 90.830.166/0001-28, municipio: Florianópolis}
+      tomador: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}
+      discriminacao: "Serviços de limpeza e conservação - Contrato CT-012/2026 - competência 12/2026"
+      municipio_prestacao: Florianópolis
+      valor_servicos: 18450.00
+      retencoes: {INSS: 2029.50, IRRF_CSLL_PIS_COFINS: 1743.53, ISS: 553.50}
+      valor_liquido: 14123.47
+  - arquivo: C01_boleto.pdf
+    modelo: Boleto bancário
+    campos:
+      beneficiario: {nome: Limpa Sul Serviços de Conservação Ltda, cnpj: 90.830.166/0001-28}
+      banco: "237"
+      vencimento: 2027-01-15
+      valor: 14123.47
+      linha_digitavel: "23790.18208 60000.153204 77301.400002 1 99990001412347"
+  - arquivo: C01_certidoes.pdf
+    modelo: Certidões de regularidade
+    campos:
+      empresa: Limpa Sul Serviços de Conservação Ltda (90.830.166/0001-28)
+      cnd_federal_validade: 2027-04-30
+      crf_fgts_validade: 2027-01-28
+      cndt_trabalhista_validade: 2027-05-10

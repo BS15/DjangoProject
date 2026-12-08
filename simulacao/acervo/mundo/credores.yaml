@@ -1,0 +1,85 @@
+# Credores pessoa jurídica. Nomes e CNPJs fictícios (CNPJ aleatório com DV válido;
+# pode coincidir por acaso com uma empresa real, por isso todo PDF gerado leva a marca "FICTÍCIO").
+credores:
+  limpa_sul:
+    nome: Limpa Sul Serviços de Conservação Ltda
+    cnpj: 90.830.166/0001-28
+    municipio: Florianópolis
+    regime: Lucro Presumido
+    servico: limpeza
+    conta: {banco: "237", agencia: "1820", conta: "77.301-4"}
+    pix: 90.830.166/0001-28
+  vigiatec:
+    nome: Vigiatec Segurança Patrimonial Ltda
+    cnpj: 13.186.091/0001-43
+    municipio: São José
+    regime: Lucro Real
+    servico: vigilancia
+    conta: {banco: "341", agencia: "0912", conta: "15.880-7"}
+  fibranet:
+    nome: Fibranet Telecomunicações Ltda
+    cnpj: 39.099.603/0001-28
+    municipio: Florianópolis
+    regime: Simples Nacional
+    servico: internet
+    pix: financeiro@fibranet.example
+  energia_litoral:
+    nome: Energia Litoral Distribuidora S.A. (fictícia)
+    cnpj: 08.246.281/0001-79
+    municipio: Florianópolis
+    regime: Lucro Real
+    servico: energia
+  bytenorte:
+    nome: Byte Norte Informática Ltda
+    cnpj: 94.821.993/0001-06
+    municipio: Joinville
+    regime: Lucro Presumido
+    servico: licenca_software
+    conta: {banco: "033", agencia: "4410", conta: "13.002-1"}
+  climatiza:
+    nome: Climatiza SC Refrigeração Ltda
+    cnpj: 51.819.093/0001-11
+    municipio: São José
+    regime: Simples Nacional
+    servico: manutencao
+    conta: {banco: "756", agencia: "3069", conta: "21.774-0"}
+  papelaria_catarina:
+    nome: Papelaria Catarina Ltda ME
+    cnpj: 78.657.975/0001-84
+    municipio: Florianópolis
+    regime: Simples Nacional
+    servico: material_expediente
+    pix: 78.657.975/0001-84
+  grafica_desterro:
+    nome: Gráfica Desterro Ltda
+    cnpj: 43.231.948/0001-60
+    municipio: Florianópolis
+    regime: Simples Nacional
+    servico: grafica
+  # Fornecedores locais que aparecem em prestações (suprimento e diárias)
+  mercado_vale_verde:
+    nome: Mercado Vale Verde Ltda
+    cnpj: 75.749.118/0001-16
+    municipio: Lages
+  hotel_serra_azul:
+    nome: Hotel Serra Azul Ltda
+    cnpj: 62.527.601/0001-04
+    municipio: Lages
+  posto_rota_282:
+    nome: Auto Posto Rota 282 Ltda
+    cnpj: 89.555.979/0001-78
+    municipio: Lages
+  moveis_planalto:
+    nome: Móveis Planalto Comércio Ltda
+    cnpj: 71.147.104/0001-71
+    municipio: Lages
+  hotel_oeste_plaza:
+    nome: Hotel Oeste Plaza Ltda
+    cnpj: 97.465.075/0001-80
+    municipio: Chapecó
+  # Não é credor cadastrado: aparece só em documentos "estranhos"
+  limpa_sul_servicos_homonimo:
+    nome: Limpa Sul Servicos Ltda
+    cnpj: 09.679.290/0001-16
+    municipio: Curitiba
+    cadastrado_no_gecap: false

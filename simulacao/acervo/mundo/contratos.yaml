@@ -1,0 +1,29 @@
+contratos:
+  CT-012/2026:
+    objeto: Serviços continuados de limpeza e conservação da sede
+    credor: limpa_sul
+    vigencia: {inicio: 2026-04-01, fim: 2027-03-31}
+    valor_mensal: 18450.00
+    fiscal: isabel_costa
+    tipo_pagamento: CONTAS FIXAS
+  CT-015/2026:
+    objeto: Vigilância patrimonial armada 24h da sede
+    credor: vigiatec
+    vigencia: {inicio: 2026-06-01, fim: 2027-05-31}
+    valor_mensal: 22300.00
+    fiscal: isabel_costa
+    tipo_pagamento: CONTAS FIXAS
+  CT-021/2026:
+    objeto: Link de internet dedicado 500 Mbps
+    credor: fibranet
+    vigencia: {inicio: 2026-02-01, fim: 2028-01-31}
+    valor_mensal: 1890.00
+    fiscal: joao_pereira
+    tipo_pagamento: CONTAS FIXAS
+  CT-007/2025:
+    objeto: Licença anual de sistema de protocolo e suporte
+    credor: bytenorte
+    vigencia: {inicio: 2026-01-01, fim: 2026-12-31}
+    valor_total: 14400.00
+    fiscal: joao_pereira
+    tipo_pagamento: CONTAS FIXAS

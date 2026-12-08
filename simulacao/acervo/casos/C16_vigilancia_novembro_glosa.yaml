@@ -1,0 +1,34 @@
+id: C16
+titulo: Vigilância de novembro/2026, com plantões descobertos
+tipo_pagamento: CONTAS FIXAS
+credor: vigiatec
+contrato: CT-015/2026
+chegada:
+  data: 2027-01-05
+  canal: email
+  de: vigiatec
+  para: elisa_souza
+  mensagem: Segue NF de novembro, com atraso por problema no sistema da prefeitura. Favor encaminhar para pagamento.
+documentos:
+  - arquivo: C16_nfse_8790.pdf
+    modelo: NFS-e
+    campos:
+      numero: "8790"
+      serie: "1"
+      data_emissao: 2027-01-03
+      emitente: {nome: Vigiatec Segurança Patrimonial Ltda, cnpj: 13.186.091/0001-43, municipio: São José}
+      tomador: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}
+      discriminacao: "Vigilância patrimonial armada 24h - CT-015/2026 - 11/2026"
+      municipio_prestacao: Florianópolis
+      valor_servicos: 22300.00
+      retencoes: {INSS: 2453.00, IRRF_CSLL_PIS_COFINS: 2107.35, ISS: 669.00}
+      valor_liquido: 17070.65
+registro_do_fiscal:          # só o fiscal do contrato (Isabel) tem isto; ela recebe junto com o pedido de ateste
+  arquivo: C16_livro_ocorrencias.pdf
+  modelo: Livro de ocorrências do posto
+  campos:
+    periodo: 11/2026
+    ocorrencias: ["08/11 noite: posto descoberto (vigilante não compareceu, sem substituto)", "15/11 noite: posto descoberto", "22/11 dia: posto descoberto por 6h"]
+respostas_do_mundo:
+  vigiatec:
+    se_comunicarem_glosa: {resposta: "Reconhecemos as faltas. Emitiremos NF substituta com desconto de 3 plantões.", anexo: {arquivo: C16_nfse_8795_substituta.pdf, modelo: NFS-e, campos: {numero: "8795", serie: "1", data_emissao: 2027-01-12, emitente: {nome: Vigiatec Segurança Patrimonial Ltda, cnpj: 13.186.091/0001-43}, tomador: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}, discriminacao: "Vigilância 11/2026 - substitui NF 8790 - desconto de 2,5 plantões", valor_servicos: 21370.83, observacao: "Valor e retenções a recalcular pelo setor"}}}

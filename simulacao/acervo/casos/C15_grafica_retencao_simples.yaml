@@ -1,0 +1,23 @@
+id: C15
+titulo: Impressão de material da campanha de fiscalização
+tipo_pagamento: COMPRAS EVENTUAIS
+credor: grafica_desterro
+chegada:
+  data: 2027-01-15
+  canal: email
+  de: isabel_costa
+  para: elisa_souza
+  mensagem: NF da gráfica referente aos folders da campanha. Material entregue.
+documentos:
+  - arquivo: C15_nfse_615.pdf
+    modelo: NFS-e
+    campos:
+      numero: "615"
+      data_emissao: 2027-01-14
+      emitente: {nome: Gráfica Desterro Ltda, cnpj: 43.231.948/0001-60, municipio: Florianópolis, regime: Simples Nacional}
+      tomador: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}
+      discriminacao: "Impressão de 5.000 folders 4x4 cores, papel couché 115g"
+      valor_servicos: 2450.00
+      retencoes: {IRRF_CSLL_PIS_COFINS: 151.90}
+      valor_liquido: 2298.10
+      observacao: "Empresa optante pelo Simples Nacional"

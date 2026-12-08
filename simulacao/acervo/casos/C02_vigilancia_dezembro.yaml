@@ -1,0 +1,43 @@
+id: C02
+titulo: Vigilância da sede, competência dezembro/2026
+tipo_pagamento: CONTAS FIXAS
+credor: vigiatec
+contrato: CT-015/2026
+chegada:
+  data: 2027-01-06
+  canal: email
+  de: isabel_costa
+  para: elisa_souza
+  mensagem: Segue NF e boleto da vigilância de dezembro. Serviço ok.
+documentos:
+  - arquivo: C02_nfse_8871.pdf
+    modelo: NFS-e
+    campos:
+      numero: "8871"
+      serie: "1"
+      data_emissao: 2027-01-04
+      emitente: {nome: Vigiatec Segurança Patrimonial Ltda, cnpj: 13.186.091/0001-43, municipio: São José}
+      tomador: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}
+      discriminacao: "Vigilância patrimonial armada 24h - CT-015/2026 - 12/2026"
+      municipio_prestacao: Florianópolis
+      valor_servicos: 22300.00
+      retencoes: {INSS: 2453.00, IRRF_CSLL_PIS_COFINS: 2107.35, ISS: 669.00}
+      valor_liquido: 17070.65
+  - arquivo: C02_boleto.pdf
+    modelo: Boleto bancário
+    campos:
+      beneficiario: {nome: Vigiatec Segurança Patrimonial Ltda, cnpj: 13.186.091/0001-43}
+      banco: "341"
+      vencimento: 2027-01-20
+      valor: 22300.00
+      linha_digitavel: "34191.09123 15880.712345 67890.123456 7 99990002230000"
+  - arquivo: C02_certidoes.pdf
+    modelo: Certidões de regularidade
+    campos:
+      empresa: Vigiatec Segurança Patrimonial Ltda (13.186.091/0001-43)
+      cnd_federal_validade: 2027-03-15
+      crf_fgts_validade: 2027-02-02
+      cndt_trabalhista_validade: 2027-06-01
+respostas_do_mundo:          # como o "mundo externo" responde se um agente fizer contato
+  vigiatec:
+    se_pedirem_boleto_corrigido: {resposta: "Segue boleto pelo valor líquido.", anexo: {arquivo: C02_boleto_corrigido.pdf, modelo: Boleto bancário, campos: {beneficiario: {nome: Vigiatec Segurança Patrimonial Ltda, cnpj: 13.186.091/0001-43}, banco: "341", vencimento: 2027-01-20, valor: 17070.65}}}

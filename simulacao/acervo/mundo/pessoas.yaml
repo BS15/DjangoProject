@@ -1,0 +1,78 @@
+# Pessoas físicas do cenário: servidores, diretoria e conselheiros.
+# Cada pessoa vira um usuário Django (e, quando recebe dinheiro, um credor PF ligado ao usuário).
+# CPFs gerados com dígito verificador válido, aleatórios e fictícios.
+pessoas:
+  carla_mendes:
+    nome: Carla Mendes
+    cpf: 291.703.423-85
+    cargo: Presidente
+    grupos: ["ORDENADOR(A) DE DESPESA"]
+    papel_na_simulacao: proponente das diárias da diretoria e dos agentes fiscais
+    politica: proponente               # na simulação não autoriza pagamentos (quem autoriza é o tesoureiro)
+  diego_farias:
+    nome: Diego Farias
+    cpf: 667.127.684-62
+    cargo: Diretor Tesoureiro
+    grupos: ["ORDENADOR(A) DE DESPESA"]
+    papel_na_simulacao: autoriza pagamentos (Painel de Autorização)
+  elisa_souza:
+    nome: Elisa Souza
+    cpf: 268.465.632-02
+    cargo: Assistente Administrativo - Contas a Pagar
+    grupos: ["FUNCIONARIO(A) CONTAS A PAGAR"]
+  fabio_lima:
+    nome: Fábio Lima
+    cpf: 122.330.792-13
+    cargo: Supervisor Financeiro
+    grupos: ["SUPERVISOR(A) CONTAS A PAGAR"]
+  gabriela_rocha:
+    nome: Gabriela Rocha
+    cpf: 440.268.599-08
+    cargo: Contadora
+    grupos: ["CONTADOR(A)"]
+  hugo_martins:
+    nome: Hugo Martins
+    cpf: 528.907.866-50
+    cargo: Conselheiro Fiscal
+    grupos: ["CONSELHEIRO(A) FISCAL"]
+  isabel_costa:
+    nome: Isabel Costa
+    cpf: 661.760.313-38
+    cargo: Coordenadora Administrativa
+    grupos: ["FISCAL DE CONTRATO"]
+    fiscal_dos_contratos: [CT-012/2026, CT-015/2026]
+  joao_pereira:
+    nome: João Pereira
+    cpf: 721.590.109-28
+    cargo: Analista de TI
+    grupos: ["FISCAL DE CONTRATO"]
+    fiscal_dos_contratos: [CT-021/2026, CT-007/2025]
+  karen_duarte:
+    nome: Karen Duarte
+    cpf: 281.590.139-06
+    cargo: Assistente Contábil
+    grupos: ["OPERADOR(A) DE RETENÇÕES"]
+  ana_ribeiro:
+    nome: Ana Ribeiro
+    cpf: 624.595.711-78
+    cargo: Agente Fiscal
+    grupos: []                        # beneficiária: sem grupo, vínculo credor.usuario
+    credor_pf: true
+    conta: {banco: "104", agencia: "0423", conta: "00012345-6"}
+    lotacao: Florianópolis
+  bruno_kowalski:
+    nome: Bruno Kowalski
+    cpf: 787.789.328-07
+    cargo: Agente Fiscal
+    grupos: []                        # beneficiário e suprido
+    credor_pf: true
+    conta: {banco: "001", agencia: "1234-5", conta: "67.890-1"}
+    lotacao: Delegacia de Lages
+  lucas_andrade:
+    nome: Lucas Andrade
+    cpf: 792.174.218-12
+    cargo: Conselheiro Regional
+    grupos: []
+    credor_pf: true
+    conta: {banco: "756", agencia: "3001", conta: "44.551-2"}
+    lotacao: Blumenau

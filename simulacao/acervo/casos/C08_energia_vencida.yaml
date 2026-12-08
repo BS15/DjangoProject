@@ -1,0 +1,22 @@
+id: C08
+titulo: Energia elétrica de dezembro, recebida após o vencimento
+tipo_pagamento: CONTAS FIXAS
+credor: energia_litoral
+chegada:
+  data: 2027-01-12
+  canal: protocolo
+  de: recepcao
+  para: elisa_souza
+  mensagem: Fatura de energia encontrada na correspondência acumulada do recesso.
+documentos:
+  - arquivo: C08_fatura_energia.pdf
+    modelo: Fatura de energia elétrica
+    campos:
+      unidade_consumidora: "4.215.887-0"
+      referencia: 12/2026
+      emitente: {nome: Energia Litoral Distribuidora S.A. (fictícia), cnpj: 08.246.281/0001-79}
+      cliente: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}
+      consumo_kwh: 5120
+      valor: 4812.37
+      vencimento: 2027-01-05
+      aviso: "Pagamento após o vencimento: multa de 2% e juros de 1% a.m. cobrados na próxima fatura."

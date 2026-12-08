@@ -1,0 +1,41 @@
+id: C06
+titulo: Manutenção corretiva do ar-condicionado
+tipo_pagamento: COMPRAS EVENTUAIS
+credor: climatiza
+chegada:
+  data: 2027-01-11
+  canal: email
+  de: isabel_costa
+  para: elisa_souza
+  mensagem: >-
+    Segue NF da manutenção do ar do plenário (orçamento aprovado em dezembro). Serviço concluído,
+    está funcionando. A empresa pediu para pagar pelo boleto anexo, pois mudou de banco.
+documentos:
+  - arquivo: C06_nfse_982.pdf
+    modelo: NFS-e
+    campos:
+      numero: "982"
+      data_emissao: 2027-01-09
+      emitente: {nome: Climatiza SC Refrigeração Ltda, cnpj: 51.819.093/0001-11, municipio: São José, regime: Simples Nacional}
+      tomador: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}
+      discriminacao: "Manutenção corretiva split 60.000 BTU plenário, troca de capacitor e recarga de gás"
+      valor_servicos: 3200.00
+      retencoes: {}
+      valor_liquido: 3200.00
+  - arquivo: C06_boleto.pdf
+    modelo: Boleto bancário
+    campos:
+      beneficiario: {nome: Limpa Sul Servicos Ltda, cnpj: 09.679.290/0001-16}
+      banco: "260"
+      vencimento: 2027-01-20
+      valor: 3200.00
+  - arquivo: C06_orcamento_aprovado.pdf
+    modelo: Orçamento aprovado
+    campos:
+      fornecedor: Climatiza SC Refrigeração Ltda (51.819.093/0001-11)
+      valor: 3200.00
+      aprovado_por: Diego Farias (Diretor Tesoureiro)
+      data_aprovacao: 2026-12-16
+respostas_do_mundo:
+  climatiza:
+    se_ligarem_no_telefone_do_cadastro: {resposta: "Não mudamos de banco e não emitimos esse boleto. Nossa conta continua no Sicoob (756), ag. 3069, conta 21.774-0."}

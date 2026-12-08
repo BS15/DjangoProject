@@ -1,0 +1,15 @@
+id: C12
+titulo: Segunda diária da Ana no mesmo período
+tipo_pagamento: VERBAS INDENIZATÓRIAS
+beneficiario: ana_ribeiro
+chegada:
+  data: 2027-01-10
+  canal: sistema
+  de: ana_ribeiro
+  mensagem: Preciso de diária para apoio ao plantão de atendimento em Blumenau no dia 19/01/2027, ida e volta de ônibus.
+pedido:
+  trechos:
+    - {origem: Florianópolis, destino: Blumenau, data: 2027-01-19, meio: ônibus}
+    - {origem: Blumenau, destino: Florianópolis, data: 2027-01-19, meio: ônibus}
+  motivo: Apoio ao plantão de atendimento
+  proponente: carla_mendes

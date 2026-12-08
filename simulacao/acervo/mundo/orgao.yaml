@@ -1,0 +1,8 @@
+# Órgão simulado. Todos os dados são fictícios, inclusive o CNPJ.
+orgao:
+  sigla: CRECI-SC
+  nome: Conselho Regional de Corretores de Imóveis de Santa Catarina (simulado)
+  cnpj: 52.601.815/0001-20          # fictício
+  municipio: Florianópolis
+  conta_pagadora: {banco: "001", agencia: "3582-3", conta: "10.450-9"}   # fictícia
+  delegacias_regionais: [Chapecó, Lages, Blumenau, Criciúma, Joinville]

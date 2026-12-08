@@ -69,6 +69,7 @@ INSTALLED_APPS = [
     'apps.suprimentos.apps.SuprimentosConfig',
     'apps.verbas_indenizatorias.apps.VerbasIndenizatoriasConfig',
     'apps.retencoes.apps.RetencoesConfig',
+    'simulacao.apps.SimulacaoConfig',  # simulação dos setores (python manage.py simular)
 ]
 
 MIDDLEWARE = [

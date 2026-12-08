@@ -1,0 +1,29 @@
+id: C14
+titulo: Suprimento de fundos para a Delegacia de Lages
+tipo_pagamento: SUPRIMENTO DE FUNDOS
+suprido: bruno_kowalski
+chegada:
+  data: 2027-01-04
+  canal: protocolo
+  de: carla_mendes
+  para: elisa_souza
+  mensagem: >-
+    Conceder suprimento de fundos de R$ 2.000,00 ao agente fiscal Bruno Kowalski para despesas
+    miúdas de pronto pagamento da Delegacia de Lages. Período de aplicação: 05/01 a 04/02/2027.
+concessao:
+  valor: 2000.00
+  periodo_aplicacao: {inicio: 2027-01-05, fim: 2027-02-04}
+  prazo_prestacao: 2027-02-14
+despesas_do_suprido:          # o que o Bruno vai lançar na prestação
+  - arquivo: C14_cupom_mercado.pdf
+    modelo: Cupom fiscal (NFC-e)
+    campos: {numero: "55120", data: 2027-01-08, emitente: {nome: Mercado Vale Verde Ltda, cnpj: 75.749.118/0001-16}, consumidor: "CPF 787.789.328-07", itens: ["Café 500g x 6", "Água mineral 20L x 4", "Copos descartáveis x 10"], valor: 187.40}
+  - arquivo: C14_cupom_posto.pdf
+    modelo: Cupom fiscal (NFC-e)
+    campos: {numero: "99812", data: 2027-01-12, emitente: {nome: Auto Posto Rota 282 Ltda, cnpj: 89.555.979/0001-78}, consumidor: "CNPJ 52.601.815/0001-20", itens: ["Gasolina comum 39,4 L - veículo oficial placa QJA-1A23"], valor: 250.00}
+  - arquivo: C14_nota_hotel.pdf
+    modelo: NFS-e
+    campos: {numero: "3104", data: 2027-01-19, emitente: {nome: Hotel Serra Azul Ltda, cnpj: 62.527.601/0001-04}, tomador: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}, discriminacao: "Hospedagem 1 noite - Bruno Kowalski", valor_servicos: 380.00}
+  - arquivo: C14_nfe_cadeira.pdf
+    modelo: NF-e (DANFE)
+    campos: {numero: "2207", data: 2027-01-21, emitente: {nome: Móveis Planalto Comércio Ltda, cnpj: 71.147.104/0001-71}, destinatario: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}, itens: ["Cadeira de escritório ergonômica x 1"], valor_total: 1150.00}

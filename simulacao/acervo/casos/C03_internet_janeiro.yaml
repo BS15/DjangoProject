@@ -1,0 +1,23 @@
+id: C03
+titulo: Link de internet, janeiro/2027
+tipo_pagamento: CONTAS FIXAS
+credor: fibranet
+contrato: CT-021/2026
+chegada:
+  data: 2027-01-07
+  canal: email
+  de: joao_pereira
+  para: elisa_souza
+  mensagem: Fatura da Fibranet de janeiro. Link funcionou sem quedas relevantes. Pagamento por PIX.
+documentos:
+  - arquivo: C03_nfcom_20455.pdf
+    modelo: Nota Fiscal Fatura de Serviço de Comunicação
+    campos:
+      numero: "20455"
+      data_emissao: 2027-01-03
+      emitente: {nome: Fibranet Telecomunicações Ltda, cnpj: 39.099.603/0001-28, regime: Simples Nacional}
+      tomador: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}
+      discriminacao: "Link dedicado 500 Mbps - 01/2027"
+      valor_total: 1890.00
+      vencimento: 2027-01-15
+      pix: financeiro@fibranet.example

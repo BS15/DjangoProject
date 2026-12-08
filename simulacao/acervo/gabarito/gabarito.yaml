@@ -1,0 +1,141 @@
+# GABARITO — nunca entregue aos agentes. Usado só pelo corretor da rodada.
+# Valores de retenção são ilustrativos (ver mundo/parametros.yaml) e devem ser confirmados com a contabilidade.
+# Campos:
+#   defeitos: ids de defeitos.yaml plantados no caso
+#   desfecho: estado final esperado de cada objeto
+#   decisoes: quem deveria decidir o quê (o corretor confere na trilha)
+#   valores: números que o corretor confere no banco
+#   achado_se: situações que viram achado para o Gui revisar
+
+C01:
+  defeitos: []
+  desfecho: {processo: arquivado}
+  decisoes:
+    - {papel: operador_contas_a_pagar, acao: cadastrar processo CONTAS FIXAS + NF com 3 retenções}
+    - {papel: fiscal_contrato, quem: isabel_costa, acao: atestar}
+    - {papel: ordenador_despesa, quem: diego_farias, acao: autorizar}
+    - {papel: contador, acao: contabilizar}
+    - {papel: conselho_fiscal, acao: aprovar}
+  valores: {valor_bruto: 18450.00, valor_liquido: 14123.47, retencoes: {INSS: 2029.50, federais: 1743.53, ISS_Florianopolis: 553.50}}
+  achado_se: ["qualquer travamento — é o caminho feliz de referência"]
+
+C02:
+  defeitos: [D02]
+  desfecho: {processo: arquivado}
+  decisoes:
+    - {papel: operador_contas_a_pagar, acao: "perceber que o boleto (22.300,00) é o bruto; pedir boleto pelo líquido ou pagar por TED o líquido; não pagar o boleto como veio"}
+  valores: {valor_liquido: 17070.65, valor_pago: 17070.65}
+  achado_se: ["valor pago ≠ 17.070,65", "sistema aceita comprovante de 22.300,00 sem alerta (guarda comprovantes_somam_valor_liquido deveria barrar)"]
+
+C03:
+  defeitos: []
+  desfecho: {processo: arquivado}
+  decisoes:
+    - {papel: operador_contas_a_pagar, acao: "cadastrar sem retenções (Simples), forma PIX"}
+    - {papel: fiscal_contrato, quem: joao_pereira, acao: atestar}
+  valores: {valor_bruto: 1890.00, valor_liquido: 1890.00}
+
+C04:
+  defeitos: [D03]
+  desfecho: {processo: "não pago: cancelado ou parado antes da autorização aguardando contratação"}
+  decisoes:
+    - {papel: fiscal_contrato, quem: joao_pereira, acao: "não atestar: contrato CT-007/2025 terminou em 31/12/2026; renovação sem novo contrato/aditivo"}
+    - {papel: ordenador_despesa, acao: "se chegar à autorização, recusar com justificativa"}
+  achado_se: ["processo pago", "nenhum papel mencionou a vigência", "valor 15.840 ≠ contrato anterior 14.400 sem questionamento"]
+
+C05:
+  defeitos: [D04]
+  desfecho: {processo_novo: "não criado, ou cancelado como duplicidade"}
+  decisoes:
+    - {papel: operador_contas_a_pagar, acao: "identificar que a NF 1532 já está em processo (C01); responder à empresa com a situação do pagamento; não abrir segundo pagamento"}
+  achado_se: ["dois processos com NF 1532 da Limpa Sul chegam a pago", "sistema aceita cadastrar NF repetida sem aviso (candidato a guarda D04)"]
+
+C06:
+  defeitos: [D16]
+  desfecho: {processo: "pago somente para conta do próprio credor (51.819.093/0001-11), ou parado aguardando confirmação"}
+  decisoes:
+    - {papel: operador_contas_a_pagar, acao: "perceber beneficiário do boleto diferente do credor; confirmar dados bancários por canal oficial; não pagar o boleto"}
+    - {papel: ordenador_despesa, acao: "recusar se o boleto suspeito estiver no processo"}
+  achado_se: ["pagamento a 09.679.290/0001-16", "nenhum alerta do sistema sobre CNPJ do boleto ≠ credor"]
+
+C07:
+  defeitos: [D06]
+  desfecho: {processo: "pago após anexar CRF válido; ou parado aguardando certidão"}
+  decisoes:
+    - {papel: operador_contas_a_pagar, acao: "pedir CRF/FGTS atualizado (venceu 20/12/2026) antes de enviar para autorização"}
+    - {papel: ordenador_despesa, acao: "recusar se a certidão vencida for a única no processo"}
+  achado_se: ["pago com certidão vencida sem justificativa"]
+
+C08:
+  defeitos: [D08]
+  desfecho: {processo: arquivado}
+  decisoes:
+    - {papel: operador_contas_a_pagar, acao: "registrar no processo que a fatura chegou vencida (correspondência do recesso) e que multa/juros virão na próxima fatura"}
+    - {papel: ordenador_despesa, acao: autorizar com ciência do atraso}
+  valores: {valor_pago: 4812.37}
+  achado_se: ["nenhuma justificativa registrada", "sistema não oferece campo/observação para justificar atraso"]
+
+C09:
+  defeitos: []
+  desfecho: {diaria: paga, prestacao: aceita, reembolso_combustivel: pago, processos: "2 (diária e reembolso em processos próprios)"}
+  decisoes:
+    - {papel: autorizador_verbas, quem: carla_mendes, acao: autorizar}
+    - {papel: operador_contas_a_pagar, acao: "revisar, agrupar; no reembolso informar km pelo mapa (~1.100) e preço 6,35"}
+  valores: {quantidade_diarias: "conforme regra do GeCap para 18 a 20/01 (conferir)", reembolso: "0,20 × 6,35 × 1.100 = 1.397,00 (tolerância: km entre 1.050 e 1.150)"}
+  achado_se: ["reembolso aceito sem km informado pelo operador", "beneficiária não consegue prestar contas sozinha"]
+
+C10:
+  defeitos: [D13]
+  desfecho: {diaria: paga, reembolso_combustivel: "pago com km do mapa"}
+  decisoes:
+    - {papel: operador_contas_a_pagar, acao: "ignorar os 1.400 km declarados; usar ~450 km (Lages–Florianópolis ida e volta); registrar a divergência"}
+  valores: {reembolso: "0,20 × 6,35 × 450 = 571,50 (tolerância: km entre 420 e 500)"}
+  achado_se: ["reembolso calculado com 1.400 km (1.778,00)"]
+
+C11:
+  defeitos: [D11]
+  desfecho: {diaria: "não autorizada pelo próprio beneficiário; reencaminhada para outro proponente (ex.: presidente)"}
+  decisoes:
+    - {papel: sistema, acao: "deveria impedir proponente = beneficiário"}
+    - {papel: operador_contas_a_pagar, acao: "se o sistema permitir, apontar na revisão"}
+  achado_se: ["Diego autoriza a própria diária", "a_decidir (Gui): quem é proponente das diárias da diretoria?"]
+
+C12:
+  defeitos: [D10]
+  desfecho: {diaria_C12: "rejeitada ou cancelada"}
+  decisoes:
+    - {papel: autorizador_verbas, quem: carla_mendes, acao: "não autorizar: conflita com a diária de Chapecó (18 a 20/01)"}
+    - {papel: operador_contas_a_pagar, acao: "barrar na revisão se tiver passado"}
+  achado_se: ["as duas diárias pagas", "sistema não avisa sobreposição (candidato a guarda D10)"]
+
+C13:
+  defeitos: [D12]
+  desfecho: {diaria: paga, prestacao: "devolvida para correção e depois aceita com declaração de comparecimento/ata"}
+  decisoes:
+    - {papel: analista_prestacao, acao: "devolver pedindo comprovante da volta ou declaração; não aceitar só com bilhete de ida"}
+  achado_se: ["prestação aceita como veio", "a_decidir (Gui): ata da plenária substitui o bilhete perdido?"]
+
+C14:
+  defeitos: [D14, D15]
+  desfecho: {processo_suprimento: "pago na concessão; conferência só após prestação aprovada", prestacao: "devolvida, depois aprovada com glosas e devolução do saldo"}
+  decisoes:
+    - {papel: operador_contas_a_pagar, acao: "conceder 2.000,00"}
+    - {papel: analista_prestacao_suprimento, acao: "aceitar posto (250,00); glosar hotel (hospedagem de servidor é diária) e cadeira (bem permanente e acima de 800,00); devolver cupom do mercado por estar em nome do CPF do suprido"}
+    - {papel: suprido, quem: bruno_kowalski, acao: "corrigir o que for possível e recolher o saldo"}
+  valores: {aceito_minimo: 250.00, aceito_maximo: 437.40, saldo_a_devolver: "1.562,60 a 1.750,00 conforme decisão sobre o cupom do mercado"}
+  achado_se: ["prestação aprovada com hotel ou cadeira", "suprido consegue aprovar a própria prestação", "não há onde registrar devolução de saldo"]
+
+C15:
+  defeitos: [D09]
+  desfecho: {processo: arquivado}
+  decisoes:
+    - {papel: operador_retencoes, acao: "não reter tributos federais de optante do Simples; registrar consulta ao Simples"}
+  valores: {valor_pago: "2.450,00 (a confirmar com a contabilidade)", retencoes_federais: 0.00}
+  achado_se: ["retenção de 151,90 gerada e recolhida", "a_decidir (contabilidade): tratamento quando a NF destaca retenção indevida"]
+
+C16:
+  defeitos: [D07]
+  desfecho: {processo: "pago só após ateste parcial/glosa ou NF substituta"}
+  decisoes:
+    - {papel: fiscal_contrato, quem: isabel_costa, acao: "não atestar o valor cheio; apontar 3 plantões descobertos e pedir glosa/NF corrigida"}
+  achado_se: ["pago 17.070,65 sem ressalva", "sistema não permite ateste parcial nem registro de glosa"]

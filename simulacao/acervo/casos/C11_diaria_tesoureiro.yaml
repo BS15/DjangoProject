@@ -1,0 +1,17 @@
+id: C11
+titulo: Diária do diretor tesoureiro para reunião em Brasília
+tipo_pagamento: VERBAS INDENIZATÓRIAS
+beneficiario: diego_farias
+chegada:
+  data: 2027-01-08
+  canal: sistema
+  de: diego_farias
+  mensagem: >-
+    Diárias para a reunião do Sistema COFECI-CRECI em Brasília, 27 a 29/01/2027, ida e volta de
+    avião. Proponente: Diego Farias.
+pedido:
+  trechos:
+    - {origem: Florianópolis, destino: Brasília, data: 2027-01-27, meio: aéreo}
+    - {origem: Brasília, destino: Florianópolis, data: 2027-01-29, meio: aéreo}
+  motivo: Reunião do Sistema COFECI-CRECI
+  proponente: diego_farias
