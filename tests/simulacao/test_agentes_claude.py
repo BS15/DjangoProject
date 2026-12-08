@@ -360,8 +360,8 @@ class CerebroDosSetores(CerebroRoteirizado):
         return []
 
     def _prestacao_suprimento(self, ref, pk):
-        """Como o analista do gabarito do C14: glosa o que não pode ser aceito (hotel = diária; cadeira = bem
-        permanente acima do limite; cupom no CPF do suprido), devolve pedindo o recolhimento e aprova o reenvio."""
+        """Como o analista do gabarito do C14: glosa o que não pode ser aceito (hotel = diária; cadeira = material
+        permanente; cupom no CPF do suprido), devolve pedindo o recolhimento e aprova o reenvio."""
         from apps.suprimentos.models import PrestacaoContasSuprimento
 
         prestacao = PrestacaoContasSuprimento.objects.get(pk=pk)
@@ -369,7 +369,8 @@ class CerebroDosSetores(CerebroRoteirizado):
         no_cpf = {str(d["campos"]["numero"]) for c in self.acervo.casos.values()
                   for d in c.dados.get("despesas_do_suprido", []) if "CPF" in str(d["campos"].get("consumidor", ""))}
         irregulares = [d for d in despesas if not d.glosada and (
-            d.alertas_revisao or "Hospedagem" in d.detalhamento or d.nota_fiscal in no_cpf)]
+            d.alertas_revisao or "Hospedagem" in d.detalhamento or "Cadeira" in d.detalhamento
+            or d.nota_fiscal in no_cpf)]
         leituras = [("ver_prestacao_suprimento", {"ref": ref})] + [
             ("ler_comprovante_despesa", {"ref": ref, "nota_fiscal": d.nota_fiscal}) for d in despesas]
         if not irregulares and prestacao.valor_a_comprovar == 0:
@@ -496,7 +497,9 @@ def test_analista_glosa_suprimento_e_aprova_depois_do_comprovante_complementar(t
     assert not any(a == "lancar_despesa" and r.dia > "2027-02-04" for (a, _), r in zip(acoes, rodada.registros))
     vistos = [t for c in cerebro.requisicoes for m in c["messages"] if m["role"] == "user"
               and not isinstance(m["content"], str) for t in _resultados([m])]
-    assert any("acima do limite por despesa (R$ 800,00)." in t for t in vistos)
+    # Limite do manual (R$ 1.250,00): a cadeira (R$ 1.150,00) não passa dele; é glosada por ser material permanente.
+    assert any("Cadeira de escritório" in t for t in vistos)
+    assert not any("acima do limite por despesa" in t for t in vistos)
     assert any("CPF 787.789.328-07" in t for t in vistos)  # o cupom do mercado, lido no PDF
     (c14,) = correcoes
     assert "processo conferido antes da prestação aprovada" not in c14.detalhes, c14.detalhes

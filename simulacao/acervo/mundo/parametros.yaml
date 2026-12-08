@@ -61,11 +61,19 @@ configuracao_instalacao:
   PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU: true
   ORGAO_CIDADE: Florianópolis
   PAGAMENTOS_VENCIMENTO_PADRAO_DIAS: "7"   # CRECI-SC: pagamentos semanais (Gui, 08/12/2026)
-  SUPRIMENTOS_LIMITE_POR_DESPESA: "800.00"   # ILUSTRATIVO (= suprimento.limite_por_despesa)
+  # Manual de Procedimentos de Suprimento de Fundos do CRECI-SC (enviado pelo Gui em 08/12/2026):
+  SUPRIMENTOS_LIMITE_POR_DESPESA: "1250.00"   # por nota, compras/serviços (obras: 2.500,00)
+  SUPRIMENTOS_LIMITE_POR_CONCESSAO: "12500.00"
+  SUPRIMENTOS_MAXIMO_ABERTOS_POR_SUPRIDO: "2"
+  SUPRIMENTOS_PRAZO_MAXIMO_APLICACAO_DIAS: "30"
+  SUPRIMENTOS_AVISA_SUPRIDO_PENDENTE: true
 
 suprimento:
-  limite_por_despesa: 800.00            # ilustrativo
-  vedado: [bem permanente, hospedagem de servidor (é diária), despesa pessoal, despesa fora do período de aplicação]
+  limite_por_despesa: 1250.00           # manual do CRECI-SC (compras/serviços; obras 2.500,00)
+  # Hospedagem do próprio servidor em viagem é despesa de diária: irregular no suprimento (Gui, 08/12/2026).
+  vedado: [material permanente, hospedagem de servidor (é diária), despesa pessoal, despesa fora do período de aplicação, obras e reformas]
+  nota_entre: recebimento do numerário e fim do período de aplicação
+  cada_despesa_com: justificativa do gasto
   documento_em_nome_de: orgao           # NF/cupom deve estar em nome do órgão, não do suprido
 
 # Códigos de imposto que a semente cadastra (configuração do CRECI-SC simulado, ilustrativa).
