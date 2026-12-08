@@ -1,6 +1,6 @@
-"""Simulação do ciclo das retenções: agrupar no mês seguinte, guia e comprovante depois do pagamento da
-guia, recolhimento RECOLHIDO e lote da EFD-Reinf; desvios plantados (nota cancelada, guia sem comprovante,
-recolhimento em atraso). Ver simulacao/README.md."""
+"""Simulação do ciclo das retenções: agrupar no mês seguinte, guia antes da autorização, comprovante depois do
+pagamento da guia, recolhimento RECOLHIDO e lote da EFD-Reinf; desvios plantados (nota cancelada, comprovante
+antes do pagamento, guia depois do prazo legal). Ver simulacao/README.md."""
 
 import pytest
 
@@ -35,12 +35,17 @@ def test_ciclo_das_retencoes_ate_a_reinf(tmp_path):
     assert por_caso["C29"].situacao in ("CONFERE", "DIVERGE")
     assert not any("base esperada" in d for d in por_caso["C29"].detalhes)  # INSS sobre a mão de obra
 
-    # Desvio plantado: guia sem comprovante é recusada pela tela.
-    desvio = next(r for r in rodada.registros if r.dados.get("desvio") == "anexar_guia_sem_comprovante")
+    # O processo de recolhimento nasce com o credor do código e só vai para autorização com a guia.
+    assert any(r.acao == "anexar_guia" and r.ok for r in rodada.registros)
+
+    # Desvio plantado: comprovante antes de o banco pagar a guia é recusado.
+    desvio = next(r for r in rodada.registros if r.dados.get("desvio") == "anexar_comprovante_antes_do_pagamento")
     assert not desvio.ok
 
-    # C33: dezembro chega depois do vencimento: recolhimento em atraso vira achado; lote 12/2026 com R-2010.
-    assert any(a["tipo"] == "recolhimento_em_atraso" for a in ctx.achados)
+    # C33: dezembro chega depois do prazo legal: a guia sai com multa e juros e o painel avisa (achado, não
+    # bloqueio); lote 12/2026 com R-2010.
+    atrasos = [a for a in ctx.achados if a["tipo"] == "recolhimento_em_atraso"]
+    assert atrasos and all("GeCap avisou" in a["descricao"] for a in atrasos), atrasos
     assert any("R2010_CNPJ_13186091000143_202612" in n for n in ctx.lotes_reinf["2026-12"]["xmls"])
     assert por_caso["C33"].defeitos[0]["id"] == "D22"
 
@@ -78,8 +83,10 @@ class OperadorRoteirizado:
         if voltas == 0:
             if "competência já encerrada" in pedido:
                 chamadas = [("ver_retencoes", {})]
-            recolhimentos = re.findall(r"recolhimento:(\d+) .*falta anexar", pedido)
-            chamadas += [("registrar_recolhimento", {"recolhimento": int(r)}) for r in recolhimentos]
+            chamadas += [("anexar_guia", {"recolhimento": int(r)})
+                         for r in re.findall(r"recolhimento:(\d+) .*falta a guia", pedido)]
+            chamadas += [("anexar_comprovante", {"recolhimento": int(r)})
+                         for r in re.findall(r"recolhimento:(\d+) .*falta anexar o comprovante", pedido)]
             chamadas += [("gerar_lote_reinf", {"competencia": comp})
                          for comp in re.findall(r"EFD-Reinf (\d\d/\d{4})", pedido)]
         elif voltas == 1 and "retencao:" in ultimos:
@@ -111,5 +118,5 @@ def test_operador_de_retencoes_com_ia_agrupa_registra_e_gera_reinf(tmp_path):
     (c18,) = correcoes
     assert c18.situacao == "CONFERE", c18.detalhes
     ferramentas = {ch["ferramenta"] for c in ia.conversas for ch in c.chamadas}
-    assert {"ver_retencoes", "agrupar_retencoes", "registrar_recolhimento", "gerar_lote_reinf"} <= ferramentas
+    assert {"ver_retencoes", "agrupar_retencoes", "anexar_guia", "anexar_comprovante", "gerar_lote_reinf"} <= ferramentas
     assert "2027-01" in rodada.contexto.lotes_reinf

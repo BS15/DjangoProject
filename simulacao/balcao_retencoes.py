@@ -1,7 +1,7 @@
-"""Operações do Balcão sobre as retenções de imposto: agrupar, registrar o recolhimento e a EFD-Reinf.
+"""Operações do Balcão sobre as retenções de imposto: agrupar, guia, comprovante e a EFD-Reinf.
 
 Mesma regra do resto do Balcão: tudo pelas telas reais (painel de impostos, revisão do agrupamento,
-modal "Anexar guia e comprovante", painel da EFD-Reinf). O que a tela não oferece vira ``sem_tela``.
+modais "Anexar guia" e "Anexar comprovante", painel da EFD-Reinf). O que a tela não oferece vira ``sem_tela``.
 """
 
 from __future__ import annotations
@@ -45,11 +45,20 @@ class BalcaoRetencoes:
         return [r for r in retencoes.order_by("pk") if r.estado in agrupaveis and not r.processo_pagamento_id]
 
     def recolhimentos_na_tela(self) -> list[DocumentoPagamentoImposto]:
+        """Visão Recolhimentos do painel. Marca em cada um o que a tela oferece: ``tela_guia`` (modal
+        "Anexar/Trocar guia"), ``tela_comprovante`` (modal "Anexar comprovante") e ``tela_prazo_vencido``
+        (selo "Prazo legal vencido" na linha)."""
         tela = self.sessao.get(reverse(self.PAINEL_IMPOSTOS) + "?visao=recolhimento", follow=True)
         if tela.status != 200:
             return []
-        return list(DocumentoPagamentoImposto.objects.select_related("codigo_imposto", "processo_recolhimento")
-                    .order_by("competencia", "codigo_imposto__codigo"))
+        html = getattr(tela, "_html", "")
+        recolhimentos = list(DocumentoPagamentoImposto.objects.select_related("codigo_imposto", "processo_recolhimento")
+                             .order_by("competencia", "codigo_imposto__codigo"))
+        for rec in recolhimentos:
+            rec.tela_guia = f'id="modalAnexarGuia{rec.pk}"' in html
+            rec.tela_comprovante = f'id="modalAnexarRecolhimento{rec.pk}"' in html
+            rec.tela_prazo_vencido = bool(rec.prazo_legal_vencido and "Prazo legal vencido" in html)
+        return recolhimentos
 
     # ------------------------------------------------------------- escrita
     def agrupar_retencoes(self, retencoes: list[RetencaoImposto]):
@@ -76,9 +85,25 @@ class BalcaoRetencoes:
             resultado.observacao = "parte das retenções foi agrupada; a tela recusou o resto"
         return resultado
 
-    def registrar_recolhimento(self, recolhimento: DocumentoPagamentoImposto, *, guia: bytes | None,
+    def anexar_guia(self, recolhimento: DocumentoPagamentoImposto, *, guia: bytes, valor, vencimento):
+        """Modal "Anexar guia" da visão Recolhimentos: arquivo, valor total e vencimento da guia."""
+        from .balcao import Resultado
+
+        dados = {"recolhimento_id": str(recolhimento.pk), "valor_guia": f"{valor:.2f}",
+                 "vencimento_guia": vencimento.isoformat(),
+                 "guia_arquivo": SimpleUploadedFile(f"guia_{recolhimento.pk}.pdf", guia, "application/pdf")}
+        resposta = self.sessao.submeter(reverse(self.PAINEL_IMPOSTOS) + "?visao=recolhimento",
+                                        reverse("retencoes:anexar_guia_recolhimento_action"), dados)
+        antes = recolhimento.guia_id
+        recolhimento.refresh_from_db()
+        ok = bool(resposta.ok and recolhimento.guia_id and recolhimento.guia_id != antes)
+        return Resultado(self.chave, "anexar_guia", ref=ref_recolhimento(recolhimento), ok=ok, resposta=resposta,
+                         dados={"processo": recolhimento.processo_recolhimento_id, "valor": f"{valor:.2f}",
+                                "vencimento": vencimento.isoformat()})
+
+    def registrar_recolhimento(self, recolhimento: DocumentoPagamentoImposto, *, guia: bytes | None = None,
                                comprovante: bytes | None):
-        """Modal "Anexar guia e comprovante" da visão Recolhimentos do painel de impostos."""
+        """Modal "Anexar comprovante" da visão Recolhimentos (a guia já entrou antes da autorização)."""
         from .balcao import Resultado
 
         processo = recolhimento.processo_recolhimento

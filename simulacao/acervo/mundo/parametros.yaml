@@ -126,20 +126,29 @@ codigos_imposto:
 # do mês seguinte ao do pagamento. INSS retido (DCTFWeb): dia 20 do mês seguinte à competência (emissão). ISS: cada
 # prefeitura fixa o seu (ILUSTRATIVO abaixo; confirmar no calendário fiscal de cada município).
 recolhimento_de_retencoes:
+  # credor: quem recebe a guia; vira CodigosImposto.credor_recolhimento (e o dia, dia_vencimento_recolhimento)
+  # na semente, como o órgão configuraria no admin. CNPJs ILUSTRATIVOS.
   prazos:
-    "1162": {dia: 20, guia: "DARF numerado (DCTFWeb)"}
-    "1708": {dia: 20, guia: DARF}
-    "6190": {dia: 20, guia: DARF}
-    "6147": {dia: 20, guia: DARF}
-    ISS-FLN: {dia: 10, guia: "DAM - ISS retido (Florianópolis)"}
-    ISS-SJ: {dia: 10, guia: "DAM - ISS retido (São José)"}
+    "1162": {dia: 20, guia: "DARF numerado (DCTFWeb)", credor: receita_federal}
+    "1708": {dia: 20, guia: DARF, credor: receita_federal}
+    "6190": {dia: 20, guia: DARF, credor: receita_federal}
+    "6147": {dia: 20, guia: DARF, credor: receita_federal}
+    ISS-FLN: {dia: 10, guia: "DAM - ISS retido (Florianópolis)", credor: prefeitura_florianopolis}
+    ISS-SJ: {dia: 10, guia: "DAM - ISS retido (São José)", credor: prefeitura_sao_jose}
+  orgaos_arrecadadores:
+    receita_federal: {nome: "Receita Federal do Brasil", cnpj: "00.394.460/0001-41"}
+    prefeitura_florianopolis: {nome: "Prefeitura Municipal de Florianópolis", cnpj: "82.892.282/0001-43"}
+    prefeitura_sao_jose: {nome: "Prefeitura Municipal de São José", cnpj: "82.892.274/0001-97"}
+  # Guia emitida depois do prazo legal (ILUSTRATIVO; o Sicalc/a prefeitura calculam o real): multa de mora por
+  # dia de atraso até o teto, mais juros; a guia vence no último dia útil do mês da emissão.
+  encargos_de_atraso: {multa_por_dia_pct: 0.33, multa_max_pct: 20, juros_pct: 1}
   # EFD-Reinf (R-2010 e série 4000): até o dia 15 do mês seguinte. O operador gera o lote quando os recolhimentos
   # da competência fecham ou a partir do dia abaixo; o contador transmite (decisão D9).
   reinf_gera_a_partir_do_dia: 10
   reinf_ate_o_dia: 15
   # Desvios plantados no operador de retenções (Fase 0), para ver se o GeCap barra:
   desvios_do_operador:
-    anexar_guia_sem_comprovante: true   # 1ª vez: anexa só a guia; o sistema deve recusar
+    anexar_comprovante_antes_do_pagamento: true   # 1ª guia: tenta já anexar o comprovante; o sistema deve recusar
 
 # Como o setor classifica cada documento recebido (modelo do PDF → tipo de documento do GeCap).
 tipos_documento_por_modelo:
