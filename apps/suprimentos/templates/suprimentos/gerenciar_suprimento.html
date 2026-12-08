@@ -1,4 +1,5 @@
 {% extends "layouts/base_detail.html" %}
+{% load ui_listas %}
 
 {% block detail_header %}
     <div class="d-flex justify-content-between align-items-center">
@@ -7,7 +8,7 @@
             <p class="text-muted mb-0">
                 Suprido(a): <strong>{{ suprimento.suprido.nome }}</strong> |
                 Período: {{ suprimento.inicio_periodo|date:"d/m/Y" }} a {{ suprimento.fim_periodo|date:"d/m/Y" }} |
-                Status: <span class="badge bg-secondary">{{ suprimento.status }}</span>
+                Status: {% status_badge suprimento %}
             </p>
         </div>
         <a href="{% url 'suprimentos:suprimentos_list' %}" class="btn btn-outline-secondary btn-sm">Voltar para Lista</a>
@@ -112,20 +113,15 @@
             <i class="bi bi-clipboard-check"></i> Prestação de Contas
         </div>
         <div class="card-body py-2 small">
-            {% if prestacao.status == STATUS_ENCERRADA %}
-                <span class="badge bg-success">Encerrada</span>
-                {% if prestacao.encerrado_em %}
-                <div class="text-muted mt-1">{{ prestacao.encerrado_em|date:"d/m/Y H:i" }}</div>
-                {% endif %}
-            {% elif prestacao.status == STATUS_ENVIADA %}
-                <span class="badge bg-warning text-dark">Aguardando Revisão</span>
-                {% if prestacao.submetido_em %}
-                <div class="text-muted mt-1">Enviada em {{ prestacao.submetido_em|date:"d/m/Y H:i" }}</div>
-                {% endif %}
-            {% elif prestacao.motivo_devolucao %}
+            {% if prestacao_aberta and prestacao.motivo_devolucao %}
                 <span class="badge bg-danger">Devolvida para correção</span>
             {% else %}
-                <span class="badge bg-secondary">Em Aberto</span>
+                {% status_badge prestacao %}
+            {% endif %}
+            {% if prestacao_final and prestacao.encerrado_em %}
+                <div class="text-muted mt-1">{{ prestacao.encerrado_em|date:"d/m/Y H:i" }}</div>
+            {% elif not prestacao.aberta and prestacao.submetido_em %}
+                <div class="text-muted mt-1">Enviada em {{ prestacao.submetido_em|date:"d/m/Y H:i" }}</div>
             {% endif %}
         </div>
     </div>
@@ -157,12 +153,14 @@
         <span class="d-block text-center text-muted small">
             <i class="bi bi-hourglass"></i> Prestação em aberto: aguardando o suprido
         </span>
-    {% elif prestacao.status == STATUS_ENVIADA %}
+    {% elif not prestacao_final and not prestacao.aberta %}
         <span class="d-block text-center text-warning fw-semibold small">
             <i class="bi bi-hourglass-split"></i> Aguardando revisão do operador
         </span>
-    {% else %}
+    {% elif prestacao_final %}
         <span class="text-success d-block text-center"><i class="bi bi-lock-fill"></i> Prestação Encerrada</span>
+    {% else %}
+        <span class="text-muted d-block text-center small"><i class="bi bi-lock-fill"></i> Suprimento {{ suprimento.rotulo_estado|lower }}: sem novos lançamentos</span>
     {% endif %}
 {% endblock %}
 

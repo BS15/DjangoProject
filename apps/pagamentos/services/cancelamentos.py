@@ -7,7 +7,6 @@ from apps.pagamentos import fluxo
 from apps.pagamentos.domain_models import (
     CancelamentoProcessual,
     DevolucaoProcessual,
-    EstadoProcesso,
 )
 from commons.shared.views import (  # noqa: F401  (reexportado: extrator único, BUG-020)
     extrair_dados_devolucao_do_post,
@@ -239,38 +238,46 @@ def cancelar_verba(verba, justificativa: str, usuario, dados_devolucao: dict | N
         )
 
 
+def suprimento_pago(suprimento) -> bool:
+    """O numerário já saiu do erário: o processo do suprimento foi pago (crédito no cartão do suprido).
+
+    O pagamento acontece antes da prestação de contas; a partir daí, cancelar exige a devolução.
+    """
+    processo = getattr(suprimento, "processo", None)
+    return processo is not None and _processo_pago_ou_posterior(processo)
+
+
 def cancelar_suprimento(suprimento, justificativa: str, usuario, dados_devolucao: dict | None = None):
-    """Cancela suprimento de fundos e registra devolução se já estava encerrado."""
-    from apps.suprimentos.models import StatusChoicesSuprimentoDeFundos
+    """Cancela o suprimento (ação ``cancelar`` do workflow ``suprimento_fundos``) e o processo vinculado.
+
+    Pago o suprimento, registra a devolução no processo. O motor confere a origem (não cancela o
+    que já está cancelado) e o papel do usuário.
+    """
+    from apps.suprimentos.fluxo import acao_disponivel
+    from commons.workflow.excecoes import TransicaoBloqueada
 
     _validar_justificativa(justificativa)
     processo = getattr(suprimento, "processo", None)
     if not processo:
         raise ValidationError("O suprimento precisa estar vinculado a um processo para ser cancelado.")
+    if not acao_disponivel(suprimento, "cancelar"):
+        raise ValidationError(f"Suprimento #{suprimento.pk} não pode ser cancelado no estado \"{suprimento.rotulo_estado}\".")
 
-    status_suprimento = ((getattr(getattr(suprimento, "status", None), "status_choice", "") or "").upper())
-    if status_suprimento == EstadoProcesso.CANCELADO_ANULADO.label:
-        raise ValidationError(f"Suprimento #{suprimento.pk} já está cancelado.")
-    # O numerário sai do erário quando o processo é pago (crédito no cartão do suprido), antes da
-    # prestação de contas: a partir daí, cancelar exige a devolução correspondente.
-    suprimento_pago = status_suprimento == "ENCERRADO" or _processo_pago_ou_posterior(processo)
-    _validar_dados_devolucao(dados_devolucao, suprimento_pago, "Suprimento de fundos")
-
-    status_cancelado, _ = StatusChoicesSuprimentoDeFundos.objects.get_or_create(
-        status_choice__iexact=EstadoProcesso.CANCELADO_ANULADO.label,
-        defaults={"status_choice": EstadoProcesso.CANCELADO_ANULADO.label},
-    )
+    pago = suprimento_pago(suprimento)
+    _validar_dados_devolucao(dados_devolucao, pago, "Suprimento de fundos")
 
     with transaction.atomic():
-        if suprimento_pago and dados_devolucao:
+        if pago and dados_devolucao:
             _criar_devolucao(
                 processo,
                 dados_devolucao,
                 motivo_padrao=f"Devolução referente ao cancelamento do Suprimento #{suprimento.pk}.",
             )
+        try:
+            suprimento.transicionar("cancelar", usuario, justificativa=justificativa.strip())
+        except TransicaoBloqueada as exc:
+            raise ValidationError(exc.erros) from exc
         _set_processo_cancelado(processo, usuario, justificativa, transicao="cancelar_por_vinculo")
-        suprimento.status = status_cancelado
-        suprimento.save(update_fields=["status"])
         CancelamentoProcessual.objects.create(
             processo=processo,
             tipo=CancelamentoProcessual.TIPO_SUPRIMENTO,

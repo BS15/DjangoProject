@@ -6,16 +6,15 @@ from typing import Any
 
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import UploadedFile
-from django.db import transaction
 
-from apps.suprimentos.models import DespesaSuprimento, StatusChoicesSuprimentoDeFundos
+from apps.suprimentos.fluxo import ACEITA_DESPESAS, tem_etiqueta
+from apps.suprimentos.models import DespesaSuprimento
 from commons.shared.text_tools import parse_brl_decimal
 
 
 def _suprimento_encerrado(suprimento: Any) -> bool:
-    """Indica se o suprimento está fechado (encerrado ou cancelado) e não aceita mais lançamentos."""
-    status = (suprimento.status.status_choice.upper() if suprimento.status else "")
-    return status in {"ENCERRADO", "CANCELADO / ANULADO"}
+    """Indica se o suprimento está fechado (fora da etiqueta ``aceita_despesas``): sem novos lançamentos."""
+    return not tem_etiqueta(suprimento, ACEITA_DESPESAS)
 
 
 def _e_suprido(user: Any, suprimento: Any) -> bool:
@@ -50,7 +49,7 @@ def _prestacao_aberta(suprimento: Any) -> bool:
     from apps.suprimentos.models import PrestacaoContasSuprimento
 
     prestacao = PrestacaoContasSuprimento.objects.filter(suprimento=suprimento).first()
-    return prestacao is None or prestacao.status == PrestacaoContasSuprimento.STATUS_ABERTA
+    return prestacao is None or prestacao.aberta
 
 
 def _salvar_despesa_manual(
@@ -84,16 +83,3 @@ def _salvar_despesa_manual(
         valor=valor,
         arquivo=arquivo_pdf,
     )
-
-
-def _atualizar_status_apos_fechamento(suprimento, usuario=None) -> None:
-    """Encerra o suprimento depois da prestação aprovada.
-
-    O processo vinculado já foi pago (crédito no cartão do suprido) antes da aplicação dos recursos;
-    ele aguarda em "Pago - Em Conferência", e a guarda ``prestacao_suprimento_encerrada`` libera a
-    conferência quando o suprimento fica ENCERRADO.
-    """
-    with transaction.atomic():
-        status_encerrado, _ = StatusChoicesSuprimentoDeFundos.objects.get_or_create(status_choice="ENCERRADO")
-        suprimento.status = status_encerrado
-        suprimento.save(update_fields=["status"])

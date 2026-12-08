@@ -7,11 +7,12 @@ from apps.pagamentos.filters import (
     date_range_filter,
     icontains_filter,
 )
-from apps.suprimentos.models import (
-    PrestacaoContasSuprimento,
-    StatusChoicesSuprimentoDeFundos,
-    SuprimentoDeFundos,
-)
+from apps.suprimentos.fluxo import SUPRIMENTO_FUNDOS, escolhas_de_estado
+from apps.suprimentos.models import PrestacaoContasSuprimento, SuprimentoDeFundos
+
+
+def _escolhas_suprimento():
+    return escolhas_de_estado(SUPRIMENTO_FUNDOS)
 
 
 class SuprimentoPainelFilter(BaseStyledFilterSet):
@@ -20,9 +21,10 @@ class SuprimentoPainelFilter(BaseStyledFilterSet):
     suprido = icontains_filter(field_name="suprido__nome", label="Suprido(a)")
     lotacao = icontains_filter(field_name="lotacao", label="Lotação")
     inicio_periodo = date_range_filter(label="Início Período (De - Até)")
-    status = django_filters.ModelChoiceFilter(
-        field_name="status",
-        queryset=StatusChoicesSuprimentoDeFundos.objects.filter(is_active=True),
+    # Estados vêm da definição (workflows/suprimento_fundos.yaml), não de catálogo no banco.
+    estado = django_filters.ChoiceFilter(
+        field_name="estado",
+        choices=_escolhas_suprimento,
         label="Status",
         empty_label="Todos",
     )

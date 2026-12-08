@@ -41,7 +41,6 @@ class TestSuprimentoDomainSealing:
                 inicio_periodo=timezone.localdate(),
                 fim_periodo=timezone.localdate() + timedelta(days=30),
                 processo=processo,
-                status_id=1,
             )
 
         # Verificar que chamou a função de verificação de seal

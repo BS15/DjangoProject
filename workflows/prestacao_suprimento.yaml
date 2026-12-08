@@ -1,0 +1,78 @@
+# Workflow da prestação de contas do suprimento de fundos — versão 1.
+#
+# PrestacaoContasSuprimento herda ObjetoComWorkflow (WORKFLOW = "prestacao_suprimento"). Não reusa
+# workflows/prestacao_contas.yaml (diárias): o ciclo aqui tem envio, devolução para correção e
+# aprovação com segregação de funções, e os papéis são do backoffice de suprimentos — reusar o da
+# diária deixaria o analista de diárias aprovar contas de suprimento.
+#
+# * O suprido (credor PF vinculado ao usuário, sem grupo) lança despesas e envia. O papel é aberto a
+#   qualquer usuário: a tela só deixa agir o usuário vinculado ao credor suprido.
+# * O revisor aprova ou devolve para correção. Quem prestou as contas (o suprido ou quem enviou)
+#   nunca aprova nem devolve: a tela e o serviço conferem (o motor não passa o usuário às guardas).
+# * Aprovar só depois do pagamento do processo (`processo_do_suprimento_pago`), registra a devolução
+#   do saldo no processo (`registrar_devolucao_saldo_suprimento`) e encerra o suprimento.
+#
+# O código usa as ações `enviar`, `devolver_para_correcao` e `aprovar`, a etiqueta `aceita_despesas`
+# e o painel da rota suprimentos:revisar_prestacoes_list (fila de revisão).
+
+workflow: prestacao_suprimento
+versao: 1
+modelo: suprimentos.PrestacaoContasSuprimento
+
+papeis:
+  suprido:
+    descricao: Suprido; a tela confere o vínculo credor.usuario.
+    qualquer_usuario: true
+  revisor_prestacao_suprimento:
+    descricao: Revisa a prestação de contas do suprimento (aprova ou devolve para correção).
+    permissoes: [suprimentos.pode_gerir_prestacao_contas_suprimento]
+
+paineis:
+  revisao_prestacoes:
+    titulo: Prestações de suprimento a revisar
+    estados: [enviada]
+    papel: revisor_prestacao_suprimento
+    url: suprimentos:revisar_prestacoes_list
+    icone: bi-clipboard-check
+    menu: false  # link próprio na barra lateral (módulo de suprimentos)
+
+estados:
+  aberta:
+    rotulo: ABERTA
+    inicial: true
+    etiquetas: [aceita_despesas]
+    cor: secondary
+  enviada:
+    rotulo: AGUARDANDO REVISÃO
+    cor: warning
+  encerrada:
+    rotulo: ENCERRADA
+    final: true
+    cor: success
+
+transicoes:
+  enviar:
+    de: aberta
+    para: enviada
+    papel: suprido
+    rotulo: Enviar prestação
+    guardas:
+      - termo_fidedignidade_assinado: {}
+      - saldo_suprimento_comprovado: {}
+  devolver_para_correcao:
+    de: enviada
+    para: aberta
+    papel: revisor_prestacao_suprimento
+    rotulo: Devolver para correção
+    exige_justificativa: true
+  aprovar:
+    de: enviada
+    para: encerrada
+    papel: revisor_prestacao_suprimento
+    rotulo: Aprovar e encerrar
+    guardas:
+      - processo_do_suprimento_pago: {}
+      - saldo_suprimento_comprovado: {}
+    efeitos:
+      - registrar_devolucao_saldo_suprimento: {}
+      - encerrar_suprimento: {}

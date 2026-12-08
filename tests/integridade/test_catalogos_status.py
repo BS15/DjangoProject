@@ -3,7 +3,7 @@
 ``StatusChoicesPendencias`` é alias de ``StatusOpcoesPendencia``, cujo campo é ``opcao_status``
 (o estado do processo não é mais catálogo: é o ``estado`` do workflow). Uma consulta com o nome antigo
 (``status_choice``) só falha em tempo de execução (FieldError → HTTP 500), como no BUG-004 e no
-BUG-048. Os demais catálogos (retenções, suprimentos, verbas) continuam com ``status_choice``.
+BUG-048. Os demais catálogos (retenções) continuam com ``status_choice``; suprimentos e verbas estão no motor.
 """
 
 import ast
