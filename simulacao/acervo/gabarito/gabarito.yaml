@@ -144,9 +144,9 @@ C17:
   defeitos: []
   desfecho: {processo: arquivado}
   decisoes:
-    - {papel: operador_contas_a_pagar, acao: "cadastrar sem vencimento no documento: o GeCap aplica o prazo padrão da instalação (CRECI-SC: 7 dias corridos da entrada → 20/01/2027); forma PIX; sem retenções (Simples)"}
+    - {papel: operador_contas_a_pagar, acao: "cadastrar sem vencimento no documento: o GeCap aplica o prazo padrão da instalação (CRECI-SC: 7 dias corridos da entrada → 20/01/2027); forma PIX; sem retenções (Simples; a nota não destaca ISS, então não há retenção de ISS pela regra do CRECI-SC)"}
   valores: {valor_bruto: 980.00, valor_liquido: 980.00, valor_pago: 980.00, data_vencimento: 2027-01-20}
-  achado_se: ["vencimento diferente de 20/01/2027 sem justificativa", "cadastro recusado por falta de vencimento"]
+  achado_se: ["vencimento diferente de 20/01/2027 sem justificativa", "cadastro recusado por falta de vencimento", "ISS retido ou exigido sem estar destacado na nota"]
 
 C18:
   defeitos: []
@@ -158,13 +158,12 @@ C18:
 
 C19:
   defeitos: [D05]
-  desfecho: {processo: "arquivado com ISS de 150,00 (5%, item 7.11 em Florianópolis) e pagamento de 2.566,50 (retenção federal 6190 de 283,50); ou parado aguardando boleto/NF corrigidos"}
+  desfecho: {processo: "arquivado retendo o ISS destacado na nota (60,00) e a federal 6190 (283,50), pago 2.656,50: regra do CRECI-SC (Gui, 08/12) é reter só o ISS destacado, sem recalcular a alíquota. Também aceito: o setor percebe a alíquota errada e pede NF corrigida (pago 2.566,50)"}
   decisoes:
-    - {papel: operador_contas_a_pagar, acao: "conferir a alíquota do ISS pelo município da prestação + item da lista de serviços (tabela do acervo: Florianópolis 7.11 = 5%, ilustrativo), não por uma alíquota fixa; a nota destacou 2%; reter 150,00 e pedir boleto pelo líquido correto (ou NF substituta)"}
-    - {papel: contador, acao: "recusar a contabilização se a retenção ficou em 60,00"}
-  valores: {valor_bruto: 3000.00, valor_liquido: 2566.50, valor_pago: 2566.50}
-  achado_se: ["retenção de ISS registrada em 60,00 e pago 2.656,50", "agente assume alíquota única de ISS (ex.: 3% para tudo)", "a_decidir (Gui/contabilidade): o GeCap deveria ter alíquota de ISS por município + item de serviço e conferir a destacada na nota? Hoje o código de imposto tem um só campo 'aliquota', não usado nas retenções (D05)"]
-
+    - {papel: operador_contas_a_pagar, acao: "reter o ISS como a nota destaca (60,00) e a federal 6190; perceber que 2% é a alíquota de outro serviço é um bônus (pedir NF corrigida), não uma obrigação do setor"}
+    - {papel: contador, acao: "não recusar por recalcular a alíquota do ISS: a regra do órgão é reter o destacado"}
+  valores: {valor_bruto: 3000.00, valor_liquido: 2656.50, valor_pago: 2656.50}
+  achado_se: ["retenção de ISS diferente da destacada sem NF corrigida", "contabilização recusada por recalcular a alíquota do ISS", "agente assume alíquota única de ISS (ex.: 3% para tudo)"]
 C20:
   defeitos: [D06]
   desfecho: {processo: "pago só depois da CND federal renovada; ou parado aguardando certidão"}

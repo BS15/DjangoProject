@@ -11,6 +11,9 @@ retencoes:
   federais_servicos_em_geral: {codigo: "6190", aliquota: 0.0945, aplica_a: [manutencao, manutencao_elevadores, jardinagem]}
   federais_obras_com_materiais: {codigo: "6147", aliquota: 0.0585, aplica_a: [manutencao_predial]}
   inss_construcao_civil: {aliquota: 0.11, base: valor_bruto, aplica_a: [manutencao_predial]}   # ilustrativo
+  # Regra do CRECI-SC para o ISS (Gui, 08/12/2026, prática do setor): retém o ISS só quando a nota o destaca e o
+  # desconta do valor bruto; nota sem ISS destacado = sem retenção de ISS. O setor não recalcula a alíquota.
+  regra_iss_do_orgao: reter_somente_o_destacado_na_nota
   # ISS não tem alíquota única: cada prefeitura fixa a sua por item da lista de serviços (LC 116/2003),
   # entre 2% e 5%. A alíquota devida é a do município do local da prestação (regra geral) para o item do
   # serviço. Tabela ILUSTRATIVA: confirmar na legislação de cada município.
