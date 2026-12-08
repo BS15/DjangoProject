@@ -183,12 +183,14 @@
             <i class="bi bi-receipt"></i> {% if recolhimento.guia_id %}Trocar guia{% else %}Anexar guia{% endif %}
         </button>
         {% endif %}
-        {% if perms.retencoes.pode_registrar_recolhimento and recolhimento.guia_id and not recolhimento.comprovante_id %}
+        {% if perms.retencoes.pode_registrar_recolhimento and recolhimento.aceita_comprovante %}
         <button type="button" class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#modalAnexarRecolhimento{{ recolhimento.pk }}">
             <i class="bi bi-paperclip"></i> Anexar comprovante
         </button>
         {% elif recolhimento.documentacao_completa %}
         <span class="badge bg-success"><i class="bi bi-file-earmark-check"></i> Completo</span>
+        {% elif recolhimento.guia_id and not recolhimento.aceita_guia %}
+        <small class="text-muted">Comprovante após o pagamento da guia</small>
         {% endif %}
     </td>
 </tr>
@@ -264,7 +266,7 @@
     </div>
 </div>
 {% endif %}
-{% if recolhimento.guia_id and not recolhimento.comprovante_id %}
+{% if recolhimento.aceita_comprovante %}
 <div class="modal fade" id="modalAnexarRecolhimento{{ recolhimento.pk }}" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <form method="post" action="{% url 'retencoes:anexar_documentos_retencoes_action' %}" enctype="multipart/form-data" class="modal-content">

@@ -432,6 +432,18 @@ def _criar_documento_guia(processo, guia):
     )
 
 
+def _guia_ja_paga(processo) -> bool:
+    """O processo de recolhimento já foi lançado (pagamento feito) ou está selado (pago)."""
+    from apps.pagamentos import fluxo
+
+    return processo.estado in fluxo.destinos("lancar") or fluxo.esta_selado(processo)
+
+
+def recolhimento_aceita_comprovante(recolhimento) -> bool:
+    return bool(recolhimento.guia_id and not recolhimento.comprovante_id
+                and _guia_ja_paga(recolhimento.processo_recolhimento))
+
+
 def recolhimento_aceita_guia(recolhimento) -> bool:
     """A guia entra (ou é trocada) enquanto o processo não foi enviado para autorização."""
     return not recolhimento.comprovante_id and _aceita_retencao_tardia(recolhimento.processo_recolhimento)
@@ -515,6 +527,11 @@ def registrar_recolhimento(recolhimento_id: int, guia, comprovante, usuario) -> 
             raise ValidationError("É obrigatório anexar a guia e o comprovante para concluir a operação.")
 
         processo = recolhimento.processo_recolhimento
+        if not _guia_ja_paga(processo):
+            raise ValidationError(
+                f"{recolhimento}: o comprovante só entra depois que a guia foi paga (Processo #{processo.pk} "
+                f"lançado); hoje o processo está em {processo.rotulo_estado or processo.estado}."
+            )
         campos = ["comprovante", "updated_at"]
         if guia:
             recolhimento.guia = _criar_documento_guia(processo, guia)
@@ -593,6 +610,7 @@ __all__ = [
     "anexar_relatorio_agrupamento_retencoes_no_processo",
     "pares_com_recolhimento_completo",
     "prazo_legal_do_recolhimento",
+    "recolhimento_aceita_comprovante",
     "recolhimento_aceita_guia",
     "registrar_recolhimento",
     "separar_em_blocos_de_recolhimento",

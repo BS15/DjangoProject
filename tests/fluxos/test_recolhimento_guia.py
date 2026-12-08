@@ -13,7 +13,7 @@ from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 
-from apps.pagamentos.domain_models import EstadoProcesso
+from apps.pagamentos.domain_models import EstadoProcesso, Processo
 from apps.retencoes.models import (
     CodigosImposto,
     DocumentoPagamentoImposto,
@@ -27,6 +27,7 @@ from apps.retencoes.services.impostos import (
     registrar_recolhimento,
 )
 from commons.workflow.api import get_workflow
+from commons.workflow.carga import posicionar
 from tests.conftest import avancar, mensagens, pdf_bytes
 
 pytestmark = pytest.mark.django_db
@@ -67,6 +68,11 @@ def retencao(builder, codigo_federal):
 
 def _pdf(nome="darf.pdf"):
     return SimpleUploadedFile(nome, pdf_bytes(), content_type="application/pdf")
+
+
+def _guia_paga(recolhimento):
+    """Semeia o lançamento do processo de recolhimento (a guia foi paga)."""
+    posicionar(Processo.objects.get(pk=recolhimento.processo_recolhimento_id), "lancado_aguardando_comprovante")
 
 
 def _agrupar(usuario, *retencoes):
@@ -177,6 +183,9 @@ def test_comprovante_depois_da_guia_conclui_o_recolhimento(fiscal, retencao):
     r1 = retencao()
     _, recolhimento = _agrupar(fiscal.user, r1)
     anexar_guia_recolhimento(recolhimento.pk, _pdf(), "94.50", "2027-01-20", fiscal.user)
+    with pytest.raises(ValidationError, match="depois que a guia foi paga"):
+        registrar_recolhimento(recolhimento.pk, None, _pdf("comp.pdf"), fiscal.user)
+    _guia_paga(recolhimento)
     with pytest.raises(ValidationError, match="já tem guia"):
         registrar_recolhimento(recolhimento.pk, _pdf(), _pdf("comp.pdf"), fiscal.user)
     registrar_recolhimento(recolhimento.pk, None, _pdf("comp.pdf"), fiscal.user)
@@ -197,8 +206,12 @@ def test_pela_tela_guia_e_depois_comprovante(fiscal, retencao):
     )
     assert any("Guia anexada" in m for m in mensagens(resposta)), mensagens(resposta)
     html = resposta.content.decode()
-    assert reverse("retencoes:anexar_documentos_retencoes_action") in html
     assert "20/01/2027" in html
+    assert reverse("retencoes:anexar_documentos_retencoes_action") not in html  # guia ainda não paga
+
+    _guia_paga(recolhimento)
+    html = fiscal.get(reverse("retencoes:impostos_list"), {"visao": "recolhimento"}).content.decode()
+    assert reverse("retencoes:anexar_documentos_retencoes_action") in html
 
     resposta = fiscal.post(
         reverse("retencoes:anexar_documentos_retencoes_action"),

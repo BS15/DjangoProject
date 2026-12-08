@@ -27,6 +27,7 @@ from apps.retencoes.models import (
 )
 from apps.retencoes.services.impostos import agrupar_retencoes_em_recolhimentos
 from commons.workflow.api import get_workflow
+from commons.workflow.carga import posicionar
 from commons.workflow.models import TransicaoRegistro
 from tests.conftest import avancar, pdf_bytes, status_de
 
@@ -110,7 +111,15 @@ def _agrupar(persona, *retencoes):
     return persona.post(reverse("retencoes:agrupar_retencoes_action"), {"retencao_ids": [r.pk for r in retencoes]})
 
 
-def _anexar(persona, retencao, guia=True, comprovante=True, recolhimento_id=None):
+def _guia_paga(retencao):
+    """Semeia o pagamento da guia: o comprovante do recolhimento só entra com o processo lançado."""
+    retencao.refresh_from_db()
+    posicionar(Processo.objects.get(pk=retencao.processo_pagamento_id), "lancado_aguardando_comprovante")
+
+
+def _anexar(persona, retencao, guia=True, comprovante=True, recolhimento_id=None, paga=True):
+    if paga and recolhimento_id is None:
+        _guia_paga(retencao)
     dados = {"recolhimento_id": str(recolhimento_id if recolhimento_id is not None else _recolhimento(retencao).pk)}
     if guia:
         dados["guia_arquivo"] = SimpleUploadedFile("darf.pdf", pdf_bytes(), content_type="application/pdf")

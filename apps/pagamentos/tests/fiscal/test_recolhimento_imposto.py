@@ -108,7 +108,8 @@ class TestRegistrarRecolhimento:
     def test_anexa_guia_e_comprovante_e_marca_retencoes_recolhidas(
         self, processo_factory, recolhimento_factory, add_nota_fiscal, codigo, pdf_bytes, admin_user
     ):
-        processo = processo_factory(tipo_pagamento_nome="IMPOSTOS")
+        # A guia já foi paga: o comprovante do recolhimento só entra com o processo lançado.
+        processo = processo_factory(tipo_pagamento_nome="IMPOSTOS", status=LANCADO)
         recolhimento = recolhimento_factory(processo, guia=False, comprovante=False)
         nota = add_nota_fiscal(processo_factory(), atestada=True)
         retencao = RetencaoImposto.objects.create(

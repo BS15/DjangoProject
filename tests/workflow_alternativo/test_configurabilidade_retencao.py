@@ -17,7 +17,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.pagamentos.domain_models import EstadoProcesso
+from apps.pagamentos.domain_models import EstadoProcesso, Processo
 from apps.retencoes.filters import RetencaoIndividualFilter
 from apps.retencoes.models import (
     CodigosImposto,
@@ -25,6 +25,7 @@ from apps.retencoes.models import (
     RetencaoImposto,
 )
 from commons.workflow import carregador
+from commons.workflow.carga import posicionar
 from commons.workflow.excecoes import TransicaoBloqueada
 from tests.conftest import pdf_bytes
 
@@ -79,6 +80,8 @@ def test_fluxo_renomeado_com_etapa_extra(cenario_etapa_extra, persona_factory, b
 
     # Guia e comprovante pela tela (ação "registrar_recolhimento" = transição "pagar_guia").
     recolhimento = DocumentoPagamentoImposto.objects.get(processo_recolhimento=retencao.processo_pagamento)
+    # A guia foi paga (processo lançado): só então o comprovante do recolhimento entra.
+    posicionar(Processo.objects.get(pk=retencao.processo_pagamento_id), "lancado_aguardando_comprovante")
     fiscal.post(reverse("retencoes:anexar_documentos_retencoes_action"), {
         "recolhimento_id": str(recolhimento.pk),
         "guia_arquivo": SimpleUploadedFile("darf.pdf", pdf_bytes(), content_type="application/pdf"),
