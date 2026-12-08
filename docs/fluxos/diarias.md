@@ -301,32 +301,49 @@ Para o fluxo financeiro após agrupamento e pagamento, veja [Fluxo: Pagamentos](
 
 ---
 
-## 10. Roteiro em trechos e reembolso de combustível
+## 10. Reembolso de combustível
 
-### Trechos (modelo SCDP)
+### A diária segue a SCD
 
-Cada diária tem um roteiro em trechos (`TrechoDiaria`: ordem, origem, destino, data, meio de transporte).
-A solicitação e os trechos **não pedem quilometragem**: só cidades, datas e meio de cada trecho.
-Ao salvar a diária pela primeira vez, o sistema cria **ida** (origem → destino, na saída) e **volta**
-(destino → origem, no retorno) com o meio informado. Quando a viagem combina meios diferentes (raro), os
-trechos são ajustados em *Diária → Roteiro → Ajustar trechos* até o pagamento. O PCD lista os meios do roteiro.
+A diária guarda o que a Solicitação de Concessão de Diárias (SCD) pede: cidade de origem, cidade(s) de
+destino, datas de saída e retorno, objetivo e **um** meio de transporte. Não há roteiro em trechos na
+diária. A solicitação **não pede quilometragem**.
 
-### Reembolso de combustível (regra CRECI-SC)
+### Pedido de reembolso junto com a diária
 
-- Cabe em diária com **algum trecho** de meio marcado como veículo próprio
-  (`MeiosDeTransporte.gera_reembolso_combustivel`).
-- O operador de contas a pagar informa o **preço médio da gasolina no estado** para o período (R$/L, 3 casas)
-  e o **km total** dos trechos de veículo próprio, consultado em serviço de mapas: a tela do reembolso lista
-  esses trechos e abre a rota de carro no Google Maps (link `diaria.url_rota_veiculo_proprio()`, sem chave
-  de API); o detalhe do reembolso repete o link para conferência. O sistema calcula
-  `valor = percentual × preço × km`, arredondado ao centavo. O percentual (20%,
-  `VERBAS_PERCENTUAL_REEMBOLSO_COMBUSTIVEL`) fica gravado em cada reembolso.
-- O reembolso é vinculado a uma diária (obrigatório, um ativo por diária); beneficiário, período, cidades e
-  objetivo vêm dela.
-- Segue o workflow das verbas (solicitar → autorizar → revisar) e é pago em **processo próprio**, pelo
-  agrupamento na lista de reembolsos (não entra no processo da diária).
-- Diária com reembolso ativo não é cancelada, nem perde o último trecho de veículo próprio: cancele o
-  reembolso antes.
+- Cabe em diária cujo meio de transporte é veículo próprio (`MeiosDeTransporte.gera_reembolso_combustivel`).
+- É uma solicitação à parte e **opcional**. Quem solicita a diária (enquanto ela é rascunho), o backoffice
+  de diárias ou a gestão de reembolsos abre *Diária → Reembolso de Combustível → Pedir reembolso de
+  combustível* e informa os **trechos feitos em veículo próprio** (`TrechoReembolso`: ordem, origem,
+  destino, data). A tela já traz ida e volta da diária; um trecho feito em veículo do órgão é removido.
+- O reembolso **acompanha a diária**: quando ela é solicitada, ele é solicitado; quando o proponente a
+  autoriza, ele é autorizado (efeito `acompanhar_reembolsos_da_diaria` no YAML).
+- O backoffice também lança um reembolso pela lista de reembolsos (ida e volta criadas da diária).
+- Os trechos podem ser ajustados por quem pediu enquanto o reembolso é rascunho, e pela gestão de
+  reembolsos até a revisão operacional.
+
+### Cálculo pelo contas a pagar
+
+- O operador informa no detalhe do reembolso o **preço médio da gasolina no estado** para o período
+  (R$/L, 3 casas) e o **km total** dos trechos, consultado em serviço de mapas (link da rota no Google
+  Maps, `reembolso.url_rota_veiculo_proprio()`, sem chave de API). O print da rota é anexado como
+  documento comum do reembolso.
+- O sistema calcula `valor = percentual × preço × km`, arredondado ao centavo. O percentual
+  (`VERBAS_PERCENTUAL_REEMBOLSO_COMBUSTIVEL`, CRECI-SC: 20%) fica gravado em cada reembolso.
+- Sem cálculo o valor é zero e a revisão operacional é recusada (guarda `verba_com_valor`).
+- O reembolso é vinculado a uma diária (obrigatório, um ativo por diária); beneficiário, período,
+  cidades e objetivo vêm dela. É pago em **processo próprio**, pelo agrupamento na lista de reembolsos.
+- Diária com reembolso ativo não é cancelada: cancele o reembolso antes.
+
+### Regras da instalação (desligadas no código base)
+
+Dependem da norma de cada órgão e são ligadas por variável de ambiente (`.env.example`):
+
+| Setting | Efeito | CRECI-SC |
+|---|---|---|
+| `VERBAS_REEMBOLSO_DISTANCIA_MINIMA_KM` | Recusa km totais iguais ou abaixo do mínimo | 50 (Manual do Solicitante, seção 8) |
+| `VERBAS_REEMBOLSO_EXIGE_DESTINO_NAO_LIMITROFE` | O operador confirma que o destino não é limítrofe nem da mesma região metropolitana | `True` (Portaria 048/2022, art. 2º, § 1º) |
+| `VERBAS_DOCUMENTO_EXIGIDO_FORA_JURISDICAO` | Diária marcada "fora da jurisdição" só é solicitada e revisada com esse documento anexado (guarda `documento_fora_da_jurisdicao`); o `setup_headstart` cria o tipo | `AUTORIZAÇÃO DO COFECI` (Res. COFECI 900/2005, art. 9º) |
 
 ## Referências de código
 

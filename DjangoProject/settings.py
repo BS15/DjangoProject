@@ -200,6 +200,18 @@ VERBAS_PERMITIR_TIPOS_MISTOS_NO_PROCESSO = os.getenv(
 # Cada reembolso grava o percentual usado no cálculo.
 VERBAS_PERCENTUAL_REEMBOLSO_COMBUSTIVEL = os.getenv('VERBAS_PERCENTUAL_REEMBOLSO_COMBUSTIVEL', '20')
 
+# Regras de verbas que dependem da norma de cada órgão. O código base não as impõe: ficam
+# desligadas por padrão e cada instalação as liga aqui (CRECI-SC: ver .env.example).
+# - Distância mínima (km totais informados no reembolso) para haver reembolso de combustível.
+VERBAS_REEMBOLSO_DISTANCIA_MINIMA_KM = os.getenv('VERBAS_REEMBOLSO_DISTANCIA_MINIMA_KM', '') or None
+# - Exigir que o contas a pagar confirme que o destino não é município limítrofe nem da mesma
+#   região metropolitana, aglomeração urbana ou microrregião da origem.
+VERBAS_REEMBOLSO_EXIGE_DESTINO_NAO_LIMITROFE = os.getenv(
+    'VERBAS_REEMBOLSO_EXIGE_DESTINO_NAO_LIMITROFE', 'False'
+).lower() in ('true', '1', 'yes')
+# - Tipo de documento exigido na diária com destino fora da jurisdição do órgão (vazio = nenhum).
+VERBAS_DOCUMENTO_EXIGIDO_FORA_JURISDICAO = os.getenv('VERBAS_DOCUMENTO_EXIGIDO_FORA_JURISDICAO', '')
+
 # ---------------------------------------------------------------------------
 # Institutional identity settings
 # ---------------------------------------------------------------------------

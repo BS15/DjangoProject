@@ -55,6 +55,13 @@ DOCUMENTOS_GERAIS_CANONICOS = [
 # Documentos semeados por tipo, oferecidos a todo processo do tipo. IMPOSTOS e SUPRIMENTO DE
 # FUNDOS ficam de fora: seus documentos são criados pelos próprios módulos (retencoes,
 # suprimentos) com nomes fixos no código. Em VERBAS INDENIZATÓRIAS entram só os comprovantes.
+def _documentos_da_instalacao_para_verbas():
+    from django.conf import settings
+
+    nome = (getattr(settings, "VERBAS_DOCUMENTO_EXIGIDO_FORA_JURISDICAO", "") or "").strip().upper()
+    return [nome] if nome else []
+
+
 DOCUMENTOS_POR_TIPO_CANONICOS = {
     # Verbas: os documentos gerados pelo sistema (PCD, SCD, termo, recibos) são criados pelo
     # módulo com nomes fixos; aqui ficam só os comprovantes que o beneficiário anexa na prestação
@@ -65,6 +72,7 @@ DOCUMENTOS_POR_TIPO_CANONICOS = {
         "COMPROVANTE DE PARTICIPAÇÃO (CERTIFICADO, ATA, LISTA DE PRESENÇA)",
         "CUPOM FISCAL DE COMBUSTÍVEL",
         "RELATÓRIO DE VIAGEM",
+        "ROTA CONSULTADA EM SERVIÇO DE MAPAS (PRINT)",
     ],
     "CONTAS FIXAS": [
         "BOLETO BANCÁRIO",
@@ -389,6 +397,10 @@ class Command(BaseCommand):
             (tipos_por_nome[nome_tipo], None, nome_doc)
             for nome_tipo, documentos in DOCUMENTOS_POR_TIPO_CANONICOS.items()
             for nome_doc in documentos
+        ] + [
+            # Documento que a instalação exige em diária fora da jurisdição (ex.: CRECI-SC, autorização do COFECI).
+            (tipos_por_nome["VERBAS INDENIZATÓRIAS"], None, nome_doc)
+            for nome_doc in _documentos_da_instalacao_para_verbas()
         ] + [
             (tipos_por_nome[nome_tipo], subtipos_por_chave[(nome_tipo, nome_subtipo)], nome_doc)
             for nome_tipo, subtipos in SUBTIPOS_PAGAMENTO_CANONICOS.items()

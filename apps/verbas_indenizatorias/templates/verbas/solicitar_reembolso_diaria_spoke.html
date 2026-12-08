@@ -1,0 +1,31 @@
+{% extends "layouts/base_form.html" %}
+
+{% block page_title %}Reembolso de Combustível · Diária #{{ diaria.id }}{% endblock %}
+{% block form_max_width %}1000px{% endblock %}
+{% block page_heading %}<i class="bi bi-fuel-pump"></i> Pedir reembolso de combustível{% endblock %}
+{% block page_subtitle %}
+Diária #{{ diaria.id }} · {{ diaria.beneficiario.nome }} · {{ diaria.cidade_origem }} → {{ diaria.cidade_destino }} ·
+{{ diaria.data_saida|date:"d/m/Y" }} a {{ diaria.data_retorno|date:"d/m/Y" }}.
+O pedido é opcional e segue junto com a diária. Informe os trechos feitos em veículo próprio; os km e o
+valor são calculados depois pelo contas a pagar.
+{% endblock %}
+
+{% block page_actions %}
+<a href="{% url 'verbas_indenizatorias:diaria_detail' pk=diaria.id %}" class="btn btn-outline-secondary btn-sm">Voltar à diária</a>
+{% endblock %}
+
+{% block form_action %}{% url 'verbas_indenizatorias:solicitar_reembolso_diaria_action' pk=diaria.id %}{% endblock %}
+
+{% block form_fields %}
+{% if not editavel %}
+<div class="alert alert-warning">Esta diária não aceita pedido de reembolso agora: o meio de transporte não é veículo próprio, já há reembolso ativo ou a diária não é mais rascunho.</div>
+{% endif %}
+{% include "verbas/_tabela_trechos_reembolso.html" %}
+{% endblock %}
+
+{% block form_actions %}
+<a href="{% url 'verbas_indenizatorias:diaria_detail' pk=diaria.id %}" class="btn btn-outline-secondary me-2">Cancelar</a>
+{% if editavel %}
+<button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i> Incluir pedido de reembolso</button>
+{% endif %}
+{% endblock %}
