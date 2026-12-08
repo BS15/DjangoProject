@@ -80,11 +80,13 @@ DOCUMENTOS_POR_TIPO_CANONICOS = {
         "RELATÓRIO",
         "ORDEM DE COMPRA (OC)",
         "CONSULTA DE ADESÃO AO SIMPLES NACIONAL E MEI",
+        "CERTIDÕES DE REGULARIDADE (CND FEDERAL, CRF/FGTS, CNDT)",
     ],
     "COMPRAS EVENTUAIS": [
         "ORDEM DE COMPRA (OC)",
         "BOLETO BANCÁRIO",
         "CONSULTA DE ADESÃO AO SIMPLES NACIONAL E MEI",
+        "CERTIDÕES DE REGULARIDADE (CND FEDERAL, CRF/FGTS, CNDT)",
     ],
     "REMUNERAÇÃO": [
         "COMPROVANTE DE PAGAMENTO (REMESSA)",
@@ -240,6 +242,11 @@ GRUPOS_PERMISSOES = {
         "pagamentos.pode_auditar_conselho",
         "pagamentos.pode_aprovar_contingencia_conselho",
         "retencoes.pode_visualizar_retencoes",
+    ],
+    # Fiscal de contrato: atesta só as notas em que foi designado (a tela de liquidação filtra
+    # por pessoa). O grupo alimenta a lista de fiscais na gestão fiscal do processo.
+    "FISCAL DE CONTRATO": [
+        "pagamentos.pode_atestar_liquidacao",
     ],
     "OPERADOR(A) DE RETENÇÕES": [
         "retencoes.pode_visualizar_retencoes",

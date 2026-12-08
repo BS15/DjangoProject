@@ -84,6 +84,10 @@ class Politica:
 class ContasAPagar(Politica):
     nome = "contas_a_pagar"
 
+    def __init__(self, balcao: Balcao, ctx: Contexto):
+        super().__init__(balcao, ctx)
+        self.valor_corrigido: dict[int, Decimal] = {}  # processo → valor a pagar após correção da cobrança
+
     def trabalhar(self) -> list[Resultado]:
         resultados = []
         while self.caixa_postal:
@@ -195,6 +199,8 @@ class ContasAPagar(Politica):
 
     # ------------------------------------------------------------ esteira
     def _valor_a_pagar(self, processo) -> Decimal:
+        if processo.pk in self.valor_corrigido:
+            return self.valor_corrigido[processo.pk]
         caso = self.ctx.acervo.casos.get(self.ctx.caso_do_processo.get(processo.pk, ""))
         boleto = next((d for d in caso.documentos if d.modelo == "Boleto bancário"), None) if caso else None
         # Ingênuo: paga o que o boleto cobra; sem boleto, o líquido apurado.
@@ -225,9 +231,49 @@ class ContasAPagar(Politica):
             valor = self._valor_a_pagar(processo)
             pdf = pdf_do_documento("Comprovante de pagamento", {"favorecido": str(processo.credor),
                                    "valor": float(valor), "data": self.ctx.dia}, "SIM")
-            return self.balcao.registrar_comprovante(processo, pdf=pdf, valor_pago=valor,
-                                                     data_pagamento=self.ctx.dia)
+            r = self.balcao.registrar_comprovante(processo, pdf=pdf, valor_pago=valor,
+                                                  data_pagamento=self.ctx.dia)
+            erros = " ".join(r.resposta.erros) if r.resposta else ""
+            if not r.ok and "Soma dos comprovantes" in erros and processo.pk not in self.valor_corrigido:
+                return [r, *self._corrigir_valor(processo)]
+            return r
         return None
+
+    def _corrigir_valor(self, processo) -> list[Resultado]:
+        """O sistema recusou o comprovante pela soma: o setor desfaz o lançamento e corrige a cobrança.
+
+        Pede ao credor o boleto pelo valor líquido (resposta do "mundo externo" no caso, se houver);
+        sem resposta, paga o líquido por transferência. Nos dois casos o lançamento é refeito.
+        """
+        caso_id = self.ctx.caso_do_processo.get(processo.pk, "")
+        caso = self.ctx.acervo.casos.get(caso_id)
+        ref = f"processo:{processo.pk}"
+        resultados = [self.balcao.desfazer_lancamento(processo)]
+        if resultados[0].observacao:
+            self.ctx.achado("ux", f"Desfazer lançamento: {resultados[0].observacao}", caso_id, ref, self.balcao.chave)
+        boleto_novo = None
+        for credor, respostas in ((caso.dados.get("respostas_do_mundo") or {}) if caso else {}).items():
+            resposta = (respostas or {}).get("se_pedirem_boleto_corrigido")
+            if resposta and (resposta.get("anexo") or {}).get("modelo") == "Boleto bancário":
+                boleto_novo = resposta["anexo"]
+                self.ctx.achado("contato_externo", f"Pediu a {credor} boleto pelo valor líquido: "
+                                f"\"{resposta.get('resposta', '')}\"", caso_id, ref, self.balcao.chave)
+                break
+        if boleto_novo:
+            tipo_doc = self._parametro("tipos_documento_por_modelo", padrao={}).get(boleto_novo["modelo"])
+            ra = self.balcao.anexar_documento(processo, tipo_doc, boleto_novo["arquivo"],
+                                              pdf_do_documento(boleto_novo["modelo"], boleto_novo.get("campos", {}),
+                                                               caso_id))
+            ra.dados["caso"] = caso_id
+            resultados.append(ra)
+            if not ra.ok:
+                self.ctx.achado("bloqueio_indevido", "Boleto corrigido não pôde ser anexado ao processo já "
+                                f"autorizado: {ra.resposta.resumo() if ra.resposta else ra.observacao}",
+                                caso_id, ref, self.balcao.chave)
+            self.valor_corrigido[processo.pk] = dinheiro(boleto_novo["campos"]["valor"])
+        else:
+            self.valor_corrigido[processo.pk] = processo.valor_liquido
+        return resultados
 
 
 class Fiscal(Politica):

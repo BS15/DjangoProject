@@ -282,6 +282,40 @@ class Balcao:
                                         {"processo_id": processo.pk})
         return self._transicao("lancar", processo, chamada)
 
+    def desfazer_lancamento(self, processo) -> Resultado:
+        """Botão "Desfazer lançamento" do painel de lançamento bancário.
+
+        O painel só lista os processos da rodada guardada na sessão; se o operador já separou
+        outra rodada, ele precisa separar o processo de novo para ver o botão (fica anotado).
+        """
+        painel = reverse("pagamentos:lancamento_bancario_list")
+        acao = reverse("pagamentos:desmarcar_lancamento_action")
+        observacao = ""
+
+        def chamada():
+            nonlocal observacao
+            tela = self.sessao.get(painel, follow=True)
+            lancados = getattr(tela, "_html", "").partition("Lançados (")[2]
+            if f'name="processo_id" value="{processo.pk}"' not in lancados:
+                observacao = ("o painel de lançamento não mostrava o processo (rodada da sessão era outra); "
+                              "foi preciso separá-lo de novo para desfazer")
+                self.sessao.post(reverse("pagamentos:separar_para_lancamento_bancario_action"),
+                                 {"processos_selecionados": [processo.pk]}, seguir=False)
+            return self.sessao.submeter(painel, acao, {"processo_id": processo.pk})
+
+        resultado = self._transicao("desfazer_lancamento", processo, chamada)
+        if observacao and not resultado.observacao:
+            resultado.observacao = observacao
+        return resultado
+
+    def cancelar(self, processo, justificativa: str) -> Resultado:
+        """Card "Cancelar" do processo: tela de confirmação com justificativa obrigatória."""
+        return self._transicao("cancelar", processo, lambda: self.sessao.submeter(
+            reverse("pagamentos:cancelar_processo_spoke_detail", args=[processo.pk]),
+            reverse("pagamentos:cancelar_processo_action", args=[processo.pk]),
+            {"justificativa": justificativa},
+        ))
+
     def registrar_comprovante(self, processo, *, pdf: bytes, valor_pago: Decimal, data_pagamento) -> Resultado:
         temp = default_storage.save(f"temp/temp_comprovante_sim{uuid.uuid4().hex[:6]}_pag1.pdf", ContentFile(pdf))
         return self._transicao("registrar_comprovante", processo, lambda: self.sessao.post_json(
@@ -348,7 +382,7 @@ class Balcao:
     # aqui vira achado "transição sem tela mapeada".
     ACOES_MAPEADAS = {
         "empenhar", "avancar_para_pagamento", "enviar_para_autorizacao", "autorizar", "recusar_autorizacao",
-        "lancar", "registrar_comprovante", "conferir", "contabilizar", "aprovar_conselho", "arquivar",
+        "lancar", "desfazer_lancamento", "registrar_comprovante", "cancelar", "conferir", "contabilizar", "aprovar_conselho", "arquivar",
     }
 
 

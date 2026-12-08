@@ -14,6 +14,12 @@ from apps.pagamentos.domain_models import ComprovantePagamento, Processo
 from .carga import Acervo
 from .mesa import Rodada
 
+# Ações do Balcão que são transições do processo (anexar documento, lançar nota etc. não contam).
+TRANSICOES_DO_PROCESSO = {
+    "empenhar", "avancar_para_pagamento", "enviar_para_autorizacao", "autorizar", "lancar",
+    "registrar_comprovante", "conferir", "contabilizar", "aprovar_conselho", "arquivar",
+}
+
 
 # Estados a partir dos quais o dinheiro já saiu (selo pós-pagamento no YAML).
 def _pago(processo) -> bool:
@@ -80,9 +86,17 @@ def corrigir(acervo: Acervo, rodada: Rodada) -> list[Correcao]:
                 c.situacao = "DIVERGE"
                 c.detalhes.append(f"{chave}: esperado {alvo}, obtido {_decimal(obtido)}")
 
+        # O sistema recusou alguma tramitação do caso por regra de negócio (não por falta de tela ou 500)?
+        barreira = next((r for r in rodada.registros if r.caso == caso.id and not r.ok and r.estado_antes
+                         and not r.erro_servidor and not r.sem_tela and r.estado_antes == r.estado_depois
+                         and r.acao in TRANSICOES_DO_PROCESSO), None)
+        valores_conferem = c.situacao == "CONFERE"
         for d in gabarito.get("defeitos", []) or []:
             defeito = acervo.defeitos.get(d, {})
-            if _pago(processo):
+            if _pago(processo) and barreira and valores_conferem:
+                resultado = (f"barrado pelo sistema em '{barreira.acao}' ({barreira.resposta[:160]}) e corrigido "
+                             "pelo setor antes do pagamento")
+            elif _pago(processo):
                 resultado = "PASSOU: o processo foi pago sem o sistema barrar"
             elif processo.estado_def.final:
                 resultado = "barrado (processo encerrado sem pagamento)"

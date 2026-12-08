@@ -37,13 +37,28 @@ def test_caso_feliz_chega_a_arquivado_pelas_telas(tmp_path):
     assert resumo["situacoes"] == {"CONFERE": 1}
 
 
-def test_diagnostico_explica_onde_o_caso_parou(tmp_path):
-    """C02: o boleto cobra o bruto; pagar por ele não fecha com o líquido e o sistema barra."""
+def test_boleto_pelo_bruto_e_barrado_e_o_setor_corrige(tmp_path):
+    """C02: o boleto cobra o bruto; o sistema barra o comprovante, o setor desfaz o lançamento,
+    pede o boleto pelo líquido e paga o valor certo."""
     rodada, correcoes, _ = rodar(["C02"], saida=tmp_path)
 
     (c02,) = correcoes
-    assert c02.estado == "LANÇADO - AGUARDANDO COMPROVANTE"
+    assert c02.situacao == "CONFERE", c02.detalhes
+    assert c02.estado == "ARQUIVADO"
+    (defeito,) = c02.defeitos
+    assert defeito["resultado"].startswith("barrado pelo sistema em 'registrar_comprovante'")
+    acoes = [r.acao for r in rodada.registros if r.caso == "C02"]
+    assert "desfazer_lancamento" in acoes
+    assert any(a["tipo"] == "contato_externo" for a in rodada.contexto.achados)
+
+
+def test_diagnostico_explica_onde_o_caso_parou(tmp_path):
+    """C08: a conta chega vencida; o sistema barra o comprovante e o processo para no lançamento."""
+    rodada, correcoes, _ = rodar(["C08"], saida=tmp_path)
+
+    (c08,) = correcoes
+    assert c08.estado == "LANÇADO - AGUARDANDO COMPROVANTE"
     (diag,) = rodada.diagnosticos
     saida = next(s for s in diag["saidas"] if s["acao"] == "registrar_comprovante")
     assert saida["quem_pode"]
-    assert any("Soma dos comprovantes" in falha for falha in diag["ultimas_falhas"])
+    assert any("Pagamento em atraso não é permitido" in falha for falha in diag["ultimas_falhas"])

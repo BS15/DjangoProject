@@ -49,7 +49,9 @@ tipos_documento_por_modelo:
   Boleto bancário: BOLETO BANCÁRIO
   Ordem de compra: ORDEM DE COMPRA (OC)
   Orçamento aprovado: ORDEM DE COMPRA (OC)
-  # Modelo sem tipo aqui (ex.: certidões) não é anexado e vira achado "documento sem tipo no catálogo".
+  Certidões de regularidade: CERTIDÕES DE REGULARIDADE (CND FEDERAL, CRF/FGTS, CNDT)
+  Certificado de Regularidade do FGTS: CERTIDÕES DE REGULARIDADE (CND FEDERAL, CRF/FGTS, CNDT)
+  # Modelo sem tipo aqui não é anexado e vira achado "documento sem tipo no catálogo".
   # Tipos que não existem para o tipo de pagamento do processo também viram achado.
 
 formas_pagamento:
