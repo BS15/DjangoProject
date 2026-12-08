@@ -79,6 +79,7 @@ nav:
       - Avaliação de Escopo e Versatilidade: arquitetura/avaliacao_escopo_versatilidade.md
       - Plano de Reestruturação do Workflow: arquitetura/plano_reestruturacao_workflow.md
       - Glossário do Workflow Configurável: arquitetura/glossario_workflow.md
+      - Plano de Integração com o Sistema de Processos (1Doc): arquitetura/plano_integracao_sistema_processos.md
       - Decisões Arquiteturais (ADR):
           - Índice: arquitetura/adr/index.md
           - ADR-0001 Motor próprio: arquitetura/adr/0001-motor-workflow-proprio.md
