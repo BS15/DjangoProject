@@ -35,6 +35,7 @@ from apps.suprimentos.models import (
     SuprimentoDeFundos,
 )
 from apps.suprimentos.services.processo_integration import FORMA_PAGAMENTO_SUPRIMENTO
+from apps.suprimentos.validators import avisos_da_concessao
 from commons.workflow.carga import posicionar
 from commons.workflow.excecoes import TransicaoBloqueada
 from tests.conftest import (
@@ -596,6 +597,68 @@ class TestCancelamentoSuprimento:
 
 
 # ---------------------------------------------------------------------------
+# Avisos na concessão (Manual de Procedimentos do CRECI-SC; decisão de 08/12/2026: só avisar). Cada aviso só
+# vale ligado na configuração da instalação; a tela mostra e pede confirmação para seguir.
+# ---------------------------------------------------------------------------
+CRECI_SC = {
+    "SUPRIMENTOS_LIMITE_POR_CONCESSAO": "12500.00",
+    "SUPRIMENTOS_MAXIMO_ABERTOS_POR_SUPRIDO": "2",
+    "SUPRIMENTOS_PRAZO_MAXIMO_APLICACAO_DIAS": "30",
+    "SUPRIMENTOS_AVISA_SUPRIDO_PENDENTE": True,
+}
+
+
+def _conceder(operador, suprido, **extra):
+    return operador.post(reverse("suprimentos:add_suprimento_action"), _dados_concessao(suprido, **extra))
+
+
+@pytest.fixture
+def creci_sc(settings):
+    for chave, valor in CRECI_SC.items():
+        setattr(settings, chave, valor)
+
+
+def test_desligado_por_padrao_concede_sem_perguntar(operador, suprido):
+    resposta = _conceder(operador, suprido, valor_liquido="50000.00", fim_periodo="2026-03-31")
+    assert resposta.status_code == 302
+    assert SuprimentoDeFundos.objects.count() == 1
+
+
+def test_teto_e_prazo_avisam_e_so_concede_com_confirmacao(creci_sc, operador, suprido):
+    resposta = _conceder(operador, suprido, valor_liquido="13000.00", fim_periodo="2026-02-15")
+    assert resposta.status_code == 200
+    tela = resposta.content.decode()
+    assert "Valor acima do teto por concessão (R$ 12.500,00)." in tela
+    assert "Período de aplicação de 45 dias, acima do máximo de 30 dias." in tela
+    assert 'name="confirmar_avisos"' in tela
+    assert not SuprimentoDeFundos.objects.exists()
+
+    resposta = _conceder(operador, suprido, valor_liquido="13000.00", fim_periodo="2026-02-15", confirmar_avisos="1")
+    assert resposta.status_code == 302
+    assert SuprimentoDeFundos.objects.count() == 1
+
+
+def test_dentro_das_regras_nao_pergunta(creci_sc, operador, suprido):
+    assert _conceder(operador, suprido).status_code == 302  # 500,00 de 01 a 31/01
+
+
+def test_suprido_com_dois_abertos_e_prestacao_pendente(creci_sc, operador, suprido, novo_suprimento):
+    novo_suprimento()
+    pendente = novo_suprimento()  # período 01 a 31/01/2026, já terminado e sem prestação enviada
+    tela = _conceder(operador, suprido, inicio_periodo="2026-03-01", fim_periodo="2026-03-30").content.decode()
+    assert "já é responsável por 2 suprimento(s) em aberto (máximo de 2)" in tela
+    assert f"prestação do suprimento #{pendente.pk} pendente" in tela
+
+
+def test_suprido_em_diligencia(creci_sc, operador, suprido, novo_suprimento):
+    s = novo_suprimento()
+    prestacao = PrestacaoContasSuprimento.objects.create(suprimento=s, motivo_devolucao="Nota ilegível")
+    avisos = avisos_da_concessao({"suprido": suprido.credor}, hoje=date(2026, 1, 10))
+    assert avisos == [f"O suprido tem a prestação do suprimento #{s.pk} em diligência (devolvida para correção)."]
+    assert prestacao.estado == "aberta"
+
+
+# ---------------------------------------------------------------------------
 # Devolução da prestação para correção
 # ---------------------------------------------------------------------------
 @pytest.mark.excecao
@@ -747,3 +810,21 @@ def test_sem_limite_configurado_nao_ha_aviso_de_valor(novo_suprimento, suprido, 
     suprimento = novo_suprimento(valor="5000.00", taxa="0")
     _despesa(suprido, suprimento, valor="4000.00")
     assert suprimento.despesas.get().alertas_revisao == []
+
+
+@pytest.mark.parametrize(("data", "aviso"), [
+    ("2026-01-01", "Data anterior ao recebimento do numerário/início da aplicação (02/01/2026)."),
+    ("2026-02-03", "Data posterior ao fim do período de aplicação (31/01/2026)."),
+])
+def test_revisao_avisa_nota_fora_do_periodo_de_aplicacao(novo_suprimento, suprido, operador, data, aviso):
+    """Manual do suprimento (CRECI-SC, regra geral): a nota não pode ser anterior ao recebimento do numerário
+    nem posterior ao fim da aplicação. O sistema avisa; o analista decide."""
+    suprimento = novo_suprimento(valor="500.00", taxa="0")
+    suprido.post(reverse("suprimentos:adicionar_despesa_action", args=[suprimento.pk]), {
+        "data": data, "estabelecimento": "Papelaria Central", "nota_fiscal": "123",
+        "detalhamento": "Material de expediente", "valor": "200.00", "arquivo": pdf_upload("nf.pdf"),
+    })
+    assert suprimento.despesas.get().alertas_revisao == [aviso]
+    _enviar(suprido, suprimento, comprovante_devolucao=pdf_upload("gru.pdf"), data_devolucao="2026-02-01")
+    tela = operador.get(reverse("suprimentos:revisar_prestacao_detail", args=[_prestacao(suprimento).pk]))
+    assert aviso in tela.content.decode()
