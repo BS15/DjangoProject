@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import datetime as dt
 import functools
+import hashlib
 import io
 import json
 import unicodedata
@@ -245,6 +246,13 @@ class Kit:
 
     def depois_da_conversa(self, chaves: list[str]) -> None:
         pass
+
+    def novidades_fora_do_sistema(self) -> str:
+        """O que o agente vê fora das telas do GeCap (caixa postal, respostas, arquivos em mãos). Entra no
+        retrato que decide se vale chamar o agente de novo (ver ``executar``)."""
+        partes = list(getattr(self.pol, "mensagens_recebidas", []))
+        partes += sorted(getattr(self.pol, "recebidos", {}))
+        return "\n".join(partes)
 
     def _embrulhar(self, metodo):
         @functools.wraps(metodo)
@@ -581,6 +589,10 @@ class KitBeneficiario(Kit):
             if c.startswith("pedido:") and _ref(c).split(":")[1] in self.ctx.refs_do_caso:
                 self.decididos.add(_ref(c))
 
+    def novidades_fora_do_sistema(self) -> str:
+        # Os papéis da volta da viagem aparecem numa data: a caixa e os arquivos em mãos mudam com ela.
+        return "\n".join([super().novidades_fora_do_sistema(), self.ler_caixa_postal(), self.documentos_em_maos()])
+
     # -------------------------------------------------------- ferramentas
     def ler_caixa_postal(self) -> str:
         """Lê os pedidos e mensagens que chegaram para você (e-mail, protocolo, avisos)."""
@@ -833,14 +845,38 @@ def _contar(politica, chaves: list[str], kit: Kit):
                                     politica.balcao.chave)
 
 
+def _retrato(kit: Kit, pendencias: list[tuple[str, str]]) -> str:
+    """Resumo (hash) de tudo o que o agente veria hoje sobre os seus itens: as chaves da fila (item, etapa e o
+    que bloqueia), a tela de cada item (estado, documentos, tramitação) e o que chegou fora do sistema. Sem a
+    data do dia nem o texto da linha ("chegou" vira "ainda não foi cadastrado" sem nada ter mudado)."""
+    partes = sorted(c for c, _ in pendencias)
+    for ref in sorted({_ref(c) for c, _ in pendencias}):
+        try:
+            partes.append(kit.detalhar(ref))
+        except Exception as exc:  # noqa: BLE001 - refs como pedido:C09 não têm tela; o nome basta
+            partes.append(f"{ref}: {type(exc).__name__}")
+    partes.append(kit.novidades_fora_do_sistema())
+    return hashlib.sha256("\n".join(partes).encode("utf-8")).hexdigest()
+
+
 def executar(politica, kit: Kit) -> list[Resultado]:
-    """Conversa do dia: só quando há item pendente (em etapa ainda não esgotada) para o papel."""
+    """Conversa do dia: só quando há item pendente (em etapa ainda não esgotada) para o papel e, se a rodada
+    pula expedientes ociosos (padrão), quando algo mudou desde o início da última conversa deste agente. O
+    agente que olhou a fila e não mexeu em nada era chamado de novo no dia seguinte para ver a mesma coisa e
+    chegar à mesma conclusão; se ele mexeu em algo (ou alguém mexeu), o retrato muda e ele volta a ser chamado."""
+    ia = politica.ctx.ia
     pendencias = kit.pendencias()
     vivas = _tentativas(politica, [c for c, _ in pendencias])
     if not vivas:
         return []
-    linhas = [m for c, m in pendencias if c in vivas]
-    pedido = f"Hoje é {politica.ctx.dia:%d/%m/%Y}. {kit.cabecalho}\n" + "\n".join(f"- {m}" for m in linhas)
+    linhas = [(c, m) for c, m in pendencias if c in vivas]
+    if getattr(ia, "pular_sem_novidade", False):
+        retrato = _retrato(kit, linhas)
+        if retrato == getattr(politica, "retrato_ia", None):
+            ia.pular(kit.papel, politica.balcao.chave, politica.ctx.dia)
+            return []
+        politica.retrato_ia = retrato
+    pedido = f"Hoje é {politica.ctx.dia:%d/%m/%Y}. {kit.cabecalho}\n" + "\n".join(f"- {m}" for _, m in linhas)
     resultados = _conversar(politica, kit, pedido)
     kit.depois_da_conversa(vivas)
     _contar(politica, vivas, kit)

@@ -172,6 +172,9 @@ class Progresso:
                       f"{len(conversa.chamadas)} ferramenta(s), US$ {conversa.uso.usd:.2f} nesta conversa · "
                       f"{self.custo()}")
 
+    def conversa_pulada(self, papel: str, agente: str) -> None:
+        self.escrever(f"💤 {papel} ({agente}) não foi chamado: nada mudou na fila desde a última conversa", nivel=2)
+
     def aviso(self, texto: str) -> None:
         self.escrever("⚠ " + texto, nivel=0)
 

@@ -1,4 +1,5 @@
-"""python manage.py simular [C01 C03 ...] [--manter-banco] [--saida DIR] [--agente ordenador=claude-opus-5-5] [-v 0-3]
+"""python manage.py simular [C01 C03 ...] [--fluxo verbas] [--repetir-de PASTA] [--manter-banco] [--saida DIR]
+[--agente todos] [--esforco papel=nivel] [-v 0-3]
 
 Roda os casos do acervo com os setores simulados e escreve o relatório da rodada.
 Por padrão tudo acontece numa transação desfeita no fim: o banco não muda.
@@ -8,6 +9,7 @@ Enquanto roda, mostra o progresso (dia, papel, ferramentas, custo) no terminal e
 
 from __future__ import annotations
 
+import json
 import tempfile
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
@@ -31,6 +33,35 @@ from simulacao.semente import SENHA_PERSONAS, semear
 
 class _Desfazer(Exception):
     pass
+
+
+FLUXOS = {"processo": "processo", "verbas": "verbas", "diaria": "verbas", "diarias": "verbas",
+          "suprimento": "suprimento"}
+
+
+def casos_a_rodar(acervo, ids=None, *, fluxos=None, repetir_de=None) -> list[str] | None:
+    """Ids dos casos da rodada (None = todos). ``repetir_de``: pasta (ou ``resumo.json``) de uma rodada anterior;
+    entram os casos dela que não terminaram CONFERE. ``fluxos``: só casos desses fluxos (processo, verbas,
+    suprimento). Serve para rodar com agentes só o que uma mudança afeta, em vez dos 28 casos."""
+    escolhidos = list(ids or [])
+    if repetir_de:
+        caminho = Path(repetir_de)
+        caminho = caminho / "resumo.json" if caminho.is_dir() else caminho
+        resumo = json.loads(caminho.read_text(encoding="utf-8"))
+        escolhidos += [c["caso"] for c in resumo.get("correcoes", [])
+                       if c.get("situacao") != "CONFERE" and c["caso"] not in escolhidos]
+        if not escolhidos:
+            raise ValueError(f"Todos os casos de {caminho} terminaram CONFERE: nada a repetir.")
+    if fluxos:
+        desconhecidos = [f for f in fluxos if f not in FLUXOS]
+        if desconhecidos:
+            raise ValueError(f"Fluxo desconhecido: {', '.join(desconhecidos)} (use processo, verbas ou suprimento)")
+        alvo = {FLUXOS[f] for f in fluxos}
+        base = escolhidos or list(acervo.casos)
+        escolhidos = [i for i in base if i in acervo.casos and acervo.casos[i].fluxo in alvo]
+        if not escolhidos:
+            raise ValueError("Nenhum caso do acervo nesse(s) fluxo(s) com os filtros dados.")
+    return escolhidos or None
 
 
 # Módulos que importam o envio para assinatura (Autentique): a simulação nunca chama a rede.
@@ -117,6 +148,17 @@ class Command(BaseCommand):
                             help="Papel decidido por agente Claude: ordenador, beneficiario, analista_prestacao "
                                  "(modelo padrão claude-opus-5-5; aceita opus, sonnet, haiku). Repita para vários. "
                                  "Também por SIMULACAO_MODELO_<PAPEL>. Gasta créditos da API.")
+        parser.add_argument("--esforco", action="append", default=[], metavar="PAPEL=NIVEL",
+                            help="Esforço do agente (low, medium, high, xhigh, max) por papel ou todos=nivel. "
+                                 "Padrão: medium (proponente: low). Também por SIMULACAO_ESFORCO_<PAPEL>.")
+        parser.add_argument("--chamar-sem-novidade", action="store_true",
+                            help="Chama o agente todo dia em que há item na fila, mesmo sem nada novo desde a última "
+                                 "conversa dele (padrão: pula esses expedientes, que só repetiam a mesma análise).")
+        parser.add_argument("--fluxo", action="append", default=[], metavar="FLUXO",
+                            help="Só casos deste fluxo: processo, verbas (diárias) ou suprimento. Repetível.")
+        parser.add_argument("--repetir-de", metavar="PASTA",
+                            help="Pasta (ou resumo.json) de uma rodada anterior: roda os casos que não terminaram "
+                                 "CONFERE (mais os ids dados).")
         parser.add_argument("--limite-usd", type=float, default=None,
                             help="Teto de gasto da rodada com a API (padrão 5, ou SIMULACAO_LIMITE_USD).")
 
@@ -142,12 +184,17 @@ class Command(BaseCommand):
                     "(rm db.sqlite3 && python manage.py migrate), ou --zerar-banco, "
                     "ou --aceitar-dados-existentes para rodar assim mesmo.")
         try:
-            ia = ConfigIA.montar(opts["agente"], limite_usd=opts["limite_usd"])
-        except ValueError as exc:
+            ia = ConfigIA.montar(opts["agente"], limite_usd=opts["limite_usd"], esforcos=opts["esforco"],
+                                 pular_sem_novidade=not opts["chamar_sem_novidade"])
+            casos = casos_a_rodar(Acervo.carregar(opts["acervo"]), opts["casos"], fluxos=opts["fluxo"],
+                                  repetir_de=opts["repetir_de"])
+        except (ValueError, OSError) as exc:
             raise CommandError(str(exc)) from exc
         if ia:
-            self.stdout.write("Agentes Claude: " + ", ".join(f"{p}={m}" for p, m in ia.modelos.items())
+            self.stdout.write("Agentes Claude: " + ", ".join(f"{p}={m} ({ia.esforcos[p]})" for p, m in ia.modelos.items())
                               + f" (limite US$ {ia.limite_usd:.2f})")
+        if casos:
+            self.stdout.write("Casos: " + ", ".join(casos))
         saida = Path(opts["saida"]) if opts["saida"] else (
             Path(settings.BASE_DIR) / "simulacao" / "saidas" / timezone.localtime().strftime("%Y%m%d-%H%M%S"))
         progresso = Progresso(self.stdout, verbosidade=opts["verbosity"])
@@ -155,7 +202,7 @@ class Command(BaseCommand):
         self.stdout.write(f"Progresso também em {log} (acompanhe com: tail -f {log})")
         try:
             with progresso:
-                rodada, correcoes, caminho = rodar(opts["casos"] or None, acervo_dir=opts["acervo"], saida=saida,
+                rodada, correcoes, caminho = rodar(casos, acervo_dir=opts["acervo"], saida=saida,
                                                    manter_banco=opts["manter_banco"], max_dias=opts["max_dias"], ia=ia,
                                                    progresso=progresso)
         except KeyError as exc:
