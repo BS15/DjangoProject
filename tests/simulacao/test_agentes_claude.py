@@ -13,7 +13,7 @@ import pytest
 anthropic = pytest.importorskip("anthropic")
 httpx = pytest.importorskip("httpx2")  # cliente HTTP do SDK anthropic 2.x
 
-from simulacao.ia import ConfigIA
+from simulacao.ia import ConfigIA, chave_api
 from simulacao.management.commands.simular import rodar
 
 pytestmark = pytest.mark.django_db(transaction=False)
@@ -160,6 +160,16 @@ def cerebro():
 def _ia(cerebro, papeis, limite=5.0):
     cliente = anthropic.Anthropic(api_key="teste", http_client=httpx.Client(transport=httpx.MockTransport(cerebro)))
     return ConfigIA.montar(papeis, ambiente={}, cliente=cliente, limite_usd=limite)
+
+
+def test_chave_alternativa_quando_anthropic_api_key_falta(monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("SIMULACAO_ANTHROPIC_API_KEY", raising=False)
+    assert chave_api() is None
+    monkeypatch.setenv("SIMULACAO_ANTHROPIC_API_KEY", "alternativa")
+    assert chave_api() == "alternativa"
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "principal")
+    assert chave_api() == "principal"
 
 
 def test_config_por_argumento_e_ambiente():

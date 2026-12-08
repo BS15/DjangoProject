@@ -8,7 +8,8 @@ analista da prestação) conversa com o Claude pelo
 Escolha por papel: ``--agente ordenador=claude-opus-5-5`` no comando ``simular`` (``--agente todos`` liga
 todos os setores) ou a variável ``SIMULACAO_MODELO_<PAPEL>``. Sem nada, ou com
 ``deterministico``, o papel segue a política determinística da Fase 0. Credencial: ``ant auth login``
-(conta do Claude Console, separada do claude.ai) ou ``ANTHROPIC_API_KEY``.
+(conta do Claude Console, separada do claude.ai) ou ``ANTHROPIC_API_KEY``. Onde esse nome é reservado (sessões do
+Claude Code na nuvem o removem), use ``SIMULACAO_ANTHROPIC_API_KEY``.
 """
 
 from __future__ import annotations
@@ -25,6 +26,8 @@ PAPEIS_IA = ("contas_a_pagar", "fiscal", "ordenador", "contador", "conselheiro",
              "analista_prestacao")
 TODOS = ("contas_a_pagar", "fiscal", "ordenador", "contador", "conselheiro", "proponente", "beneficiario")
 MODELO_PADRAO = "claude-opus-5-5"
+# Nome alternativo da chave, para ambientes que reservam ANTHROPIC_API_KEY (ex.: Claude Code na nuvem).
+VARIAVEL_CHAVE_ALTERNATIVA = "SIMULACAO_ANTHROPIC_API_KEY"
 APELIDOS = {"claude": MODELO_PADRAO, "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5",
             "haiku": "claude-haiku-5-5"}
 
@@ -47,6 +50,12 @@ class LimiteDeCusto(ParadaDaIA):
 
 class ApiIndisponivel(ParadaDaIA):
     """A API recusou ou falhou depois das novas tentativas do SDK (ex.: conta sem crédito, chave inválida)."""
+
+
+def chave_api() -> str | None:
+    """ANTHROPIC_API_KEY, ou SIMULACAO_ANTHROPIC_API_KEY quando a primeira não existe. None: o SDK decide
+    (``ant auth login``)."""
+    return os.environ.get("ANTHROPIC_API_KEY") or os.environ.get(VARIAVEL_CHAVE_ALTERNATIVA) or None
 
 
 @dataclass
@@ -143,7 +152,8 @@ class ConfigIA:
                 import anthropic
             except ImportError as exc:  # pragma: no cover - depende do ambiente
                 raise RuntimeError("Instale o SDK: pip install -r requirements-simulacao.txt") from exc
-            self.cliente = anthropic.Anthropic()
+            chave = chave_api()
+            self.cliente = anthropic.Anthropic(api_key=chave) if chave else anthropic.Anthropic()
         return self.cliente
 
     def conversar(self, papel: str, agente: str, dia, persona: str, pedido: str, kit) -> Conversa:
