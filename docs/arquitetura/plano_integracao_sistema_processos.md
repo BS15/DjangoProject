@@ -422,7 +422,7 @@ Com o processo digital:
 
 - **A assinatura página a página deixa de ser necessária**: a integridade vem do PDF consolidado
   registrado (hash) e da assinatura ICP do parecer no 1Doc. Isso é o maior alívio, e vale em
-  qualquer sistema digital. Precisa ser confirmado no regimento (Q1).
+  qualquer sistema digital. Decidido pelo Gui (2026-12-08); os controles que substituem a rubrica estão em 7.8.
 - **O GeCap passa a ter N conselheiros**, com relatoria e distribuição.
 - **A revisão passa a ser guiada por risco**: o painel mostra primeiro o que teve exceção.
 
@@ -507,10 +507,33 @@ planilha com a lista completa. É o que vai ao 1Doc com a minuta do parecer.
 
 1. **Um trimestre em paralelo**: papel como hoje + GeCap (painel, distribuição, dossiê). Compara-se
    o que cada um achou e quanto tempo levou.
-2. Confirmar no regimento do Conselho Fiscal se exige assinatura física (Q1). Se exigir, propor a
-   alteração com o resultado do trimestre paralelo. A revisão continua integral.
+2. Assinatura digital no lugar da física (decidido). Se o texto do regimento mencionar rubrica em
+   papel, atualizar a redação junto com o resultado do trimestre paralelo. A revisão continua
+   integral.
 3. Treinar os 3 conselheiros no painel (uma sessão, com dados do trimestre paralelo).
 4. Trimestre seguinte: só digital, parecer assinado no 1Doc.
+
+### 7.8 Prova de que todo processo foi disponibilizado e apreciado
+
+Com a assinatura página a página extinta (decidido), a garantia passa a vir de controles do
+sistema, que substituem a rubrica com mais rigor:
+
+1. **Disponibilização completa.** Ao montar a pauta, o GeCap inclui automaticamente **todos** os
+   processos contabilizados no período; nenhum pode ser retirado à mão sem justificativa registrada.
+   A conciliação (5.5) confere que o total da pauta bate com o total contabilizado no período e com
+   os registros no 1Doc.
+2. **Conteúdo congelado.** Cada processo é apreciado sobre o PDF consolidado já registrado no 1Doc,
+   identificado pelo hash; o dossiê lista o hash de cada um. O que o conselheiro viu é, comprovadamente,
+   o que está no arquivo oficial.
+3. **Apreciação efetiva por autoridade competente.** Cada `AnaliseConselho` registra relator,
+   data e situação, e só aceita relator que é `MembroConselhoFiscal` com mandato vigente na data e
+   sem impedimento. O GeCap também registra que o relator abriu o processo (acesso ao PDF), como
+   evidência adicional.
+4. **Parecer só com 100%.** A guarda do envio do parecer exige análise registrada para todos os
+   processos da pauta. Faltando algum, o envio é bloqueado (é exatamente o que o controle precisa
+   garantir), e a tela mostra quais faltam e de quem.
+5. **Ato formal assinado.** O parecer traz a lista dos processos apreciados com protocolo 1Doc e
+   hash, e é assinado digitalmente (ICP) pelos conselheiros no 1Doc; o PDF assinado volta ao GeCap.
 
 ## 8. Modelo de dados (rascunho)
 
@@ -646,7 +669,7 @@ campo de metadados financeiros no registro; consulta da situação das assinatur
 | API do 1Doc não cobre algo essencial ou demora | Fases A-D não dependem dela; modo manual sempre disponível; 50 PF para lacunas |
 | Duas aprovações para a mesma coisa (GeCap e 1Doc) | Tabela da seção 2; transições automáticas só refletem o ato externo |
 | 1Doc fora do ar trava pagamentos | Fila de saída assíncrona; entrada também funciona à mão |
-| Regimento do CF exige assinatura física | Trimestre paralelo; proposta de alteração com dados |
+| Questionamento da revisão digital | Controles da seção 7.8 (prova de disponibilização e apreciação por membro com mandato) |
 | Conselheiro revisando processo próprio | Impedimento como bloqueio |
 | LGPD na triagem por IA | Fase separada, desligada por padrão, decisão formal antes |
 | Processo sem correspondente, ou duplicado, entre os sistemas | Número GeCap imutável nos dois lados, unicidade no banco, busca antes de criar, conciliação diária (5.5) |
@@ -655,8 +678,9 @@ campo de metadados financeiros no registro; consulta da situação das assinatur
 
 ## 13. Perguntas em aberto (para o Gui)
 
-- **Q1.** O regimento do Conselho Fiscal exige assinatura física em cada página? Aceita parecer com
-  assinatura digital ICP?
+- ~~Q1~~ **Decidido (2026-12-08):** a assinatura digital basta (válida pela MP 2.200-2/2001 e pela
+  Lei 14.063/2020); a assinatura página a página deixa de existir. Em troca, o sistema precisa provar
+  que todo processo foi disponibilizado e apreciado pela autoridade competente (seção 7.8).
 - ~~Q2~~ **Decidido (2026-12-08):** o Conselho revisa todos os processos (modo integral).
 - ~~Q3~~ **Decidido (2026-12-08):** o registro no 1Doc sai na contabilização, passo imediatamente
   anterior ao Conselho Fiscal.
