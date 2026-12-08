@@ -36,3 +36,18 @@ def guia_e_comprovante_do_recolhimento(obj):
     if recolhimento is not None and recolhimento.guia_e_comprovante_anexados:
         return []
     return [f"O recolhimento da retenção {obj} ainda não tem guia e comprovante anexados."]
+
+
+@guarda(
+    "processo_de_origem_nao_encerrado_sem_pagamento",
+    "O processo que reteve não terminou sem pagamento (ex.: cancelado): só se recolhe imposto de pagamento feito "
+    "ou a fazer.",
+)
+def processo_de_origem_nao_encerrado_sem_pagamento(obj):
+    from apps.pagamentos import fluxo as fluxo_pagamento
+
+    processo = obj.nota_fiscal.processo if obj.nota_fiscal_id else None
+    if processo is None or processo.estado not in fluxo_pagamento.estados_encerrados_sem_pagamento():
+        return []
+    return [(f"A retenção {obj} é da nota do Processo #{processo.pk}, {processo.rotulo_estado}: o pagamento não "
+             "aconteceu e não há imposto a recolher.")]
