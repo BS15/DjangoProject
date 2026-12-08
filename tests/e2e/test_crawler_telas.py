@@ -30,6 +30,7 @@ parâmetro precisa de entrada em ``PARAMETROS_POR_ROTA`` (o teste
 
 from __future__ import annotations
 
+import datetime
 import uuid
 from datetime import date, timedelta
 from decimal import Decimal
@@ -38,7 +39,7 @@ import pytest
 from django.test import Client
 from django.urls import reverse
 
-from apps.pagamentos.domain_models import ContaFixa, EstadoProcesso
+from apps.pagamentos.domain_models import ContaFixa, Contrato, EstadoProcesso
 from apps.suprimentos.models import (
     PrestacaoContasSuprimento,
     SuprimentoDeFundos,
@@ -90,6 +91,7 @@ PARAMETROS_POR_ROTA: dict[str, dict[str, str]] = {
     "pagamentos:parecer_conselho_pdf_detail": {"pk": "processo_conselho"},
     "pagamentos:arquivar_processo_detail": {"pk": "processo_arquivamento"},
     "pagamentos:conta_fixa_edit_detail": {"pk": "conta_fixa"},
+    "pagamentos:contrato_detail": {"pk": "contrato"},
     "pagamentos:montar_pauta_reuniao_detail": {"reuniao_id": "reuniao"},
     "pagamentos:analise_reuniao_detail": {"reuniao_id": "reuniao"},
     "pagamentos:comprovante_temporario_detail": {"nome": "=inexistente.pdf"},
@@ -243,6 +245,10 @@ def semente(builder, personas):
     s["documento_processo"] = processo_comum.documentos.first()
     s["credor"] = processo_comum.credor
     s["conta_fixa"] = ContaFixa.objects.create(credor=s["credor"], referencia="Conta de Luz - Sede", dia_vencimento=10)
+    s["contrato"] = Contrato.objects.create(
+        numero="CT-030/2026", credor=s["credor"], objeto="Manutenção predial por medição",
+        valor_total=Decimal("45000.00"), quantidade_parcelas=3, data_inicio=datetime.date(2026, 12, 1),
+    )
 
     # Verbas
     s["processo_verbas"] = builder.criar(EstadoProcesso.A_EMPENHAR, tipo="VERBAS INDENIZATÓRIAS")
