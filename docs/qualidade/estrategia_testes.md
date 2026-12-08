@@ -202,8 +202,8 @@ No job `e2e`, `E2E_OBRIGATORIO=1` transforma a falta do navegador em erro, para 
 ## Notas de CI
 
 - Os testes de navegador rodam num job separado (`e2e`), com `requirements-e2e.txt` e o
-  Chromium do Playwright; o deploy espera os dois jobs.
-- O job principal da CI (`.github/workflows/deploy.yml`) instala apenas `ruff coverage pytest-django`; o projeto
+  Chromium do Playwright, em paralelo ao job principal.
+- O job principal da CI (`.github/workflows/ci.yml`) instala apenas `ruff coverage pytest-django`; o projeto
   importa `debug_toolbar` em `DEBUG=True`, então instale `requirements-dev.txt` (que o inclui) para rodar os testes na CI.
 - Os testes usam SQLite; `select_for_update` fora de `transaction.atomic()` é ignorado no
   SQLite mas **falha no PostgreSQL** — vale rodar a suíte também contra Postgres.
