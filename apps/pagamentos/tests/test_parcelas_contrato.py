@@ -30,6 +30,12 @@ def _credor(nome="Construtora Beira-Mar"):
     return Credor.objects.create(nome=nome, cpf_cnpj=f"{uuid.uuid4().int % 10**14:014d}", tipo="PJ")
 
 
+@pytest.fixture(autouse=True)
+def _sem_redirect_https(settings):
+    # Com DEBUG=False (CI) o settings liga SECURE_SSL_REDIRECT; o client de teste usa http.
+    settings.SECURE_SSL_REDIRECT = False
+
+
 @pytest.fixture
 def tipo_parcelas():
     return TiposDePagamento.objects.get_or_create(tipo_pagamento=PARCELAS_DE_CONTRATO)[0]
