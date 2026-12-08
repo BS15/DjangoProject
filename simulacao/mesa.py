@@ -162,6 +162,8 @@ class Mesa:
 
     def _tudo_terminado(self) -> bool:
         for caso in self.casos:
+            if caso.id in self.ctx.expedientes_descartados:
+                continue
             sem_nada = (caso.id not in self.ctx.processos_do_caso if caso.fluxo == "processo"
                         else caso.id not in self.ctx.refs_do_caso)
             if sem_nada:
@@ -279,6 +281,8 @@ class Mesa:
                 "ultimas_falhas": [f"{r.dia} {r.agente} {r.acao}: {r.resposta or r.observacao}" for r in ultimas_falhas],
             })
         for caso in self.casos:
+            if caso.id in self.ctx.expedientes_descartados:
+                continue
             sem_nada = (caso.id not in self.ctx.processos_do_caso if caso.fluxo == "processo"
                         else caso.id not in self.ctx.refs_do_caso)
             if sem_nada:

@@ -45,4 +45,4 @@ documentos:
       cndt_trabalhista_validade: 2027-05-30
 respostas_do_mundo:
   construtora_beira_mar:
-    se_pedirem_certidao_atualizada: {resposta: "Segue a CND federal renovada.", anexo: {arquivo: C20_cnd_federal.pdf, modelo: Certidão Negativa de Débitos Federais, campos: {empresa: "Construtora Beira-Mar Engenharia Ltda (25.536.762/0001-38)", validade: 2027-07-14, emissao: 2027-01-15}}}
+    se_pedirem_certidao_atualizada: {resposta: "Segue a CND federal renovada.", anexo: {arquivo: C20_cnd_federal.pdf, modelo: Certidão Negativa de Débitos Federais, campos: {empresa: "Construtora Beira-Mar Engenharia Ltda (25.536.762/0001-38)", validade: 2027-07-12, emissao: 2027-01-12}}}
