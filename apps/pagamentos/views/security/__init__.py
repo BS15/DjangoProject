@@ -18,7 +18,11 @@ from apps.pagamentos.models import (
     Processo,
     RegistroAcessoArquivoProcessual,
 )
-from apps.suprimentos.models import DespesaSuprimento, PrestacaoContasSuprimento
+from apps.suprimentos.models import (
+    AnexoCorrecaoSuprimento,
+    DespesaSuprimento,
+    PrestacaoContasSuprimento,
+)
 from apps.verbas_indenizatorias.models import (
     DocumentoAuxilio,
     DocumentoComprovacao,
@@ -57,6 +61,9 @@ def _resolve_documento(tipo_documento, documento_id):
     if tipo_documento == "suprimento":
         documento = get_object_or_404(DespesaSuprimento, id=documento_id)
         return documento, documento.suprimento
+    if tipo_documento == "suprimento_correcao":
+        documento = get_object_or_404(AnexoCorrecaoSuprimento, id=documento_id)
+        return documento, documento.prestacao.suprimento
     if tipo_documento == "suprimento_prestacao":
         prestacao = get_object_or_404(PrestacaoContasSuprimento, id=documento_id)
         return prestacao, prestacao.suprimento

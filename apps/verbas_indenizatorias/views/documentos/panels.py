@@ -1,6 +1,7 @@
 """Panels (GET) do editor de documentos de reembolso, jeton e auxílio."""
 
-from django.contrib.auth.decorators import permission_required
+from django.contrib.auth.decorators import login_required, permission_required
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
@@ -27,8 +28,22 @@ def _panel_do_tipo(tipo_verba):
     return panel
 
 
+@require_GET
+@login_required
+def diaria_documentos_view(request, pk):
+    """Documentos da solicitação da diária: quem vê a diária vê; o dono edita em rascunho."""
+    from ..diarias.access import _pode_editar_solicitacao, _pode_ver_diaria
+
+    verba, cfg, meta = resolver_verba("diaria", pk)
+    if not _pode_ver_diaria(request.user, verba):
+        raise PermissionDenied
+    contexto = montar_contexto("diaria", verba, cfg, meta, novo_formset("diaria", verba))
+    contexto["pode_interagir"] = contexto["pode_interagir"] and _pode_editar_solicitacao(request.user, verba)
+    return render(request, TEMPLATE, contexto)
+
+
 reembolso_documentos_view = _panel_do_tipo("reembolso")
 jeton_documentos_view = _panel_do_tipo("jeton")
 auxilio_documentos_view = _panel_do_tipo("auxilio")
 
-__all__ = ["auxilio_documentos_view", "jeton_documentos_view", "reembolso_documentos_view"]
+__all__ = ["auxilio_documentos_view", "diaria_documentos_view", "jeton_documentos_view", "reembolso_documentos_view"]

@@ -570,6 +570,17 @@ class TestRegrasDaInstalacao:
         diaria.transicionar("solicitar", dono.user)
         assert diaria.estado == EstadoVerba.SOLICITADA
 
+    def test_tela_de_solicitar_mostra_a_exigencia_sem_erro_500(self, settings, builder, dono):
+        """Achado da simulação de setores (C11): a guarda virava erro 500 na tela de solicitar."""
+        settings.VERBAS_DOCUMENTO_EXIGIDO_FORA_JURISDICAO = "AUTORIZAÇÃO DO COFECI"
+        diaria = self._diaria_fora(builder, dono)
+        resposta = dono.post(reverse("verbas_indenizatorias:solicitar_autorizacao_diaria_action", args=[diaria.pk]),
+                             follow=True)
+        assert resposta.status_code == 200
+        assert any("AUTORIZAÇÃO DO COFECI" in m for m in mensagens(resposta)), mensagens(resposta)
+        diaria.refresh_from_db()
+        assert diaria.estado == EstadoVerba.RASCUNHO
+
     def test_diaria_dentro_da_jurisdicao_nao_exige(self, settings, builder, dono):
         settings.VERBAS_DOCUMENTO_EXIGIDO_FORA_JURISDICAO = "AUTORIZAÇÃO DO COFECI"
         diaria = diaria_veiculo_proprio(builder.credor(tipo="PF"), estado=EstadoVerba.RASCUNHO, criado_por=dono.user)

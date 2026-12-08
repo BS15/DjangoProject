@@ -112,6 +112,7 @@ PARAMETROS_POR_ROTA: dict[str, dict[str, str]] = {
         nome: {"pk": "diaria"}
         for nome in (
             "verbas_indenizatorias:diaria_detail",
+            "verbas_indenizatorias:diaria_documentos_detail",
             "verbas_indenizatorias:vinculo_diaria_spoke",
             "verbas_indenizatorias:solicitar_reembolso_diaria_spoke",
             "verbas_indenizatorias:devolucao_diaria_spoke",
@@ -122,6 +123,7 @@ PARAMETROS_POR_ROTA: dict[str, dict[str, str]] = {
             "verbas_indenizatorias:devolucao_diaria_create",
             "verbas_indenizatorias:pcd_pdf",
             "verbas_indenizatorias:termo_prestacao_contas_pdf",
+            "verbas_indenizatorias:relatorio_viagem_pdf",
         )
     },
     "verbas_indenizatorias:revisar_prestacao_detail": {"pk": "prestacao_diaria"},

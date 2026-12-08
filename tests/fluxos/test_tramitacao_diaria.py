@@ -195,8 +195,10 @@ def test_tramitacao_completa_por_papel(atores, autentique):
     assert len(autentique) == 1 and beneficiario.user.email in json.dumps(autentique[0][1])
 
     # 5. Agrupamento em processo de pagamento.
-    _ok(operador.post(reverse("verbas_indenizatorias:agrupar_verbas_detail", args=["diaria"]),
-                      {"verbas_selecionadas": [diaria.pk]}), "agrupamento")
+    agrupou = _ok(operador.post(reverse("verbas_indenizatorias:agrupar_verbas_detail", args=["diaria"]),
+                                {"verbas_selecionadas": [diaria.pk]}), "agrupamento")
+    # Quem agrupa cai no hub do processo de verbas recém-criado (antes: 403 para o contas a pagar).
+    _ok(operador.get(agrupou["Location"]), "hub do processo de verbas após agrupar")
     diaria.refresh_from_db()
     processo = diaria.processo
     assert processo is not None and diaria.estado == EstadoVerba.ENVIADA_PAGAMENTO
@@ -448,6 +450,7 @@ class TestGruposCanonicosCobremOFluxo:
     def test_contas_a_pagar_agrupa(self, headstart):
         for grupo in ("FUNCIONARIO(A) CONTAS A PAGAR", "SUPERVISOR(A) CONTAS A PAGAR"):
             assert "verbas_indenizatorias.pode_agrupar_verbas" in self._perms_do_grupo(grupo)
+            assert "verbas_indenizatorias.pode_gerenciar_processos_verbas" in self._perms_do_grupo(grupo)
 
     def test_proponente_e_quem_autoriza_diarias(self, headstart, personas, persona_factory):
         from apps.verbas_indenizatorias.forms import DiariaForm

@@ -85,8 +85,11 @@ class Workflow:
             if not t.automatica and self.usuario_tem_papel(usuario, t.papel) and self._condicoes_ok(obj, t.quando)
         ]
 
-    def verificar(self, obj, nome_transicao: str) -> list[str]:
-        """Roda guardas obrigatórias e configuradas, sem executar. Lista vazia = liberado."""
+    def verificar(self, obj, nome_transicao: str, usuario=None) -> list[str]:
+        """Roda guardas obrigatórias e configuradas, sem executar. Lista vazia = liberado.
+
+        ``usuario`` vai para as guardas que o declaram (ex.: segregação de funções).
+        """
         transicao = self._transicao(nome_transicao, obj.estado)
         destino = self.definicao.estados[transicao.destino]
         erros = []
@@ -95,7 +98,9 @@ class Workflow:
         for ref in transicao.guardas:
             if ref.exceto_se and self._condicoes_ok(obj, ref.exceto_se):
                 continue
-            erros += CATALOGO.guardas[ref.nome].funcao(obj, **ref.params) or []
+            bloco = CATALOGO.guardas[ref.nome]
+            extras = {"usuario": usuario} if bloco.recebe_usuario else {}
+            erros += bloco.funcao(obj, **ref.params, **extras) or []
         return erros
 
     # ---------------------------------------------------------------- execução
@@ -194,7 +199,7 @@ class Workflow:
             if erros:
                 raise TransicaoBloqueada(erros, transicao=transicao.codigo)
 
-            erros = self.verificar(atual, transicao.codigo)
+            erros = self.verificar(atual, transicao.codigo, usuario)
             if erros:
                 raise TransicaoBloqueada(erros, transicao=transicao.codigo)
 

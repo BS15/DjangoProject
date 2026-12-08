@@ -100,7 +100,7 @@ class TestEsteiraDominio:
 def _dados_capa(builder, **extra):
     dados = {
         "processo-credor": builder.credor().pk,
-        "processo-data_vencimento": "2026-03-10",
+        "processo-data_vencimento": "2099-12-31",
         "processo-tipo_pagamento": builder.tipo_pagamento("CONTAS FIXAS").pk,
         "processo-forma_pagamento": builder.forma_pagamento("PIX").pk,
     }

@@ -68,6 +68,12 @@ class EnviarPrestacaoSuprimentoForm(forms.Form):
         widget=forms.ClearableFileInput(attrs={'class': 'form-control', 'accept': '.pdf'}),
         help_text="Obrigatório quando houver saldo remanescente. Anexe o comprovante bancário da devolução.",
     )
+    documento_correcao = forms.FileField(
+        label="Documento de correção",
+        required=False,
+        widget=forms.ClearableFileInput(attrs={'class': 'form-control', 'accept': '.pdf'}),
+        help_text="Só no reenvio: nota reemitida, declaração ou o que a revisão pediu.",
+    )
     data_devolucao = forms.DateField(
         label="Data da Devolução do Saldo",
         required=False,

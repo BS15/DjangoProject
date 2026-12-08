@@ -49,8 +49,10 @@ def criar_processo_e_vincular_verbas(itens, tipo_verba, credor_obj, usuario=None
         for item in itens:
             item.processo = novo_processo
             item.save()
+            # Toda verba agrupada sai de REVISADA: a lista e a caixa de entrada mostram que ela já
+            # está num processo (achado da rodada de 08/12: o reembolso continuava REVISADA).
+            item.transicionar("enviar_para_pagamento", usuario)
             if isinstance(item, Diaria):
-                item.transicionar("enviar_para_pagamento", usuario)
                 try:
                     pdf_bytes = gerar_documento_bytes("pcd", item, VERBAS_DOCUMENT_REGISTRY)
                     criar_assinatura_rascunho(
@@ -65,17 +67,27 @@ def criar_processo_e_vincular_verbas(itens, tipo_verba, credor_obj, usuario=None
                     logger.exception("Falha ao gerar PCD da diária %s", item.id)
                     falhas_pcd.append(item.numero_siscac or item.id)
 
+    anexar_pedidos_das_verbas(novo_processo)
     return novo_processo, falhas_pcd
 
 
-def gerar_documentos_relacionados_por_transicao(processo, status_anterior, novo_status):
-    """Gera documentos de verbas quando o processo atinge marcos de pagamento."""
+def anexar_pedidos_das_verbas(processo):
+    """Anexa ao processo a PCD de cada diária e o requerimento (com o cálculo) de cada reembolso.
+
+    Chamado no agrupamento: o ordenador, a contabilidade e o conselho conferem o processo pelos
+    documentos dele, sem abrir cada verba (achado da rodada de 08/12: o processo de verbas chegava
+    à autorização sem nenhum documento). Recibos de jeton e auxílio continuam sendo gerados só no
+    pagamento. Uma falha de PDF não desfaz o agrupamento: o documento volta a ser gerado no pagamento.
+    """
+    try:
+        _anexar_pcds_e_requerimentos(processo)
+    except (OSError, RuntimeError, TypeError, ValueError):
+        logger.exception("Falha ao anexar os pedidos das verbas do processo %s", processo.pk)
+
+
+def _anexar_pcds_e_requerimentos(processo):
     from apps.pagamentos.services.processo_documentos import gerar_anexo_por_tipo
     from apps.verbas_indenizatorias.pdf_generators import VERBAS_DOCUMENT_REGISTRY
-
-    entrou_em_pago = not status_anterior.startswith("PAGO") and novo_status.startswith("PAGO")
-    if not entrou_em_pago:
-        return
 
     for diaria in processo.diarias.all():
         identificador = diaria.numero_siscac or diaria.id
@@ -98,6 +110,20 @@ def gerar_documentos_relacionados_por_transicao(processo, status_anterior, novo_
             "REQUERIMENTO DE REEMBOLSO DE COMBUSTÍVEL",
             registry=VERBAS_DOCUMENT_REGISTRY,
         )
+
+
+def gerar_documentos_relacionados_por_transicao(processo, status_anterior, novo_status):
+    """Gera documentos de verbas quando o processo atinge marcos de pagamento."""
+    from apps.pagamentos.services.processo_documentos import gerar_anexo_por_tipo
+    from apps.verbas_indenizatorias.pdf_generators import VERBAS_DOCUMENT_REGISTRY
+
+    entrou_em_pago = not status_anterior.startswith("PAGO") and novo_status.startswith("PAGO")
+    if not entrou_em_pago:
+        return
+
+    # PCD e requerimento já entram no agrupamento; aqui cobrem verbas vinculadas depois (o nome do
+    # arquivo evita duplicar).
+    _anexar_pcds_e_requerimentos(processo)
 
     for jeton in processo.jetons.all():
         identificador = jeton.numero_sequencial or jeton.id

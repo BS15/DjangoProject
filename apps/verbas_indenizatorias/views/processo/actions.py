@@ -61,6 +61,15 @@ def agrupar_verbas_view(request, tipo_verba):
     )
 
     itens = list(itens_query)
+    sem_valor = [item for item in itens if not item.valor_total]
+    if sem_valor:
+        messages.error(
+            request,
+            "Não é possível agrupar verba sem valor calculado: "
+            + ", ".join(f"#{item.pk}" for item in sem_valor)
+            + ". Confira o valor (tabela de valores por cargo ou cálculo do reembolso) antes de agrupar.",
+        )
+        return redirect(url_retorno)
 
     if not itens:
         messages.warning(

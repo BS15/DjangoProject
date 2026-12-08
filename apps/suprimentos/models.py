@@ -67,14 +67,23 @@ class SuprimentoDeFundos(ObjetoComWorkflow):
 
     # --- MÁGICA: Propriedades Calculadas Dinamicamente ---
     @property
+    def valor_apresentado(self):
+        """Soma de todas as despesas lançadas pelo suprido, glosadas ou não."""
+        return sum(despesa.valor for despesa in self.despesas.all())
+
+    @property
+    def valor_glosado(self):
+        """Soma das despesas glosadas na revisão (não aceitas: o valor volta ao saldo a recolher)."""
+        return sum(despesa.valor for despesa in self.despesas.all() if despesa.glosada)
+
+    @property
     def valor_gasto(self):
-        """Soma o valor das despesas vinculadas ao suprimento."""
-        total = sum(despesa.valor for despesa in self.despesas.all())
-        return total
+        """Despesas aceitas: as lançadas menos as glosadas na revisão."""
+        return sum(despesa.valor for despesa in self.despesas.all() if not despesa.glosada)
 
     @property
     def saldo_remanescente(self):
-        """Calcula saldo remanescente entre valor liberado e gasto."""
+        """Valor a recolher: numerário liberado menos as despesas aceitas (as glosas entram aqui)."""
         return self.valor_liquido - self.valor_gasto
 
     def __str__(self):
@@ -203,8 +212,43 @@ class DespesaSuprimento(models.Model):
     # NOVO CAMPO: O arquivo único contendo Solicitação + Nota Fiscal
     arquivo = models.FileField("Arquivo Único (Solicitação + NF)", upload_to=caminho_documento, blank=True, null=True, validators=[validar_arquivo_seguro])
 
+    # Glosa na revisão da prestação: a despesa continua registrada, mas não é aceita e o valor passa a
+    # compor o que o suprido recolhe. Depois do envio o suprido não altera despesas; quem corrige é o revisor.
+    glosada = models.BooleanField("Glosada", default=False)
+    motivo_glosa = models.TextField("Motivo da glosa", blank=True, default="")
+    glosada_em = models.DateTimeField(null=True, blank=True)
+    glosada_por = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True, related_name='despesas_suprimento_glosadas',
+    )
+
     def __str__(self):
         return f"{self.data} - {self.estabelecimento} - R$ {self.valor}"
+
+    @property
+    def alertas_revisao(self) -> list[str]:
+        """Avisos para quem revisa a prestação; quem decide (glosar ou devolver) é o analista.
+
+        Regra decidida em 08/12/2026: o sistema aponta o que consegue detectar (estabelecimento com CPF,
+        valor acima do limite por despesa da instalação, SUPRIMENTOS_LIMITE_POR_DESPESA) e não bloqueia.
+        Em nome de quem a nota foi emitida (órgão ou suprido) não é campo da despesa: o revisor confere no PDF.
+        """
+        from decimal import Decimal, InvalidOperation
+
+        from django.conf import settings
+
+        alertas = []
+        digitos = "".join(c for c in (self.cnpj_cpf or "") if c.isdigit())
+        if len(digitos) == 11:
+            alertas.append("Estabelecimento identificado por CPF (pessoa física): confira se a despesa é admitida.")
+        try:
+            limite = Decimal(str(getattr(settings, "SUPRIMENTOS_LIMITE_POR_DESPESA", "") or "0"))
+        except InvalidOperation:
+            limite = Decimal(0)
+        if limite > 0 and self.valor is not None and self.valor > limite:
+            limite_fmt = f"{limite:.2f}".replace(".", ",")
+            alertas.append(f"Valor acima do limite por despesa (R$ {limite_fmt}).")
+        return alertas
+
     history = HistoricalRecords()
     objects = SealedMutationQuerySet.as_manager()
 
@@ -378,6 +422,10 @@ class PrestacaoContasSuprimento(ObjetoComWorkflow):
         help_text="Comprovante de depósito/GRU do saldo remanescente devolvido.",
     )
     data_devolucao = models.DateField("Data de Devolução do Saldo", blank=True, null=True)
+    valor_devolucao = models.DecimalField(
+        "Valor do comprovante de devolução", max_digits=10, decimal_places=2, null=True, blank=True,
+        help_text="Saldo depositado no envio (o sistema registra o saldo do momento do envio).",
+    )
     termo_fidedignidade_assinado = models.BooleanField(
         "Termo de fidedignidade assinado",
         default=False,
@@ -420,10 +468,36 @@ class PrestacaoContasSuprimento(ObjetoComWorkflow):
 
     @property
     def aberta(self) -> bool:
-        """Ainda recebe despesas e pode ser enviada pelo suprido (etiqueta ``aceita_despesas``)."""
+        """Com o suprido (etiqueta ``aceita_despesas``): antes do 1º envio ou devolvida para correção."""
         from apps.suprimentos.fluxo import ACEITA_DESPESAS, tem_etiqueta
 
         return tem_etiqueta(self, ACEITA_DESPESAS)
+
+    @property
+    def ja_enviada(self) -> bool:
+        """Já foi enviada ao menos uma vez: daí em diante o suprido não lança nem altera despesas."""
+        return self.submetido_em is not None
+
+    @property
+    def total_devolvido(self):
+        """Soma comprovada: o depósito do envio mais os complementares (pedidos depois de glosas)."""
+        from decimal import Decimal
+
+        principal = Decimal(0)
+        if self.comprovante_devolucao and self.comprovante_devolucao.name:
+            principal = (self.valor_devolucao if self.valor_devolucao is not None
+                         else self.suprimento.valor_liquido - self.suprimento.valor_apresentado)
+        if not self.pk:
+            return principal
+        complementares = sum((a.valor or 0) for a in self.anexos_correcao.filter(tipo=AnexoCorrecaoSuprimento.DEVOLUCAO))
+        return principal + complementares
+
+    @property
+    def valor_a_comprovar(self):
+        """Quanto ainda falta comprovar de devolução (saldo + glosas − já depositado); nunca negativo."""
+        from decimal import Decimal
+
+        return max(Decimal(0), self.suprimento.saldo_remanescente - self.total_devolvido)
 
 
 # ==============================================================================
@@ -449,3 +523,36 @@ def cleanup_old_file_on_save_prestacao_suprimento(sender, instance, **kwargs):
     new_file = instance.comprovante_devolucao
     if old_file and old_file.name and old_file.name != (new_file.name if new_file else None):
         _delete_file(old_file)
+
+
+class AnexoCorrecaoSuprimento(models.Model):
+    """O que o suprido acrescenta ao reenviar uma prestação devolvida: comprovante de devolução
+    complementar (quando a glosa aumentou o valor a recolher) ou documento de correção (nota reemitida,
+    declaração). Só acréscimo: as despesas enviadas não mudam."""
+
+    DEVOLUCAO = "devolucao_complementar"
+    DOCUMENTO = "documento_correcao"
+    TIPOS = [(DEVOLUCAO, "Comprovante de devolução complementar"), (DOCUMENTO, "Documento de correção")]
+
+    prestacao = models.ForeignKey(PrestacaoContasSuprimento, on_delete=models.CASCADE, related_name='anexos_correcao')
+    tipo = models.CharField(max_length=30, choices=TIPOS)
+    arquivo = models.FileField(upload_to=caminho_documento, validators=[validar_arquivo_seguro])
+    valor = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True,
+                                validators=[MinValueValidator(0)])
+    data = models.DateField(null=True, blank=True)
+    enviado_em = models.DateTimeField(auto_now_add=True)
+    enviado_por = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name='anexos_correcao_suprimento')
+    history = HistoricalRecords()
+
+    class Meta:
+        ordering = ["enviado_em", "pk"]
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} — prestação #{self.prestacao_id}"
+
+
+@receiver(post_delete, sender=AnexoCorrecaoSuprimento)
+def auto_delete_file_on_delete_anexo_correcao_suprimento(sender, instance, **kwargs):
+    """Remove o arquivo físico ao excluir o anexo de correção."""
+    _delete_file(instance.arquivo)

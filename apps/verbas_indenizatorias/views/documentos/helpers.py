@@ -1,8 +1,9 @@
-"""Editor único de documentos de reembolso, jeton e auxílio: configuração, formset e contexto.
+"""Editor único de documentos de diária, reembolso, jeton e auxílio: configuração, formset e contexto.
 
 Usa o mesmo editor do processo (``commons/partials/_documento_formset_generic.html``): arrastar
 para ordenar, miniaturas, pré-visualização e confirmação no submit. A ordem é normalizada por
-``reordenar_documentos`` ao gravar. Diárias têm fluxo próprio (solicitação e prestação de contas).
+``reordenar_documentos`` ao gravar. Na diária, o editor guarda os documentos da solicitação (ex.: a
+autorização exigida para viagem fora da jurisdição); os comprovantes da viagem vão na prestação de contas.
 """
 
 from django.forms import ClearableFileInput, NumberInput, Select, inlineformset_factory
@@ -18,6 +19,11 @@ from ..shared.registry import (
 )
 
 TIPOS_COM_EDITOR = {
+    "diaria": {
+        "rotulo": "Diária",
+        "detalhe_url": "verbas_indenizatorias:diaria_detail",
+        "action_url": "verbas_indenizatorias:diaria_documentos_action",
+    },
     "reembolso": {
         "rotulo": "Reembolso",
         "detalhe_url": "verbas_indenizatorias:reembolso_detail",

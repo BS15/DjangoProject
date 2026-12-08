@@ -41,6 +41,7 @@ SEM_PERMISSAO_POR_DESENHO = {
     "verbas_indenizatorias:registrar_comprovante_action",
     "verbas_indenizatorias:encerrar_prestacao_action",
     "verbas_indenizatorias:termo_prestacao_contas_pdf",
+    "verbas_indenizatorias:relatorio_viagem_pdf",  # modelo do relatório: mesmo acesso do termo
     # Solicitação de diária: qualquer funcionário; acesso só às próprias diárias (controle_acesso_contextual.md).
     "verbas_indenizatorias:minhas_diarias_list",
     "verbas_indenizatorias:diaria_create",
@@ -51,6 +52,8 @@ SEM_PERMISSAO_POR_DESENHO = {
     "verbas_indenizatorias:trechos_reembolso_spoke",  # quem vê a diária vê os trechos do reembolso
     "verbas_indenizatorias:salvar_trechos_reembolso_action",
     "verbas_indenizatorias:solicitar_autorizacao_diaria_action",
+    "verbas_indenizatorias:diaria_documentos_detail",  # documentos da solicitação: quem vê a diária
+    "verbas_indenizatorias:diaria_documentos_action",  # dono em rascunho ou backoffice
     "verbas_indenizatorias:api_valor_unitario_diaria",
     "verbas_indenizatorias:api_diarias_iniciais_por_beneficiario",
     # Suprido: acesso pelo vínculo credor.usuario, sem permissão (controle_acesso_contextual.md §3.1).

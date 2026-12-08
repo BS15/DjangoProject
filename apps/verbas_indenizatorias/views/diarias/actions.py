@@ -196,7 +196,12 @@ def solicitar_autorizacao_diaria_action(request, pk):
         if diaria.estado != EstadoVerba.RASCUNHO:
             messages.error(request, 'Só é possível solicitar autorização de diária em RASCUNHO.')
             return redirect('verbas_indenizatorias:diaria_detail', pk=diaria.id)
-        diaria.transicionar("solicitar", request.user)
+        try:
+            diaria.transicionar("solicitar", request.user)
+        except ValidationError as exc:  # guarda da instalação (ex.: documento exigido fora da jurisdição)
+            for erro in exc.messages:
+                messages.error(request, erro)
+            return redirect('verbas_indenizatorias:diaria_detail', pk=diaria.id)
     logger.info("mutation=solicitar_autorizacao_diaria diaria_id=%s user_id=%s", diaria.id, request.user.pk)
     messages.success(request, 'Solicitação de diária enviada para autorização.')
     return redirect('verbas_indenizatorias:diaria_detail', pk=diaria.id)
@@ -214,7 +219,12 @@ def autorizar_diaria_action(request, pk):
         messages.error(request, 'A diária precisa estar no status SOLICITADA para autorização.')
         return redirect('verbas_indenizatorias:painel_autorizacao_diarias')
 
-    diaria.transicionar("autorizar", request.user)
+    try:
+        diaria.transicionar("autorizar", request.user)
+    except ValidationError as exc:
+        for erro in exc.messages:
+            messages.error(request, erro)
+        return redirect('verbas_indenizatorias:painel_autorizacao_diarias')
     logger.info("mutation=autorizar_diaria diaria_id=%s user_id=%s", diaria.id, request.user.pk)
     messages.success(request, 'Diária autorizada com sucesso.')
     return redirect('verbas_indenizatorias:diaria_detail', pk=diaria.id)
@@ -350,6 +360,26 @@ def desvincular_diaria_processo_action(request, pk):
             messages.error(request, ' '.join(exc.messages))
 
     return redirect('verbas_indenizatorias:diaria_detail', pk=pk)
+
+
+@require_POST
+@permission_required('verbas_indenizatorias.analisar_prestacao_contas', raise_exception=True)
+def devolver_prestacao_action(request, pk):
+    """Devolve a prestação encerrada ao beneficiário, com o motivo, para que a corrija e encerre de novo."""
+    justificativa = (request.POST.get('justificativa') or '').strip()
+    if not justificativa:
+        messages.error(request, 'Informe o que o beneficiário precisa corrigir.')
+        return redirect('verbas_indenizatorias:revisar_prestacao_detail', pk=pk)
+    with transaction.atomic():
+        prestacao = get_object_or_404(PrestacaoContasDiaria.objects.select_for_update(), pk=pk)
+        try:
+            prestacao.transicionar('devolver_para_correcao', request.user, justificativa=justificativa)
+        except ValidationError as exc:
+            messages.error(request, ' '.join(exc.messages))
+            return redirect('verbas_indenizatorias:revisar_prestacao_detail', pk=pk)
+    logger.info("mutation=devolver_prestacao_diaria prestacao_id=%s user_id=%s", pk, request.user.pk)
+    messages.success(request, 'Prestação devolvida ao beneficiário para correção.')
+    return redirect('verbas_indenizatorias:revisar_prestacoes_list')
 
 
 @require_POST

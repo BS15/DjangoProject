@@ -90,6 +90,13 @@ class DiariaForm(forms.ModelForm):
         cleaned_data = super().clean()
         if not cleaned_data.get('valor_total'):
             cleaned_data['valor_total'] = None
+        from apps.verbas_indenizatorias.workflow_regras import (
+            proponente_e_o_beneficiario,
+        )
+
+        proponente = cleaned_data.get('proponente')
+        if proponente and proponente_e_o_beneficiario(proponente.pk, cleaned_data.get('beneficiario')):
+            self.add_error('proponente', 'O proponente não pode ser o próprio beneficiário: indique outra pessoa.')
         return cleaned_data
 
 

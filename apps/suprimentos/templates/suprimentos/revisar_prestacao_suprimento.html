@@ -59,9 +59,27 @@
                 <span class="fw-bold text-primary">R$ {{ suprimento.valor_liquido|floatformat:2 }}</span>
             </div>
             <div class="d-flex justify-content-between">
-                <span>Total de Despesas:</span>
+                <span>Despesas Aceitas:</span>
                 <span class="fw-bold text-danger">R$ {{ suprimento.valor_gasto|floatformat:2 }}</span>
             </div>
+            {% if suprimento.valor_glosado %}
+            <div class="d-flex justify-content-between">
+                <span>Glosado:</span>
+                <span class="fw-bold text-secondary">R$ {{ suprimento.valor_glosado|floatformat:2 }}</span>
+            </div>
+            {% endif %}
+            {% if prestacao.pk %}
+            <div class="d-flex justify-content-between">
+                <span>Devolução comprovada:</span>
+                <span class="fw-bold">R$ {{ prestacao.total_devolvido|floatformat:2 }}</span>
+            </div>
+            {% if prestacao.valor_a_comprovar > 0 %}
+            <div class="d-flex justify-content-between text-danger" id="falta-comprovar">
+                <span>Falta comprovar:</span>
+                <span class="fw-bold">R$ {{ prestacao.valor_a_comprovar|floatformat:2 }}</span>
+            </div>
+            {% endif %}
+            {% endif %}
             <div class="d-flex justify-content-between">
                 <span>Saldo a Devolver:</span>
                 <span class="fw-bold text-success">R$ {{ suprimento.saldo_remanescente|floatformat:2 }}</span>
@@ -121,8 +139,12 @@
                     <tr>
                         <td>{{ despesa.data|date:"d/m/Y" }}</td>
                         <td>{{ despesa.nota_fiscal }}</td>
-                        <td>{{ despesa.detalhamento|truncatechars:25 }}</td>
-                        <td class="text-end pe-2 fw-bold">R$ {{ despesa.valor|floatformat:2 }}</td>
+                        <td>{{ despesa.detalhamento|truncatechars:25 }}
+                            {% for alerta in despesa.alertas_revisao %}
+                            <div class="text-warning-emphasis small alerta-despesa"><i class="bi bi-exclamation-triangle-fill text-warning"></i> {{ alerta }}</div>
+                            {% endfor %}
+                        </td>
+                        <td class="text-end pe-2 fw-bold {% if despesa.glosada %}text-decoration-line-through text-muted{% endif %}">R$ {{ despesa.valor|floatformat:2 }}</td>
                         <td>
                             {% if despesa.arquivo %}
                             <a href="{% url 'pagamentos:arquivo_seguro_detail' 'suprimento' despesa.id %}" target="_blank" class="btn btn-xs btn-danger py-0 px-1" title="Ver NF">
@@ -131,6 +153,27 @@
                             {% endif %}
                         </td>
                     </tr>
+                    {% if despesa.glosada or pode_glosar %}
+                    <tr class="linha-glosa">
+                        <td colspan="5" class="pt-0">
+                            {% if despesa.glosada %}
+                            <span class="badge bg-secondary despesa-glosada">Glosada</span> <span class="small">{{ despesa.motivo_glosa }}</span>
+                            {% if pode_glosar %}
+                            <form method="post" action="{% url 'suprimentos:glosar_despesa_action' prestacao.id despesa.id %}" class="d-inline">
+                                {% csrf_token %}<input type="hidden" name="desfazer" value="1">
+                                <button type="submit" class="btn btn-link btn-sm p-0 ms-2">desfazer</button>
+                            </form>
+                            {% endif %}
+                            {% else %}
+                            <form method="post" action="{% url 'suprimentos:glosar_despesa_action' prestacao.id despesa.id %}" class="d-flex gap-1">
+                                {% csrf_token %}
+                                <input type="text" name="motivo_glosa" class="form-control form-control-sm" required placeholder="Motivo da glosa (ex.: bem permanente, hospedagem é diária)">
+                                <button type="submit" class="btn btn-outline-secondary btn-sm text-nowrap">Glosar</button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endif %}
                     {% empty %}
                     <tr><td colspan="5" class="text-center text-muted py-2">Nenhuma despesa.</td></tr>
                     {% endfor %}
@@ -138,6 +181,19 @@
             </table>
         </div>
     </div>
+
+    {% if anexos_correcao %}
+    <div class="card shadow-sm mb-3">
+        <div class="card-header bg-light fw-bold small"><i class="bi bi-paperclip"></i> Acréscimos do reenvio</div>
+        <ul class="list-group list-group-flush small">
+            {% for anexo in anexos_correcao %}
+            <li class="list-group-item">{{ anexo.get_tipo_display }}{% if anexo.valor %}: R$ {{ anexo.valor|floatformat:2 }}{% endif %}
+                — {{ anexo.enviado_em|date:"d/m/Y H:i" }}
+                <a href="{% url 'pagamentos:arquivo_seguro_detail' 'suprimento_correcao' anexo.id %}" target="_blank" class="ms-1"><i class="bi bi-file-pdf"></i></a></li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
 
     {# Revisão: aprovar e devolver são ações do fluxo prestacao_suprimento #}
     {% if pode_aprovar or pode_devolver %}
@@ -147,7 +203,13 @@
         </div>
         <div class="card-body small">
             {% if pode_aprovar %}
-            {% if suprimento.saldo_remanescente > 0 %}
+            {% if prestacao.valor_a_comprovar > 0 %}
+            <div class="alert alert-danger py-2 small mb-3">
+                <i class="bi bi-exclamation-octagon"></i>
+                As glosas aumentaram o valor a recolher: falta comprovar <strong>R$ {{ prestacao.valor_a_comprovar|floatformat:2 }}</strong>.
+                Devolva para correção pedindo o comprovante de devolução complementar.
+            </div>
+            {% elif suprimento.saldo_remanescente > 0 %}
             <div class="alert alert-info py-2 small mb-3">
                 <i class="bi bi-info-circle"></i>
                 Ao aprovar, será registrada automaticamente uma <strong>devolução de

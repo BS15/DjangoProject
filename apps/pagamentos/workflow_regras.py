@@ -11,6 +11,9 @@ import io
 import logging
 from decimal import Decimal
 
+from django.db.models import Q
+from django.utils import timezone
+from django.utils.dateparse import parse_date
 from pypdf import PdfReader
 
 from apps.pagamentos.fluxo import ACOES_USADAS, PROCESSO_PAGAMENTO, ROTAS_USADAS
@@ -112,6 +115,63 @@ def prestacao_suprimento_encerrada(obj):
     return []
 
 
+@guarda("executor_diferente", "Quem executou certas etapas do registro não executa esta (ligada por configuração).")
+def executor_diferente(obj, *, etapas: list, ligada_por: str = "", usuario=None):
+    """Segregação de funções numa transição: barra quem já executou uma das ``etapas`` (códigos de
+    transição) no mesmo registro. ``ligada_por`` nomeia a configuração (settings) que liga a regra,
+    uma por uso, para cada etapa do fluxo ter a sua; vazio = sempre ligada."""
+    from django.conf import settings
+    from django.contrib.contenttypes.models import ContentType
+
+    from commons.workflow.models import TransicaoRegistro
+
+    if (ligada_por and not getattr(settings, ligada_por, False)) or not getattr(usuario, "pk", None):
+        return []
+    feitas = sorted(set(TransicaoRegistro.objects.filter(
+        content_type=ContentType.objects.get_for_model(obj), object_id=obj.pk, usuario=usuario,
+        transicao__in=etapas,
+    ).values_list("transicao", flat=True)))
+    if not feitas:
+        return []
+    from commons.workflow.api import get_workflow
+
+    definicao = get_workflow(obj).definicao
+    rotulos = ", ".join(
+        f"'{definicao.transicoes[c].rotulo}'" if c in definicao.transicoes else f"'{c}'" for c in feitas)
+    return [(
+        f"Segregação de funções: você executou {rotulos} neste registro; esta etapa precisa ser feita "
+        "por outra pessoa."
+    )]
+
+
+@guarda("prestacoes_das_diarias_aceitas", "Diárias vinculadas (ou dos reembolsos vinculados) com a prestação de contas já aceita.")
+def prestacoes_das_diarias_aceitas(obj):
+    """A diária é paga antes da viagem; a conferência espera os comprovantes da prestação aceita.
+
+    Vale também para o reembolso de combustível, que segue a sua diária (regra decidida em 08/12/2026):
+    o processo do reembolso só é conferido depois que a prestação da diária dele for aceita.
+    """
+    from apps.verbas_indenizatorias.constants import EstadoVerba
+    from apps.verbas_indenizatorias.models import Diaria, PrestacaoContasDiaria
+
+    processo = obj
+    inativos = [EstadoVerba.CANCELADO, EstadoVerba.REJEITADA]
+    ids_reembolsos = processo.reembolsos_combustivel.exclude(estado__in=inativos).values_list("diaria_id", flat=True)
+    diarias = Diaria.objects.filter(
+        Q(processo=processo) | Q(pk__in=ids_reembolsos)
+    ).exclude(estado__in=inativos).distinct()
+    aceitas = set(PrestacaoContasDiaria.objects.filter(
+        diaria__in=diarias, estado=PrestacaoContasDiaria.ESTADO_ACEITA).values_list("diaria_id", flat=True))
+    pendentes = sorted(pk for pk in diarias.values_list("pk", flat=True) if pk not in aceitas)
+    if pendentes:
+        ids = ", ".join(f"#{pk}" for pk in pendentes)
+        return [(
+            f"A diária {ids} ainda não teve a prestação de contas aceita: a conferência do processo só "
+            "avança depois que o beneficiário prestar contas e a prestação for aceita."
+        )]
+    return []
+
+
 @guarda("recolhimentos_impostos_completos", "Processo de impostos com relação, guia e comprovante por recolhimento.")
 def recolhimentos_impostos_completos(obj):
     processo = obj
@@ -141,6 +201,32 @@ def comprovantes_somam_valor_liquido(obj, *, tolerancia: str = "0.01"):
             f"Soma dos comprovantes de pagamento ({format_brl_currency(soma)}) é diferente do "
             f"valor líquido do processo ({format_brl_currency(valor_liquido)}). "
             f"Diferença: {format_brl_currency(diferenca)}."
+        )]
+    return []
+
+
+@guarda("pagamento_ate_o_vencimento", "Pagamento (data informada ou hoje) não posterior ao vencimento.")
+def pagamento_ate_o_vencimento(obj, *, data: str = "hoje", mensagem: str = ""):
+    """Pagamento em atraso é vedado: vencimento >= data de pagamento (também validado em Processo.clean).
+
+    ``data``: ``hoje`` (lançamento: o pagamento sai agora) ou ``data_pagamento`` (comprovante: data
+    informada na baixa). Processo sem vencimento não é barrado por esta guarda.
+    """
+    processo = obj
+    vencimento = processo.data_vencimento
+    if not vencimento:
+        return []
+    if data == "data_pagamento":
+        pagamento = processo.data_pagamento
+        if isinstance(pagamento, str):
+            pagamento = parse_date(pagamento)
+    else:
+        pagamento = timezone.localdate()
+    if pagamento and pagamento > vencimento:
+        return [mensagem or (
+            f"Pagamento em atraso não é permitido: o vencimento foi em {vencimento:%d/%m/%Y} e o pagamento "
+            f"seria em {pagamento:%d/%m/%Y}. Solicite ao credor a reemissão do documento com novo vencimento "
+            "e atualize o vencimento do processo."
         )]
     return []
 
