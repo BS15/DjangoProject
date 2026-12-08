@@ -114,7 +114,8 @@ docs/                      # wiki MkDocs
 
 ```bash
 pip install -r requirements-dev.txt
-pytest                      # suíte completa
+pytest -n auto              # suíte completa, em paralelo (um processo por núcleo)
+pytest caminho/do/teste.py  # só os afetados: sem -n, que cada worker paga a criação do banco
 pytest -m fluxo_feliz       # só etapas do fluxo feliz documentado
 pytest -m excecao           # desvios previstos (recusa, cancelamento, RBAC)
 pytest -m integridade       # verificações estruturais (URLs, decorators)
@@ -125,7 +126,7 @@ Testes de navegador (Playwright):
 ```bash
 pip install -r requirements-e2e.txt
 python -m playwright install --with-deps chromium
-pytest tests/e2e -m e2e
+pytest tests/e2e -m e2e -n auto
 ```
 
 **Defeitos conhecidos:** cada defeito aberto é registrado em [`tests/known_bugs.py`](tests/known_bugs.py) e referenciado por testes com `@pytest.mark.known_bug("BUG-XXX")`. Quando o defeito é corrigido, o teste passa a dar XPASS e a suíte falha até o marcador ser removido. O relatório [`docs/qualidade/bugs_conhecidos.md`](docs/qualidade/bugs_conhecidos.md) é regenerado com:

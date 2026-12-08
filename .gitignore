@@ -22,6 +22,11 @@ __pycache__/
 .idea/
 .env
 
+# Cobertura de testes
+.coverage
+.coverage.*
+htmlcov/
+
 # Arquivos temporários gerais
 temp/
 
