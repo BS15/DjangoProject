@@ -7,7 +7,9 @@ Por padrão tudo acontece numa transação desfeita no fim: o banco não muda.
 from __future__ import annotations
 
 import tempfile
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
+from unittest import mock
 
 from django.conf import settings
 from django.core.management import call_command
@@ -25,6 +27,29 @@ from simulacao.semente import SENHA_PERSONAS, semear
 
 class _Desfazer(Exception):
     pass
+
+
+# Módulos que importam o envio para assinatura (Autentique): a simulação nunca chama a rede.
+_MODULOS_AUTENTIQUE = (
+    "commons.shared.integracoes.autentique",
+    "apps.verbas_indenizatorias.views.solicitacoes.actions",
+    "apps.verbas_indenizatorias.views.diarias.signatures",
+)
+
+
+@contextmanager
+def autentique_simulada():
+    """Substitui o envio para assinatura por um registro local (nome do documento e signatários)."""
+    enviados = []
+
+    def _enviar(pdf_bytes, nome, signatarios, *args, **kwargs):
+        enviados.append({"documento": nome, "signatarios": signatarios})
+        return {"id": f"sim-{len(enviados)}", "url": f"https://autentique.invalid/sim-{len(enviados)}"}
+
+    with ExitStack() as pilha:
+        for modulo in _MODULOS_AUTENTIQUE:
+            pilha.enter_context(mock.patch(f"{modulo}.enviar_documento_para_assinatura", _enviar))
+        yield enviados
 
 
 def rodar(ids=None, *, acervo_dir=None, saida=None, manter_banco=False, max_dias=45):
@@ -46,9 +71,12 @@ def rodar(ids=None, *, acervo_dir=None, saida=None, manter_banco=False, max_dias
 
     hosts = list(settings.ALLOWED_HOSTS) + ["testserver"]
     ajustes = {"ALLOWED_HOSTS": hosts, "SECURE_SSL_REDIRECT": False}
+    # Configuração da instalação simulada (regras do órgão ligadas por settings, como no .env).
+    ajustes.update(acervo.parametros.get("configuracao_instalacao") or {})
     if not manter_banco:
         ajustes["MEDIA_ROOT"] = tempfile.mkdtemp(prefix="simulacao_media_")
-    with override_settings(**ajustes):
+    with override_settings(**ajustes), autentique_simulada() as assinaturas:
+        resultado["assinaturas"] = assinaturas
         if manter_banco:
             _executar()
         else:

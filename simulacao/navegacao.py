@@ -58,11 +58,15 @@ class _ColetorDeFormularios(HTMLParser):
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         if tag == "form":
-            self._atual = {"action": attrs.get("action") or "", "ocultos": {}, "botoes": []}
+            self._atual = {"action": (attrs.get("action") or "").strip(), "ocultos": {}, "botoes": []}
             self.formularios.append(self._atual)
         elif self._atual is not None and tag == "input" and attrs.get("type") == "hidden" and attrs.get("name"):
             if attrs["name"] != "csrfmiddlewaretoken":
                 self._atual["ocultos"][attrs["name"]] = attrs.get("value", "")
+        elif self._atual is not None and tag in ("button", "input") and attrs.get("formaction"):
+            # Botão que envia o mesmo formulário para outra ação (ex.: "Encerrar Prestação").
+            self.formularios.append({"action": attrs["formaction"].strip(), "ocultos": self._atual["ocultos"],
+                                     "botoes": self._atual["botoes"]})
         elif self._atual is not None and tag == "button" and attrs.get("name"):
             self._atual["botoes"].append((attrs["name"], attrs.get("value", "")))
 
@@ -75,11 +79,22 @@ def _mensagens(resposta) -> list[tuple[str, str]]:
     contexto = getattr(resposta, "context", None)
     if not contexto:
         return []
+    saida = []
     try:
-        mensagens = contexto["messages"]
+        saida = [(m.level_tag or "info", str(m)) for m in contexto["messages"]]
     except KeyError:
-        return []
-    return [(m.level_tag or "info", str(m)) for m in mensagens]
+        pass
+    # Formulário devolvido com erros: a tela mostra cada erro junto do campo; o relatório também.
+    try:
+        form = contexto["form"]
+    except KeyError:
+        form = None
+    erros = getattr(form, "errors", None) if form is not None and hasattr(form, "is_bound") else None
+    if erros:
+        for campo, lista in erros.items():
+            rotulo = form.fields[campo].label if campo in form.fields else "formulário"
+            saida.extend(("error", f"campo {rotulo}: {msg}") for msg in lista)
+    return saida
 
 
 class Sessao:

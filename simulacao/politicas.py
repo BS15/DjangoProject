@@ -20,8 +20,10 @@ from apps.pagamentos.domain_models import (
 )
 
 from .balcao import Balcao, Resultado, processo_da_ref, reuniao_aberta
+from .balcao_verbas import ref_de
 from .carga import Acervo, Caso, dinheiro
 from .documentos import pdf_do_documento
+from .politicas_verbas import RotinasDeServidor, TrabalhoDeVerbas
 from .semente import Mundo, codigo_imposto_para
 
 # Grupos canônicos do GeCap → política padrão. Uma pessoa pode declarar `politica:` no acervo.
@@ -43,24 +45,32 @@ class Contexto:
         self.dia: dt.date | None = None
         self.processos_do_caso: dict[str, list[int]] = {}
         self.caso_do_processo: dict[int, str] = {}
+        self.caso_da_ref: dict[str, str] = {}  # verbas e suprimentos ("diaria:3") → caso
+        self.refs_do_caso: dict[str, list[str]] = {}
         self.achados: list[dict] = []
 
     def vincular(self, caso: Caso, processo: Processo):
         self.processos_do_caso.setdefault(caso.id, []).append(processo.pk)
         self.caso_do_processo[processo.pk] = caso.id
 
+    def vincular_ref(self, caso: Caso, obj):
+        ref = ref_de(obj)
+        self.caso_da_ref[ref] = caso.id
+        self.refs_do_caso.setdefault(caso.id, []).append(ref)
+
     def achado(self, tipo: str, descricao: str, caso: str = "", ref: str = "", agente: str = ""):
         self.achados.append({"dia": str(self.dia), "tipo": tipo, "descricao": descricao, "caso": caso,
                              "ref": ref, "agente": agente})
 
 
-class Politica:
+class Politica(RotinasDeServidor):
     nome = "ociosa"
 
     def __init__(self, balcao: Balcao, ctx: Contexto):
         self.balcao = balcao
         self.ctx = ctx
         self.caixa_postal: list[Caso] = []
+        self.prestacoes_enviadas: set[int] = set()  # diárias cuja prestação já recebeu os comprovantes
 
     def trabalhar(self) -> list[Resultado]:
         return []
@@ -81,7 +91,7 @@ class Politica:
         return resultados
 
 
-class ContasAPagar(Politica):
+class ContasAPagar(TrabalhoDeVerbas, Politica):
     nome = "contas_a_pagar"
 
     def __init__(self, balcao: Balcao, ctx: Contexto):
@@ -97,6 +107,7 @@ class ContasAPagar(Politica):
                                 agente=self.balcao.chave)
                 continue
             resultados.extend(self._abrir_processo(caso))
+        resultados.extend(self.tratar_verbas())
         resultados.extend(self._uma_acao_por_item(self._tratar))
         return resultados
 
@@ -291,7 +302,7 @@ class Ordenador(Politica):
     nome = "ordenador"
 
     def trabalhar(self) -> list[Resultado]:
-        return self._uma_acao_por_item(
+        return self.autorizar_diarias() + self._uma_acao_por_item(
             lambda processo, item: self.balcao.autorizar(processo) if "autorizar" in item.acoes else None)
 
 
@@ -325,9 +336,12 @@ class Conselheiro(Politica):
 
 
 class Proponente(Politica):
-    """Autoriza diárias em que é proponente (próxima fase). Não autoriza pagamentos."""
+    """Autoriza as diárias em que é proponente. Não autoriza pagamentos."""
 
     nome = "proponente"
+
+    def trabalhar(self) -> list[Resultado]:
+        return self.autorizar_diarias()
 
 
 POLITICAS = {p.nome: p for p in (Politica, ContasAPagar, Fiscal, Ordenador, Contador, Conselheiro, Proponente)}

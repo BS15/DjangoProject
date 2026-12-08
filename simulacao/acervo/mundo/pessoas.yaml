@@ -14,7 +14,9 @@ pessoas:
     cpf: 667.127.684-62
     cargo: Diretor Tesoureiro
     grupos: ["ORDENADOR(A) DE DESPESA"]
-    papel_na_simulacao: autoriza pagamentos (Painel de Autorização)
+    papel_na_simulacao: autoriza pagamentos (Painel de Autorização); viaja a serviço (C11)
+    credor_pf: true
+    conta: {banco: "001", agencia: "3582-3", conta: "10.442-7"}
   elisa_souza:
     nome: Elisa Souza
     cpf: 268.465.632-02

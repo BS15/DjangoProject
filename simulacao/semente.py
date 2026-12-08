@@ -14,9 +14,14 @@ from decimal import Decimal
 from django.contrib.auth.models import Group, User
 from django.core.management import call_command
 
-from apps.cadastros.models import ContasBancarias, Credor
+from apps.cadastros.models import CargosFuncoes, ContasBancarias, Credor
 from apps.pagamentos.domain_models import SubtiposPagamento
 from apps.retencoes.models import CodigosImposto
+from apps.verbas_indenizatorias.models import (
+    MeiosDeTransporte,
+    Tabela_Valores_Unitarios_Verbas_Indenizatorias,
+    TiposDeVerbasIndenizatorias,
+)
 
 from .carga import Acervo
 
@@ -31,6 +36,7 @@ class Mundo:
     credores: dict[str, Credor] = field(default_factory=dict)
     codigos_imposto: list[tuple[dict, CodigosImposto]] = field(default_factory=list)
     avisos: list[str] = field(default_factory=list)
+    meios_de_transporte: dict[str, MeiosDeTransporte] = field(default_factory=dict)  # termo do pedido → meio
 
     def usuario(self, chave: str) -> User:
         return self.usuarios[chave]
@@ -55,6 +61,21 @@ def semear(acervo: Acervo) -> Mundo:
     call_command("setup_headstart", stdout=io.StringIO())
     mundo = Mundo()
 
+    diarias = acervo.parametros.get("diarias", {}) or {}
+    tipo_diaria, _ = TiposDeVerbasIndenizatorias.objects.get_or_create(tipo_de_verba_indenizatoria="DIÁRIA")
+    cargos = {}
+    for cargo_nome, valor in (diarias.get("valor_unitario_por_cargo") or {}).items():
+        cargo, _ = CargosFuncoes.objects.get_or_create(grupo="SIMULAÇÃO", cargo_funcao=cargo_nome.upper())
+        Tabela_Valores_Unitarios_Verbas_Indenizatorias.objects.create(
+            tipo=tipo_diaria, cargo_funcao=cargo, valor_unitario=Decimal(str(valor)))
+        cargos[cargo_nome] = cargo
+    for termo, meio in (diarias.get("meios_de_transporte") or {}).items():
+        objeto, _ = MeiosDeTransporte.objects.get_or_create(meio_de_transporte=meio["nome"])
+        if objeto.gera_reembolso_combustivel != bool(meio.get("gera_reembolso")):
+            objeto.gera_reembolso_combustivel = bool(meio.get("gera_reembolso"))
+            objeto.save(update_fields=["gera_reembolso_combustivel"])
+        mundo.meios_de_transporte[termo] = objeto
+
     for chave, pessoa in acervo.pessoas.items():
         primeiro, *resto = pessoa["nome"].split(" ")
         usuario = User.objects.create_user(
@@ -73,6 +94,7 @@ def semear(acervo: Acervo) -> Mundo:
         if pessoa.get("credor_pf"):
             credor = Credor.objects.create(
                 nome=pessoa["nome"][:50], cpf_cnpj=_so_digitos(pessoa["cpf"]), tipo="PF", usuario=usuario,
+                cargo_funcao=cargos.get(pessoa.get("cargo", "")),
             )
             credor.conta = _conta(pessoa.get("conta"), credor)
             credor.save(update_fields=["conta"])

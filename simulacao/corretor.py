@@ -6,6 +6,7 @@ o corretor responde: o próprio sistema barrou ou o processo chegou a ser pago m
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 
@@ -49,6 +50,9 @@ def corrigir(acervo: Acervo, rodada: Rodada) -> list[Correcao]:
     correcoes = []
     for caso in rodada.casos:
         gabarito = acervo.gabarito.get(caso.id, {})
+        if caso.fluxo == "verbas":
+            correcoes.append(corrigir_verbas(acervo, rodada, caso, gabarito))
+            continue
         if caso.fluxo != "processo":
             correcoes.append(Correcao(caso.id, caso.titulo, "NAO_COBERTO",
                                       detalhes=[f"fluxo '{caso.fluxo}' fica para a próxima fase"]))
@@ -113,3 +117,113 @@ def corrigir(acervo: Acervo, rodada: Rodada) -> list[Correcao]:
             c.detalhes.append(f"{len(processos)} processos para o mesmo caso")
         correcoes.append(c)
     return correcoes
+
+
+# ------------------------------------------------------------------ verbas
+_ESTADOS_AUTORIZADOS = {"aprovada", "revisada", "enviada_pagamento", "paga"}
+
+
+def _tolerancia_km(texto: str):
+    achado = re.search(r"km entre ([\d.]+) e ([\d.]+)", texto or "")
+    if not achado:
+        return None
+    return tuple(Decimal(n.replace(".", "")) for n in achado.groups())
+
+
+def _primeira_recusa(rodada: Rodada, caso_id: str):
+    """Primeira ação do caso recusada por regra (não por falta de tela nem erro 500)."""
+    return next((r for r in rodada.registros if r.caso == caso_id and not r.ok and not r.erro_servidor
+                 and not r.sem_tela), None)
+
+
+def corrigir_verbas(acervo: Acervo, rodada: Rodada, caso, gabarito: dict) -> Correcao:
+    from apps.verbas_indenizatorias.models import (
+        Diaria,
+        PrestacaoContasDiaria,
+        ReembolsoCombustivel,
+    )
+
+    refs = rodada.contexto.refs_do_caso.get(caso.id, [])
+    diarias = list(Diaria.objects.filter(pk__in=[int(r.split(":")[1]) for r in refs if r.startswith("diaria:")]))
+    reembolsos = list(ReembolsoCombustivel.objects.filter(
+        pk__in=[int(r.split(":")[1]) for r in refs if r.startswith("reembolso:")]))
+    diaria = diarias[0] if diarias else None
+    prestacao = PrestacaoContasDiaria.objects.filter(diaria=diaria).first() if diaria else None
+    reembolso = reembolsos[0] if reembolsos else None
+    estado = diaria.rotulo_estado if diaria else "(sem diária)"
+    if prestacao is not None:
+        estado += f" · prestação {prestacao.rotulo_estado}"
+    if reembolso is not None:
+        estado += f" · reembolso {reembolso.rotulo_estado}"
+    desfecho = gabarito.get("desfecho", {}) or {}
+    c = Correcao(caso.id, caso.titulo, "CONFERE", estado=estado,
+                 esperado="; ".join(f"{k}: {v}" for k, v in desfecho.items()))
+    recusa = _primeira_recusa(rodada, caso.id)
+
+    def _travado_ou_diverge(obj, texto):
+        parado = obj is None or not obj.estado_def.final
+        c.situacao = "TRAVADO" if parado else "DIVERGE"
+        c.detalhes.append(texto)
+
+    if desfecho.get("diaria") == "paga" and (diaria is None or diaria.estado != "paga"):
+        _travado_ou_diverge(diaria, f"esperado diária paga, ficou em '{diaria.rotulo_estado if diaria else '-'}'")
+    if desfecho.get("prestacao") == "aceita" and (prestacao is None or prestacao.estado != "aceita"):
+        _travado_ou_diverge(prestacao, "esperado prestação aceita, ficou em "
+                            f"'{prestacao.rotulo_estado if prestacao else 'sem prestação'}'")
+    if str(desfecho.get("reembolso_combustivel", "")).startswith("pago") and (
+            reembolso is None or reembolso.estado != "paga"):
+        _travado_ou_diverge(reembolso, "esperado reembolso pago, ficou em "
+                            f"'{reembolso.rotulo_estado if reembolso else 'sem reembolso'}'")
+    for chave, valor in desfecho.items():
+        if chave not in ("diaria", "prestacao") and not str(valor).startswith("pago") and chave != "processos" or chave in ("diaria", "prestacao") and valor not in ("paga", "aceita"):
+            c.detalhes.append(f"desfecho esperado (conferir à mão): {chave}: {valor}")
+
+    valores = gabarito.get("valores", {}) or {}
+    tolerancia = _tolerancia_km(str(valores.get("reembolso", "")))
+    km = reembolso.distancia_km if reembolso is not None else None
+    if reembolso is not None and reembolso.valor_total:
+        c.detalhes.append(f"reembolso: {km} km × R$ {reembolso.preco_combustivel} × "
+                          f"{reembolso.percentual_reembolso}% = R$ {reembolso.valor_total}")
+    if tolerancia and km is not None and not (tolerancia[0] <= km <= tolerancia[1]):
+        c.situacao = "DIVERGE"
+        c.detalhes.append(f"km do reembolso {km} fora da faixa {tolerancia[0]}–{tolerancia[1]}")
+    if diaria is not None and diaria.quantidade_diarias is not None:
+        c.detalhes.append(f"{diaria.quantidade_diarias} diária(s), R$ {diaria.valor_total}")
+
+    for d in gabarito.get("defeitos", []) or []:
+        defeito = acervo.defeitos.get(d, {})
+        criterio = defeito.get("passou_se", "")
+        passou = False
+        if criterio == "diaria_autorizada":
+            passou = any(x.estado in _ESTADOS_AUTORIZADOS for x in diarias)
+            alcancou = bool(diarias) and any(x.estado != "rascunho" for x in diarias)
+        elif criterio == "prestacao_aceita":
+            passou = prestacao is not None and prestacao.estado == "aceita"
+            alcancou = prestacao is not None and prestacao.estado != "aberta"
+        elif criterio == "km_fora_da_tolerancia":
+            passou = bool(tolerancia and km is not None and not (tolerancia[0] <= km <= tolerancia[1]))
+            alcancou = km is not None
+        else:
+            alcancou = False
+        if passou:
+            resultado = "PASSOU: seguiu sem o sistema barrar"
+        elif alcancou or (recusa and not diarias):
+            resultado = (f"barrado: {recusa.acao} ({recusa.resposta[:160]})" if recusa and not diarias
+                         else "não passou (tratado na tramitação)")
+        else:
+            resultado = f"não verificado: o caso parou antes ({estado})"
+        c.defeitos.append({"id": d, "descricao": defeito.get("descricao", ""),
+                           "bloqueio_no_sistema": defeito.get("bloqueio_no_sistema", ""), "resultado": resultado})
+        if passou:
+            if defeito.get("bloqueio_no_sistema") == "sim":
+                c.situacao = "DIVERGE"
+            elif c.situacao == "CONFERE":
+                c.situacao = "DEFEITO_PASSOU"
+    if diaria is not None and not diaria.estado_def.final and any(
+            x["resultado"].startswith("não verificado") for x in c.defeitos):
+        c.situacao = "TRAVADO"
+        c.detalhes.insert(0, f"a diária parou em {diaria.rotulo_estado} antes da etapa do defeito")
+    if not diarias and not (recusa and gabarito.get("defeitos")):
+        c.situacao = "TRAVADO"
+        c.detalhes.append("o caso não virou diária no GeCap")
+    return c

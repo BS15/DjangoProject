@@ -196,7 +196,12 @@ def solicitar_autorizacao_diaria_action(request, pk):
         if diaria.estado != EstadoVerba.RASCUNHO:
             messages.error(request, 'Só é possível solicitar autorização de diária em RASCUNHO.')
             return redirect('verbas_indenizatorias:diaria_detail', pk=diaria.id)
-        diaria.transicionar("solicitar", request.user)
+        try:
+            diaria.transicionar("solicitar", request.user)
+        except ValidationError as exc:  # guarda da instalação (ex.: documento exigido fora da jurisdição)
+            for erro in exc.messages:
+                messages.error(request, erro)
+            return redirect('verbas_indenizatorias:diaria_detail', pk=diaria.id)
     logger.info("mutation=solicitar_autorizacao_diaria diaria_id=%s user_id=%s", diaria.id, request.user.pk)
     messages.success(request, 'Solicitação de diária enviada para autorização.')
     return redirect('verbas_indenizatorias:diaria_detail', pk=diaria.id)
@@ -214,7 +219,12 @@ def autorizar_diaria_action(request, pk):
         messages.error(request, 'A diária precisa estar no status SOLICITADA para autorização.')
         return redirect('verbas_indenizatorias:painel_autorizacao_diarias')
 
-    diaria.transicionar("autorizar", request.user)
+    try:
+        diaria.transicionar("autorizar", request.user)
+    except ValidationError as exc:
+        for erro in exc.messages:
+            messages.error(request, erro)
+        return redirect('verbas_indenizatorias:painel_autorizacao_diarias')
     logger.info("mutation=autorizar_diaria diaria_id=%s user_id=%s", diaria.id, request.user.pk)
     messages.success(request, 'Diária autorizada com sucesso.')
     return redirect('verbas_indenizatorias:diaria_detail', pk=diaria.id)

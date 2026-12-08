@@ -25,7 +25,33 @@ distancias_rodoviarias_km:              # aproximadas, ida; o operador confere n
   Florianópolis-Criciúma: 200
 
 diarias:
-  valor_unitario: "conforme tabela cadastrada no GeCap (valor por cargo/função); o gabarito confere a quantidade, não o valor"
+  # Tabela de valores por cargo (ILUSTRATIVA): a semente cadastra no GeCap (Tabela de Valores Unitários).
+  # O gabarito confere a quantidade, não o valor.
+  valor_unitario_por_cargo:
+    Agente Fiscal: 280.00
+    Conselheiro Regional: 350.00
+    Diretor Tesoureiro: 450.00
+    Presidente: 450.00
+  # Meio de transporte do pedido → cadastro do GeCap (gera_reembolso: dá direito a reembolso de combustível).
+  meios_de_transporte:
+    veículo próprio: {nome: VEICULO PROPRIO, gera_reembolso: true}
+    aéreo: {nome: AEREO}
+    ônibus: {nome: ONIBUS}
+  # Destino fora de SC: a diária é marcada "fora da jurisdição" (exige o documento configurado abaixo).
+  uf_da_jurisdicao: SC
+  cidades_fora_da_jurisdicao: [Brasília]
+  # Documento que o beneficiário junta na prestação, por modelo do acervo → tipo de documento do GeCap.
+  tipos_documento_prestacao:
+    Relatório de viagem: RELATÓRIO DE VIAGEM
+    NFS-e: COMPROVANTE DE HOSPEDAGEM
+    Bilhete de passagem: COMPROVANTE DE DESLOCAMENTO (BILHETE, CARTÃO DE EMBARQUE, PEDÁGIO)
+
+# Configuração da instalação CRECI-SC (as mesmas chaves do .env). A simulação aplica por override_settings.
+configuracao_instalacao:
+  VERBAS_PERCENTUAL_REEMBOLSO_COMBUSTIVEL: "20"
+  VERBAS_REEMBOLSO_DISTANCIA_MINIMA_KM: "50"
+  VERBAS_REEMBOLSO_EXIGE_DESTINO_NAO_LIMITROFE: true
+  VERBAS_DOCUMENTO_EXIGIDO_FORA_JURISDICAO: "AUTORIZAÇÃO DO COFECI"
 
 suprimento:
   limite_por_despesa: 800.00            # ilustrativo

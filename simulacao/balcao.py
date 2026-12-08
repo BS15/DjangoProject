@@ -3,7 +3,8 @@
 Leitura pelo motor de workflow (caixa de entrada = transições disponíveis para o usuário).
 Escrita pelas views reais (``Sessao``), para que as regras que só existem na tela também valham.
 
-Fase 0 cobre o processo de pagamento. Diárias, reembolsos e suprimento entram nas próximas fases.
+Cobre o processo de pagamento, as diárias (com reembolso de combustível e prestação de contas)
+e o suprimento de fundos (operações de verbas em ``balcao_verbas``, de suprimento em ``balcao_suprimento``).
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from apps.pagamentos.services.revisao_fluxo import obter_tipos_documento_para_pr
 from apps.retencoes.models import DocumentoFiscal, LiquidacaoDocumentoFiscal
 from commons.workflow.api import get_workflow
 
+from .balcao_verbas import BalcaoVerbas
 from .navegacao import Resposta, Sessao
 
 # Transições que não fazem o processo andar para a frente: não contam como "trabalho pendente".
@@ -90,7 +92,7 @@ def _pdf_upload(nome: str, conteudo: bytes) -> SimpleUploadedFile:
     return SimpleUploadedFile(nome, conteudo, content_type="application/pdf")
 
 
-class Balcao:
+class Balcao(BalcaoVerbas):
     def __init__(self, chave: str, usuario):
         self.chave = chave
         self.usuario = usuario

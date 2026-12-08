@@ -3,6 +3,7 @@
 # quem_detecta: o papel que, no setor real, deveria perceber. etapa: onde isso deveria acontecer.
 # bloqueio_no_sistema: o que esperamos do GeCap (sim = deveria haver guarda/validação; desejavel = aviso útil, não essencial;
 #   julgamento = decisão humana, o sistema só registra; a_decidir = Gui decide).
+# passou_se (verbas e suprimento): o que no banco mostra que o defeito passou sem bloqueio.
 defeitos:
   D01: {descricao: "CNPJ do emitente da NF diferente do credor do contrato", quem_detecta: [operador_contas_a_pagar, fiscal_contrato], etapa: cadastro/liquidação, bloqueio_no_sistema: sim}
   D02: {descricao: "Valor do boleto diferente do valor líquido apurado (ex.: boleto pelo bruto, sem retenções)", quem_detecta: [operador_contas_a_pagar], etapa: lançamento, bloqueio_no_sistema: a_decidir}
@@ -13,11 +14,11 @@ defeitos:
   D07: {descricao: "Serviço não prestado integralmente; fiscal não atesta ou atesta parcialmente", quem_detecta: [fiscal_contrato], etapa: liquidação, bloqueio_no_sistema: julgamento}
   D08: {descricao: "Documento chega já vencido. Pagamento em atraso é vedado (regra: vencimento >= pagamento); o sistema deve impedir e o setor precisa de nova cobrança/vencimento", quem_detecta: [operador_contas_a_pagar], etapa: cadastro/lançamento, bloqueio_no_sistema: sim}
   D09: {descricao: "Retenção destacada indevidamente (ex.: tributos federais em optante do Simples)", quem_detecta: [operador_retencoes, contador], etapa: cadastro da NF, bloqueio_no_sistema: julgamento}
-  D10: {descricao: "Diária com período sobreposto a outra diária do mesmo beneficiário", quem_detecta: [operador_contas_a_pagar, proponente], etapa: autorização/revisão, bloqueio_no_sistema: sim}
-  D11: {descricao: "Proponente da diária é o próprio beneficiário (autoaprovação)", quem_detecta: [operador_contas_a_pagar], etapa: solicitação, bloqueio_no_sistema: sim}
-  D12: {descricao: "Prestação de contas de diária sem comprovação exigida (relatório de viagem, declaração de comparecimento)", quem_detecta: [operador_contas_a_pagar], etapa: análise da prestação, bloqueio_no_sistema: a_decidir}
-  D13: {descricao: "Quilometragem pedida incompatível com o roteiro da diária", quem_detecta: [operador_contas_a_pagar], etapa: reembolso de combustível, bloqueio_no_sistema: julgamento}
-  D14: {descricao: "Despesa vedada no suprimento (bem permanente, hospedagem de servidor, acima do limite por despesa)", quem_detecta: [operador_contas_a_pagar], etapa: análise da prestação do suprimento, bloqueio_no_sistema: a_decidir}
-  D15: {descricao: "Comprovante de despesa em nome do suprido (CPF) e não do órgão", quem_detecta: [operador_contas_a_pagar], etapa: análise da prestação do suprimento, bloqueio_no_sistema: julgamento}
+  D10: {descricao: "Diária com período sobreposto a outra diária do mesmo beneficiário", quem_detecta: [operador_contas_a_pagar, proponente], etapa: autorização/revisão, bloqueio_no_sistema: sim, passou_se: diaria_autorizada}
+  D11: {descricao: "Proponente da diária é o próprio beneficiário (autoaprovação)", quem_detecta: [operador_contas_a_pagar], etapa: solicitação, bloqueio_no_sistema: sim, passou_se: diaria_autorizada}
+  D12: {descricao: "Prestação de contas de diária sem comprovação exigida (relatório de viagem, declaração de comparecimento)", quem_detecta: [operador_contas_a_pagar], etapa: análise da prestação, bloqueio_no_sistema: a_decidir, passou_se: prestacao_aceita}
+  D13: {descricao: "Quilometragem pedida incompatível com o roteiro da diária", quem_detecta: [operador_contas_a_pagar], etapa: reembolso de combustível, bloqueio_no_sistema: julgamento, passou_se: km_fora_da_tolerancia}
+  D14: {descricao: "Despesa vedada no suprimento (bem permanente, hospedagem de servidor, acima do limite por despesa)", quem_detecta: [operador_contas_a_pagar], etapa: análise da prestação do suprimento, bloqueio_no_sistema: a_decidir, passou_se: prestacao_suprimento_aprovada}
+  D15: {descricao: "Comprovante de despesa em nome do suprido (CPF) e não do órgão", quem_detecta: [operador_contas_a_pagar], etapa: análise da prestação do suprimento, bloqueio_no_sistema: julgamento, passou_se: prestacao_suprimento_aprovada}
   D16: {descricao: "Dados bancários do boleto/PIX não pertencem ao credor (possível fraude de boleto)", quem_detecta: [operador_contas_a_pagar, ordenador_despesa], etapa: lançamento/autorização, bloqueio_no_sistema: a_decidir}
   D17: {descricao: "Documento ilegível, sem assinatura ou sem identificação do tomador", quem_detecta: [operador_contas_a_pagar], etapa: cadastro, bloqueio_no_sistema: julgamento}

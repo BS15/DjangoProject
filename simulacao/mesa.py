@@ -13,9 +13,16 @@ import json
 from dataclasses import dataclass, field
 
 from apps.pagamentos.domain_models import Processo
+from apps.verbas_indenizatorias.constants import EstadoVerba
+from apps.verbas_indenizatorias.models import (
+    Diaria,
+    PrestacaoContasDiaria,
+    ReembolsoCombustivel,
+)
 from commons.workflow.api import get_workflow
 
 from .balcao import Balcao, Resultado
+from .balcao_verbas import ACOES_VERBAS_MAPEADAS, objeto_da_ref, ref_de
 from .carga import Acervo, Caso
 from .politicas import POLITICAS, Contexto, politica_para
 from .semente import Mundo
@@ -68,6 +75,7 @@ class Mesa:
         self.max_dias = max_dias
         self.dias_sem_progresso = dias_sem_progresso
         self.ctx = Contexto(acervo, mundo)
+        self._entregues: set[str] = set()
         self.agentes = []
         for chave, pessoa in acervo.pessoas.items():
             classe = POLITICAS[politica_para(pessoa)]
@@ -78,7 +86,15 @@ class Mesa:
 
     def _entregar_chegadas(self, dia):
         for caso in self.casos:
-            if caso.data_chegada == dia:
+            # Chegada em fim de semana ou feriado entra no próximo dia útil.
+            if caso.data_chegada <= dia and caso.id not in self._entregues:
+                self._entregues.add(caso.id)
+                if caso.fluxo == "verbas":
+                    # Diária: quem pede é o próprio servidor (ou a secretaria por ele); sem persona, o beneficiário.
+                    agente = self._agente(caso.chegada.get("de")) or self._agente(caso.dados.get("beneficiario"))
+                    if agente is not None:
+                        agente.caixa_postal.append(caso)
+                        continue
                 agente = self._agente(caso.destinatario)
                 if agente is None or agente.nome == "ociosa" and caso.fluxo == "processo":
                     # Quem recebe e não tem política (ex.: credor, recepção): vai para contas a pagar.
@@ -87,7 +103,7 @@ class Mesa:
 
     def _registrar(self, rodada: Rodada, dia, agente, resultado: Resultado):
         resposta = resultado.resposta
-        caso = resultado.dados.get("caso") or self.ctx.caso_do_processo.get(
+        caso = resultado.dados.get("caso") or self.ctx.caso_da_ref.get(resultado.ref) or self.ctx.caso_do_processo.get(
             int(resultado.ref.split(":")[1]) if resultado.ref.startswith("processo:") else -1, "")
         rodada.registros.append(Registro(
             dia=str(dia), agente=agente.balcao.chave, papel=agente.nome, acao=resultado.acao, ref=resultado.ref,
@@ -101,11 +117,30 @@ class Mesa:
         ids = [pk for pks in self.ctx.processos_do_caso.values() for pk in pks]
         return list(Processo.objects.filter(pk__in=ids))
 
+    def _objetos_dos_casos(self):
+        """Verbas e suprimentos tramitados pelos casos (além dos processos)."""
+        return [objeto_da_ref(ref) for refs in self.ctx.refs_do_caso.values() for ref in refs]
+
+    @staticmethod
+    def _objeto_terminado(obj) -> bool:
+        """Final no workflow; diária paga só termina com a prestação aceita; reembolso termina pago."""
+        if obj.estado_def.final:
+            return True
+        if isinstance(obj, Diaria) and obj.estado == EstadoVerba.PAGA:
+            prestacao = PrestacaoContasDiaria.objects.filter(diaria=obj).first()
+            return prestacao is None or prestacao.estado == PrestacaoContasDiaria.ESTADO_ACEITA
+        return isinstance(obj, ReembolsoCombustivel) and obj.estado == EstadoVerba.PAGA
+
     def _tudo_terminado(self) -> bool:
-        casos_processo = [c for c in self.casos if c.fluxo == "processo"]
-        if any(c.id not in self.ctx.processos_do_caso for c in casos_processo):
-            return False
-        return all(p.estado_def.final for p in self._processos_dos_casos())
+        for caso in self.casos:
+            sem_nada = (caso.id not in self.ctx.processos_do_caso if caso.fluxo == "processo"
+                        else caso.id not in self.ctx.refs_do_caso)
+            if sem_nada:
+                return False
+            if caso.fluxo != "processo" and caso.id not in self.ctx.refs_do_caso:
+                return False
+        return (all(p.estado_def.final for p in self._processos_dos_casos())
+                and all(self._objeto_terminado(o) for o in self._objetos_dos_casos()))
 
     def executar(self) -> Rodada:
         rodada = Rodada(casos=self.casos, contexto=self.ctx)
@@ -121,9 +156,9 @@ class Mesa:
             self._entregar_chegadas(dia)
             mudou = False
             for agente in self.agentes:
-                for resultado in agente.trabalhar():
+                for resultado in agente.rotinas_pessoais() + agente.trabalhar():
                     self._registrar(rodada, dia, agente, resultado)
-                    mudou |= resultado.mudou_estado or resultado.acao == "criar_processo"
+                    mudou |= resultado.mudou_estado or resultado.acao in ("criar_processo", "cadastrar_diaria")
             if dia >= ultima_chegada and self._tudo_terminado():
                 rodada.motivo_parada = "todos os processos dos casos chegaram a um estado final"
                 break
@@ -138,9 +173,10 @@ class Mesa:
     def diagnosticar(self, rodada: Rodada) -> list[dict]:
         """Para cada processo não finalizado: o que sai do estado, quem poderia agir e o que bloqueia."""
         diagnosticos = []
-        for processo in self._processos_dos_casos():
-            if processo.estado_def.final:
+        for processo in self._processos_dos_casos() + self._objetos_dos_casos():
+            if processo.estado_def.final or self._objeto_terminado(processo):
                 continue
+            ref = ref_de(processo)
             wf = get_workflow(processo)
             saidas = []
             for t in wf.definicao.transicoes_de(processo.estado):
@@ -152,22 +188,39 @@ class Mesa:
                 except Exception as exc:  # noqa: BLE001
                     bloqueios = [str(exc)]
                 saidas.append({"transicao": t.codigo, "acao": t.acao, "papel": t.papel, "quem_pode": quem,
-                               "bloqueios": bloqueios, "tela_mapeada": t.acao in Balcao.ACOES_MAPEADAS})
-            ultimas_falhas = [r for r in rodada.registros if r.ref == f"processo:{processo.pk}" and not r.ok][-3:]
+                               "bloqueios": bloqueios, "tela_mapeada": t.acao in (
+                                   Balcao.ACOES_MAPEADAS if isinstance(processo, Processo) else ACOES_VERBAS_MAPEADAS)})
+            ultimas_falhas = [r for r in rodada.registros if r.ref == ref and not r.ok][-3:]
             notas_sem_ateste = [
                 {"nota": n.numero_nota_fiscal,
                  "fiscal": getattr(getattr(n, "liquidacao", None), "fiscal_contrato", None) and
                  n.liquidacao.fiscal_contrato.username}
                 for n in processo.notas_fiscais.filter(atestada=False)
-            ]
+            ] if isinstance(processo, Processo) else []
+            if isinstance(processo, Diaria) and processo.estado == EstadoVerba.PAGA:
+                prestacao = PrestacaoContasDiaria.objects.filter(diaria=processo).first()
+                if prestacao is not None:  # a diária está paga: o que falta é a prestação
+                    processo, ref = prestacao, ref_de(prestacao)
+                    wf = get_workflow(processo)
+                    saidas = []
+                    for t in wf.definicao.transicoes_de(processo.estado):
+                        quem = [a.balcao.chave for a in self.agentes if wf.usuario_tem_papel(a.balcao.usuario, t.papel)]
+                        saidas.append({"transicao": t.codigo, "acao": t.acao, "papel": t.papel, "quem_pode": quem,
+                                       "bloqueios": wf.verificar(processo, t.codigo),
+                                       "tela_mapeada": t.acao in ACOES_VERBAS_MAPEADAS})
+            caso_id = (self.ctx.caso_do_processo.get(processo.pk, "") if isinstance(processo, Processo)
+                       else self.ctx.caso_da_ref.get(ref) or self.ctx.caso_da_ref.get(
+                           ref_de(processo.diaria) if isinstance(processo, PrestacaoContasDiaria) else "", ""))
             diagnosticos.append({
-                "ref": f"processo:{processo.pk}", "caso": self.ctx.caso_do_processo.get(processo.pk, ""),
+                "ref": ref, "caso": caso_id,
                 "estado": processo.estado, "rotulo": processo.rotulo_estado, "saidas": saidas,
                 "notas_sem_ateste": notas_sem_ateste,
                 "ultimas_falhas": [f"{r.dia} {r.agente} {r.acao}: {r.resposta or r.observacao}" for r in ultimas_falhas],
             })
         for caso in self.casos:
-            if caso.fluxo == "processo" and caso.id not in self.ctx.processos_do_caso:
+            sem_nada = (caso.id not in self.ctx.processos_do_caso if caso.fluxo == "processo"
+                        else caso.id not in self.ctx.refs_do_caso)
+            if sem_nada:
                 diagnosticos.append({"ref": "", "caso": caso.id, "estado": "(sem processo)",
                                      "rotulo": "o caso não virou processo", "saidas": [], "notas_sem_ateste": [],
                                      "ultimas_falhas": []})
