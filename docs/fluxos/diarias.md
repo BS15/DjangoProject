@@ -341,7 +341,7 @@ Dependem da norma de cada órgão e são ligadas por variável de ambiente (`.en
 
 | Setting | Efeito | CRECI-SC |
 |---|---|---|
-| `VERBAS_REEMBOLSO_DISTANCIA_MINIMA_KM` | O operador informa também a distância de ida (origem → destino); ida igual ou abaixo do mínimo é recusada | 50 km, só ida |
+| `VERBAS_REEMBOLSO_DISTANCIA_MINIMA_KM` | A mínima é de ida; como o operador informa o total rodado (ida e volta), total abaixo do dobro é recusado | 50 km de ida (total ≥ 100 km) |
 | `VERBAS_REEMBOLSO_EXIGE_DESTINO_NAO_LIMITROFE` | O operador confirma que o destino não é limítrofe nem da mesma região metropolitana | `True` (Portaria 048/2022, art. 2º, § 1º) |
 | `VERBAS_DOCUMENTO_EXIGIDO_FORA_JURISDICAO` | Diária marcada "fora da jurisdição" só é solicitada e revisada com esse documento anexado (guarda `documento_fora_da_jurisdicao`); o `setup_headstart` cria o tipo | `AUTORIZAÇÃO DO COFECI` (Res. COFECI 900/2005, art. 9º) |
 

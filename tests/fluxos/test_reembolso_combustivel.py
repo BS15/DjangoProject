@@ -514,25 +514,16 @@ class TestRegrasDaInstalacao:
         from apps.verbas_indenizatorias.forms import CalculoReembolsoForm
         assert "destino_nao_limitrofe" not in CalculoReembolsoForm().fields
 
-    @pytest.mark.parametrize("ida,aceito", [("50", False), ("50.01", True), ("", False)])
-    def test_distancia_minima_vale_para_a_ida(self, settings, operador, diaria, ida, aceito):
-        """CRECI-SC: 50 km só de ida. Ida e volta de 60 km (total 120) não dá reembolso se a ida tem 50."""
+    @pytest.mark.parametrize("total,aceito", [("99.99", False), ("100", True), ("140", True)])
+    def test_distancia_minima_de_ida_vale_em_dobro_para_o_total(self, settings, operador, diaria, total, aceito):
+        """CRECI-SC: 50 km de ida. O operador informa o total rodado, que precisa ser de pelo menos 100 km."""
         settings.VERBAS_REEMBOLSO_DISTANCIA_MINIMA_KM = "50"
         resposta = operador.post(reverse("verbas_indenizatorias:add_reembolso_action"),
-                                 _dados(diaria, distancia_km="120", distancia_ida_km=ida))
+                                 _dados(diaria, distancia_km=total))
         assert ReembolsoCombustivel.objects.exists() is aceito
         if not aceito:
-            erros = str(resposta.context["form"].errors["distancia_ida_km"])
-            assert ("acima de 50 km" in erros) if ida else ("distância de ida" in erros)
-        else:
-            assert ReembolsoCombustivel.objects.get().distancia_ida_km == Decimal("50.01")
-
-    def test_campo_de_ida_so_aparece_com_a_regra_ligada(self, settings):
-        from apps.verbas_indenizatorias.forms import CalculoReembolsoForm
-
-        assert "distancia_ida_km" not in CalculoReembolsoForm().fields
-        settings.VERBAS_REEMBOLSO_DISTANCIA_MINIMA_KM = "50"
-        assert "distancia_ida_km" in CalculoReembolsoForm().fields
+            erros = str(resposta.context["form"].errors["distancia_km"])
+            assert "a partir de 100 km rodados" in erros
 
     def test_pedido_sem_km_nao_esbarra_na_distancia_minima(self, settings, dono, rascunho):
         settings.VERBAS_REEMBOLSO_DISTANCIA_MINIMA_KM = "50"
