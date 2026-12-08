@@ -488,7 +488,7 @@ def test_todos_os_setores_com_agentes_processo_e_diaria_de_ponta_a_ponta(tmp_pat
     """Com --agente todos, um processo de contas fixas (C01) e uma diária com reembolso de combustível e
     prestação de contas (C09) vão do expediente ao fim só com os setores decidindo pelas ferramentas."""
     cerebro = CerebroDosSetores()
-    ia = _ia(cerebro, ["todos"], limite=50)
+    ia = _ia(cerebro, ["todos", "operador_retencoes=deterministico"], limite=50)
     rodada, correcoes, _ = rodar(["C01", "C09"], saida=tmp_path, ia=ia)
     por_caso = {c.caso: c for c in correcoes}
 

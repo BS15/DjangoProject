@@ -71,7 +71,13 @@ class _ColetorDeFormularios(HTMLParser):
             self.formularios.append(self._atual)
         elif self._atual is not None and tag == "input" and attrs.get("type") == "hidden" and attrs.get("name"):
             if attrs["name"] != "csrfmiddlewaretoken":
-                self._atual["ocultos"][attrs["name"]] = attrs.get("value", "")
+                # Campo oculto repetido (ex.: um retencao_ids por item da revisão): o navegador envia todos.
+                nome, valor = attrs["name"], attrs.get("value", "")
+                atual = self._atual["ocultos"].get(nome)
+                if atual is None:
+                    self._atual["ocultos"][nome] = valor
+                else:
+                    self._atual["ocultos"][nome] = [*(atual if isinstance(atual, list) else [atual]), valor]
         elif self._atual is not None and tag in ("button", "input") and attrs.get("formaction"):
             # Botão que envia o mesmo formulário para outra ação (ex.: "Encerrar Prestação").
             self.formularios.append({"action": attrs["formaction"].strip(), "ocultos": self._atual["ocultos"],
@@ -137,6 +143,9 @@ class Sessao:
             except ValueError:
                 resposta.json = None
         resposta._html = r.content.decode(errors="replace") if "html" in r.get("Content-Type", "") else ""
+        # Download (ex.: lote da EFD-Reinf em zip): os bytes ficam para quem pediu.
+        resposta.conteudo = r.content if not resposta._html and resposta.json is None else b""
+        resposta.content_type = r.get("Content-Type", "")
         return resposta
 
     def get(self, url, **kwargs) -> Resposta:

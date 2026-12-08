@@ -87,7 +87,7 @@ def autentique_simulada():
         yield enviados
 
 
-def rodar(ids=None, *, acervo_dir=None, saida=None, manter_banco=False, max_dias=45, ia=None, progresso=None):
+def rodar(ids=None, *, acervo_dir=None, saida=None, manter_banco=False, max_dias=60, ia=None, progresso=None):
     """Executa a simulação e devolve (rodada, correcoes, caminho_do_relatorio)."""
     acervo = Acervo.carregar(acervo_dir)
     casos = acervo.selecionar(ids)
@@ -143,7 +143,7 @@ class Command(BaseCommand):
                             help="Apaga TODOS os dados do banco configurado antes (flush). Só em desenvolvimento.")
         parser.add_argument("--aceitar-dados-existentes", action="store_true",
                             help="Roda mesmo com processos ou diárias já no banco (os agentes vão vê-los nas filas).")
-        parser.add_argument("--max-dias", type=int, default=45)
+        parser.add_argument("--max-dias", type=int, default=60)
         parser.add_argument("--agente", action="append", default=[], metavar="PAPEL[=MODELO]",
                             help="Papel decidido por agente Claude: ordenador, beneficiario, analista_prestacao "
                                  "(modelo padrão claude-opus-5-5; aceita opus, sonnet, haiku). Repita para vários. "

@@ -31,8 +31,9 @@ from .progresso import NULO
 # Papéis que podem decidir com IA. "todos" liga os que cobrem processo e diária de ponta a ponta
 # (contas_a_pagar já inclui a análise da prestação; analista_prestacao é para usá-la sozinha).
 PAPEIS_IA = ("contas_a_pagar", "fiscal", "ordenador", "contador", "conselheiro", "proponente", "beneficiario",
-             "analista_prestacao")
-TODOS = ("contas_a_pagar", "fiscal", "ordenador", "contador", "conselheiro", "proponente", "beneficiario")
+             "operador_retencoes", "analista_prestacao")
+TODOS = ("contas_a_pagar", "fiscal", "ordenador", "contador", "conselheiro", "proponente", "beneficiario",
+         "operador_retencoes")
 MODELO_PADRAO = "claude-opus-5-5"
 # Modelo de cada papel quando o comando não diz qual. Opus só para quem decide (ordenador, contas a pagar,
 # que também confere, contador e analista da prestação); os papéis de rotina vão para modelos mais baratos.
@@ -44,6 +45,7 @@ MODELOS_POR_PAPEL = {
     "conselheiro": "claude-sonnet-5-5",
     "fiscal": "claude-sonnet-5-5",
     "beneficiario": "claude-sonnet-5-5",
+    "operador_retencoes": "claude-sonnet-5-5",
     "proponente": "claude-haiku-5-5",
 }
 NIVEIS_ESFORCO = ("low", "medium", "high", "xhigh", "max")

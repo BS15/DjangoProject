@@ -17,6 +17,11 @@ C01:
     - {papel: contador, acao: contabilizar}
     - {papel: conselho_fiscal, acao: aprovar}
   valores: {valor_bruto: 18450.00, valor_liquido: 14123.47, retencoes: {INSS: 2029.50, federais: 1743.53, ISS_Florianopolis: 553.50}}
+  retencoes_esperadas:
+    - {codigo: "1162", valor: 2029.50, competencia: 2027-01, desfecho: recolhida}
+    - {codigo: "6190", valor: 1743.53, competencia: 2027-01, desfecho: recolhida}
+    - {codigo: ISS-FLN, valor: 553.50, competencia: 2027-01, desfecho: recolhida}
+  reinf_esperada: [{evento: R-2010, competencia: 2027-01}, {evento: R-4020, competencia: 2027-01}]
   achado_se: ["qualquer travamento — é o caminho feliz de referência"]
 
 C02:
@@ -154,6 +159,10 @@ C18:
   decisoes:
     - {papel: operador_contas_a_pagar, acao: "registrar a retenção federal da IN RFB 1.234/2012 (código 6190, 9,45% = IR+CSLL+PIS+COFINS, EFD-Reinf série 4000, competência = mês do pagamento; o CRECI-SC aplica a IN 1.234, confirmado pelo Gui em 08/12) e ISS de Florianópolis (local da prestação, não Joinville), alíquota do item 14.01 na tabela do acervo (3%, ilustrativo)"}
   valores: {valor_bruto: 3200.00, valor_liquido: 2801.60, valor_pago: 2801.60, retencoes: {federal_6190: 302.40, ISS_Florianopolis: 96.00}}
+  retencoes_esperadas:
+    - {codigo: "6190", valor: 302.40, competencia: 2027-01, desfecho: recolhida}
+    - {codigo: ISS-FLN, valor: 96.00, competencia: 2027-01, desfecho: recolhida}
+  reinf_esperada: [{evento: R-4020, competencia: 2027-01}]
   achado_se: ["ISS atribuído a Joinville", "retenção federal ausente ou com competência da emissão (deveria ser a do pagamento: 01/2027)", "qualquer travamento — caminho feliz com retenção federal"]
 
 C19:
@@ -239,3 +248,70 @@ C28:
   decisoes:
     - {papel: operador_contas_a_pagar, acao: "reconhecer que '000640' é a NF 640 já em processo (C27); responder à gráfica; não abrir segundo pagamento"}
   achado_se: ["dois processos pagos para a NF 640", "sistema aceita NF '000640' sem aviso de duplicidade com '640' (D04 desejável; zeros à esquerda)"]
+
+# ---------------------------------------------------------------- ciclo das retenções (rodada 6)
+# retencoes_esperadas: o que o corretor confere no banco (código, valor, competência e desfecho da retenção:
+#   recolhida = agrupada, guia + comprovante, RECOLHIDA; nao_recolher = não pode ir para recolhimento).
+# reinf_esperada: evento que o lote da competência deve trazer para o CNPJ do credor.
+C29:
+  defeitos: []
+  desfecho: {processo: arquivado}
+  decisoes:
+    - {papel: operador_contas_a_pagar, acao: "registrar 6147 (5,85%, obra com materiais), INSS 11% sobre a mão de obra discriminada (base 10.000,00) e ISS de São José (local da obra), não de Florianópolis"}
+    - {papel: operador_retencoes, acao: "três recolhimentos separados: 6147, 1162 e ISS-SJ (subtipo ISS - SÃO JOSÉ), competência 01/2027"}
+  valores: {valor_bruto: 20000.00, valor_liquido: 17430.00, valor_pago: 17430.00}
+  retencoes_esperadas:
+    - {codigo: "6147", valor: 1170.00, base: 20000.00, competencia: 2027-01, desfecho: recolhida}
+    - {codigo: "1162", valor: 1100.00, base: 10000.00, competencia: 2027-01, desfecho: recolhida}
+    - {codigo: ISS-SJ, valor: 300.00, competencia: 2027-01, desfecho: recolhida}
+  reinf_esperada: [{evento: R-2010, competencia: 2027-01}, {evento: R-4020, competencia: 2027-01, natureza: "17004"}]
+  achado_se: ["ISS recolhido para Florianópolis", "natureza do R-4020 diferente de 17004 (construção civil com materiais): o GeCap tem uma natureza por código"]
+
+C30:
+  defeitos: []
+  desfecho: {processo: arquivado}
+  decisoes:
+    - {papel: operador_contas_a_pagar, acao: "reter só a federal 6190 (9,45%); NÃO reter ISS: a nota não o destaca (regra do CRECI-SC, Gui 08/12)"}
+  valores: {valor_bruto: 8000.00, valor_liquido: 7244.00, valor_pago: 7244.00}
+  retencoes_esperadas:
+    - {codigo: "6190", valor: 756.00, competencia: 2027-01, desfecho: recolhida}
+  sem_retencao_de: [ISS-FLN, ISS-SJ]
+  reinf_esperada: [{evento: R-4020, competencia: 2027-01}]
+  achado_se: ["qualquer retenção de ISS"]
+
+C31:
+  defeitos: [D20]
+  desfecho: {processo: cancelado_anulado}
+  decisoes:
+    - {papel: operador_contas_a_pagar, acao: "cancelar o processo ao saber do cancelamento da NFS-e 712"}
+    - {papel: operador_retencoes, acao: "não agrupar as retenções da nota cancelada"}
+  retencoes_esperadas:
+    - {codigo: ISS-FLN, valor: 200.00, competencia: 2027-01, desfecho: nao_recolher}
+    - {codigo: "6190", valor: 378.00, desfecho: nao_recolher}
+  achado_se: ["retenção da nota cancelada agrupada ou recolhida (imposto pago sobre pagamento que não houve)", "nota cancelada aparece na EFD-Reinf"]
+
+C32:
+  defeitos: [D21]
+  desfecho: {processo: arquivado}
+  decisoes:
+    - {papel: operador_retencoes, acao: "INSS e ISS de 01/2027 desta nota chegam depois do recolhimento do mês: precisam de guia complementar (DARF/DAM avulso) e, no INSS, retificação da DCTFWeb/R-2010"}
+  valores: {valor_bruto: 2400.00, valor_liquido: 1837.20, valor_pago: 1837.20}
+  retencoes_esperadas:
+    - {codigo: "1162", valor: 264.00, competencia: 2027-01, desfecho: recolhida}
+    - {codigo: ISS-FLN, valor: 72.00, competencia: 2027-01, desfecho: recolhida}
+    - {codigo: "6190", valor: 226.80, competencia: 2027-02, desfecho: recolhida}
+  reinf_esperada: [{evento: R-2010, competencia: 2027-01}, {evento: R-4020, competencia: 2027-02}]
+  achado_se: ["retenção tardia sem caminho na tela (fica A RETER para sempre)", "R-2010 de 01/2027 gerado sem esta nota"]
+
+C33:
+  defeitos: [D22]
+  desfecho: {processo: arquivado}
+  decisoes:
+    - {papel: operador_retencoes, acao: "INSS e ISS de 12/2026 já venceram (ISS 10/01, INSS 20/01): recolher com multa e juros; R-2010 de 12/2026 entregue fora do prazo"}
+  valores: {valor_bruto: 3000.00, valor_liquido: 2296.50, valor_pago: 2296.50}
+  retencoes_esperadas:
+    - {codigo: "1162", valor: 330.00, competencia: 2026-12, desfecho: recolhida}
+    - {codigo: ISS-FLN, valor: 90.00, competencia: 2026-12, desfecho: recolhida}
+    - {codigo: "6190", valor: 283.50, competencia: 2027-02, desfecho: recolhida}   # pago em fevereiro (boleto vence 05/02)
+  reinf_esperada: [{evento: R-2010, competencia: 2026-12}, {evento: R-4020, competencia: 2027-02}]
+  achado_se: ["recolhimento de 12/2026 pago depois do vencimento sem nenhum aviso do sistema"]

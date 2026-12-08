@@ -16,7 +16,7 @@ from django.core.management import call_command
 
 from apps.cadastros.models import CargosFuncoes, ContasBancarias, Credor
 from apps.pagamentos.domain_models import SubtiposPagamento
-from apps.retencoes.models import CodigosImposto
+from apps.retencoes.models import CodigosImposto, DadosContribuinte
 from apps.verbas_indenizatorias.models import (
     MeiosDeTransporte,
     Tabela_Valores_Unitarios_Verbas_Indenizatorias,
@@ -123,8 +123,13 @@ def semear(acervo: Acervo) -> Mundo:
             regra_competencia=dados.get("regra_competencia", "emissao"),
             aliquota=Decimal(str(dados["aliquota"])) if dados.get("aliquota") is not None else None,
             subtipo_pagamento=subtipo,
+            natureza_rendimento=str(dados["natureza_rendimento"]) if dados.get("natureza_rendimento") else None,
         )
         mundo.codigos_imposto.append((dados, codigo))
+    # Identificação do órgão na EFD-Reinf (Dados do Contribuinte), a partir de mundo/orgao.yaml.
+    orgao = acervo.orgao or {}
+    if orgao.get("cnpj") and not DadosContribuinte.objects.exists():
+        DadosContribuinte.objects.create(cnpj=_so_digitos(orgao["cnpj"]), razao_social=orgao.get("nome", "")[:255])
     return mundo
 
 

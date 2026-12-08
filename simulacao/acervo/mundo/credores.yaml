@@ -84,6 +84,20 @@ credores:
     regime: Lucro Presumido
     servico: manutencao_predial
     conta: {banco: "237", agencia: "0455", conta: "12.904-6"}
+  reformas_kobrasol:
+    nome: Reformas Kobrasol Construções Ltda
+    cnpj: 07.162.021/0001-52
+    municipio: São José
+    regime: Lucro Presumido
+    servico: reforma_predial
+    conta: {banco: "085", agencia: "0101", conta: "55.210-3"}
+  auditoria_vale:
+    nome: Vale Auditoria e Consultoria Contábil Ltda
+    cnpj: 83.220.023/0001-39
+    municipio: Blumenau
+    regime: Lucro Presumido
+    servico: auditoria
+    conta: {banco: "001", agencia: "0350", conta: "28.114-9"}
   # Fornecedores locais que aparecem em prestações (suprimento e diárias)
   mercado_vale_verde:
     nome: Mercado Vale Verde Ltda

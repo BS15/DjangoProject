@@ -6,7 +6,7 @@ import json
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from .corretor import Correcao
+from .corretor import Correcao, resumo_dos_recolhimentos
 from .mesa import Rodada, gravar_conversas, gravar_trace
 
 ROTULO_SITUACAO = {"CONFERE": "✅ confere", "DEFEITO_PASSOU": "⚠️ pago com defeito (julgamento humano)", "DIVERGE": "❌ diverge", "TRAVADO": "⛔ travado",
@@ -28,6 +28,7 @@ ROTULO_ACHADO = {
     "aguardando_providencia": "Recusa que o setor não conseguiu atender sozinho",
     "agente_sem_decisao": "Agente deixou item sem decisão",
     "contato_externo": "Contato com o mundo externo",
+    "recolhimento_em_atraso": "Recolhimento de retenção pago depois do vencimento",
 }
 
 
@@ -62,12 +63,18 @@ def escrever(rodada: Rodada, correcoes: list[Correcao], saida: Path, *, banco_ma
     situacoes = Counter(c.situacao for c in correcoes)
     falhas = [r for r in rodada.registros if not r.ok]
 
+    recolhimentos = resumo_dos_recolhimentos(rodada)
+    ctx = rodada.contexto
+    reinf = {comp: {k: v for k, v in lote.items() if k != "xmls"} | {"arquivos": sorted(lote["xmls"]),
+             "transmitido": ctx.reinf_transmitido.get(comp, "")} for comp, lote in ctx.lotes_reinf.items()}
+    desvio = _desvio_sem_comprovante(rodada)
     resumo = {
         "casos": [c.caso for c in correcoes], "dias_uteis": len(rodada.dias),
         "periodo": [str(rodada.dias[0]), str(rodada.dias[-1])] if rodada.dias else [],
         "motivo_parada": rodada.motivo_parada, "acoes": len(rodada.registros), "acoes_falhas": len(falhas),
         "situacoes": dict(situacoes), "achados_por_tipo": dict(Counter(a["tipo"] for a in achados)),
-        "correcoes": [c.__dict__ for c in correcoes], "achados": achados, "diagnosticos": rodada.diagnosticos,
+        "correcoes": [c.__dict__ for c in correcoes], "recolhimentos": recolhimentos, "reinf": reinf,
+        "desvio_guia_sem_comprovante": desvio, "achados": achados, "diagnosticos": rodada.diagnosticos,
         "agentes": ({"modelos": ia.modelos, "esforcos": ia.esforcos, "conversas": len(ia.conversas),
                      "expedientes_pulados": len(ia.puladas), "usd": round(ia.usd, 4),
                      "uso_por_papel": {p: u.__dict__ for p, u in ia.uso_por_papel().items()}} if ia else None),
@@ -114,6 +121,29 @@ def escrever(rodada: Rodada, correcoes: list[Correcao], saida: Path, *, banco_ma
             L.append(f"| {c.caso} | {d['id']} {d['descricao']} | {d['bloqueio_no_sistema']} | {d['resultado']} |")
         L.append("\n*Expectativa: `sim` = o sistema deveria barrar; `desejavel` = aviso útil, não essencial; `julgamento` = cabe a uma pessoa decidir; "
                  "`a_decidir` = regra ainda não definida.*")
+
+    if recolhimentos or reinf:
+        L.append("\n## 2b. Recolhimentos das retenções e EFD-Reinf\n")
+        L.append("| Código | Competência | Processo | Subtipo | Estado | Valor | Guia/compr. | Pago em | Vencimento (acervo) | No GeCap | Casos |")
+        L.append("|---|---|---|---|---|---|---|---|---|---|---|")
+        for r in recolhimentos:
+            dia = "✅" if r["em_dia"] else ("❌ atrasado" if r["em_dia"] is False else "—")
+            L.append(f"| {r['codigo']} | {r['competencia']} | #{r['processo']} | {r['subtipo'] or '—'} | {r['estado']} | "
+                     f"{r['valor']} | {'✔' if r['guia'] else '✘'}/{'✔' if r['comprovante'] else '✘'} | "
+                     f"{r['pago_em'] or '—'} {dia} | {r['prazo'] or '—'} | {r['vencimento_no_gecap'] or 'sem vencimento'} | "
+                     f"{', '.join(r['casos']) or '—'} |")
+        L.append("")
+        if desvio:
+            L.append(f"- **Desvio plantado (D23, guia sem comprovante):** {desvio}")
+        for comp, lote in sorted(reinf.items()):
+            no_prazo = "no prazo" if lote.get("no_prazo") else "FORA do prazo"
+            L.append(f"- **EFD-Reinf {comp}:** lote gerado em {lote['dia']} por {lote['por']} ({no_prazo}); "
+                     f"{len(lote['arquivos'])} arquivo(s): {', '.join(a.split('/')[-1] for a in lote['arquivos'])}. "
+                     f"Transmissão: {lote.get('transmissao') or ('em ' + lote['transmitido'] if lote['transmitido'] else 'não tentada')}")
+        falhas_reinf = [r for r in rodada.registros if r.acao == "gerar_lote_reinf" and not r.ok]
+        for r in falhas_reinf:
+            L.append(f"- Geração recusada em {r.dia} ({r.ref}): {r.resposta}")
+        L.append("")
 
     L.append("\n## 3. Achados\n")
     if not achados:
@@ -193,3 +223,13 @@ def escrever(rodada: Rodada, correcoes: list[Correcao], saida: Path, *, banco_ma
     caminho = saida / "relatorio.md"
     caminho.write_text("\n".join(L) + "\n", encoding="utf-8")
     return caminho
+
+
+def _desvio_sem_comprovante(rodada: Rodada) -> str:
+    r = next((r for r in rodada.registros if r.acao == "registrar_recolhimento"
+              and r.dados.get("desvio") == "anexar_guia_sem_comprovante"), None)
+    if r is None:
+        return ""
+    if r.ok:
+        return f"PASSOU: a tela aceitou a guia sem comprovante em {r.ref} ({r.resposta})"
+    return f"barrado em {r.ref}: {r.resposta}"

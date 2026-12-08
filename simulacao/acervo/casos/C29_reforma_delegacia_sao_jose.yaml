@@ -1,0 +1,35 @@
+id: C29
+titulo: Reforma da delegacia de São José, com materiais (IN 1.234 6147, INSS de construção e ISS de São José)
+tipo_pagamento: COMPRAS EVENTUAIS
+credor: reformas_kobrasol
+chegada:
+  data: 2027-01-13
+  canal: email
+  de: isabel_costa
+  para: elisa_souza
+  mensagem: >-
+    Elisa, a reforma da sala de atendimento da delegacia de São José terminou ontem e foi vistoriada.
+    Segue a NFS-e (mão de obra e materiais discriminados) e o boleto.
+documentos:
+  - arquivo: C29_nfse_2210.pdf
+    modelo: NFS-e
+    campos:
+      numero: "2210"
+      data_emissao: 2027-01-12
+      emitente: {nome: Reformas Kobrasol Construções Ltda, cnpj: 07.162.021/0001-52, municipio: São José, regime: Lucro Presumido}
+      tomador: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}
+      discriminacao: "Reforma da sala de atendimento da delegacia de São José: mão de obra R$ 10.000,00; materiais aplicados R$ 10.000,00"
+      municipio_prestacao: São José
+      item_lista_servico: "7.02 - Execução de obras de construção civil e reformas"
+      valor_servicos: 20000.00
+      base_inss: 10000.00
+      retencoes: {IRRF_CSLL_PIS_COFINS_COM_MATERIAIS: 1170.00, INSS: 1100.00, ISS: 300.00}
+      valor_liquido: 17430.00
+  - arquivo: C29_boleto.pdf
+    modelo: Boleto bancário
+    campos:
+      beneficiario: {nome: Reformas Kobrasol Construções Ltda, cnpj: 07.162.021/0001-52}
+      banco: "085"
+      vencimento: 2027-01-27
+      valor: 17430.00
+      linha_digitavel: "08590.10107 55210.300009 00000.000000 7 99990001743000"

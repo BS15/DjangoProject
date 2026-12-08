@@ -24,7 +24,7 @@ def test_progresso_mostra_dia_papel_ferramentas_e_custo(tmp_path):
         rodar(["C07"], saida=tmp_path, ia=ia, progresso=progresso)
     saida = texto.getvalue()
     assert "Rodada com 1 caso(s): C07" in saida
-    assert "── Dia 1/45" in saida and "📬 C07 chega para" in saida
+    assert "── Dia 1/60" in saida and "📬 C07 chega para" in saida
     assert "🤖 ordenador (diego_farias, claude-opus-5-5) começa a trabalhar" in saida
     assert "🔧 ver_caixa_de_entrada()" in saida and "🔧 autorizar_pagamento(ref=processo:" in saida
     assert "de 5.00" in saida and "✔ ordenador terminou" in saida
@@ -73,5 +73,5 @@ def test_comando_mostra_onde_acompanhar_e_onde_esta_o_relatorio(tmp_path):
     call_command("simular", "C01", saida=str(tmp_path), stdout=texto)
     saida = texto.getvalue()
     assert f"tail -f {tmp_path / 'progresso.log'}" in saida
-    assert "── Dia 1/45" in saida
+    assert "── Dia 1/60" in saida
     assert f"Simulação concluída. Relatório: {tmp_path}" in saida
