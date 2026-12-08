@@ -14,6 +14,7 @@ from apps.retencoes import fluxo
 from apps.retencoes.models import RetencaoImposto
 from apps.retencoes.services.impostos import (
     agrupar_retencoes_em_recolhimentos,
+    anexar_guia_recolhimento,
     registrar_recolhimento,
 )
 from apps.retencoes.views.acesso import acao_de_fluxo
@@ -70,6 +71,8 @@ def agrupar_retencoes_action(request: HttpRequest) -> HttpResponse:
 
     for recusa in resultado.recusas:
         messages.warning(request, recusa)
+    for aviso in resultado.avisos:
+        messages.warning(request, aviso)
 
     processos = resultado.processos
     if not processos:
@@ -92,10 +95,52 @@ def agrupar_retencoes_action(request: HttpRequest) -> HttpResponse:
     return redirect(reverse("retencoes:impostos_list") + "?visao=recolhimento")
 
 
+def _recolhimento_id_do_post(request):
+    recolhimento_id = (request.POST.get("recolhimento_id") or "").strip()
+    return int(recolhimento_id) if recolhimento_id.isdigit() else None
+
+
+@require_POST
+@acao_de_fluxo(fluxo.ACAO_REGISTRAR_RECOLHIMENTO, "retencoes.pode_registrar_recolhimento")
+def anexar_guia_recolhimento_action(request: HttpRequest) -> HttpResponse:
+    """Anexa (ou troca) a guia do recolhimento, com valor e vencimento, antes da autorização."""
+    destino = reverse("retencoes:impostos_list") + "?visao=recolhimento"
+    recolhimento_id = _recolhimento_id_do_post(request)
+    if recolhimento_id is None:
+        messages.error(request, "Recolhimento inválido.")
+        return redirect(destino)
+
+    try:
+        recolhimento = anexar_guia_recolhimento(
+            recolhimento_id,
+            request.FILES.get("guia_arquivo"),
+            request.POST.get("valor_guia"),
+            request.POST.get("vencimento_guia"),
+            request.user,
+        )
+    except ValidationError as exc:
+        for msg in exc.messages:
+            messages.error(request, msg)
+        return redirect(destino)
+
+    logger.info(
+        "mutation=anexar_guia_recolhimento recolhimento_id=%s processo_id=%s user_id=%s",
+        recolhimento.pk, recolhimento.processo_recolhimento_id, request.user.pk,
+    )
+    mensagem = (
+        f"Guia anexada ao {recolhimento} (Processo #{recolhimento.processo_recolhimento_id}): "
+        f"vencimento {recolhimento.vencimento_guia:%d/%m/%Y}. O processo já pode ir para autorização."
+    )
+    if recolhimento.encargos:
+        mensagem += f" A guia inclui R$ {recolhimento.encargos:.2f} de multa e juros."
+    messages.success(request, mensagem)
+    return redirect(destino)
+
+
 @require_POST
 @acao_de_fluxo(fluxo.ACAO_REGISTRAR_RECOLHIMENTO, "retencoes.pode_registrar_recolhimento")
 def anexar_documentos_retencoes_action(request: HttpRequest) -> HttpResponse:
-    """Anexa guia e comprovante ao recolhimento (código × competência) informado."""
+    """Anexa o comprovante (e a guia, se ainda faltar) ao recolhimento (código × competência)."""
     destino = reverse("retencoes:impostos_list") + "?visao=recolhimento"
     recolhimento_id = (request.POST.get("recolhimento_id") or "").strip()
 
@@ -124,7 +169,7 @@ def anexar_documentos_retencoes_action(request: HttpRequest) -> HttpResponse:
     )
     messages.success(
         request,
-        f"Guia e comprovante anexados ao {recolhimento} (Processo #{recolhimento.processo_recolhimento_id}).",
+        f"Comprovante anexado ao {recolhimento} (Processo #{recolhimento.processo_recolhimento_id}).",
     )
     return redirect(destino)
 
@@ -132,5 +177,6 @@ def anexar_documentos_retencoes_action(request: HttpRequest) -> HttpResponse:
 __all__ = [
     "agrupar_retencoes_action",
     "anexar_documentos_retencoes_action",
+    "anexar_guia_recolhimento_action",
     "preparar_revisao_agrupamento_action",
 ]

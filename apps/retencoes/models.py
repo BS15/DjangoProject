@@ -6,7 +6,7 @@ from datetime import date
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
-from django.core.validators import MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from simple_history.models import HistoricalRecords
 
@@ -82,6 +82,27 @@ class CodigosImposto(models.Model):
         help_text="Subtipo de IMPOSTOS dado ao processo de recolhimento deste código "
                   "(ex.: ISS - FLORIANÓPOLIS, INSS DE TERCEIROS, TRIBUTOS FEDERAIS). Vazio: segue a série da "
                   "EFD-Reinf (S2000 → INSS DE TERCEIROS, S4000 → TRIBUTOS FEDERAIS).",
+    )
+
+    credor_recolhimento = models.ForeignKey(
+        'cadastros.Credor',
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='+',
+        verbose_name="Credor do recolhimento",
+        help_text="Quem recebe a guia deste código (ex.: Receita Federal, a Prefeitura do município). "
+                  "É o credor do processo de recolhimento. Vazio: o processo nasce com credor a definir.",
+    )
+    dia_vencimento_recolhimento = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(31)],
+        verbose_name="Dia do vencimento da guia",
+        help_text="Dia do mês seguinte à competência em que vence a guia deste código (ex.: 20 para "
+                  "tributos federais e INSS; ISS conforme a lei do município). É o prazo legal: o "
+                  "processo de recolhimento nasce com ele como vencimento e o painel avisa quando passa. "
+                  "Vazio: sem prazo calculado.",
     )
 
     def __str__(self):
@@ -338,6 +359,15 @@ class DocumentoPagamentoImposto(models.Model):
         blank=True,
         verbose_name="Comprovante de Pagamento",
     )
+    valor_guia = models.DecimalField(
+        "Valor da guia",
+        max_digits=15,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text="Total a pagar na guia: o imposto retido mais multa e juros, se a guia sair em atraso.",
+    )
+    vencimento_guia = models.DateField("Vencimento da guia", null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     history = HistoricalRecords()
@@ -365,6 +395,36 @@ class DocumentoPagamentoImposto(models.Model):
     @property
     def guia_e_comprovante_anexados(self) -> bool:
         return bool(self.guia_id and self.comprovante_id)
+
+    @property
+    def prazo_legal(self):
+        """Vencimento legal da guia: dia configurado no código, no mês seguinte à competência."""
+        from apps.retencoes.services.impostos import prazo_legal_do_recolhimento
+
+        return prazo_legal_do_recolhimento(self.codigo_imposto, self.competencia)
+
+    @property
+    def prazo_legal_vencido(self) -> bool:
+        """Aviso (não bloqueio): o prazo legal passou e o recolhimento ainda não foi pago."""
+        from django.utils import timezone
+
+        prazo = self.prazo_legal
+        return bool(prazo and not self.comprovante_id and timezone.localdate() > prazo)
+
+    @property
+    def total_retido(self):
+        from decimal import Decimal
+
+        return self.processo_recolhimento.impostos_recolhidos.aggregate(
+            total=models.Sum("valor")
+        )["total"] or Decimal(0)
+
+    @property
+    def encargos(self):
+        """Multa e juros da guia: o que ela cobra além do imposto retido."""
+        if self.valor_guia is None:
+            return None
+        return self.valor_guia - self.total_retido
 
     def __str__(self):
         competencia = self.competencia.strftime("%m/%Y") if self.competencia else "sem competência"

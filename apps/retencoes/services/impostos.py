@@ -4,14 +4,20 @@ Regra de negócio (plano_correcao_retencoes.md, D3/D4/D8): cada **código de imp
 competência** tem exatamente um recolhimento (relação + guia + comprovante), pago por um único
 processo de IMPOSTOS. O recolhimento é ``DocumentoPagamentoImposto``.
 
+Ordem do recolhimento: agrupar (o processo nasce com o credor e o prazo legal configurados no
+código) → anexar a guia (antes de enviar para autorização: grava valor e vencimento da guia, que
+passam a ser os do processo) → autorizar, lançar e pagar → anexar o comprovante.
+
 Ciclo da retenção (D5) no motor de workflow (``workflows/retencao_imposto.yaml``): a retenção nasce
 no estado inicial, vai para o processo de recolhimento pela ação ``agrupar`` e é dada como recolhida
 pela ação ``registrar_recolhimento`` quando o recolhimento recebe guia e comprovante.
 """
 
+import calendar
 from collections import OrderedDict
 from dataclasses import dataclass, field
-from decimal import Decimal
+from datetime import date
+from decimal import Decimal, InvalidOperation
 from typing import TYPE_CHECKING
 
 from django.apps import apps
@@ -19,6 +25,8 @@ from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import F, Max, Sum
+from django.utils import timezone
+from django.utils.dateparse import parse_date
 
 from apps.cadastros.models import Credor
 from apps.pagamentos.domain_models import (
@@ -148,6 +156,7 @@ class ResultadoAgrupamento:
     processos_criados: list = field(default_factory=list)
     processos_atualizados: list = field(default_factory=list)
     recusas: list = field(default_factory=list)
+    avisos: list = field(default_factory=list)
 
     @property
     def processos(self):
@@ -195,11 +204,31 @@ def subtipo_recolhimento_do_codigo(codigo, tipo_pagamento_impostos):
     ).first()
 
 
-def _criar_processo_recolhimento(bloco: BlocoRecolhimento):
+def prazo_legal_do_recolhimento(codigo, competencia):
+    """Vencimento legal da guia: dia ``codigo.dia_vencimento_recolhimento`` do mês seguinte à competência.
+
+    Dia além do fim do mês cai no último dia. Sem dia configurado (ou sem competência): ``None``.
+    O dia vem da configuração do código (tributos federais e INSS: dia 20; ISS: lei de cada
+    município); a antecipação para dia útil fica por conta da guia, que traz o vencimento real.
+    """
+    dia = getattr(codigo, "dia_vencimento_recolhimento", None)
+    if not dia or not competencia:
+        return None
+    ano, mes = (competencia.year + 1, 1) if competencia.month == 12 else (competencia.year, competencia.month + 1)
+    return date(ano, mes, min(dia, calendar.monthrange(ano, mes)[1]))
+
+
+def _credor_do_recolhimento(codigo):
+    if codigo.credor_recolhimento_id:
+        return codigo.credor_recolhimento
     credor_orgao, _ = Credor.objects.get_or_create(
         nome=CREDOR_ORGAO_ARRECADADOR,
         defaults={"nome": CREDOR_ORGAO_ARRECADADOR},
     )
+    return credor_orgao
+
+
+def _criar_processo_recolhimento(bloco: BlocoRecolhimento):
     tipo_pagamento_impostos, _ = TiposDePagamento.objects.get_or_create(tipo_pagamento="IMPOSTOS")
     # Guias de recolhimento (DARF/GPS) são pagas por código de barras no gerenciador bancário.
     forma_pagamento_guia, _ = FormasDePagamento.objects.get_or_create(
@@ -207,7 +236,8 @@ def _criar_processo_recolhimento(bloco: BlocoRecolhimento):
         defaults={"forma_pagamento": FORMA_PAGAMENTO_GUIA},
     )
     return Processo.objects.create(
-        credor=credor_orgao,
+        credor=_credor_do_recolhimento(bloco.codigo),
+        data_vencimento=prazo_legal_do_recolhimento(bloco.codigo, bloco.competencia),
         valor_bruto=bloco.total_valor,
         valor_liquido=bloco.total_valor,
         detalhamento=f"Recolhimento de impostos retidos – código {bloco.rotulo}",
@@ -227,15 +257,37 @@ def _vincular_retencoes(retencoes, processo, usuario):
     _executar_acao_nas_retencoes(retencoes, ACAO_AGRUPAR, usuario)
 
 
-def _incluir_retencoes_tardias(recolhimento, bloco: BlocoRecolhimento, usuario):
-    """D8: inclui retenções no processo do par ainda não enviado e regenera relação e valores."""
+def _descartar_guia(recolhimento) -> None:
+    """Desfaz a guia anexada: o processo volta ao total retido e ao prazo legal."""
+    guia = recolhimento.guia
+    recolhimento.guia = None
+    recolhimento.valor_guia = None
+    recolhimento.vencimento_guia = None
+    recolhimento.save(update_fields=["guia", "valor_guia", "vencimento_guia", "updated_at"])
+    if guia is not None:
+        guia.delete()
+
+
+def _incluir_retencoes_tardias(recolhimento, bloco: BlocoRecolhimento, usuario) -> list[str]:
+    """D8: inclui retenções no processo do par ainda não enviado e regenera relação e valores.
+
+    A guia já anexada fica com valor errado: é descartada (com aviso) e precisa ser emitida de novo.
+    """
+    avisos = []
     processo = recolhimento.processo_recolhimento
     _vincular_retencoes(bloco.retencoes, processo, usuario)
+    if recolhimento.guia_id:
+        _descartar_guia(recolhimento)
+        avisos.append(
+            f"{bloco.rotulo}: a guia anexada ao Processo #{processo.pk} foi descartada porque o total "
+            "retido mudou. Emita e anexe a guia de novo."
+        )
 
     total = processo.impostos_recolhidos.aggregate(total=Sum("valor"))["total"] or Decimal(0)
     processo.valor_bruto = total
     processo.valor_liquido = total
-    processo.save(update_fields=["valor_bruto", "valor_liquido"])
+    processo.data_vencimento = prazo_legal_do_recolhimento(recolhimento.codigo_imposto, recolhimento.competencia)
+    processo.save(update_fields=["valor_bruto", "valor_liquido", "data_vencimento"])
 
     todas = list(processo.impostos_recolhidos.select_related("codigo", "nota_fiscal").order_by("id"))
     if recolhimento.relatorio_id:
@@ -245,6 +297,28 @@ def _incluir_retencoes_tardias(recolhimento, bloco: BlocoRecolhimento, usuario):
     else:
         recolhimento.relatorio = anexar_relatorio_agrupamento_retencoes_no_processo(processo, todas)
         recolhimento.save(update_fields=["relatorio", "updated_at"])
+    return avisos
+
+
+def _avisos_do_novo_recolhimento(bloco: BlocoRecolhimento, processo) -> list[str]:
+    avisos = []
+    if not bloco.codigo.credor_recolhimento_id:
+        avisos.append(
+            f"{bloco.rotulo}: o código não tem credor do recolhimento configurado; o Processo "
+            f"#{processo.pk} nasceu com credor a definir. Configure o credor no código de imposto."
+        )
+    prazo = processo.data_vencimento
+    if prazo is None:
+        avisos.append(
+            f"{bloco.rotulo}: o código não tem dia de vencimento da guia configurado; o Processo "
+            f"#{processo.pk} nasceu sem vencimento."
+        )
+    elif timezone.localdate() > prazo:
+        avisos.append(
+            f"{bloco.rotulo}: o prazo legal venceu em {prazo:%d/%m/%Y}. A guia deve sair com multa e "
+            "juros; anexe-a com o valor e o vencimento dela antes de enviar para autorização."
+        )
+    return avisos
 
 
 def agrupar_retencoes_em_recolhimentos(retencoes, usuario) -> ResultadoAgrupamento:
@@ -291,11 +365,12 @@ def agrupar_retencoes_em_recolhimentos(retencoes, usuario) -> ResultadoAgrupamen
                 relatorio=relatorio,
             )
             resultado.processos_criados.append(processo)
+            resultado.avisos.extend(_avisos_do_novo_recolhimento(bloco, processo))
             continue
 
         processo = recolhimento.processo_recolhimento
-        if _aceita_retencao_tardia(processo) and not recolhimento.guia_e_comprovante_anexados:
-            _incluir_retencoes_tardias(recolhimento, bloco, usuario)
+        if _aceita_retencao_tardia(processo) and not recolhimento.comprovante_id:
+            resultado.avisos.extend(_incluir_retencoes_tardias(recolhimento, bloco, usuario))
             resultado.processos_atualizados.append(processo)
         else:
             resultado.recusas.append(
@@ -314,51 +389,143 @@ def _proxima_ordem(processo) -> int:
     return (processo.documentos.aggregate(m=Max("ordem"))["m"] or 0) + 1
 
 
-def registrar_recolhimento(recolhimento_id: int, guia, comprovante, usuario) -> "DocumentoPagamentoImposto":
-    """Anexa guia e comprovante ao recolhimento e executa ``registrar_recolhimento`` nas retenções.
+def _valor_decimal(valor) -> Decimal | None:
+    if valor in (None, ""):
+        return None
+    if isinstance(valor, Decimal):
+        return valor
+    texto = str(valor).strip().replace("R$", "").strip()
+    if "," in texto:
+        texto = texto.replace(".", "").replace(",", ".")
+    try:
+        return Decimal(texto)
+    except InvalidOperation:
+        return None
 
-    Os arquivos viram ``DocumentoProcesso`` do processo de recolhimento. Re-anexação é recusada:
-    substituir documentos exige ação explícita (fora deste fluxo).
-    """
+
+def _data(valor):
+    if valor in (None, ""):
+        return None
+    if isinstance(valor, date):
+        return valor
+    return parse_date(str(valor).strip())
+
+
+def _travar_recolhimento(recolhimento_id: int):
     DocumentoPagamentoImposto = apps.get_model("retencoes", "DocumentoPagamentoImposto")
+    try:
+        return (
+            DocumentoPagamentoImposto.objects.select_for_update()
+            .select_related("processo_recolhimento", "codigo_imposto", "guia")
+            .get(pk=recolhimento_id)
+        )
+    except DocumentoPagamentoImposto.DoesNotExist as exc:
+        raise ValidationError("Recolhimento não encontrado.") from exc
 
-    if not guia or not comprovante:
-        raise ValidationError("É obrigatório anexar a guia e o comprovante para concluir a operação.")
-    for arquivo in (guia, comprovante):
-        validar_arquivo_seguro(arquivo)
-        arquivo.seek(0)
+
+def _criar_documento_guia(processo, guia):
+    return DocumentoProcesso.objects.create(
+        processo=processo,
+        arquivo=ContentFile(guia.read(), name=f"guia_proc_{processo.pk}_{guia.name}"),
+        tipo=_get_tipo_documento_impostos(DOC_GUIA),
+        ordem=_proxima_ordem(processo),
+    )
+
+
+def recolhimento_aceita_guia(recolhimento) -> bool:
+    """A guia entra (ou é trocada) enquanto o processo não foi enviado para autorização."""
+    return not recolhimento.comprovante_id and _aceita_retencao_tardia(recolhimento.processo_recolhimento)
+
+
+def anexar_guia_recolhimento(recolhimento_id: int, guia, valor, vencimento, usuario) -> "DocumentoPagamentoImposto":
+    """Anexa (ou troca) a guia do recolhimento antes da autorização.
+
+    O valor e o vencimento da guia passam a ser os do processo de recolhimento: o ordenador
+    autoriza o que vai ser pago, e o lançamento confere o vencimento da guia. A guia pode cobrar
+    mais que o imposto retido (multa e juros de atraso), nunca menos.
+    """
+    valor_guia = _valor_decimal(valor)
+    vencimento_guia = _data(vencimento)
+    if not guia:
+        raise ValidationError("Anexe o arquivo da guia.")
+    if valor_guia is None or valor_guia <= 0:
+        raise ValidationError("Informe o valor da guia.")
+    if vencimento_guia is None:
+        raise ValidationError("Informe o vencimento da guia.")
+    validar_arquivo_seguro(guia)
+    guia.seek(0)
 
     with transaction.atomic():
-        try:
-            recolhimento = (
-                DocumentoPagamentoImposto.objects.select_for_update()
-                .select_related("processo_recolhimento", "codigo_imposto")
-                .get(pk=recolhimento_id)
-            )
-        except DocumentoPagamentoImposto.DoesNotExist as exc:
-            raise ValidationError("Recolhimento não encontrado.") from exc
-
-        if recolhimento.guia_e_comprovante_anexados:
+        recolhimento = _travar_recolhimento(recolhimento_id)
+        processo = recolhimento.processo_recolhimento
+        if not recolhimento_aceita_guia(recolhimento):
             raise ValidationError(
-                f"{recolhimento} já possui guia e comprovante anexados. "
+                f"{recolhimento}: a guia só pode ser anexada ou trocada antes de o Processo #{processo.pk} "
+                f"ser enviado para autorização (estado atual: {processo.rotulo_estado or processo.estado})."
+            )
+        total = recolhimento.total_retido
+        if valor_guia < total:
+            raise ValidationError(
+                f"O valor da guia ({valor_guia:.2f}) é menor que o total retido ({total:.2f}). "
+                "Confira a guia: ela não pode recolher menos que o imposto retido."
+            )
+        if recolhimento.guia_id:
+            _descartar_guia(recolhimento)
+
+        recolhimento.guia = _criar_documento_guia(processo, guia)
+        recolhimento.valor_guia = valor_guia
+        recolhimento.vencimento_guia = vencimento_guia
+        recolhimento.save(update_fields=["guia", "valor_guia", "vencimento_guia", "updated_at"])
+
+        processo.valor_bruto = valor_guia
+        processo.valor_liquido = valor_guia
+        processo.data_vencimento = vencimento_guia
+        processo.save(update_fields=["valor_bruto", "valor_liquido", "data_vencimento"])
+
+    return recolhimento
+
+
+def registrar_recolhimento(recolhimento_id: int, guia, comprovante, usuario) -> "DocumentoPagamentoImposto":
+    """Anexa o comprovante (e a guia, se ainda não anexada) e executa ``registrar_recolhimento``.
+
+    O caminho normal é a guia entrar antes da autorização (``anexar_guia_recolhimento``); aqui ela
+    só é aceita se o recolhimento ainda não tiver guia. Re-anexação é recusada: substituir
+    documentos depois do pagamento exige ação explícita (fora deste fluxo).
+    """
+    if not comprovante:
+        raise ValidationError("É obrigatório anexar o comprovante para concluir a operação.")
+    for arquivo in (guia, comprovante):
+        if arquivo:
+            validar_arquivo_seguro(arquivo)
+            arquivo.seek(0)
+
+    with transaction.atomic():
+        recolhimento = _travar_recolhimento(recolhimento_id)
+
+        if recolhimento.comprovante_id:
+            raise ValidationError(
+                f"{recolhimento} já possui comprovante anexado. "
                 "A substituição de documentos exige ação explícita."
             )
+        if recolhimento.guia_id and guia:
+            raise ValidationError(
+                f"{recolhimento} já tem guia anexada. Anexe só o comprovante."
+            )
+        if not recolhimento.guia_id and not guia:
+            raise ValidationError("É obrigatório anexar a guia e o comprovante para concluir a operação.")
 
         processo = recolhimento.processo_recolhimento
-        ordem = _proxima_ordem(processo)
-        recolhimento.guia = DocumentoProcesso.objects.create(
-            processo=processo,
-            arquivo=ContentFile(guia.read(), name=f"guia_proc_{processo.pk}_{guia.name}"),
-            tipo=_get_tipo_documento_impostos(DOC_GUIA),
-            ordem=ordem,
-        )
+        campos = ["comprovante", "updated_at"]
+        if guia:
+            recolhimento.guia = _criar_documento_guia(processo, guia)
+            campos.append("guia")
         recolhimento.comprovante = DocumentoProcesso.objects.create(
             processo=processo,
             arquivo=ContentFile(comprovante.read(), name=f"comprovante_proc_{processo.pk}_{comprovante.name}"),
             tipo=_get_tipo_documento_impostos(DOC_COMPROVANTE),
-            ordem=ordem + 1,
+            ordem=_proxima_ordem(processo),
         )
-        recolhimento.save(update_fields=["guia", "comprovante", "updated_at"])
+        recolhimento.save(update_fields=campos)
 
         _executar_acao_nas_retencoes(
             list(processo.impostos_recolhidos.select_for_update().order_by("pk")),
@@ -367,6 +534,18 @@ def registrar_recolhimento(recolhimento_id: int, guia, comprovante, usuario) -> 
         )
 
     return recolhimento
+
+
+def verificar_guia_do_recolhimento(processo) -> list[str]:
+    """Processo de recolhimento sem guia não vai para autorização: o ordenador autoriza a guia."""
+    DocumentoPagamentoImposto = apps.get_model("retencoes", "DocumentoPagamentoImposto")
+    recolhimento = DocumentoPagamentoImposto.objects.filter(processo_recolhimento_id=processo.pk).first()
+    if recolhimento is None or recolhimento.guia_id:
+        return []
+    return [(
+        f"Anexe a guia do {recolhimento} (com valor e vencimento) antes de enviar o processo para "
+        "autorização: o ordenador autoriza o pagamento da guia."
+    )]
 
 
 # ---------------------------------------------------------------------------
@@ -410,9 +589,13 @@ __all__ = [
     "BlocoRecolhimento",
     "ResultadoAgrupamento",
     "agrupar_retencoes_em_recolhimentos",
+    "anexar_guia_recolhimento",
     "anexar_relatorio_agrupamento_retencoes_no_processo",
     "pares_com_recolhimento_completo",
+    "prazo_legal_do_recolhimento",
+    "recolhimento_aceita_guia",
     "registrar_recolhimento",
     "separar_em_blocos_de_recolhimento",
     "verificar_completude_documentos_impostos",
+    "verificar_guia_do_recolhimento",
 ]

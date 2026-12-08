@@ -180,6 +180,13 @@ def recolhimentos_impostos_completos(obj):
     return validar_completude_recolhimento_impostos(processo)
 
 
+@guarda("recolhimento_com_guia", "Processo de recolhimento de impostos com a guia anexada.")
+def recolhimento_com_guia(obj):
+    from apps.retencoes.services.impostos import verificar_guia_do_recolhimento
+
+    return verificar_guia_do_recolhimento(obj)
+
+
 @guarda("exige_documento_do_tipo", "Ao menos um documento anexado do tipo informado.")
 def exige_documento_do_tipo(obj, *, tipo_documento: str, mensagem: str = ""):
     processo = obj

@@ -205,6 +205,8 @@ transicoes:
     papel: operador_contas_a_pagar
     em_lote: true
     guardas:
+      # Recolhimento de impostos: o ordenador autoriza a guia (valor e vencimento dela).
+      - recolhimento_com_guia: {}
       - valor_positivo:
           campo: valor_liquido
           mensagem: >-

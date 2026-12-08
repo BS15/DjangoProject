@@ -203,7 +203,8 @@ class TestFluxoFelizRetencoes:
         painel = fiscal.get(reverse("retencoes:impostos_list"), {"visao": "recolhimento"})
         html = painel.content.decode()
         assert painel.status_code == 200
-        assert reverse("retencoes:anexar_documentos_retencoes_action") in html
+        # Antes da autorização o painel oferece a guia; o comprovante vem depois dela.
+        assert reverse("retencoes:anexar_guia_recolhimento_action") in html
         assert f'name="recolhimento_id" value="{recolhimento.pk}"' in html
         assert 'enctype="multipart/form-data"' in html
         _anexar(fiscal, r1)
@@ -291,6 +292,10 @@ class TestExcecoesRetencoes:
         r1 = nova_retencao()
         _agrupar(fiscal, r1)
         processo = _processo_agrupado(r1)
+        fiscal.post(reverse("retencoes:anexar_guia_recolhimento_action"), {
+            "recolhimento_id": _recolhimento(r1).pk, "valor_guia": "100.00", "vencimento_guia": "2099-12-31",
+            "guia_arquivo": SimpleUploadedFile("darf.pdf", pdf_bytes(), content_type="application/pdf"),
+        })
         avancar(processo, EstadoProcesso.A_PAGAR_ENVIADO_PARA_AUTORIZACAO, personas["operador"].user)
         r2 = nova_retencao()
         _agrupar(fiscal, r2)
