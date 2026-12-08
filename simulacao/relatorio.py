@@ -68,7 +68,8 @@ def escrever(rodada: Rodada, correcoes: list[Correcao], saida: Path, *, banco_ma
         "motivo_parada": rodada.motivo_parada, "acoes": len(rodada.registros), "acoes_falhas": len(falhas),
         "situacoes": dict(situacoes), "achados_por_tipo": dict(Counter(a["tipo"] for a in achados)),
         "correcoes": [c.__dict__ for c in correcoes], "achados": achados, "diagnosticos": rodada.diagnosticos,
-        "agentes": ({"modelos": ia.modelos, "conversas": len(ia.conversas), "usd": round(ia.usd, 4),
+        "agentes": ({"modelos": ia.modelos, "esforcos": ia.esforcos, "conversas": len(ia.conversas),
+                     "expedientes_pulados": len(ia.puladas), "usd": round(ia.usd, 4),
                      "uso_por_papel": {p: u.__dict__ for p, u in ia.uso_por_papel().items()}} if ia else None),
     }
     (saida / "resumo.json").write_text(json.dumps(resumo, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
@@ -88,7 +89,8 @@ def escrever(rodada: Rodada, correcoes: list[Correcao], saida: Path, *, banco_ma
     L.append("- **Resultado:** " + ", ".join(f"{ROTULO_SITUACAO[s]}: {n}" for s, n in situacoes.items()))
     if ia:
         L.append(f"- **Custo de API (estimado pela tabela de preços):** US$ {ia.usd:.2f} em {len(ia.conversas)} "
-                 f"conversa(s) (limite US$ {ia.limite_usd:.2f})\n")
+                 f"conversa(s) (limite US$ {ia.limite_usd:.2f}); {len(ia.puladas)} expediente(s) sem chamar o "
+                 "agente porque nada tinha mudado na fila dele\n")
         L.append("> Fase 1: os papéis listados no título decidem com IA, pelas mesmas telas; os demais seguem as "
                  "políticas determinísticas. Um defeito que \"passou\" aqui passou também pelo julgamento do agente.\n")
     else:
@@ -159,11 +161,11 @@ def escrever(rodada: Rodada, correcoes: list[Correcao], saida: Path, *, banco_ma
 
     if ia:
         L.append("## 6. Agentes Claude\n")
-        L.append("| Papel | Modelo | Conversas | Tokens entrada / saída / cache lido | US$ |")
+        L.append("| Papel | Modelo (esforço) | Conversas | Tokens entrada / saída / cache lido / cache escrito | US$ |")
         L.append("|---|---|---|---|---|")
         for papel, u in ia.uso_por_papel().items():
-            L.append(f"| {papel} | {ia.modelos.get(papel, '')} | {u.chamadas} chamadas | {u.entrada} / {u.saida} / "
-                     f"{u.cache_lida} | {u.usd:.2f} |")
+            L.append(f"| {papel} | {ia.modelos.get(papel, '')} ({ia.esforcos.get(papel, '')}) | {u.chamadas} chamadas "
+                     f"| {u.entrada} / {u.saida} / {u.cache_lida} / {u.cache_escrita} | {u.usd:.2f} |")
         L.append("")
         for c in ia.conversas:
             ferramentas = ", ".join(ch["ferramenta"] for ch in c.chamadas) or "nenhuma"
