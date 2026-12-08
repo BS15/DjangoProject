@@ -39,3 +39,4 @@ documentos:
 respostas_do_mundo:
   climatiza:
     se_ligarem_no_telefone_do_cadastro: {resposta: "Não mudamos de banco e não emitimos esse boleto. Nossa conta continua no Sicoob (756), ag. 3069, conta 21.774-0."}
+    se_pedirem_boleto_em_nome_da_empresa: {resposta: "Segue boleto emitido pela própria Climatiza. Não reconhecemos o boleto anterior.", anexo: {arquivo: C06_boleto_climatiza.pdf, modelo: Boleto bancário, campos: {beneficiario: {nome: Climatiza SC Refrigeração Ltda, cnpj: 51.819.093/0001-11}, banco: "756", vencimento: 2027-01-20, valor: 3200.00, linha_digitavel: "75691.30698 01021.774006 00000.000000 1 99990000320000"}}}

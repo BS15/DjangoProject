@@ -35,7 +35,7 @@ from commons.workflow.models import TransicaoRegistro
 
 from .balcao import Resultado, ref_processo
 from .balcao_verbas import objeto_da_ref, ref_de
-from .carga import Caso, resposta_do_mundo
+from .carga import Caso, contatos_atendidos, responder_contato
 from .documentos import pdf_do_documento
 
 # Conversas seguidas sem decisão sobre o mesmo item antes de o agente parar de ser chamado para ele,
@@ -99,7 +99,8 @@ def texto_processo(p: Processo) -> str:
     for n in notas:
         linhas.append(f"- NF {n.numero_nota_fiscal}/{n.serie_nota_fiscal or '-'} de {n.nome_emitente or '—'} "
                       f"(CNPJ {n.cnpj_emitente}), emissão {n.data_emissao:%d/%m/%Y}, bruto {_rs(n.valor_bruto)}, "
-                      f"líquido {_rs(n.valor_liquido)}, {'atestada' if n.atestada else 'NÃO atestada'}")
+                      f"líquido {_rs(n.valor_liquido)}, {'atestada' if n.atestada else 'NÃO atestada'}, "
+                      f"{_fiscal_da_nota(n)}")
     for d in p.diarias.all():
         linhas.append(f"- paga a diaria:{d.pk} de {d.beneficiario} ({_rs(d.valor_total)})")
     for r in p.reembolsos_combustivel.all():
@@ -111,6 +112,13 @@ def texto_processo(p: Processo) -> str:
         linhas.append(f"- paga o auxílio de representação #{a.pk} de {a.beneficiario} ({_rs(a.valor_total)})")
     linhas += ["Documentos:", *_documentos(p.documentos.all()), "Tramitação:", *_historico(p)]
     return "\n".join(linhas)
+
+
+def _fiscal_da_nota(nota) -> str:
+    fiscal = getattr(getattr(nota, "liquidacao", None), "fiscal_contrato", None)
+    if fiscal is None:
+        return "sem fiscal designado (o contas a pagar atesta)"
+    return f"fiscal designado: {fiscal.get_full_name() or fiscal.username}"
 
 
 def texto_reembolso(r) -> str:
@@ -691,19 +699,20 @@ class KitBeneficiario(Kit):
             quem: Com quem você fala (ex.: secretaria, empresa de ônibus).
             assunto: O que você pede.
         """
-        for caso in self.casos:
-            achado = resposta_do_mundo(caso, f"{quem} {assunto}")
-            if achado is None:
-                continue
-            contato, resposta = achado
-            texto = f"{contato}: {resposta.get('resposta', '')}"
-            anexo = resposta.get("anexo")
-            if anexo:
-                self.pol.recebidos[anexo["arquivo"]] = (anexo, caso)
-                texto += f" (anexo recebido: {anexo['arquivo']})"
-            self.pol.mensagens_recebidas.append(texto)
-            self.ctx.achado("contato_externo", f"{self.balcao.chave} pediu a {quem}: {assunto} → {texto}",
-                            caso.id, agente=self.balcao.chave)
+        respostas = responder_contato(self.casos, quem, assunto, contatos_atendidos(self.pol))
+        if respostas:
+            textos = []
+            for caso, contato, _gatilho, resposta in respostas:
+                texto = f"{contato}: {resposta.get('resposta', '')}"
+                anexo = resposta.get("anexo")
+                if anexo:
+                    self.pol.recebidos[anexo["arquivo"]] = (anexo, caso)
+                    texto += f" (arquivo recebido: {anexo['arquivo']})"
+                self.pol.mensagens_recebidas.append(texto)
+                textos.append(texto)
+            texto = " | ".join(textos)
+            self.ctx.achado("contato_externo", f"{self.balcao.chave} pediu a {quem}: {assunto} → {texto}", caso.id,
+                            agente=self.balcao.chave)
             return texto
         return f"{quem} não respondeu ao pedido."
 

@@ -31,3 +31,4 @@ documentos:
 respostas_do_mundo:
   papelaria_catarina:
     se_pedirem_certidao_atualizada: {resposta: "Segue CRF atualizado.", anexo: {arquivo: C07_crf_atualizado.pdf, modelo: Certificado de Regularidade do FGTS, campos: {empresa: "Papelaria Catarina Ltda ME (78.657.975/0001-84)", validade: 2027-02-11}}}
+    se_pedirem_boleto_ou_vencimento: {resposta: "Segue boleto da NF-e 4410.", anexo: {arquivo: C07_boleto.pdf, modelo: Boleto bancário, campos: {beneficiario: {nome: Papelaria Catarina Ltda ME, cnpj: 78.657.975/0001-84}, banco: "001", vencimento: 2027-01-26, valor: 1284.60, linha_digitavel: "00190.00009 03165.789742 00000.000000 8 99990000128460"}}}

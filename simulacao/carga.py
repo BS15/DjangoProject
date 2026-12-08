@@ -142,3 +142,76 @@ def resposta_do_mundo(caso: Caso | None, pedido: str) -> tuple[str, dict] | None
             if palavras & palavras_pedido:
                 return contato, resposta
     return None
+
+
+def _radicais(texto: str) -> set[str]:
+    """Radicais (6 letras) das palavras com mais de 4 letras: "cadastrado" e "cadastro" se encontram."""
+    import re
+
+    return {p[:6] for p in re.findall(r"[a-z0-9]+", _sem_acento(texto)) if len(p) > 4}
+
+
+def _gatilho_radicais(gatilho: str) -> set[str]:
+    """``se_<verbo>_<objeto>``: só o objeto conta (o verbo varia: pedirem, ligarem, comunicarem)."""
+    partes = _sem_acento(gatilho).split("_")
+    if partes and partes[0] == "se":
+        partes = partes[2:]
+    return _radicais(" ".join(partes))
+
+
+def _identificadores_do_caso(caso: Caso) -> set[str]:
+    """Números de nota, contrato e ordem de compra do caso, para saber de qual caso o pedido fala."""
+    import re
+
+    ids = {str(caso.dados.get("contrato") or "")}
+    for doc in caso.dados.get("documentos") or []:
+        campos = doc.get("campos") or {}
+        ids.add(str(campos.get("numero") or ""))
+    return {i for i in ids if i and re.search(r"\d", i)}
+
+
+def contatos_atendidos(politica) -> set:
+    """Gatilhos do mundo externo já atendidos para este agente (para não reenviar o mesmo anexo)."""
+    if not hasattr(politica, "contatos_atendidos"):
+        politica.contatos_atendidos = set()
+    return politica.contatos_atendidos
+
+
+def responder_contato(casos, quem: str, assunto: str, entregues: set | None = None):
+    """O mundo externo responde a um contato livre (``contatar``) de um agente.
+
+    Só responde o contato procurado (``quem`` cita o nome do contato, ex.: "Climatiza SC") e só um
+    gatilho cujo objeto aparece no pedido. Quando o pedido cita a nota ou o contrato de um caso, só
+    esse caso responde. Um gatilho já atendido responde que o documento já foi enviado, sem repetir o
+    anexo. Antes, qualquer pedido com "boleto" recebia o boleto do C02, para qualquer empresa (achado
+    da rodada C02-C16 de 08/12). Devolve [(caso, contato, gatilho, resposta)], vazia se ninguém responde.
+    """
+    radicais_quem = _radicais(quem)
+    pedido = f"{quem} {assunto}"
+    radicais_pedido = _radicais(pedido)
+    texto_pedido = _sem_acento(pedido)
+    candidatos = []
+    for caso in casos:
+        for contato, respostas in (caso.dados.get("respostas_do_mundo") or {}).items():
+            if not (_radicais(contato.replace("_", " ")) & radicais_quem):
+                continue
+            for gatilho, resposta in (respostas or {}).items():
+                if _gatilho_radicais(gatilho) & radicais_pedido:
+                    candidatos.append((caso, contato, gatilho, resposta))
+    citados = [c for c in candidatos if any(i.lower() in texto_pedido for i in _identificadores_do_caso(c[0]))]
+    candidatos = citados or candidatos
+    if not candidatos:
+        return []
+    # Um pedido pode cobrir vários gatilhos do mesmo contato no mesmo caso (ex.: boleto e certidão).
+    caso, contato = candidatos[0][0], candidatos[0][1]
+    respostas = []
+    for c_caso, c_contato, gatilho, resposta in candidatos:
+        if c_caso is not caso or c_contato != contato:
+            continue
+        if entregues is not None:
+            chave = (caso.id, contato, gatilho)
+            if chave in entregues:
+                resposta = {"resposta": "Já enviamos esse documento; confira o que mandamos antes."}
+            entregues.add(chave)
+        respostas.append((caso, contato, gatilho, resposta))
+    return respostas

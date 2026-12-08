@@ -220,6 +220,9 @@ VERBAS_DOCUMENTO_EXIGIDO_FORA_JURISDICAO = os.getenv('VERBAS_DOCUMENTO_EXIGIDO_F
 PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU = os.getenv(
     'PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU', 'False'
 ).lower() in ('true', '1', 'yes')
+# Nota sem boleto nem vencimento: o cadastro do processo aplica entrada + N dias corridos (0 = desligado,
+# o vencimento continua obrigatório). Regra da instalação (CRECI-SC: 7 dias, pagamentos semanais).
+PAGAMENTOS_VENCIMENTO_PADRAO_DIAS = int(os.getenv('PAGAMENTOS_VENCIMENTO_PADRAO_DIAS', '0') or 0)
 
 # ---------------------------------------------------------------------------
 # Institutional identity settings

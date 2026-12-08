@@ -108,3 +108,32 @@ def test_termo_de_autorizacao_traz_quem_autorizou_data_e_cidade(settings, builde
     nome = ordenador.get_full_name() or ordenador.get_username()
     texto = _texto_pdf(AutorizacaoDocument(processo, letterhead_path="").generate())
     assert "Florianópolis," in texto and nome in texto and "Autorização registrada no sistema" in texto
+
+
+class TestVencimentoPadrao:
+    """Nota sem boleto nem vencimento (regra decidida: prazo padrão configurável da instalação)."""
+
+    def _form(self, builder, data_vencimento=""):
+        from apps.pagamentos.forms import ProcessoForm
+
+        return ProcessoForm({
+            "credor": builder.credor().pk, "tipo_pagamento": builder.tipo_pagamento().pk,
+            "forma_pagamento": builder.forma_pagamento().pk, "data_vencimento": data_vencimento,
+        })
+
+    def test_sem_prazo_configurado_o_vencimento_continua_obrigatorio(self, settings, builder):
+        settings.PAGAMENTOS_VENCIMENTO_PADRAO_DIAS = 0
+        form = self._form(builder)
+        assert not form.is_valid() and "data_vencimento" in form.errors
+
+    def test_com_prazo_configurado_aplica_entrada_mais_n_dias(self, settings, builder):
+        import datetime
+
+        from django.utils import timezone
+
+        settings.PAGAMENTOS_VENCIMENTO_PADRAO_DIAS = 10
+        form = self._form(builder)
+        assert form.is_valid(), form.errors
+        assert form.cleaned_data["data_vencimento"] == timezone.localdate() + datetime.timedelta(days=10)
+        informado = self._form(builder, "2099-01-31")
+        assert informado.is_valid() and str(informado.cleaned_data["data_vencimento"]) == "2099-01-31"
