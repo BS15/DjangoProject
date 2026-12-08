@@ -210,8 +210,6 @@ def formset_novos_trechos(diaria, data=None):
 
 def _campos_das_regras_da_instalacao(form, settings):
     """Campos que só existem quando a instalação liga a regra correspondente (ex.: CRECI-SC)."""
-    if getattr(settings, 'VERBAS_REEMBOLSO_DISTANCIA_MINIMA_KM', None) in (None, ''):
-        del form.fields['distancia_ida_km']
     if not getattr(settings, 'VERBAS_REEMBOLSO_EXIGE_DESTINO_NAO_LIMITROFE', False):
         del form.fields['destino_nao_limitrofe']
 
@@ -221,10 +219,9 @@ class CalculoReembolsoForm(forms.ModelForm):
 
     class Meta:
         model = ReembolsoCombustivel
-        fields = ['preco_combustivel', 'distancia_km', 'distancia_ida_km', 'destino_nao_limitrofe']
+        fields = ['preco_combustivel', 'distancia_km', 'destino_nao_limitrofe']
         widgets = {
             'distancia_km': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'min': '0.1'}),
-            'distancia_ida_km': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'min': '0.1'}),
             'preco_combustivel': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.001', 'min': '0.001'}),
             'destino_nao_limitrofe': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
@@ -261,12 +258,11 @@ class ReembolsoForm(forms.ModelForm):
 
     class Meta:
         model = ReembolsoCombustivel
-        fields = ['diaria', 'numero_sequencial', 'preco_combustivel', 'distancia_km', 'distancia_ida_km',
+        fields = ['diaria', 'numero_sequencial', 'preco_combustivel', 'distancia_km',
                   'destino_nao_limitrofe', 'objetivo']
         widgets = {
             'numero_sequencial': forms.TextInput(attrs={'class': 'form-control'}),
             'distancia_km': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'min': '0.1'}),
-            'distancia_ida_km': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'min': '0.1'}),
             'preco_combustivel': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.001', 'min': '0.001'}),
             'objetivo': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Em branco: o objetivo da diária'}),
             'destino_nao_limitrofe': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
