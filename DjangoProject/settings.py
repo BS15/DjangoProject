@@ -215,9 +215,11 @@ VERBAS_REEMBOLSO_EXIGE_DESTINO_NAO_LIMITROFE = os.getenv(
 VERBAS_DOCUMENTO_EXIGIDO_FORA_JURISDICAO = os.getenv('VERBAS_DOCUMENTO_EXIGIDO_FORA_JURISDICAO', '')
 
 # Segregação de funções no processo de pagamento: quem lançou o pagamento ou registrou o comprovante
-# não confere o mesmo processo (guarda segregacao_de_funcoes em workflows/processo_pagamento.yaml).
+# não confere o mesmo processo (guarda executor_diferente na transição conferir de workflows/processo_pagamento.yaml).
 # Desligada por padrão; CRECI-SC: ligada.
-PAGAMENTOS_SEGREGACAO_DE_FUNCOES = os.getenv('PAGAMENTOS_SEGREGACAO_DE_FUNCOES', 'False').lower() in ('true', '1', 'yes')
+PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU = os.getenv(
+    'PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU', 'False'
+).lower() in ('true', '1', 'yes')
 
 # ---------------------------------------------------------------------------
 # Institutional identity settings

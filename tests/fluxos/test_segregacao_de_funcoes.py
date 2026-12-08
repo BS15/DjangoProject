@@ -35,7 +35,7 @@ def pago(builder, personas):
 
 
 def test_ligada_quem_pagou_nao_confere_e_outra_pessoa_confere(settings, pago, personas, persona_factory):
-    settings.PAGAMENTOS_SEGREGACAO_DE_FUNCOES = True
+    settings.PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU = True
     operador = personas["operador"]
     bloqueios = get_workflow(pago).verificar(pago, "conferir", operador.user)
     assert any("Segregação de funções" in b and "comprovante" in b.lower() for b in bloqueios)
@@ -50,6 +50,6 @@ def test_ligada_quem_pagou_nao_confere_e_outra_pessoa_confere(settings, pago, pe
 
 
 def test_desligada_por_padrao(settings, pago, personas):
-    assert settings.PAGAMENTOS_SEGREGACAO_DE_FUNCOES is False
+    assert settings.PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU is False
     _conferir(personas["operador"], pago)
     assert status_de(pago) == S.PAGO_A_CONTABILIZAR
