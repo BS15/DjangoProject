@@ -139,9 +139,9 @@ Detalhes em [Estratégia de Testes](docs/qualidade/estrategia_testes.md).
 
 ---
 
-## CI/CD
+## CI
 
-O pipeline ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)) roda em todo push e PR para `main`:
+O pipeline ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) roda em todo push e PR para `main`:
 
 1. Ruff (`ruff check .`)
 2. Checagem de migrações pendentes (`makemigrations --check`)
@@ -150,7 +150,7 @@ O pipeline ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)) roda
 5. Suíte pytest com cobertura
 6. Testes de navegador (Playwright)
 
-Com tudo verde em `main`, o deploy segue automaticamente para o PythonAnywhere.
+Não há deploy automático: a CI só valida o código.
 
 ---
 

@@ -19,7 +19,7 @@ mkdocs-material>=9.5.0
 mkdocstrings[python]>=0.27.0
 pymdown-extensions>=10.14
 
-# Lint (versão fixa: mesma do CI em .github/workflows/deploy.yml)
+# Lint (versão fixa: mesma do CI em .github/workflows/ci.yml)
 ruff==0.16.9
 
 # Security scanning
