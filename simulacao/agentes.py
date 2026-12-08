@@ -356,8 +356,11 @@ class Kit:
             ref: Item relacionado, se houver.
             gravidade: baixa, media ou alta.
         """
-        self.ctx.achado("observacao_agente", f"[{gravidade}] {texto}", self._caso(ref) if ref else "", ref,
-                        self.balcao.chave)
+        try:  # o agente às vezes cita mais de um item no ref ("recolhimento:1, recolhimento:2")
+            caso = self._caso(ref.split(",")[0].strip()) if ref else ""
+        except (ValueError, LookupError, AttributeError):
+            caso = ""
+        self.ctx.achado("observacao_agente", f"[{gravidade}] {texto}", caso, ref, self.balcao.chave)
         return "Observação registrada."
 
 
