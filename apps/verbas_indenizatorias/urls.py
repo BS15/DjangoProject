@@ -14,12 +14,6 @@ from apps.verbas_indenizatorias.views.diarias.support.contingencia import (
 from apps.verbas_indenizatorias.views.diarias.support.contingencia import (
     panels as contingencia_panels,
 )
-from apps.verbas_indenizatorias.views.diarias.support.devolucao import (
-    actions as devolucao_actions,
-)
-from apps.verbas_indenizatorias.views.diarias.support.devolucao import (
-    panels as devolucao_panels,
-)
 from apps.verbas_indenizatorias.views.diarias.support.imports import (
     actions as verbas_diarias_imports_actions,
 )
@@ -144,10 +138,6 @@ urlpatterns = [
     path('diarias/<int:pk>/contingencia/nova/action/', contingencia_actions.add_contingencia_diaria_action, name='add_contingencia_diaria_action'),
     path('contingencias/<int:pk>/analisar/', contingencia_actions.analisar_contingencia_diaria_action, name='analisar_contingencia_diaria_action'),
 
-    # Devoluções de Diárias
-    path('diarias/devolucoes/', devolucao_panels.painel_devolucoes_diarias_view, name='devolucoes_diarias_list'),
-    path('diarias/<int:pk>/devolucao/nova/', devolucao_panels.registrar_devolucao_diaria_view, name='devolucao_diaria_create'),
-    path('diarias/<int:pk>/devolucao/nova/action/', devolucao_actions.registrar_devolucao_diaria_action, name='registrar_devolucao_diaria_action'),
 
     # Reembolsos
     path('reembolsos/novo/', verbas_reembolso_panels.add_reembolso_view, name='reembolso_create'),

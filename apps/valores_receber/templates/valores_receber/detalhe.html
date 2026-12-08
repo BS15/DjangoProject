@@ -1,0 +1,234 @@
+{% extends "layouts/base_detail.html" %}
+{% load ui_listas %}
+
+{% block detail_header %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+    <div>
+        <h4 class="fw-bold mb-1"><i class="bi bi-cash-coin text-success"></i> {{ obj.rotulo_relatorio }} #{{ obj.pk }} — {{ obj.get_motivo_display }}</h4>
+        <div class="text-muted">
+            Processo de origem
+            <a href="{% url 'pagamentos:process_detail' obj.processo_origem_id %}">#{{ obj.processo_origem_id }}</a>
+            {% if obj.diaria_id %} · Diária #{{ obj.diaria_id }}{% endif %}
+            {% if obj.suprimento_id %} · <a href="{% url 'suprimentos:suprimento_detail' obj.suprimento_id %}">Suprimento #{{ obj.suprimento_id }}</a>{% endif %}
+            {% if obj.gerado_automaticamente %} · <span class="badge bg-light text-secondary border">gerado pelo fluxo de origem</span>{% endif %}
+        </div>
+    </div>
+    <div class="text-end">
+        {% status_badge obj %}
+        <div class="fs-4 fw-bold mt-1">{{ obj.valor|br_currency }}</div>
+        <div class="small text-muted">recebido {{ obj.total_recebido|br_currency }} · falta {{ obj.saldo_a_receber|br_currency }}</div>
+    </div>
+</div>
+{% endblock %}
+
+{% block detail_body %}
+<div class="row g-4">
+<div class="col-lg-7">
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white fw-bold">Dados</div>
+        <div class="card-body">
+            <dl class="row mb-0">
+                <dt class="col-sm-4">Devedor</dt>
+                <dd class="col-sm-8" id="devedor">{% if obj.devedor %}{{ obj.devedor }}{% else %}<span class="text-danger fst-italic">a designar</span>{% endif %} <span class="text-muted">({% if obj.tipo_devedor == "servidor" %}servidor{% else %}credor{% endif %})</span></dd>
+                <dt class="col-sm-4">Natureza</dt>
+                <dd class="col-sm-8">{{ obj.get_natureza_display }}</dd>
+                <dt class="col-sm-4">Descrição</dt>
+                <dd class="col-sm-8">{{ obj.descricao|linebreaksbr }}</dd>
+                {% if obj.data_limite %}<dt class="col-sm-4">Recolher até</dt><dd class="col-sm-8">{{ obj.data_limite|date:"d/m/Y" }}</dd>{% endif %}
+                {% if obj.notificacao %}
+                <dt class="col-sm-4">Notificação</dt>
+                <dd class="col-sm-8"><a href="{% url 'pagamentos:arquivo_seguro_detail' 'valor_receber_notificacao' obj.pk %}" target="_blank">enviada em {{ obj.notificado_em|date:"d/m/Y" }}</a> · defesa até <strong>{{ obj.prazo_defesa|date:"d/m/Y" }}</strong></dd>
+                {% endif %}
+                {% if obj.defesa %}
+                <dt class="col-sm-4">Defesa</dt>
+                <dd class="col-sm-8"><a href="{% url 'pagamentos:arquivo_seguro_detail' 'valor_receber_defesa' obj.pk %}" target="_blank">recebida em {{ obj.defesa_recebida_em|date:"d/m/Y" }}</a></dd>
+                {% endif %}
+                {% if obj.decisao %}
+                <dt class="col-sm-4">Decisão</dt>
+                <dd class="col-sm-8">{{ obj.decisao|linebreaksbr }} <span class="text-muted small">— {{ obj.decidido_por }} em {{ obj.decidido_em|date:"d/m/Y" }}</span></dd>
+                {% endif %}
+                {% if obj.autorizacao_desconto %}
+                <dt class="col-sm-4">Desconto em folha</dt>
+                <dd class="col-sm-8"><a href="{% url 'pagamentos:arquivo_seguro_detail' 'valor_receber_autorizacao' obj.pk %}" target="_blank">autorização do servidor</a></dd>
+                {% endif %}
+                {% if obj.justificativa_cancelamento %}
+                <dt class="col-sm-4">Cancelamento</dt>
+                <dd class="col-sm-8">{{ obj.justificativa_cancelamento|linebreaksbr }}</dd>
+                {% endif %}
+            </dl>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white fw-bold">Recebimentos</div>
+        <ul class="list-group list-group-flush" id="recebimentos">
+            {% for r in recebimentos %}
+            <li class="list-group-item small">
+                <strong>{{ r.valor_devolvido|br_currency }}</strong> em {{ r.data_devolucao|date:"d/m/Y" }} — {{ r.get_forma_display }}
+                {% if r.processo_compensacao_id %}(processo #{{ r.processo_compensacao_id }}){% endif %}
+                · <a href="{% url 'pagamentos:arquivo_seguro_detail' 'devolucao' r.pk %}" target="_blank">comprovante</a>
+                <div class="text-muted">{{ r.motivo }}</div>
+            </li>
+            {% empty %}
+            <li class="list-group-item small text-muted">Nenhum recebimento registrado.</li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-white fw-bold">Trilha</div>
+        <ul class="list-group list-group-flush small">
+            {% for t in trilha %}
+            <li class="list-group-item">
+                {{ t.criado_em|date:"d/m/Y H:i" }} — <strong>{{ t.transicao }}</strong> → {{ t.estado_destino }}
+                {% if t.usuario %}· {{ t.usuario }}{% else %}· sistema{% endif %}
+                {% if t.justificativa %}<div class="text-muted">{{ t.justificativa }}</div>{% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
+
+<div class="col-lg-5">
+    {% if pode.editar %}
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white fw-bold">Corrigir apuração</div>
+        <div class="card-body">
+            <form method="post" action="{% url 'valores_receber:editar_action' obj.pk %}" id="form-editar">
+                {% csrf_token %}
+                {% for field in form_edicao %}
+                <div class="mb-2"><label class="small fw-bold">{{ field.label }}</label>{{ field }}</div>
+                {% endfor %}
+                <button class="btn btn-outline-primary btn-sm">Salvar</button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if pode.notificar %}
+    <div class="card shadow-sm border-warning mb-3">
+        <div class="card-header bg-white fw-bold">Notificar o devedor</div>
+        <div class="card-body">
+            <p class="small text-muted">A cobrança de uma irregularidade só começa depois da notificação e do prazo de defesa.</p>
+            <form method="post" enctype="multipart/form-data" action="{% url 'valores_receber:notificar_action' obj.pk %}" id="form-notificar">
+                {% csrf_token %}
+                {% for field in form_notificacao %}<div class="mb-2"><label class="small fw-bold">{{ field.label }}</label>{{ field }}</div>{% endfor %}
+                <button class="btn btn-warning btn-sm fw-bold">Notificar</button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if pode.dispensar %}
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white fw-bold">Cobrar sem contraditório</div>
+        <div class="card-body">
+            <p class="small text-muted">Para quando a notificação não faz sentido (o devedor já reconheceu, credor devolvendo espontaneamente). Fica registrado na trilha.</p>
+            <form method="post" action="{% url 'valores_receber:dispensar_contraditorio_action' obj.pk %}" id="form-dispensar">
+                {% csrf_token %}
+                {{ form_dispensa.justificativa }}
+                <div class="form-text">{{ form_dispensa.justificativa.help_text }}</div>
+                <div class="form-check mt-2">{{ form_dispensa.ciente }} <label class="form-check-label small" for="{{ form_dispensa.ciente.id_for_label }}">{{ form_dispensa.ciente.label }}</label></div>
+                <button class="btn btn-outline-warning btn-sm mt-2">Liberar cobrança</button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if pode.defesa %}
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white fw-bold">Juntar defesa</div>
+        <div class="card-body">
+            <form method="post" enctype="multipart/form-data" action="{% url 'valores_receber:defesa_action' obj.pk %}" id="form-defesa">
+                {% csrf_token %}
+                {% for field in form_defesa %}<div class="mb-2"><label class="small fw-bold">{{ field.label }}</label>{{ field }}</div>{% endfor %}
+                <button class="btn btn-outline-primary btn-sm">Juntar defesa</button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if pode.decidir or pode.acolher %}
+    <div class="card shadow-sm border-info mb-3">
+        <div class="card-header bg-white fw-bold">Decisão</div>
+        <div class="card-body">
+            <form method="post" action="{% url 'valores_receber:decidir_action' obj.pk %}" id="form-decidir">
+                {% csrf_token %}
+                {% for choice in form_decisao.decisao %}
+                {% if choice.data.value == "acolher" and not pode.acolher %}{% else %}
+                <div class="form-check">{{ choice.tag }} <label class="form-check-label small" for="{{ choice.id_for_label }}">{{ choice.choice_label }}</label></div>
+                {% endif %}
+                {% endfor %}
+                <div class="mb-2 mt-2"><label class="small fw-bold">{{ form_decisao.fundamentacao.label }}</label>{{ form_decisao.fundamentacao }}</div>
+                <button class="btn btn-info btn-sm fw-bold">Registrar decisão</button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if pode.autorizacao %}
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white fw-bold">Desconto em folha</div>
+        <div class="card-body">
+            <p class="small text-muted">Só com autorização escrita do servidor (CLT art. 462). O desconto é feito na folha; aqui fica o registro.</p>
+            <form method="post" enctype="multipart/form-data" action="{% url 'valores_receber:autorizacao_action' obj.pk %}" id="form-autorizacao">
+                {% csrf_token %}
+                {{ form_autorizacao.arquivo }}
+                <button class="btn btn-outline-secondary btn-sm mt-2">Anexar autorização</button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if pode.receber %}
+    <div class="card shadow-sm border-success mb-3">
+        <div class="card-header bg-white fw-bold">Registrar recebimento</div>
+        <div class="card-body">
+            <form method="post" enctype="multipart/form-data" action="{% url 'valores_receber:recebimento_action' obj.pk %}" id="form-recebimento">
+                {% csrf_token %}
+                {% for field in form_recebimento %}<div class="mb-2"><label class="small fw-bold">{{ field.label }}</label>{{ field }}</div>{% endfor %}
+                <button class="btn btn-success btn-sm fw-bold">Registrar recebimento</button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if pode.contingencia %}
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white fw-bold"><i class="bi bi-exclamation-diamond"></i> Ajustar por contingência</div>
+        <div class="card-body">
+            <p class="small text-muted">Corrigir valor, devedor, natureza ou motivo fora do fluxo, a qualquer momento. Segue a cadeia de aprovação das contingências e fica na auditoria.</p>
+            <form method="post" action="{% url 'valores_receber:contingencia_action' obj.pk %}" id="form-contingencia">
+                {% csrf_token %}
+                {% for field in form_ajuste %}<div class="mb-2"><label class="small fw-bold">{{ field.label }}</label>{{ field }}</div>{% endfor %}
+                <button class="btn btn-outline-dark btn-sm">Abrir contingência</button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+    {% if contingencias %}
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white fw-bold">Contingências</div>
+        <ul class="list-group list-group-flush small">
+            {% for c in contingencias %}
+            <li class="list-group-item">#{{ c.pk }} — {{ c.get_status_display }} — {{ c.justificativa|truncatechars:80 }}</li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
+    {% if pode.cancelar %}
+    <div class="card shadow-sm border-danger mb-3">
+        <div class="card-header bg-white fw-bold text-danger">Cancelar</div>
+        <div class="card-body">
+            <form method="post" action="{% url 'valores_receber:cancelar_action' obj.pk %}" id="form-cancelar">
+                {% csrf_token %}
+                {{ form_cancelar.justificativa }}
+                <button class="btn btn-outline-danger btn-sm mt-2">Cancelar valor a receber</button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+</div>
+</div>
+{% endblock %}

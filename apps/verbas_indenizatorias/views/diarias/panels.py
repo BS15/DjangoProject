@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.contrib.auth.decorators import login_required, permission_required
 from django.http import HttpResponse, HttpResponseForbidden
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_GET
 
@@ -173,9 +173,15 @@ def vinculo_diaria_spoke_view(request, pk):
 @require_GET
 @permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
 def devolucao_diaria_spoke_view(request, pk):
-    diaria = get_object_or_404(Diaria.objects.select_related('beneficiario'), id=pk)
-    context = {'diaria': diaria}
-    return render(request, 'verbas/devolucao_diaria_spoke.html', context)
+    """Devolução de diária = valor a receber (diária não utilizada), na lista única de valores a receber."""
+    from django.contrib import messages
+    from django.urls import reverse
+
+    diaria = get_object_or_404(Diaria, id=pk)
+    if not diaria.processo_id:
+        messages.error(request, "A diária ainda não está em processo de pagamento: não há valor pago a devolver.")
+        return redirect('verbas_indenizatorias:diaria_detail', pk=diaria.pk)
+    return redirect(f"{reverse('valores_receber:novo')}?processo={diaria.processo_id}&diaria={diaria.pk}")
 
 
 @require_GET

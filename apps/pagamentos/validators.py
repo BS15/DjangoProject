@@ -9,8 +9,11 @@ logger = logging.getLogger(__name__)
 
 
 
-def validar_completude_recolhimento_impostos(processo):
-    """Valida se o processo de IMPOSTOS tem o recolhimento (relação, guia e comprovante) completo."""
+def validar_completude_recolhimento_impostos(processo, exigir_comprovante: bool = True):
+    """Valida se o processo de IMPOSTOS tem o recolhimento (relação, guia e comprovante) completo.
+
+    Na baixa (``exigir_comprovante=False``) bastam relação e guia: o comprovante é o da própria baixa.
+    """
     tipo_pagamento_nome = ""
     if getattr(processo, "tipo_pagamento_id", None):
         try:
@@ -25,15 +28,15 @@ def validar_completude_recolhimento_impostos(processo):
         verificar_completude_documentos_impostos,
     )
 
-    pendentes = verificar_completude_documentos_impostos(processo)
+    pendentes = verificar_completude_documentos_impostos(processo, exigir_comprovante=exigir_comprovante)
     if not pendentes:
         return []
 
+    exigidos = "relação, guia e comprovante" if exigir_comprovante else "relação e guia"
     return [
         (
             "Para avançar o processo de recolhimento de impostos, o recolhimento do código de imposto × "
-            "competência deve ter relação, guia e comprovante anexados. "
-            f"Pendente(s): {', '.join(pendentes)}."
+            f"competência deve ter {exigidos}. Pendente(s): {', '.join(pendentes)}."
         )
     ]
 

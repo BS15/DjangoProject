@@ -126,3 +126,18 @@ def test_botao_gerar_lote_do_painel_funciona(retencao_reinf, persona_factory):
                              {"competencia": painel.context["competencia_atual"]})
     assert resposta.status_code == 200, resposta.content[:200]
     assert resposta["Content-Type"] == "application/zip"
+
+
+def test_contadora_abre_o_painel_e_transmite_sem_o_botao_de_gerar(retencao_reinf, persona_factory):
+    """D9: quem transmite a EFD-Reinf é a contadora. Ela precisa abrir o painel (a transmissão está lá); o botão
+    de gerar o lote fica só com o operador de retenções (simulação de retenções, 2026-12-08: dava 403)."""
+    from django.urls import reverse
+
+    retencao_reinf()
+    contadora = persona_factory("contadora_reinf", grupos=["CONTADOR(A)"])
+    painel = contadora.get(reverse("retencoes:reinf_list"), {"mes": "2", "ano": "2026"})
+    assert painel.status_code == 200
+    html = painel.content.decode()
+    assert reverse("retencoes:transmitir_lote_reinf_action") in html
+    assert reverse("retencoes:gerar_lote_reinf_action") not in html
+    assert contadora.post(reverse("retencoes:gerar_lote_reinf_action"), {"competencia": "02/2026"}).status_code == 403

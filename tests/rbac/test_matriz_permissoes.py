@@ -76,8 +76,10 @@ MATRIZ = [
     ("retencoes:preparar_revisao_agrupamento_action", "post", {}, {"operador_retencoes"}, "retencoes.md §3.1"),
     ("retencoes:revisar_agrupamento_detail", "get", {}, {"operador_retencoes"}, "retencoes.md §3.2"),
     ("retencoes:agrupar_retencoes_action", "post", {}, {"operador_retencoes"}, "retencoes.md §4"),
-    ("retencoes:anexar_documentos_retencoes_action", "post", {}, {"operador_retencoes"}, "retencoes.md §5"),
-    ("retencoes:reinf_list", "get", {}, {"operador_retencoes"}, "dicionarios_operacionais.md (Reinf)"),
+    ("retencoes:confirmar_recolhimento_action", "post", {}, {"operador_retencoes"}, "retencoes.md §5"),
+    ("retencoes:anexar_guia_recolhimento_action", "post", {}, {"operador_retencoes"}, "retencoes.md §5"),
+    # A contadora transmite (D9): abre o painel para isso, sem o botão de gerar.
+    ("retencoes:reinf_list", "get", {}, {"operador_retencoes", "contador"}, "dicionarios_operacionais.md (Reinf)"),
     ("retencoes:gerar_lote_reinf_action", "post", {}, {"operador_retencoes"}, "dicionarios_operacionais.md (Reinf)"),
     ("retencoes:transmitir_lote_reinf_action", "post", {}, {"contador"}, "dicionarios_operacionais.md (Reinf)"),
 ]

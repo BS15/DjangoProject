@@ -22,6 +22,8 @@ from apps.retencoes.models import (
 )
 from apps.retencoes.services.impostos import (
     pares_com_recolhimento_completo,
+    recolhimento_aceita_guia,
+    recolhimento_aguarda_confirmacao,
     separar_em_blocos_de_recolhimento,
 )
 from apps.retencoes.views.acesso import acao_de_fluxo
@@ -85,6 +87,9 @@ def painel_impostos_view(request):
                 "codigo_imposto", "processo_recolhimento"
             ).order_by("-competencia", "codigo_imposto__codigo")
         )
+        for recolhimento in recolhimentos:
+            recolhimento.aceita_guia = recolhimento_aceita_guia(recolhimento)
+            recolhimento.aguarda_confirmacao = recolhimento_aguarda_confirmacao(recolhimento)
         context.update({"recolhimentos": recolhimentos})
     elif visao == "processo":
         queryset_base = Processo.objects.select_related("credor")

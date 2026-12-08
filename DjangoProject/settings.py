@@ -69,6 +69,7 @@ INSTALLED_APPS = [
     'apps.suprimentos.apps.SuprimentosConfig',
     'apps.verbas_indenizatorias.apps.VerbasIndenizatoriasConfig',
     'apps.retencoes.apps.RetencoesConfig',
+    'apps.valores_receber.apps.ValoresReceberConfig',
     'simulacao.apps.SimulacaoConfig',  # simulação dos setores (python manage.py simular)
 ]
 
@@ -224,6 +225,12 @@ IMPOSTOS_MUNICIPIOS_ISS = [m.strip() for m in os.getenv('IMPOSTOS_MUNICIPIOS_ISS
 # Desligada por padrão; CRECI-SC: ligada.
 PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU = os.getenv(
     'PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU', 'False'
+).lower() in ('true', '1', 'yes')
+# Valores a receber: irregularidade (glosa, multa e juros, pagamento a maior) pode ser cobrada sem
+# notificação/defesa, com justificativa registrada. True = contraditório obrigatório antes da cobrança.
+# CRECI-SC: False (opcional).
+VALORES_RECEBER_CONTRADITORIO_OBRIGATORIO = os.getenv(
+    'VALORES_RECEBER_CONTRADITORIO_OBRIGATORIO', 'False'
 ).lower() in ('true', '1', 'yes')
 # Nota sem boleto nem vencimento: o cadastro do processo aplica entrada + N dias corridos (0 = desligado,
 # o vencimento continua obrigatório). Regra da instalação (CRECI-SC: 7 dias, pagamentos semanais).

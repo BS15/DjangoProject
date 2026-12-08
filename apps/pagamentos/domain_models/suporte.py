@@ -40,6 +40,11 @@ class PendenciaProcessual(models.Model):
 class ContingenciaProcessual(models.Model):
     """Solicitação formal de retificação com trilha de aprovação multi-etapa."""
     processo = models.ForeignKey("pagamentos.Processo", on_delete=models.CASCADE, related_name="contingencias")
+    # Contingência que ajusta um valor a receber (devedor, valor, natureza...) do processo.
+    valor_a_receber = models.ForeignKey(
+        "valores_receber.ValorAReceber", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="contingencias",
+    )
     solicitante = models.ForeignKey(User, on_delete=models.PROTECT, related_name="contingencias_solicitadas")
     data_solicitacao = models.DateTimeField(auto_now_add=True)
     justificativa = models.TextField(help_text="Motivo detalhado para a quebra de fluxo/retificação.")
@@ -114,21 +119,48 @@ class RegistroAcessoArquivoProcessual(models.Model):
 
 
 class DevolucaoProcessual(models.Model):
-    """Registro de devolução de valores relacionados ao processo."""
+    """Recebimento de um valor a receber: dinheiro que voltou ao conselho, com comprovante.
+
+    Todo recebimento pertence a um ``valores_receber.ValorAReceber`` (que diz quem devolve e por quê)
+    e fica também no processo de origem, onde reduz o ``valor_efetivo``. Criado só pelo serviço
+    ``apps.valores_receber.services.registrar_recebimento``.
+    """
+
+    FORMA_DEPOSITO = "deposito"
+    FORMA_COMPENSACAO = "compensacao"
+    FORMA_DESCONTO_FOLHA = "desconto_folha"
+    FORMA_CHOICES = [
+        (FORMA_DEPOSITO, "Depósito, transferência ou GRU"),
+        (FORMA_COMPENSACAO, "Compensação em pagamento ao mesmo credor"),
+        (FORMA_DESCONTO_FOLHA, "Desconto em folha (com autorização do servidor)"),
+    ]
+
+    valor_a_receber = models.ForeignKey(
+        "valores_receber.ValorAReceber", on_delete=models.PROTECT, related_name="recebimentos",
+        verbose_name="Valor a receber",
+    )
     processo = models.ForeignKey("pagamentos.Processo", on_delete=models.CASCADE, related_name="devolucoes")
     valor_devolvido = models.DecimalField(max_digits=15, decimal_places=2, validators=[MinValueValidator(0.01)])
     data_devolucao = models.DateField()
+    forma = models.CharField("Forma de recebimento", max_length=20, choices=FORMA_CHOICES, default=FORMA_DEPOSITO)
+    # Compensação: o processo de pagamento ao mesmo credor em que o valor foi abatido.
+    processo_compensacao = models.ForeignKey(
+        "pagamentos.Processo", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="compensacoes_recebidas", verbose_name="Processo da compensação",
+    )
     motivo = models.TextField()
     comprovante = models.FileField(
         upload_to="devolucoes/",
         validators=[validar_arquivo_seguro],
-        help_text="Comprovante de depósito/GRU",
+        help_text="Comprovante de depósito/GRU, do abatimento ou do contracheque",
     )
+    registrado_por = models.ForeignKey(User, on_delete=models.PROTECT, null=True, blank=True,
+                                       related_name="recebimentos_registrados")
     criado_em = models.DateTimeField(auto_now_add=True)
     history = HistoricalRecords()
     class Meta:
-        verbose_name = "Devolução"
-        verbose_name_plural = "Devoluções"
+        verbose_name = "Recebimento (devolução)"
+        verbose_name_plural = "Recebimentos (devoluções)"
         ordering = ["-data_devolucao"]
     def clean(self):
         """Valida que devolução não excede valor líquido do processo."""

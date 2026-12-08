@@ -27,6 +27,11 @@ _CAMPOS_PERMITIDOS_CONTINGENCIA = {
 
 _STATUS_CONTINGENCIA_FINAL = {"APROVADA", "REJEITADA"}
 
+# Contingência sobre um valor a receber: chaves ``valor_a_receber__<campo>`` em ``dados_propostos``,
+# aplicadas por ``apps.valores_receber.services.aplicar_ajuste_por_contingencia``.
+PREFIXO_VALOR_A_RECEBER = "valor_a_receber__"
+_CAMPOS_VALOR_A_RECEBER = {"valor", "devedor_id", "tipo_devedor", "natureza", "motivo", "descricao", "data_limite"}
+
 logger = logging.getLogger(__name__)
 
 
@@ -105,6 +110,11 @@ def normalizar_dados_propostos_contingencia(dados_propostos):
     }
 
     for campo_raw, valor_raw in dados_propostos.items():
+        if campo_raw.startswith(PREFIXO_VALOR_A_RECEBER):
+            ajuste = _normalizar_campo_valor_a_receber(campo_raw[len(PREFIXO_VALOR_A_RECEBER):], valor_raw)
+            if ajuste is not None:
+                normalizado[campo_raw] = ajuste
+            continue
         campo = aliases.get(campo_raw, campo_raw)
         if campo not in _CAMPOS_PERMITIDOS_CONTINGENCIA and campo not in {"n_nota_empenho", "data_empenho", "ano_exercicio"}:
             continue
@@ -157,6 +167,35 @@ def normalizar_dados_propostos_contingencia(dados_propostos):
     return normalizado
 
 
+def _normalizar_campo_valor_a_receber(campo, valor):
+    if campo not in _CAMPOS_VALOR_A_RECEBER:
+        return None
+    if isinstance(valor, str):
+        valor = valor.strip()
+        if valor == "":
+            return None
+    if campo == "valor":
+        convertido = parse_brl_decimal(valor)
+        if convertido is None or convertido <= 0:
+            raise ValidationError("Valor inválido para o valor a receber.")
+        return convertido
+    if campo == "devedor_id":
+        try:
+            return int(valor)
+        except (TypeError, ValueError):
+            raise ValidationError("Devedor inválido.")
+    if campo == "data_limite":
+        if isinstance(valor, date):
+            return valor
+        for fmt in ("%Y-%m-%d", "%d/%m/%Y"):
+            try:
+                return datetime.strptime(str(valor), fmt).date()  # noqa: DTZ007
+            except ValueError:
+                continue
+        raise ValidationError("Data inválida para o valor a receber.")
+    return str(valor)
+
+
 def serializar_dados_propostos_contingencia(dados_normalizados):
     """Converte o payload normalizado em valores JSON (Decimal → str, date → ISO).
 
@@ -205,6 +244,19 @@ def _aplicar_dados_contingencia(contingencia):
                 "os comprovantes restantes antes da aprovação."
             )
 
+    ajuste_valor = {c[len(PREFIXO_VALOR_A_RECEBER):]: v for c, v in dados.items()
+                    if c.startswith(PREFIXO_VALOR_A_RECEBER)}
+    dados = {c: v for c, v in dados.items() if not c.startswith(PREFIXO_VALOR_A_RECEBER)}
+    if ajuste_valor:
+        if not contingencia.valor_a_receber_id:
+            raise _FalhaAplicacaoContingencia("A contingência propõe ajuste de valor a receber, mas não está ligada a um.")
+        from apps.valores_receber.services import aplicar_ajuste_por_contingencia
+
+        try:
+            aplicar_ajuste_por_contingencia(contingencia.valor_a_receber, ajuste_valor, contingencia)
+        except ValidationError as exc:
+            raise _FalhaAplicacaoContingencia(" ".join(exc.messages)) from exc
+
     campos_alterados = []
     campos_orcamentarios = {}
     for campo, valor in dados.items():
@@ -215,7 +267,7 @@ def _aplicar_dados_contingencia(contingencia):
             setattr(processo, campo, valor)
             campos_alterados.append(campo)
 
-    if not campos_alterados and not campos_orcamentarios:
+    if not campos_alterados and not campos_orcamentarios and not ajuste_valor:
         raise _FalhaAplicacaoContingencia("Nenhum campo válido foi informado para atualização no processo.")
 
     if campos_orcamentarios:
@@ -235,6 +287,36 @@ def _aplicar_dados_contingencia(contingencia):
     contingencia.status = "APROVADA"
     contingencia.save(update_fields=["status"])
     sincronizar_flag_contingencia_processo(processo)
+
+
+def abrir_contingencia(*, processo, usuario, justificativa, dados_propostos, valor_a_receber=None):
+    """Abre a contingência (normaliza os dados, define a cadeia de aprovação pelo estado do processo).
+
+    Levanta ``ValidationError`` para dados inválidos. Retorna ``(contingencia, cadeia)``.
+    """
+    from apps.pagamentos.domain_models import Contingencia
+
+    justificativa = (justificativa or "").strip()
+    if not justificativa:
+        raise ValidationError("A justificativa é obrigatória.")
+    # JSONField: Decimal/date são gravados como texto e re-tipados na aplicação (BUG-019).
+    dados = serializar_dados_propostos_contingencia(normalizar_dados_propostos_contingencia(dados_propostos))
+    exige_ordenador, exige_conselho, exige_contadora = determinar_requisitos_contingencia(processo.estado)
+    with transaction.atomic():
+        contingencia = Contingencia.objects.create(
+            processo=processo, valor_a_receber=valor_a_receber, solicitante=usuario, justificativa=justificativa,
+            dados_propostos=dados, status="PENDENTE_SUPERVISOR", exige_aprovacao_ordenador=exige_ordenador,
+            exige_aprovacao_conselho=exige_conselho, exige_revisao_contadora=exige_contadora,
+        )
+        sincronizar_flag_contingencia_processo(processo)
+    cadeia = ["Supervisor/Gerência"]
+    if exige_ordenador:
+        cadeia.append("Ordenador de Despesa")
+    if exige_conselho:
+        cadeia.append("Conselho Fiscal")
+    if exige_contadora:
+        cadeia.append("Revisão da Contadora")
+    return contingencia, cadeia
 
 
 def _descartar_alteracoes_em_memoria(contingencia):
@@ -351,8 +433,10 @@ def processar_revisao_contadora_contingencia(contingencia, usuario, parecer):
 
 
 __all__ = [
+    "PREFIXO_VALOR_A_RECEBER",
     "_CAMPOS_PERMITIDOS_CONTINGENCIA",
     "_STATUS_CONTINGENCIA_FINAL",
+    "abrir_contingencia",
     "aplicar_aprovacao_contingencia",
     "determinar_requisitos_contingencia",
     "normalizar_dados_propostos_contingencia",

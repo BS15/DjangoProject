@@ -1,0 +1,106 @@
+{% extends "layouts/base_list.html" %}
+{% load ui_listas %}
+
+{% block page_heading %}
+<i class="bi bi-cash-coin text-success"></i> Valores a Receber
+{% endblock %}
+
+{% block page_subtitle %}
+Tudo que volta ao conselho: devoluções de credores, saldos e ressarcimentos de servidores.
+{% endblock %}
+
+{% block page_actions %}
+{% if pode_gerir %}
+<a href="{% url 'valores_receber:novo' %}" class="btn btn-success fw-bold" id="btn-novo-valor-a-receber">
+    <i class="bi bi-plus-lg"></i> Novo valor a receber
+</a>
+{% endif %}
+{% endblock %}
+
+{% block filter_form %}
+<div class="col-md-2">
+    <label class="small fw-bold text-secondary mb-1">Situação</label>
+    {{ filter.form.estado }}
+</div>
+<div class="col-md-2">
+    <label class="small fw-bold text-secondary mb-1">Natureza</label>
+    {{ filter.form.natureza }}
+</div>
+<div class="col-md-2">
+    <label class="small fw-bold text-secondary mb-1">Quem devolve</label>
+    {{ filter.form.tipo_devedor }}
+</div>
+<div class="col-md-3">
+    <label class="small fw-bold text-secondary mb-1">Devedor</label>
+    {{ filter.form.devedor__nome }}
+</div>
+{% endblock %}
+
+{% block table_headers %}
+<th>#</th>
+<th>Processo</th>
+<th>Devedor</th>
+<th>Motivo</th>
+<th>Natureza</th>
+<th class="text-end">Valor</th>
+<th class="text-end">Recebido</th>
+<th class="text-center">Situação</th>
+{% endblock %}
+
+{% block table_rows %}
+{% for v in valores %}
+<tr>
+    <td><a href="{% url 'valores_receber:detalhe' v.pk %}" class="fw-bold">#{{ v.pk }}</a></td>
+    <td>
+        <a href="{% url 'pagamentos:process_detail' v.processo_origem_id %}" class="btn btn-sm btn-outline-secondary py-0">
+            <i class="bi bi-folder2-open"></i> #{{ v.processo_origem_id }}
+        </a>
+    </td>
+    <td>
+        {% if v.devedor %}{{ v.devedor }}{% else %}<span class="text-muted fst-italic">a designar</span>{% endif %}
+        <div class="small text-muted">{{ v.rotulo_relatorio }} · {% if v.tipo_devedor == "servidor" %}servidor{% else %}credor{% endif %}</div>
+    </td>
+    <td>{{ v.get_motivo_display }}{% if v.gerado_automaticamente %} <span class="badge bg-light text-secondary border">automático</span>{% endif %}</td>
+    <td>{% if v.natureza == "irregularidade" %}<span class="badge bg-danger-subtle text-danger-emphasis">Irregularidade</span>{% else %}<span class="badge bg-success-subtle text-success-emphasis">Acerto regular</span>{% endif %}</td>
+    <td class="text-end">{{ v.valor|br_currency }}</td>
+    <td class="text-end">{{ v.total_recebido|br_currency }}</td>
+    <td class="text-center">{% status_badge v %}</td>
+</tr>
+{% empty %}
+<tr>
+    <td colspan="8" class="text-center text-muted py-5">
+        <i class="bi bi-inbox fs-2 d-block mb-2 text-secondary"></i>
+        Nenhum valor a receber com os filtros atuais.
+    </td>
+</tr>
+{% endfor %}
+{% endblock %}
+
+{% block list_footer %}
+<div class="row mt-3 g-3">
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm bg-primary text-white">
+            <div class="card-body py-2">
+                <div class="small fw-bold text-white-50">Em aberto (filtro atual)</div>
+                <div class="fs-5 fw-bold" id="total-a-receber">{{ total_a_receber|br_currency }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm bg-success text-white">
+            <div class="card-body py-2">
+                <div class="small fw-bold text-white-50">Já recebido (filtro atual)</div>
+                <div class="fs-5 fw-bold" id="total-recebido">{{ total_recebido|br_currency }}</div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card border-0 shadow-sm bg-white">
+            <div class="card-body py-2">
+                <div class="small fw-bold text-muted">Registros</div>
+                <div class="fs-5 fw-bold">{{ valores|length }}</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

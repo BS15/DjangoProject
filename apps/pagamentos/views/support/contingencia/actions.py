@@ -13,11 +13,9 @@ from django.views.decorators.http import require_POST
 
 from apps.pagamentos.domain_models import Contingencia, Processo
 from apps.pagamentos.views.helpers import (
-    determinar_requisitos_contingencia,
-    normalizar_dados_propostos_contingencia,
+    abrir_contingencia,
     processar_aprovacao_contingencia,
     processar_revisao_contadora_contingencia,
-    serializar_dados_propostos_contingencia,
     sincronizar_flag_contingencia_processo,
 )
 from commons.shared.access_utils import any_permission_required
@@ -60,9 +58,8 @@ def add_contingencia_action(request: HttpRequest) -> HttpResponse:
         dados_propostos = {}
 
     try:
-        # JSONField: Decimal/date são gravados como texto e re-tipados na aplicação (BUG-019).
-        dados_propostos = serializar_dados_propostos_contingencia(
-            normalizar_dados_propostos_contingencia(dados_propostos)
+        contingencia, cadeia = abrir_contingencia(
+            processo=processo, usuario=request.user, justificativa=justificativa, dados_propostos=dados_propostos,
         )
     except ValidationError:
         logger.exception(
@@ -71,30 +68,6 @@ def add_contingencia_action(request: HttpRequest) -> HttpResponse:
         )
         messages.error(request, "Dados propostos inválidos. Verifique o formato e tente novamente.")
         return redirect("pagamentos:contingencia_create")
-
-    status_atual_processo = processo.estado
-    exige_aprovacao_ordenador, exige_aprovacao_conselho, exige_revisao_contadora = determinar_requisitos_contingencia(status_atual_processo)
-
-    with transaction.atomic():
-        contingencia = Contingencia.objects.create(
-            processo=processo,
-            solicitante=request.user,
-            justificativa=justificativa,
-            dados_propostos=dados_propostos,
-            status="PENDENTE_SUPERVISOR",
-            exige_aprovacao_ordenador=exige_aprovacao_ordenador,
-            exige_aprovacao_conselho=exige_aprovacao_conselho,
-            exige_revisao_contadora=exige_revisao_contadora,
-        )
-        sincronizar_flag_contingencia_processo(processo)
-
-    cadeia = ["Supervisor/Gerência"]
-    if exige_aprovacao_ordenador:
-        cadeia.append("Ordenador de Despesa")
-    if exige_aprovacao_conselho:
-        cadeia.append("Conselho Fiscal")
-    if exige_revisao_contadora:
-        cadeia.append("Revisão da Contadora")
 
     messages.success(
         request,
