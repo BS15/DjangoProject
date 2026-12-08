@@ -18,15 +18,33 @@ from apps.verbas_indenizatorias.models import (
 )
 
 from .balcao_verbas import ref_de
-from .carga import Caso
+from .carga import Caso, resposta_do_mundo
 from .documentos import pdf_do_documento
 from .politicas_suprimento import RotinasDoSuprido
+
+
+def ultima_devolucao(prestacao):
+    """Registro da devolução para correção, se foi a última tramitação da prestação."""
+    from django.contrib.contenttypes.models import ContentType
+
+    from commons.workflow.models import TransicaoRegistro
+
+    ultimo = TransicaoRegistro.objects.filter(
+        content_type=ContentType.objects.get_for_model(prestacao), object_id=prestacao.pk,
+    ).order_by("-criado_em", "-pk").first()
+    return ultimo if ultimo is not None and ultimo.transicao == "devolver_para_correcao" else None
 
 
 class RotinasDeServidor(RotinasDoSuprido):
     """O que qualquer funcionário faz por si: pedir diária e prestar contas da própria diária."""
 
     def rotinas_pessoais(self) -> list:
+        if self.ctx.ia and self.ctx.ia.ativo("beneficiario"):
+            from .agentes import trabalho_do_beneficiario
+
+            novos = [c for c in self.caixa_postal if c.fluxo == "verbas"]
+            self.caixa_postal[:] = [c for c in self.caixa_postal if c.fluxo != "verbas"]
+            return trabalho_do_beneficiario(self, novos) + self.rotinas_do_suprido()
         resultados = []
         restantes = []
         for caso in self.caixa_postal:
@@ -148,10 +166,40 @@ class RotinasDeServidor(RotinasDoSuprido):
                     resultados.append(r)
             if not PrestacaoContasDiaria.objects.filter(diaria=diaria).exists():
                 continue
+            if prestacao is not None and not self._atender_devolucao(prestacao, caso, resultados):
+                continue
             r = self.balcao.encerrar_prestacao(diaria)
             r.dados["caso"] = caso.id
             resultados.append(r)
         return resultados
+
+    def _atender_devolucao(self, prestacao, caso, resultados) -> bool:
+        """Prestação devolvida para correção: pede a quem pode resolver o que o analista apontou.
+
+        Devolve True quando dá para reenviar (não houve devolução ou o documento pedido chegou).
+        """
+        devolucao = ultima_devolucao(prestacao)
+        if devolucao is None:
+            return True
+        if devolucao.pk in self.devolucoes_atendidas:
+            return self.devolucoes_atendidas[devolucao.pk]
+        achado = resposta_do_mundo(caso, devolucao.justificativa)
+        anexo = (achado[1].get("anexo") if achado else None) or None
+        tipo = (self._parametro_verbas("tipos_documento_prestacao", padrao={}) or {}).get(anexo["modelo"]) if anexo else None
+        if not anexo or not tipo:
+            self.devolucoes_atendidas[devolucao.pk] = False
+            self.ctx.achado("aguardando_providencia", "Prestação devolvida e o beneficiário não tem como atender "
+                            f"(\"{devolucao.justificativa}\")", caso.id, ref_de(prestacao), self.balcao.chave)
+            return False
+        self.ctx.achado("contato_externo", f"Pediu a {achado[0]} o que o analista apontou: "
+                        f"\"{achado[1].get('resposta', '')}\"", caso.id, ref_de(prestacao), self.balcao.chave)
+        r = self.balcao.anexar_comprovantes_prestacao(
+            prestacao.diaria, [(tipo, anexo["arquivo"], pdf_do_documento(anexo["modelo"], anexo.get("campos", {}),
+                                                                         caso.id))])
+        r.dados["caso"] = caso.id
+        resultados.append(r)
+        self.devolucoes_atendidas[devolucao.pk] = r.ok
+        return r.ok
 
     # O proponente autoriza as diárias em que foi indicado (ingênuo: sem conferir conflito de datas).
     def autorizar_diarias(self) -> list:
@@ -186,6 +234,10 @@ class TrabalhoDeVerbas:
                     if caso and verba.processo_id not in self.ctx.processos_do_caso.get(caso.id, []):
                         self.ctx.vincular(caso, verba.processo)
                 resultados.append(r)
+        if self.ctx.ia and self.ctx.ia.ativo("analista_prestacao"):
+            from .agentes import trabalho_do_analista
+
+            return resultados + trabalho_do_analista(self)
         for prestacao in PrestacaoContasDiaria.objects.filter(estado=PrestacaoContasDiaria.ESTADO_ENCERRADA):
             if "aceitar" in self.balcao.acoes_disponiveis(prestacao):
                 r = self.balcao.aceitar_prestacao(prestacao)

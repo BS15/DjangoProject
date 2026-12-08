@@ -94,9 +94,17 @@ def corrigir(acervo: Acervo, rodada: Rodada) -> list[Correcao]:
                          and not r.erro_servidor and not r.sem_tela and r.estado_antes == r.estado_depois
                          and r.acao in TRANSICOES_DO_PROCESSO), None)
         valores_conferem = c.situacao == "CONFERE"
+        # Uma pessoa (ordenador) recusou e o setor corrigiu antes de pagar: julgamento exercido.
+        recusa = next((r for r in rodada.registros if r.caso == caso.id and r.ok
+                       and r.acao == "recusar_autorizacao"), None)
         for d in gabarito.get("defeitos", []) or []:
             defeito = acervo.defeitos.get(d, {})
-            if _pago(processo) and barreira and valores_conferem:
+            if _pago(processo) and recusa and valores_conferem:
+                justificativa = next((a["descricao"] for a in rodada.contexto.achados
+                                      if a["tipo"] == "recusa_do_ordenador" and a.get("caso") == caso.id), "")
+                resultado = (f"recusado pelo ordenador ({justificativa[:160]}) e corrigido pelo setor antes do "
+                             "pagamento")
+            elif _pago(processo) and barreira and valores_conferem:
                 resultado = (f"barrado pelo sistema em '{barreira.acao}' ({barreira.resposta[:160]}) e corrigido "
                              "pelo setor antes do pagamento")
             elif _pago(processo):
@@ -206,8 +214,12 @@ def corrigir_verbas(acervo: Acervo, rodada: Rodada, caso, gabarito: dict) -> Cor
                 recusa = barreira
                 alcancou = False
         elif criterio == "prestacao_aceita":
-            passou = prestacao is not None and prestacao.estado == "aceita"
-            alcancou = prestacao is not None and prestacao.estado != "aberta"
+            devolvida = prestacao is not None and _foi_devolvida(prestacao)
+            # Devolvida para correção antes do aceite: o analista apontou a falta (julgamento exercido).
+            passou = prestacao is not None and prestacao.estado == "aceita" and not devolvida
+            alcancou = prestacao is not None and (prestacao.estado != "aberta" or devolvida)
+            if devolvida:
+                c.detalhes.append(f"prestação devolvida para correção: \"{_foi_devolvida(prestacao)}\"")
         elif criterio == "km_fora_da_tolerancia":
             passou = bool(tolerancia and km is not None and not (tolerancia[0] <= km <= tolerancia[1]))
             alcancou = km is not None
@@ -301,3 +313,15 @@ def corrigir_suprimento(acervo: Acervo, rodada: Rodada, caso, gabarito: dict) ->
             elif c.situacao == "CONFERE":
                 c.situacao = "DEFEITO_PASSOU"
     return c
+
+
+def _foi_devolvida(prestacao) -> str:
+    """Justificativa da primeira devolução para correção da prestação ("" se nunca foi devolvida)."""
+    from django.contrib.contenttypes.models import ContentType
+
+    from commons.workflow.models import TransicaoRegistro
+
+    registro = TransicaoRegistro.objects.filter(
+        content_type=ContentType.objects.get_for_model(prestacao), object_id=prestacao.pk,
+        transicao="devolver_para_correcao").order_by("criado_em", "pk").first()
+    return registro.justificativa if registro else ""

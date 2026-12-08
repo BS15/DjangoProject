@@ -25,6 +25,7 @@ from commons.workflow.api import get_workflow
 from .balcao import Balcao, Resultado
 from .balcao_verbas import ACOES_VERBAS_MAPEADAS, objeto_da_ref, ref_de
 from .carga import Acervo, Caso
+from .ia import LimiteDeCusto
 from .politicas import POLITICAS, Contexto, politica_para
 from .semente import Mundo
 
@@ -86,13 +87,15 @@ def _dias_uteis(inicio: dt.date):
 
 
 class Mesa:
-    def __init__(self, acervo: Acervo, mundo: Mundo, casos: list[Caso], *, max_dias=45, dias_sem_progresso=4):
+    def __init__(self, acervo: Acervo, mundo: Mundo, casos: list[Caso], *, max_dias=45, dias_sem_progresso=4,
+                 ia=None):
         self.acervo = acervo
         self.mundo = mundo
         self.casos = casos
         self.max_dias = max_dias
         self.dias_sem_progresso = dias_sem_progresso
         self.ctx = Contexto(acervo, mundo)
+        self.ctx.ia = ia
         self._entregues: set[str] = set()
         self.agentes = []
         for chave, pessoa in acervo.pessoas.items():
@@ -177,10 +180,14 @@ class Mesa:
             rodada.dias.append(dia)
             self._entregar_chegadas(dia)
             mudou = False
-            for agente in self.agentes:
-                for resultado in agente.rotinas_pessoais() + agente.trabalhar():
-                    self._registrar(rodada, dia, agente, resultado)
-                    mudou |= resultado.mudou_estado or (resultado.ok and resultado.acao in ACOES_DE_PROGRESSO)
+            try:
+                for agente in self.agentes:
+                    for resultado in agente.rotinas_pessoais() + agente.trabalhar():
+                        self._registrar(rodada, dia, agente, resultado)
+                        mudou |= resultado.mudou_estado or (resultado.ok and resultado.acao in ACOES_DE_PROGRESSO)
+            except LimiteDeCusto as exc:
+                rodada.motivo_parada = f"agentes Claude: {exc}"
+                break
             if dia >= ultima_chegada and self._tudo_terminado():
                 rodada.motivo_parada = "todos os processos dos casos chegaram a um estado final"
                 break
@@ -267,3 +274,14 @@ class Mesa:
 def gravar_trace(rodada: Rodada, caminho):
     with open(caminho, "w", encoding="utf-8") as f:
         f.writelines(json.dumps(r.__dict__, ensure_ascii=False, default=str) + "\n" for r in rodada.registros)
+
+
+def gravar_conversas(rodada: Rodada, caminho):
+    """agentes.jsonl: cada conversa de agente Claude (pedido, ferramentas chamadas, resposta, tokens, custo)."""
+    import dataclasses
+
+    ia = rodada.contexto.ia if rodada.contexto else None
+    if not ia:
+        return
+    with open(caminho, "w", encoding="utf-8") as f:
+        f.writelines(json.dumps(dataclasses.asdict(c), ensure_ascii=False, default=str) + "\n" for c in ia.conversas)

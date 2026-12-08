@@ -7,7 +7,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from .corretor import Correcao
-from .mesa import Rodada, gravar_trace
+from .mesa import Rodada, gravar_conversas, gravar_trace
 
 ROTULO_SITUACAO = {"CONFERE": "✅ confere", "DEFEITO_PASSOU": "⚠️ pago com defeito (julgamento humano)", "DIVERGE": "❌ diverge", "TRAVADO": "⛔ travado",
                    "NAO_COBERTO": "➖ não coberto"}
@@ -23,6 +23,11 @@ ROTULO_ACHADO = {
     "travamento": "Travamento",
     "nao_coberto": "Fora do escopo desta fase",
     "configuracao": "Configuração do ambiente",
+    "observacao_agente": "Observação de agente Claude (usabilidade, regra duvidosa)",
+    "recusa_do_ordenador": "Recusa do ordenador",
+    "aguardando_providencia": "Recusa que o setor não conseguiu atender sozinho",
+    "agente_sem_decisao": "Agente deixou item sem decisão",
+    "contato_externo": "Contato com o mundo externo",
 }
 
 
@@ -51,6 +56,8 @@ def achados_da_rodada(rodada: Rodada) -> list[dict]:
 def escrever(rodada: Rodada, correcoes: list[Correcao], saida: Path, *, banco_mantido=False, senha="") -> Path:
     saida.mkdir(parents=True, exist_ok=True)
     gravar_trace(rodada, saida / "trace.jsonl")
+    gravar_conversas(rodada, saida / "agentes.jsonl")
+    ia = rodada.contexto.ia if rodada.contexto else None
     achados = achados_da_rodada(rodada)
     situacoes = Counter(c.situacao for c in correcoes)
     falhas = [r for r in rodada.registros if not r.ok]
@@ -61,11 +68,17 @@ def escrever(rodada: Rodada, correcoes: list[Correcao], saida: Path, *, banco_ma
         "motivo_parada": rodada.motivo_parada, "acoes": len(rodada.registros), "acoes_falhas": len(falhas),
         "situacoes": dict(situacoes), "achados_por_tipo": dict(Counter(a["tipo"] for a in achados)),
         "correcoes": [c.__dict__ for c in correcoes], "achados": achados, "diagnosticos": rodada.diagnosticos,
+        "agentes": ({"modelos": ia.modelos, "conversas": len(ia.conversas), "usd": round(ia.usd, 4),
+                     "uso_por_papel": {p: u.__dict__ for p, u in ia.uso_por_papel().items()}} if ia else None),
     }
     (saida / "resumo.json").write_text(json.dumps(resumo, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
 
     L = []
-    L.append("# Relatório da simulação dos setores (Fase 0, políticas determinísticas)\n")
+    if ia:
+        papeis = ", ".join(f"{p} ({m})" for p, m in ia.modelos.items())
+        L.append(f"# Relatório da simulação dos setores (Fase 1, agentes Claude: {papeis})\n")
+    else:
+        L.append("# Relatório da simulação dos setores (Fase 0, políticas determinísticas)\n")
     L.append(f"- **Casos:** {', '.join(c.caso for c in correcoes)}")
     if rodada.dias:
         L.append(f"- **Período simulado:** {rodada.dias[0]:%d/%m/%Y} a {rodada.dias[-1]:%d/%m/%Y} "
@@ -73,9 +86,15 @@ def escrever(rodada: Rodada, correcoes: list[Correcao], saida: Path, *, banco_ma
     L.append(f"- **Parada:** {rodada.motivo_parada}")
     L.append(f"- **Ações executadas:** {len(rodada.registros)} ({len(falhas)} recusadas ou com falha)")
     L.append("- **Resultado:** " + ", ".join(f"{ROTULO_SITUACAO[s]}: {n}" for s, n in situacoes.items()))
-    L.append("- **Custo de API:** zero (sem IA nesta fase)\n")
-    L.append("> Fase 0: cada setor faz o óbvio, sem procurar problemas. Um defeito que \"passou\" aqui é um "
-             "defeito que o GeCap não barra sozinho; nas fases com IA, os agentes podem notá-lo.\n")
+    if ia:
+        L.append(f"- **Custo de API (estimado pela tabela de preços):** US$ {ia.usd:.2f} em {len(ia.conversas)} "
+                 f"conversa(s) (limite US$ {ia.limite_usd:.2f})\n")
+        L.append("> Fase 1: os papéis listados no título decidem com IA, pelas mesmas telas; os demais seguem as "
+                 "políticas determinísticas. Um defeito que \"passou\" aqui passou também pelo julgamento do agente.\n")
+    else:
+        L.append("- **Custo de API:** zero (sem IA nesta rodada)\n")
+        L.append("> Fase 0: cada setor faz o óbvio, sem procurar problemas. Um defeito que \"passou\" aqui é um "
+                 "defeito que o GeCap não barra sozinho; nas fases com IA, os agentes podem notá-lo.\n")
 
     L.append("## 1. Resultado por caso\n")
     L.append("| Caso | Situação | Estado final | Observações |")
@@ -138,7 +157,27 @@ def escrever(rodada: Rodada, correcoes: list[Correcao], saida: Path, *, banco_ma
             L.append(f"- {r.dia} {marca} **{r.agente}** {r.acao} {r.ref}{transicao}{detalhe}")
         L.append("\n</details>\n")
 
-    L.append("## 6. Como conferir no GeCap\n")
+    if ia:
+        L.append("## 6. Agentes Claude\n")
+        L.append("| Papel | Modelo | Conversas | Tokens entrada / saída / cache lido | US$ |")
+        L.append("|---|---|---|---|---|")
+        for papel, u in ia.uso_por_papel().items():
+            L.append(f"| {papel} | {ia.modelos.get(papel, '')} | {u.chamadas} chamadas | {u.entrada} / {u.saida} / "
+                     f"{u.cache_lida} | {u.usd:.2f} |")
+        L.append("")
+        for c in ia.conversas:
+            ferramentas = ", ".join(ch["ferramenta"] for ch in c.chamadas) or "nenhuma"
+            L.append(f"<details><summary>{c.dia} · {c.agente} ({c.papel}) · {len(c.chamadas)} ferramenta(s) · "
+                     f"US$ {c.uso.usd:.3f}</summary>\n")
+            L.append(f"- Pedido: {c.pedido}")
+            L.append(f"- Ferramentas: {ferramentas}")
+            if c.resposta:
+                L.append(f"- Resposta final: {c.resposta[:1500]}")
+            if c.parada and c.parada != "end_turn":
+                L.append(f"- Parada: {c.parada}")
+            L.append("\n</details>\n")
+
+    L.append("## 7. Como conferir no GeCap\n" if ia else "## 6. Como conferir no GeCap\n")
     if banco_mantido:
         L.append(f"O banco foi mantido. Entre no GeCap de desenvolvimento com qualquer persona do acervo "
                  f"(usuário = chave em `mundo/pessoas.yaml`, ex.: `elisa_souza`, `diego_farias`; senha `{senha}`) "
@@ -147,7 +186,8 @@ def escrever(rodada: Rodada, correcoes: list[Correcao], saida: Path, *, banco_ma
         L.append("A rodada foi desfeita no fim (banco intacto). Para navegar no resultado, rode de novo com "
                  "`--manter-banco` num banco de desenvolvimento descartável.")
     L.append("\nArquivos desta rodada: `relatorio.md`, `resumo.json` (para comparar rodadas) e `trace.jsonl` "
-             "(cada ação, com a resposta da tela).")
+             "(cada ação, com a resposta da tela)" + ("; `agentes.jsonl` (cada conversa dos agentes Claude, com as "
+             "ferramentas chamadas e o que voltou)." if ia else "."))
     caminho = saida / "relatorio.md"
     caminho.write_text("\n".join(L) + "\n", encoding="utf-8")
     return caminho

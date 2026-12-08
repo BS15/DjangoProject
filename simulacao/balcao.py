@@ -268,10 +268,14 @@ class Balcao(BalcaoVerbas, BalcaoSuprimento):
 
     def recusar_autorizacao(self, processo, justificativa: str) -> Resultado:
         tipo, _ = TiposDePendencias.objects.get_or_create(tipo_pendencia="DOCUMENTAÇÃO INCOMPLETA")
-        return self._transicao("recusar_autorizacao", processo, lambda: self.sessao.post(
+        resultado = self._transicao("recusar_autorizacao", processo, lambda: self.sessao.post(
             reverse("pagamentos:recusar_autorizacao_action", args=[processo.pk]),
             {"tipo": tipo.pk, "descricao": justificativa},
         ))
+        # A tela confirma a recusa com mensagem vermelha ("não autorizado e devolvido"): vale o estado.
+        if resultado.mudou_estado and resultado.estado_depois == "a_pagar_pendente_autorizacao":
+            resultado.ok = True
+        return resultado
 
     def lancar(self, processo) -> Resultado:
         def chamada():

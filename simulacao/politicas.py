@@ -21,7 +21,7 @@ from apps.pagamentos.domain_models import (
 
 from .balcao import Balcao, Resultado, processo_da_ref, reuniao_aberta
 from .balcao_verbas import ref_de
-from .carga import Acervo, Caso, dinheiro
+from .carga import Acervo, Caso, dinheiro, resposta_do_mundo
 from .documentos import pdf_do_documento
 from .politicas_suprimento import TrabalhoDeSuprimento
 from .politicas_verbas import RotinasDeServidor, TrabalhoDeVerbas
@@ -49,6 +49,7 @@ class Contexto:
         self.caso_da_ref: dict[str, str] = {}  # verbas e suprimentos ("diaria:3") → caso
         self.refs_do_caso: dict[str, list[str]] = {}
         self.achados: list[dict] = []
+        self.ia = None  # ConfigIA quando algum papel é agente Claude (Fase 1)
 
     def vincular(self, caso: Caso, processo: Processo):
         self.processos_do_caso.setdefault(caso.id, []).append(processo.pk)
@@ -73,6 +74,14 @@ class Politica(RotinasDeServidor):
         self.caixa_postal: list[Caso] = []
         self.prestacoes_enviadas: set[int] = set()  # diárias cuja prestação já recebeu os comprovantes
         self.despesas_lancadas: dict[int, set[str]] = {}  # suprimento → arquivos de despesa já lançados
+        # Agentes Claude: casos de diária sob esta pessoa, documentos e mensagens recebidos de fora,
+        # e quantas conversas seguidas cada item ficou sem decisão.
+        self.casos_de_verbas: list[Caso] = []
+        self.recebidos: dict[str, tuple[dict, Caso]] = {}
+        self.mensagens_recebidas: list[str] = []
+        self.conversas_sem_decisao: dict[str, int] = {}
+        self.conversas_por_item: dict[str, int] = {}
+        self.devolucoes_atendidas: dict[int, bool] = {}  # devolução de prestação → resolvida?
 
     def trabalhar(self) -> list[Resultado]:
         return []
@@ -100,6 +109,8 @@ class ContasAPagar(TrabalhoDeVerbas, TrabalhoDeSuprimento, Politica):
         super().__init__(balcao, ctx)
         self.recusados: set[tuple[int, str]] = set()  # (processo, ação) recusados pela tela
         self.valor_corrigido: dict[int, Decimal] = {}  # processo → valor a pagar após correção da cobrança
+        self.recusas_atendidas: set[int] = set()  # registros de recusa do ordenador já tratados
+        self.aguardando_providencia: set[int] = set()  # processos recusados que o setor não conseguiu resolver
 
     def trabalhar(self) -> list[Resultado]:
         resultados = []
@@ -226,6 +237,13 @@ class ContasAPagar(TrabalhoDeVerbas, TrabalhoDeSuprimento, Politica):
 
     def _tratar(self, processo, item):
         acoes = set(item.acoes)
+        if processo.estado == "a_pagar_pendente_autorizacao":
+            recusa = ultima_recusa_do_ordenador(processo)
+            if recusa is not None and recusa.pk not in self.recusas_atendidas:
+                self.recusas_atendidas.add(recusa.pk)
+                return self._atender_recusa(processo, recusa)
+            if processo.pk in self.aguardando_providencia:
+                return None
         if "empenhar" in acoes:
             pdf = pdf_do_documento("Nota de empenho (SISCAC)", {"numero": f"2027NE{processo.pk:06d}",
                                    "credor": str(processo.credor), "data": self.ctx.dia}, "SIM")
@@ -262,6 +280,38 @@ class ContasAPagar(TrabalhoDeVerbas, TrabalhoDeSuprimento, Politica):
                 return [r, *self._corrigir_valor(processo)]
             return r
         return None
+
+    def _atender_recusa(self, processo, recusa) -> list[Resultado] | None:
+        """O ordenador recusou: o setor pede ao credor o que a justificativa aponta, anexa e reenvia.
+
+        A resposta vem do "mundo externo" do caso (``respostas_do_mundo``). Sem resposta com anexo,
+        o processo fica parado aguardando providência (não volta à autorização do mesmo jeito).
+        """
+        caso_id = self.ctx.caso_do_processo.get(processo.pk, "")
+        caso = self.ctx.acervo.casos.get(caso_id)
+        ref = f"processo:{processo.pk}"
+        self.ctx.achado("recusa_do_ordenador", recusa.justificativa, caso_id, ref, self.balcao.chave)
+        achado = resposta_do_mundo(caso, recusa.justificativa)
+        anexo = (achado[1].get("anexo") if achado else None) or None
+        if anexo is None:
+            self.aguardando_providencia.add(processo.pk)
+            self.ctx.achado("aguardando_providencia", "O contas a pagar não tem como atender a recusa sozinho "
+                            f"(nenhuma resposta do credor resolve: \"{recusa.justificativa}\")", caso_id, ref,
+                            self.balcao.chave)
+            return None
+        contato, resposta = achado
+        self.ctx.achado("contato_externo", f"Pediu a {contato} o que o ordenador apontou: "
+                        f"\"{resposta.get('resposta', '')}\"", caso_id, ref, self.balcao.chave)
+        tipo_doc = self._parametro("tipos_documento_por_modelo", padrao={}).get(anexo["modelo"])
+        ra = self.balcao.anexar_documento(processo, tipo_doc, anexo["arquivo"],
+                                          pdf_do_documento(anexo["modelo"], anexo.get("campos", {}), caso_id))
+        ra.dados["caso"] = caso_id
+        resultados = [ra]
+        if ra.ok:
+            resultados.append(self.balcao.enviar_para_autorizacao(processo))
+        else:
+            self.aguardando_providencia.add(processo.pk)
+        return resultados
 
     def _corrigir_valor(self, processo) -> list[Resultado]:
         """O sistema recusou o comprovante pela soma: o setor desfaz o lançamento e corrige a cobrança.
@@ -300,6 +350,18 @@ class ContasAPagar(TrabalhoDeVerbas, TrabalhoDeSuprimento, Politica):
         return resultados
 
 
+def ultima_recusa_do_ordenador(processo):
+    """Registro da recusa, se a última tramitação do processo foi uma recusa de autorização."""
+    from django.contrib.contenttypes.models import ContentType
+
+    from commons.workflow.models import TransicaoRegistro
+
+    ultimo = TransicaoRegistro.objects.filter(
+        content_type=ContentType.objects.get_for_model(processo), object_id=processo.pk,
+    ).order_by("-criado_em", "-pk").first()
+    return ultimo if ultimo is not None and ultimo.transicao == "recusar_autorizacao" else None
+
+
 class Fiscal(Politica):
     nome = "fiscal"
 
@@ -315,6 +377,10 @@ class Ordenador(Politica):
     nome = "ordenador"
 
     def trabalhar(self) -> list[Resultado]:
+        if self.ctx.ia and self.ctx.ia.ativo("ordenador"):
+            from .agentes import trabalho_do_ordenador
+
+            return trabalho_do_ordenador(self)
         return self.autorizar_diarias() + self._uma_acao_por_item(
             lambda processo, item: self.balcao.autorizar(processo) if "autorizar" in item.acoes else None)
 

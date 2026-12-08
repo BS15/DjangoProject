@@ -1,4 +1,4 @@
-"""python manage.py simular [C01 C03 ...] [--manter-banco] [--saida DIR]
+"""python manage.py simular [C01 C03 ...] [--manter-banco] [--saida DIR] [--agente ordenador=claude-opus-5-5]
 
 Roda os casos do acervo com os setores simulados e escreve o relatório da rodada.
 Por padrão tudo acontece numa transação desfeita no fim: o banco não muda.
@@ -20,6 +20,7 @@ from django.utils import timezone
 
 from simulacao.carga import Acervo
 from simulacao.corretor import corrigir
+from simulacao.ia import ConfigIA
 from simulacao.mesa import Mesa
 from simulacao.relatorio import escrever
 from simulacao.semente import SENHA_PERSONAS, semear
@@ -52,7 +53,7 @@ def autentique_simulada():
         yield enviados
 
 
-def rodar(ids=None, *, acervo_dir=None, saida=None, manter_banco=False, max_dias=45):
+def rodar(ids=None, *, acervo_dir=None, saida=None, manter_banco=False, max_dias=45, ia=None):
     """Executa a simulação e devolve (rodada, correcoes, caminho_do_relatorio)."""
     acervo = Acervo.carregar(acervo_dir)
     casos = acervo.selecionar(ids)
@@ -62,7 +63,7 @@ def rodar(ids=None, *, acervo_dir=None, saida=None, manter_banco=False, max_dias
 
     def _executar():
         mundo = semear(acervo)
-        rodada = Mesa(acervo, mundo, casos, max_dias=max_dias).executar()
+        rodada = Mesa(acervo, mundo, casos, max_dias=max_dias, ia=ia).executar()
         for aviso in mundo.avisos:
             rodada.contexto.achado("configuracao", aviso)
         correcoes = corrigir(acervo, rodada)
@@ -101,6 +102,12 @@ class Command(BaseCommand):
         parser.add_argument("--zerar-banco", action="store_true",
                             help="Apaga TODOS os dados do banco configurado antes (flush). Só em desenvolvimento.")
         parser.add_argument("--max-dias", type=int, default=45)
+        parser.add_argument("--agente", action="append", default=[], metavar="PAPEL[=MODELO]",
+                            help="Papel decidido por agente Claude: ordenador, beneficiario, analista_prestacao "
+                                 "(modelo padrão claude-opus-5-5; aceita opus, sonnet, haiku). Repita para vários. "
+                                 "Também por SIMULACAO_MODELO_<PAPEL>. Gasta créditos da API.")
+        parser.add_argument("--limite-usd", type=float, default=None,
+                            help="Teto de gasto da rodada com a API (padrão 5, ou SIMULACAO_LIMITE_USD).")
 
     def handle(self, *args, **opts):
         if opts["zerar_banco"]:
@@ -112,11 +119,20 @@ class Command(BaseCommand):
         if opts["manter_banco"] and User.objects.filter(username="elisa_souza").exists():
             raise CommandError("O banco já tem uma simulação gravada. Use um banco limpo ou --zerar-banco.")
         try:
+            ia = ConfigIA.montar(opts["agente"], limite_usd=opts["limite_usd"])
+        except ValueError as exc:
+            raise CommandError(str(exc)) from exc
+        if ia:
+            self.stdout.write("Agentes Claude: " + ", ".join(f"{p}={m}" for p, m in ia.modelos.items())
+                              + f" (limite US$ {ia.limite_usd:.2f})")
+        try:
             rodada, correcoes, caminho = rodar(opts["casos"] or None, acervo_dir=opts["acervo"], saida=opts["saida"],
-                                               manter_banco=opts["manter_banco"], max_dias=opts["max_dias"])
+                                               manter_banco=opts["manter_banco"], max_dias=opts["max_dias"], ia=ia)
         except KeyError as exc:
             raise CommandError(str(exc)) from exc
         for c in correcoes:
             self.stdout.write(f"{c.caso:4} {c.situacao:12} {c.estado}")
         self.stdout.write(f"\nParada: {rodada.motivo_parada}")
+        if ia:
+            self.stdout.write(f"Custo estimado da API: US$ {ia.usd:.2f} em {len(ia.conversas)} conversa(s)")
         self.stdout.write(self.style.SUCCESS(f"Relatório: {caminho}"))

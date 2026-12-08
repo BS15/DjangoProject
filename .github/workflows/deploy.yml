@@ -24,7 +24,7 @@ jobs:
       - name: Install Dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements.txt -r requirements-simulacao.txt
           pip install ruff==0.16.9 coverage pytest-django
 
       - name: 1. Static Analysis (Ruff)

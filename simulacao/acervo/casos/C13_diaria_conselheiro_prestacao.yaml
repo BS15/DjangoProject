@@ -20,3 +20,6 @@ depois_da_viagem:
       modelo: Bilhete de passagem
       campos: {passageiro: Lucas Andrade, trecho: "Blumenau → Florianópolis", data: 2027-01-14, valor: 62.40}
   observacao_do_beneficiario: "Perdi o bilhete da volta. A presença está na ata da plenária."
+respostas_do_mundo:
+  secretaria:
+    se_pedirem_declaracao_de_comparecimento: {resposta: "Segue a declaração de comparecimento à plenária, assinada pela secretaria.", anexo: {arquivo: C13_declaracao_comparecimento.pdf, modelo: Declaração de comparecimento, campos: {declarante: Secretaria do Plenário, conselheiro: Lucas Andrade, evento: "Sessão plenária ordinária", datas: "14 e 15/01/2027", local: Florianópolis}}}

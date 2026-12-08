@@ -119,3 +119,26 @@ class Acervo:
             if pessoa.get("cpf") == cpf_cnpj:
                 return chave
         return None
+
+
+def _sem_acento(texto: str) -> str:
+    import unicodedata
+
+    return "".join(c for c in unicodedata.normalize("NFD", str(texto or "")) if unicodedata.category(c) != "Mn").lower()
+
+
+def resposta_do_mundo(caso: Caso | None, pedido: str) -> tuple[str, dict] | None:
+    """O "mundo externo" responde a um pedido feito em texto livre (e-mail, telefone).
+
+    Procura em ``respostas_do_mundo`` do caso um gatilho cujas palavras (ex.: "se_pedirem_certidao_atualizada"
+    → certidao, atualizada) aparecem no pedido. Devolve (contato, resposta) ou None.
+    """
+    if caso is None:
+        return None
+    palavras_pedido = set(_sem_acento(pedido).replace(",", " ").replace(".", " ").replace("/", " ").split())
+    for contato, respostas in (caso.dados.get("respostas_do_mundo") or {}).items():
+        for gatilho, resposta in (respostas or {}).items():
+            palavras = {p for p in _sem_acento(gatilho).split("_") if len(p) > 4 and p not in ("pedirem", "ligarem")}
+            if palavras & palavras_pedido:
+                return contato, resposta
+    return None

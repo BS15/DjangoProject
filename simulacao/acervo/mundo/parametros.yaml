@@ -50,6 +50,7 @@ diarias:
     Relatório de viagem: RELATÓRIO DE VIAGEM
     NFS-e: COMPROVANTE DE HOSPEDAGEM
     Bilhete de passagem: COMPROVANTE DE DESLOCAMENTO (BILHETE, CARTÃO DE EMBARQUE, PEDÁGIO)
+    Declaração de comparecimento: COMPROVANTE DE PARTICIPAÇÃO (CERTIFICADO, ATA, LISTA DE PRESENÇA)
 
 # Configuração da instalação CRECI-SC (as mesmas chaves do .env). A simulação aplica por override_settings.
 configuracao_instalacao:

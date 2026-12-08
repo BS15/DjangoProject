@@ -1,0 +1,161 @@
+"""Agentes Claude na simulação (Fase 1): configuração, conversa pelo Tool Runner e conta do custo.
+
+Cada papel com IA (ordenador, beneficiário, analista da prestação) conversa com o Claude pelo
+``tool_runner`` do SDK ``anthropic``. As ferramentas são as do Balcão do próprio usuário (ver
+``agentes.py``): o agente só faz o que a tela deixaria aquela pessoa fazer.
+
+Escolha por papel: ``--agente ordenador=claude-opus-5-5`` no comando ``simular`` ou a variável
+``SIMULACAO_MODELO_ORDENADOR`` (idem ``_BENEFICIARIO`` e ``_ANALISTA_PRESTACAO``). Sem nada, ou com
+``deterministico``, o papel segue a política determinística da Fase 0. Credencial: ``ant auth login``
+(conta do Claude Console, separada do claude.ai) ou ``ANTHROPIC_API_KEY``.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from typing import Any
+
+PAPEIS_IA = ("ordenador", "beneficiario", "analista_prestacao")
+MODELO_PADRAO = "claude-opus-5-5"
+APELIDOS = {"claude": MODELO_PADRAO, "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5",
+            "haiku": "claude-haiku-5-5"}
+
+# US$ por milhão de tokens: entrada, saída, leitura de cache. Escrita de cache (5 min) = 1,25 × entrada.
+# Tabela de referência para o relatório; confira os preços vigentes antes de tirar conclusões de custo.
+PRECOS = {
+    "claude-opus-5-5": (4.0, 20.0, 0.20),
+    "claude-sonnet-5-5": (2.0, 10.0, 0.10),
+    "claude-haiku-5-5": (0.10, 0.50, 0.01),
+}
+
+
+class LimiteDeCusto(Exception):
+    """A rodada atingiu o teto de gasto com a API: a mesa para e o relatório diz onde parou."""
+
+
+@dataclass
+class Uso:
+    chamadas: int = 0
+    entrada: int = 0
+    saida: int = 0
+    cache_lida: int = 0
+    cache_escrita: int = 0
+    usd: float = 0.0
+
+    def somar(self, modelo: str, usage) -> None:
+        entrada = getattr(usage, "input_tokens", 0) or 0
+        saida = getattr(usage, "output_tokens", 0) or 0
+        lida = getattr(usage, "cache_read_input_tokens", 0) or 0
+        escrita = getattr(usage, "cache_creation_input_tokens", 0) or 0
+        p_in, p_out, p_cache = PRECOS.get(modelo, PRECOS[MODELO_PADRAO])
+        self.chamadas += 1
+        self.entrada += entrada
+        self.saida += saida
+        self.cache_lida += lida
+        self.cache_escrita += escrita
+        self.usd += (entrada * p_in + saida * p_out + lida * p_cache + escrita * p_in * 1.25) / 1_000_000
+
+
+@dataclass
+class Conversa:
+    """Uma sessão de trabalho de um agente num dia: o que pediu, as ferramentas usadas e a resposta."""
+
+    dia: str
+    papel: str
+    agente: str
+    modelo: str
+    pedido: str
+    chamadas: list[dict] = field(default_factory=list)
+    resposta: str = ""
+    parada: str = ""
+    uso: Uso = field(default_factory=Uso)
+
+
+@dataclass
+class ConfigIA:
+    modelos: dict[str, str] = field(default_factory=dict)
+    cliente: Any = None
+    limite_usd: float = 5.0
+    max_iteracoes: int = 15
+    max_tokens: int = 8000
+    conversas: list[Conversa] = field(default_factory=list)
+
+    @classmethod
+    def montar(cls, agentes: list[str] | None = None, *, ambiente=None, cliente=None, limite_usd=None):
+        """``agentes`` = ["ordenador=claude-opus-5-5", "beneficiario"]; o ambiente completa o que faltar."""
+        ambiente = os.environ if ambiente is None else ambiente
+        modelos = {}
+        for papel in PAPEIS_IA:
+            valor = ambiente.get(f"SIMULACAO_MODELO_{papel.upper()}", "")
+            if valor:
+                modelos[papel] = valor
+        for item in agentes or []:
+            papel, _, modelo = item.partition("=")
+            papel = papel.strip().lower()
+            if papel not in PAPEIS_IA:
+                raise ValueError(f"Papel sem agente Claude: {papel} (use {', '.join(PAPEIS_IA)})")
+            modelos[papel] = modelo.strip() or MODELO_PADRAO
+        modelos = {p: APELIDOS.get(m, m) for p, m in modelos.items() if m and m != "deterministico"}
+        if not modelos:
+            return None
+        if limite_usd is None:
+            limite_usd = float(ambiente.get("SIMULACAO_LIMITE_USD", 5))
+        return cls(modelos=modelos, cliente=cliente, limite_usd=limite_usd)
+
+    def ativo(self, papel: str) -> bool:
+        return papel in self.modelos
+
+    @property
+    def usd(self) -> float:
+        return sum(c.uso.usd for c in self.conversas)
+
+    def uso_por_papel(self) -> dict[str, Uso]:
+        total: dict[str, Uso] = {}
+        for c in self.conversas:
+            u = total.setdefault(c.papel, Uso())
+            for campo in ("chamadas", "entrada", "saida", "cache_lida", "cache_escrita", "usd"):
+                setattr(u, campo, getattr(u, campo) + getattr(c.uso, campo))
+        return total
+
+    def _cliente(self):
+        if self.cliente is None:
+            try:
+                import anthropic
+            except ImportError as exc:  # pragma: no cover - depende do ambiente
+                raise RuntimeError("Instale o SDK: pip install -r requirements-simulacao.txt") from exc
+            self.cliente = anthropic.Anthropic()
+        return self.cliente
+
+    def conversar(self, papel: str, agente: str, dia, persona: str, pedido: str, kit) -> Conversa:
+        """Roda o agente até ele terminar (ou bater no limite de iterações) e registra a conversa."""
+        if self.usd >= self.limite_usd:
+            raise LimiteDeCusto(f"gasto de US$ {self.usd:.2f} atingiu o limite de US$ {self.limite_usd:.2f}")
+        modelo = self.modelos[papel]
+        conversa = Conversa(str(dia), papel, agente, modelo, pedido)
+        self.conversas.append(conversa)
+        kit.conversa = conversa
+        runner = self._cliente().beta.messages.tool_runner(
+            model=modelo,
+            max_tokens=self.max_tokens,
+            system=persona,  # fixo por papel: entra no cache
+            cache_control={"type": "ephemeral"},
+            thinking={"type": "adaptive"},
+            tools=kit.ferramentas,
+            messages=[{"role": "user", "content": pedido}],
+            max_iterations=self.max_iteracoes,
+        )
+        ultima = None
+        for mensagem in runner:
+            ultima = mensagem
+            conversa.uso.somar(modelo, mensagem.usage)
+            if self.usd >= self.limite_usd:
+                conversa.parada = "limite de custo"
+                runner_close = getattr(runner, "close", None)
+                if runner_close:
+                    runner_close()
+                break
+        if ultima is not None:
+            conversa.resposta = "\n".join(b.text for b in ultima.content if getattr(b, "type", "") == "text").strip()
+            conversa.parada = conversa.parada or (ultima.stop_reason or "")
+        return conversa
