@@ -761,7 +761,7 @@ efeito); `tests/fluxos/test_verbas_no_motor.py` (prestação e migração 0004);
 `test_diarias.py::...test_registrar_comprovante_paga_as_verbas_pelo_efeito` (baixa real do processo
 pelo motor); `apps/pagamentos/tests/test_verbas_status_domain_method.py` reescrito para o motor.
 
-### Fase 4: Suprimentos e retenções — suprimentos concluídos, retenções pendentes
+### Fase 4: Suprimentos e retenções — concluída
 
 - `suprimento_fundos.yaml`, `prestacao_contas.yaml` (reuso), `retencao_imposto.yaml`.
 - Remover `StatusChoicesSuprimentoDeFundos`, `StatusChoicesRetencoes` e os `get_or_create` por
@@ -773,7 +773,7 @@ pelo motor); `apps/pagamentos/tests/test_verbas_status_domain_method.py` reescri
 
 #### Resultado da Fase 4 (suprimento de fundos)
 
-Suprimento de fundos concluído; retenções seguem pendentes (`StatusChoicesRetencoes`).
+Suprimento de fundos concluído (retenções: ver o resultado abaixo).
 
 - `SuprimentoDeFundos` herda `ObjetoComWorkflow` (`WORKFLOW = "suprimento_fundos"`,
   `INICIAR_AO_CRIAR`): `aberto` → `encerrado` (automática) / `cancelado`.
@@ -800,6 +800,25 @@ Suprimento de fundos concluído; retenções seguem pendentes (`StatusChoicesRet
 - Testes: `tests/fluxos/test_suprimentos.py`, `tests/e2e/test_jornada_suprimento_fundos.py` e o
   cenário `tests/workflow_alternativo/test_configurabilidade_suprimento.py` (códigos renomeados e
   uma etapa de conferência por grupo antes da aprovação).
+
+#### Resultado da Fase 4 (retenções)
+
+- `RetencaoImposto` herda `ObjetoComWorkflow` (`WORKFLOW = "retencao_imposto"`, `INICIAR_AO_CRIAR`):
+  `a_reter` → `agrupada` (ação `agrupar`) → `recolhida` (ação `registrar_recolhimento`).
+  `StatusChoicesRetencoes`, o FK `status` e os `get_or_create` por string foram removidos.
+- Os serviços (`agrupar_retencoes_em_recolhimentos`, `registrar_recolhimento`) recebem o usuário e
+  executam a ação pelo motor só nas retenções de onde ela parte: uma etapa a mais no YAML não quebra
+  o serviço. Etiquetas consultadas: `agrupavel` (elegível ao agrupamento) e `recolhida` (painel de
+  conferência do processo que reteve). Guardas `vinculada_a_processo_de_recolhimento` e
+  `guia_e_comprovante_do_recolhimento` (`apps/retencoes/workflow_regras.py`).
+- Acesso às ações = permissão Django de sempre **ou** papel do YAML (`apps/retencoes/views/acesso.py`).
+- A EFD-Reinf não depende do estado da retenção (série 4000 = competência pela data de pagamento,
+  R-2010 = data de emissão; transmissão pelo contador, `pode_transmitir_reinf`).
+- Filtros de Situação usam os estados da definição; badges vêm do rótulo e da cor do YAML.
+- Migração `apps/retencoes/migrations/0002_estado_workflow.py` sem cópia de dados (clean slate).
+- Testes: `tests/fluxos/test_retencoes.py` (ciclo no motor, guardas, trilha, acesso) e o cenário
+  `tests/workflow_alternativo/test_configurabilidade_retencao.py` (códigos renomeados e conferência
+  do controle interno depois da guia).
 
 ### Fase 5: Contingências, pendências e cancelamentos
 

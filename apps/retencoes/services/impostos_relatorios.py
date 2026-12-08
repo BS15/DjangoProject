@@ -35,8 +35,7 @@ def gerar_relatorio_retencoes_agrupamento_pdf(retencoes, processo_id):
         codigo_obj = getattr(retencao, "codigo", None)
         codigo_val = getattr(codigo_obj, "codigo", "") if codigo_obj is not None else ""
 
-        status_obj = getattr(retencao, "status", None)
-        status_val = getattr(status_obj, "nome", "") if status_obj is not None else ""
+        status_val = getattr(retencao, "rotulo_estado", "") or ""
 
         linhas.extend(
             [

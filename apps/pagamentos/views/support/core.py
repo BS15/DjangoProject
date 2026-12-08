@@ -106,7 +106,6 @@ def process_detail_view(request, pk):
     retencoes_qs = RetencaoImposto.objects.select_related(
         "nota_fiscal",
         "codigo",
-        "status",
         "beneficiario",
     ).filter(nota_fiscal__processo=processo).order_by("-data_pagamento", "-id")
 

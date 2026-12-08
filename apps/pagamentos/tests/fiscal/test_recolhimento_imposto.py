@@ -106,7 +106,7 @@ class TestTurnpike:
 
 class TestRegistrarRecolhimento:
     def test_anexa_guia_e_comprovante_e_marca_retencoes_recolhidas(
-        self, processo_factory, recolhimento_factory, add_nota_fiscal, codigo, pdf_bytes
+        self, processo_factory, recolhimento_factory, add_nota_fiscal, codigo, pdf_bytes, admin_user
     ):
         processo = processo_factory(tipo_pagamento_nome="IMPOSTOS")
         recolhimento = recolhimento_factory(processo, guia=False, comprovante=False)
@@ -114,30 +114,33 @@ class TestRegistrarRecolhimento:
         retencao = RetencaoImposto.objects.create(
             nota_fiscal=nota, codigo=codigo, valor=Decimal("10.00"), processo_pagamento=processo,
         )
+        retencao.transicionar("agrupar", admin_user)
 
-        registrar_recolhimento(recolhimento.pk, _pdf("darf.pdf", pdf_bytes), _pdf("comp.pdf", pdf_bytes))
+        registrar_recolhimento(
+            recolhimento.pk, _pdf("darf.pdf", pdf_bytes), _pdf("comp.pdf", pdf_bytes), admin_user
+        )
 
         recolhimento.refresh_from_db()
         retencao.refresh_from_db()
         assert recolhimento.documentacao_completa()
         assert recolhimento.guia.processo_id == recolhimento.comprovante.processo_id == processo.pk
-        assert retencao.status.status_choice == "RECOLHIDA"
+        assert retencao.rotulo_estado == "RECOLHIDA"
 
     def test_reanexacao_e_recusada(self, processo_factory, recolhimento_factory, pdf_bytes):
         recolhimento = recolhimento_factory(processo_factory(tipo_pagamento_nome="IMPOSTOS"))
         guia_original = recolhimento.guia_id
         with pytest.raises(ValidationError):
-            registrar_recolhimento(recolhimento.pk, _pdf("darf.pdf", pdf_bytes), _pdf("comp.pdf", pdf_bytes))
+            registrar_recolhimento(recolhimento.pk, _pdf("darf.pdf", pdf_bytes), _pdf("comp.pdf", pdf_bytes), None)
         recolhimento.refresh_from_db()
         assert recolhimento.guia_id == guia_original
 
     def test_arquivo_ausente_ou_invalido_e_recusado(self, processo_factory, recolhimento_factory, pdf_bytes):
         recolhimento = recolhimento_factory(processo_factory(tipo_pagamento_nome="IMPOSTOS"), guia=False, comprovante=False)
         with pytest.raises(ValidationError):
-            registrar_recolhimento(recolhimento.pk, _pdf("darf.pdf", pdf_bytes), None)
+            registrar_recolhimento(recolhimento.pk, _pdf("darf.pdf", pdf_bytes), None, None)
         with pytest.raises(ValidationError):
             registrar_recolhimento(
-                recolhimento.pk, SimpleUploadedFile("darf.exe", b"MZ\x90\x00binario"), _pdf("comp.pdf", pdf_bytes)
+                recolhimento.pk, SimpleUploadedFile("darf.exe", b"MZ\x90\x00binario"), _pdf("comp.pdf", pdf_bytes), None
             )
         recolhimento.refresh_from_db()
         assert not recolhimento.guia_id and not recolhimento.comprovante_id

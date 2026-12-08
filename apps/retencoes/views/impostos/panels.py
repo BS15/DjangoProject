@@ -9,6 +9,7 @@ from django.shortcuts import redirect, render
 
 from apps.pagamentos.domain_models import Processo
 from apps.pagamentos.views.shared import apply_filterset
+from apps.retencoes import fluxo
 from apps.retencoes.filters import (
     RetencaoIndividualFilter,
     RetencaoNotaFilter,
@@ -23,6 +24,7 @@ from apps.retencoes.services.impostos import (
     pares_com_recolhimento_completo,
     separar_em_blocos_de_recolhimento,
 )
+from apps.retencoes.views.acesso import acao_de_fluxo
 from commons.shared.query_tools import resolver_parametros_ordenacao
 
 DEFAULT_VIEW = "individual"
@@ -110,7 +112,6 @@ def painel_impostos_view(request):
     else:
         queryset_base = RetencaoImposto.objects.select_related(
             "codigo",
-            "status",
             "nota_fiscal",
             "nota_fiscal__nome_emitente",
             "beneficiario",
@@ -125,7 +126,7 @@ def painel_impostos_view(request):
                 "codigo": "codigo__codigo",
                 "base_calculo": "rendimento_tributavel",
                 "valor": "valor",
-                "status": "status__status_choice",
+                "status": "estado",
             },
             default_ordem="competencia",
             default_direcao="desc",
@@ -144,7 +145,7 @@ def painel_impostos_view(request):
     return render(request, "fiscal/painel_impostos.html", context)
 
 
-@permission_required("retencoes.pode_agrupar_retencoes", raise_exception=True)
+@acao_de_fluxo(fluxo.ACAO_AGRUPAR, "retencoes.pode_agrupar_retencoes")
 def revisar_agrupamento_retencoes_view(request):
     """Exibe a página de revisão antes de confirmar o agrupamento de retenções."""
     ids_raw = (request.GET.get("ids") or "").strip()
@@ -165,12 +166,15 @@ def revisar_agrupamento_retencoes_view(request):
     retencoes = list(
         RetencaoImposto.objects.select_related(
             "codigo",
-            "status",
             "nota_fiscal",
             "nota_fiscal__nome_emitente",
             "beneficiario",
         )
-        .filter(id__in=ids, processo_pagamento__isnull=True)
+        .filter(
+            id__in=ids,
+            processo_pagamento__isnull=True,
+            estado__in=fluxo.estados_com_etiqueta(fluxo.AGRUPAVEL),
+        )
         .order_by("competencia", "id")
     )
 

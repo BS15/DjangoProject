@@ -156,7 +156,7 @@ def _processo_fila_detalhe_view(request, pk, *, permission, fila: FilaRevisao, t
 
     processo_pendencias = list(processo.pendencias.select_related("tipo", "status").order_by("-id")[:5])
     processo_retencoes = list(
-        RetencaoImposto.objects.select_related("nota_fiscal", "codigo", "status", "beneficiario")
+        RetencaoImposto.objects.select_related("nota_fiscal", "codigo", "beneficiario")
         .filter(nota_fiscal__processo=processo)
         .order_by("-data_pagamento", "-id")[:5]
     )

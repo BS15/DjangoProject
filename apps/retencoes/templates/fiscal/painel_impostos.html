@@ -1,4 +1,5 @@
 {% extends "layouts/base_list.html" %}
+{% load ui_listas %}
 
 {% block page_title %}Painel de Retenções de Impostos{% endblock %}
 
@@ -110,15 +111,7 @@
     <td>R$ {{ retencao.rendimento_tributavel|floatformat:2|default:"0,00" }}</td>
     <td class="text-danger fw-bold">R$ {{ retencao.valor|floatformat:2 }}</td>
     <td>
-        {% with situacao=retencao.status.status_choice|default:"A RETER"|upper %}
-        {% if situacao == "RECOLHIDA" %}
-        <span class="badge bg-success"><i class="bi bi-check-all"></i> Recolhida</span>
-        {% elif situacao == "AGRUPADA" %}
-        <span class="badge bg-primary"><i class="bi bi-collection"></i> Agrupada</span>
-        {% else %}
-        <span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split"></i> A reter</span>
-        {% endif %}
-        {% endwith %}
+        {% status_badge retencao %}
     </td>
     <td>
         {% if retencao.documentacao_completa %}
