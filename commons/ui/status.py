@@ -1,8 +1,8 @@
 """Cores de badge por status.
 
 A cor vem da definição de workflow (``cor`` do estado com aquele rótulo, ver
-``commons/ui/fluxo.py``). Status que nenhuma definição descreve ainda (suprimentos,
-retenções) caem nas regras por palavra-chave abaixo.
+``commons/ui/fluxo.py``). Status que nenhuma definição descreve ainda
+(retenções) caem nas regras por palavra-chave abaixo.
 """
 
 from commons.shared.text_tools import normalize_text

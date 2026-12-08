@@ -39,6 +39,7 @@
       "funcao": "apps/pagamentos/services/cancelamentos.py::cancelar_suprimento",
       "permissoes": [],
       "transicoes": [
+        "cancelar",
         "cancelar_por_vinculo"
       ]
     },
@@ -157,6 +158,13 @@
       ],
       "transicoes": [
         "avancar_para_pagamento"
+      ]
+    },
+    {
+      "funcao": "apps/suprimentos/workflow_regras.py::encerrar_suprimento",
+      "permissoes": [],
+      "transicoes": [
+        "encerrar"
       ]
     },
     {

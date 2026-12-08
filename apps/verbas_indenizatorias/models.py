@@ -23,7 +23,7 @@ from apps.verbas_indenizatorias.validators import (
 from commons.shared.models import DocumentoBase
 from commons.shared.processo_guards import is_processo_selado as _is_processo_selado
 from commons.shared.storage_utils import _delete_file
-from commons.workflow.models import ObjetoComWorkflow, WorkflowQuerySet
+from commons.workflow.models import DominioSeladoQuerySet, ObjetoComWorkflow
 
 
 def _expandir_update_fields(update_fields, campos_sensiveis):
@@ -38,29 +38,8 @@ def _expandir_update_fields(update_fields, campos_sensiveis):
     return expandido & campos_sensiveis
 
 
-class SealedMutationQuerySet(WorkflowQuerySet):
-    """Bloqueia mutações em massa que contornam save/clean do domínio."""
-
-    def update(self, **kwargs):
-        """Bloqueia update() em massa para proteger invariantes do domínio."""
-        raise DjangoValidationError(
-            "Mutações em massa via update() são proibidas neste domínio. "
-            "Use métodos de entidade/serviço com validações de negócio."
-        )
-
-    def bulk_update(self, objs, fields, batch_size=None):
-        """Bloqueia bulk_update() em massa para proteger invariantes do domínio."""
-        raise DjangoValidationError(
-            "Mutações em massa via bulk_update() são proibidas neste domínio. "
-            "Use métodos de entidade/serviço com validações de negócio."
-        )
-
-    def bulk_create(self, objs, batch_size=None, ignore_conflicts=False, update_conflicts=False, update_fields=None, unique_fields=None):
-        """Bloqueia bulk_create() em massa para proteger invariantes do domínio."""
-        raise DjangoValidationError(
-            "Inserções em massa via bulk_create() são proibidas neste domínio. "
-            "Use criação canônica por entidade para garantir invariantes."
-        )
+# Unificado em commons/workflow (Fase 4): mesmo bloqueio de mutação em massa para verbas e suprimentos.
+SealedMutationQuerySet = DominioSeladoQuerySet
 
 
 class VerbaComWorkflow(ObjetoComWorkflow):

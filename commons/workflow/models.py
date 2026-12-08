@@ -54,6 +54,33 @@ class WorkflowQuerySet(models.QuerySet):
         return super().bulk_update(objs, fields, batch_size=batch_size)
 
 
+class DominioSeladoQuerySet(WorkflowQuerySet):
+    """Bloqueia toda mutação em massa: o domínio só muda por entidade (save/clean) e pelo motor.
+
+    Usado por modelos cujos invariantes vivem em ``save()`` (selo pós-pagamento, ``full_clean``):
+    ``update``/``bulk_update``/``bulk_create`` contornariam essas regras.
+    """
+
+    def update(self, **kwargs):
+        raise ValidationError(
+            "Mutações em massa via update() são proibidas neste domínio. "
+            "Use métodos de entidade/serviço com validações de negócio."
+        )
+
+    def bulk_update(self, objs, fields, batch_size=None):
+        raise ValidationError(
+            "Mutações em massa via bulk_update() são proibidas neste domínio. "
+            "Use métodos de entidade/serviço com validações de negócio."
+        )
+
+    def bulk_create(self, objs, batch_size=None, ignore_conflicts=False, update_conflicts=False, update_fields=None,
+                    unique_fields=None):
+        raise ValidationError(
+            "Inserções em massa via bulk_create() são proibidas neste domínio. "
+            "Use criação canônica por entidade para garantir invariantes."
+        )
+
+
 class ObjetoComWorkflow(models.Model):
     """Mixin abstrato para entidades com ciclo de vida governado pelo motor.
 

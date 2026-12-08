@@ -22,7 +22,6 @@ from apps.suprimentos.models import (
     DespesaSuprimento,
     DocumentoSuprimentoDeFundos,
     PrestacaoContasSuprimento,
-    StatusChoicesSuprimentoDeFundos,
     SuprimentoDeFundos,
 )
 from commons.workflow.carga import posicionar
@@ -89,19 +88,7 @@ def processo_factory(db):
 
 
 @pytest.fixture
-def status_factory(db):
-    """Factory para criar status de suprimento."""
-    def factory(status_choice="ABERTO"):
-        obj, _ = StatusChoicesSuprimentoDeFundos.objects.get_or_create(
-            status_choice=status_choice,
-            defaults={"is_active": True}
-        )
-        return obj
-    return factory
-
-
-@pytest.fixture
-def suprimento_factory(db, credor_factory, processo_factory, status_factory):
+def suprimento_factory(db, credor_factory, processo_factory):
     """Factory para criar suprimentos de fundos."""
     def factory(
         *,
@@ -109,7 +96,6 @@ def suprimento_factory(db, credor_factory, processo_factory, status_factory):
         taxa_saque=Decimal("0.00"),
         inicio_periodo=None,
         fim_periodo=None,
-        status=None,
         processo=None,
         suprido=None,
     ):
@@ -117,8 +103,6 @@ def suprimento_factory(db, credor_factory, processo_factory, status_factory):
             inicio_periodo = timezone.localdate()
         if fim_periodo is None:
             fim_periodo = timezone.localdate() + timedelta(days=30)
-        if status is None:
-            status = status_factory("ABERTO")
         if suprido is None:
             suprido = credor_factory(tipo="PF")
 
@@ -128,7 +112,6 @@ def suprimento_factory(db, credor_factory, processo_factory, status_factory):
             taxa_saque=taxa_saque,
             inicio_periodo=inicio_periodo,
             fim_periodo=fim_periodo,
-            status=status,
             processo=processo,
         )
     return factory
@@ -201,13 +184,9 @@ def prestacao_contas_factory(db, suprimento_factory):
     def factory(
         *,
         suprimento=None,
-        status=PrestacaoContasSuprimento.STATUS_ABERTA,
     ):
         if suprimento is None:
             suprimento = suprimento_factory()
 
-        return PrestacaoContasSuprimento.objects.create(
-            suprimento=suprimento,
-            status=status,
-        )
+        return PrestacaoContasSuprimento.objects.create(suprimento=suprimento)
     return factory

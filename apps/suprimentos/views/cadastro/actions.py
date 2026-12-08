@@ -10,7 +10,6 @@ from django.shortcuts import redirect
 from django.views.decorators.http import require_POST
 
 from apps.suprimentos.forms import SuprimentoForm
-from apps.suprimentos.models import StatusChoicesSuprimentoDeFundos
 from apps.suprimentos.services.processo_integration import (
     criar_processo_para_suprimento,
 )
@@ -18,13 +17,11 @@ from apps.suprimentos.services.processo_integration import (
 logger = logging.getLogger(__name__)
 
 
-def _persistir_suprimento_com_processo(form_suprimento: SuprimentoForm) -> Any:
-    """Persiste suprimento e cria o processo financeiro vinculado em transação atômica."""
+def _persistir_suprimento_com_processo(form_suprimento: SuprimentoForm, usuario=None) -> Any:
+    """Persiste suprimento (no estado inicial do fluxo) e cria o processo vinculado, atomicamente."""
     with transaction.atomic():
         suprimento: Any = form_suprimento.save(commit=False)
-        status_aberto, _ = StatusChoicesSuprimentoDeFundos.objects.get_or_create(status_choice="ABERTO")
-        suprimento.status = status_aberto
-        suprimento.save()
+        suprimento.iniciar_fluxo(usuario)
 
         nome_lotacao = suprimento.lotacao or "Unidade Não Especificada"
         detalhamento = (
@@ -49,7 +46,7 @@ def add_suprimento_action(request: HttpRequest) -> HttpResponse:
         return redirect("suprimentos:suprimento_create")
 
     try:
-        suprimento = _persistir_suprimento_com_processo(form)
+        suprimento = _persistir_suprimento_com_processo(form, request.user)
         logger.info("mutation=add_suprimento suprimento_id=%s user_id=%s", suprimento.id, request.user.pk)
         messages.success(request, "Suprimento de Fundos cadastrado com sucesso!")
     except (ValidationError, DatabaseError, TypeError, ValueError):
