@@ -288,6 +288,9 @@ class KitContasAPagar(FerramentasDePrestacao, Kit):
                                                f"{(c.chegada.get('mensagem') or c.titulo)[:160]}"))
                  for c in self._recebidos()]
         for item, livres, bloqueadas in self._itens_com_bloqueios():
+            if not livres and bloqueadas and all(
+                    any("Segregação de funções" in m for m in b) for b in bloqueadas.values()):
+                continue  # só resta etapa que outra pessoa precisa fazer (ex.: conferir o que você pagou)
             # A chave muda quando muda o que bloqueia (ex.: o fiscal atestou): aí o item volta a valer conversa.
             assinatura = abs(hash(tuple(sorted((a, tuple(b)) for a, b in bloqueadas.items())))) % 10**6
             acoes = ", ".join(item.acoes) or item.motivo

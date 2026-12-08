@@ -114,6 +114,34 @@ def prestacao_suprimento_encerrada(obj):
     return []
 
 
+@guarda("segregacao_de_funcoes", "Quem executou certas etapas do processo não executa esta (configurável).")
+def segregacao_de_funcoes(obj, *, etapas: list, usuario=None):
+    """Segregação de funções: barra quem já executou uma das ``etapas`` (códigos de transição) no mesmo
+    registro. Regra do órgão: só vale com ``PAGAMENTOS_SEGREGACAO_DE_FUNCOES`` ligada na instalação."""
+    from django.conf import settings
+    from django.contrib.contenttypes.models import ContentType
+
+    from commons.workflow.models import TransicaoRegistro
+
+    if not getattr(settings, "PAGAMENTOS_SEGREGACAO_DE_FUNCOES", False) or not getattr(usuario, "pk", None):
+        return []
+    feitas = sorted(set(TransicaoRegistro.objects.filter(
+        content_type=ContentType.objects.get_for_model(obj), object_id=obj.pk, usuario=usuario,
+        transicao__in=etapas,
+    ).values_list("transicao", flat=True)))
+    if not feitas:
+        return []
+    from commons.workflow.api import get_workflow
+
+    definicao = get_workflow(obj).definicao
+    rotulos = ", ".join(
+        f"'{definicao.transicoes[c].rotulo}'" if c in definicao.transicoes else f"'{c}'" for c in feitas)
+    return [(
+        f"Segregação de funções: você executou {rotulos} neste registro; esta etapa precisa ser feita "
+        "por outra pessoa."
+    )]
+
+
 @guarda("prestacoes_das_diarias_aceitas", "Diárias vinculadas com a prestação de contas já aceita.")
 def prestacoes_das_diarias_aceitas(obj):
     """A diária é paga antes da viagem; a conferência espera os comprovantes da prestação aceita."""

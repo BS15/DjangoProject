@@ -126,7 +126,7 @@ class Balcao(BalcaoVerbas, BalcaoSuprimento):
     def bloqueios(self, ref: str, acao: str) -> list[str]:
         processo = processo_da_ref(ref)
         try:
-            return get_workflow(processo).verificar(processo, acao)
+            return get_workflow(processo).verificar(processo, acao, self.usuario)
         except Exception as exc:  # noqa: BLE001
             return [str(exc)]
 

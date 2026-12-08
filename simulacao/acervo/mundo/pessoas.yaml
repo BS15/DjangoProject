@@ -27,6 +27,7 @@ pessoas:
     cpf: 122.330.792-13
     cargo: Supervisor Financeiro
     grupos: ["SUPERVISOR(A) CONTAS A PAGAR"]
+    papel_na_simulacao: confere os processos pagos (segregação de funções, não confere o que lançou ou pagou)
   gabriela_rocha:
     nome: Gabriela Rocha
     cpf: 440.268.599-08

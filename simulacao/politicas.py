@@ -30,6 +30,7 @@ from .semente import Mundo, codigo_imposto_para
 # Grupos canônicos do GeCap → política padrão. Uma pessoa pode declarar `politica:` no acervo.
 POLITICA_POR_GRUPO = {
     "FUNCIONARIO(A) CONTAS A PAGAR": "contas_a_pagar",
+    "SUPERVISOR(A) CONTAS A PAGAR": "conferente",
     "ORDENADOR(A) DE DESPESA": "ordenador",
     "FISCAL DE CONTRATO": "fiscal",
     "CONTADOR(A)": "contador",
@@ -285,6 +286,9 @@ class ContasAPagar(TrabalhoDeVerbas, TrabalhoDeSuprimento, Politica):
                              ("conferir", self.balcao.conferir),
                              ("arquivar", self.balcao.arquivar)):
             if acao in acoes:
+                if acao == "conferir" and any("Segregação de funções" in b for b in
+                                              self.balcao.bloqueios(f"processo:{processo.pk}", acao)):
+                    continue  # quem lançou ou pagou não confere: fica para o supervisor
                 # Já tentou e a tela recusou: só tenta de novo quando o motivo sair (não repete o erro todo dia).
                 if (processo.pk, acao) in self.recusados and self.balcao.bloqueios(f"processo:{processo.pk}", acao):
                     return None
@@ -412,6 +416,21 @@ class Ordenador(Politica):
             lambda processo, item: self.balcao.autorizar(processo) if "autorizar" in item.acoes else None)
 
 
+class Conferente(Politica):
+    """Supervisor de contas a pagar: confere o processo pago que a própria pessoa não lançou nem pagou
+    (segregação de funções, quando a instalação a liga)."""
+
+    nome = "conferente"
+
+    def _conferir(self, processo, item):
+        if "conferir" not in item.acoes or self.balcao.bloqueios(f"processo:{processo.pk}", "conferir"):
+            return None
+        return self.balcao.conferir(processo)
+
+    def trabalhar(self) -> list[Resultado]:
+        return self._uma_acao_por_item(self._conferir)
+
+
 class Contador(Politica):
     nome = "contador"
 
@@ -462,7 +481,8 @@ class Proponente(Politica):
         return self.autorizar_diarias()
 
 
-POLITICAS = {p.nome: p for p in (Politica, ContasAPagar, Fiscal, Ordenador, Contador, Conselheiro, Proponente)}
+POLITICAS = {p.nome: p for p in (Politica, ContasAPagar, Conferente, Fiscal, Ordenador, Contador, Conselheiro,
+                                  Proponente)}
 
 
 def politica_para(pessoa: dict) -> str:

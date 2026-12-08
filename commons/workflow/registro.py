@@ -5,7 +5,9 @@ apenas as referencia com parâmetros: ``- todos_verdadeiros: {relacao: notas_fis
 
 Assinaturas:
 
-* guarda:   ``fn(obj, **params) -> list[str]``   (mensagens de bloqueio; vazia = liberado)
+* guarda:   ``fn(obj, **params) -> list[str]``   (mensagens de bloqueio; vazia = liberado). Uma guarda
+  que declara o parâmetro ``usuario`` recebe quem está executando (``None`` quando ``verificar`` é
+  chamado sem usuário, ex.: para explicar bloqueios numa tela).
 * condição: ``fn(obj, **params) -> bool``        (filtra disponibilidade, não gera mensagem)
 * efeito:   ``fn(obj, *, contexto, **params) -> None``  (roda após a mudança de estado)
 
@@ -19,7 +21,7 @@ import inspect
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-_RESERVADOS = {"obj", "contexto"}
+_RESERVADOS = {"obj", "contexto", "usuario"}
 
 
 @dataclass(frozen=True)
@@ -30,6 +32,10 @@ class Bloco:
     nome: str
     funcao: Callable
     descricao: str = ""
+
+    @property
+    def recebe_usuario(self) -> bool:
+        return "usuario" in inspect.signature(self.funcao).parameters
 
     def validar_parametros(self, params: dict) -> list[str]:
         """Confere se ``params`` casam com a assinatura (nomes e obrigatórios)."""
