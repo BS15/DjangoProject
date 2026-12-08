@@ -20,9 +20,10 @@ from apps.verbas_indenizatorias.models import (
 from .balcao_verbas import ref_de
 from .carga import Caso
 from .documentos import pdf_do_documento
+from .politicas_suprimento import RotinasDoSuprido
 
 
-class RotinasDeServidor:
+class RotinasDeServidor(RotinasDoSuprido):
     """O que qualquer funcionário faz por si: pedir diária e prestar contas da própria diária."""
 
     def rotinas_pessoais(self) -> list:
@@ -35,6 +36,7 @@ class RotinasDeServidor:
                 restantes.append(caso)
         self.caixa_postal[:] = restantes
         resultados.extend(self._prestar_contas())
+        resultados.extend(self.rotinas_do_suprido())
         return resultados
 
     def _parametro_verbas(self, *chaves, padrao=None):

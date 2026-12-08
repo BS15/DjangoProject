@@ -23,6 +23,7 @@ from .balcao import Balcao, Resultado, processo_da_ref, reuniao_aberta
 from .balcao_verbas import ref_de
 from .carga import Acervo, Caso, dinheiro
 from .documentos import pdf_do_documento
+from .politicas_suprimento import TrabalhoDeSuprimento
 from .politicas_verbas import RotinasDeServidor, TrabalhoDeVerbas
 from .semente import Mundo, codigo_imposto_para
 
@@ -71,6 +72,7 @@ class Politica(RotinasDeServidor):
         self.ctx = ctx
         self.caixa_postal: list[Caso] = []
         self.prestacoes_enviadas: set[int] = set()  # diárias cuja prestação já recebeu os comprovantes
+        self.despesas_lancadas: dict[int, set[str]] = {}  # suprimento → arquivos de despesa já lançados
 
     def trabalhar(self) -> list[Resultado]:
         return []
@@ -91,23 +93,28 @@ class Politica(RotinasDeServidor):
         return resultados
 
 
-class ContasAPagar(TrabalhoDeVerbas, Politica):
+class ContasAPagar(TrabalhoDeVerbas, TrabalhoDeSuprimento, Politica):
     nome = "contas_a_pagar"
 
     def __init__(self, balcao: Balcao, ctx: Contexto):
         super().__init__(balcao, ctx)
+        self.recusados: set[tuple[int, str]] = set()  # (processo, ação) recusados pela tela
         self.valor_corrigido: dict[int, Decimal] = {}  # processo → valor a pagar após correção da cobrança
 
     def trabalhar(self) -> list[Resultado]:
         resultados = []
         while self.caixa_postal:
             caso = self.caixa_postal.pop(0)
+            if caso.fluxo == "suprimento":
+                resultados.extend(self.conceder(caso))
+                continue
             if caso.fluxo != "processo":
-                self.ctx.achado("nao_coberto", f"Fluxo '{caso.fluxo}' fica para a próxima fase", caso.id,
+                self.ctx.achado("nao_coberto", f"Fluxo '{caso.fluxo}' não é tratado pelo contas a pagar", caso.id,
                                 agente=self.balcao.chave)
                 continue
             resultados.extend(self._abrir_processo(caso))
         resultados.extend(self.tratar_verbas())
+        resultados.extend(self.revisar_prestacoes_suprimento())
         resultados.extend(self._uma_acao_por_item(self._tratar))
         return resultados
 
@@ -237,7 +244,13 @@ class ContasAPagar(TrabalhoDeVerbas, Politica):
                              ("conferir", self.balcao.conferir),
                              ("arquivar", self.balcao.arquivar)):
             if acao in acoes:
-                return metodo(processo)
+                # Já tentou e a tela recusou: só tenta de novo quando o motivo sair (não repete o erro todo dia).
+                if (processo.pk, acao) in self.recusados and self.balcao.bloqueios(f"processo:{processo.pk}", acao):
+                    return None
+                r = metodo(processo)
+                if not r.ok:
+                    self.recusados.add((processo.pk, acao))
+                return r
         if "registrar_comprovante" in acoes:
             valor = self._valor_a_pagar(processo)
             pdf = pdf_do_documento("Comprovante de pagamento", {"favorecido": str(processo.credor),

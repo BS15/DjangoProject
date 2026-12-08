@@ -25,22 +25,24 @@ from .navegacao import Resposta
 VERBAS = "verbas_indenizatorias"
 
 # Transições de verbas, prestação e suprimento que o Balcão sabe fazer pela tela.
-ACOES_VERBAS_MAPEADAS = {"solicitar", "autorizar", "revisar", "enviar_para_pagamento", "encerrar", "aceitar"}
+ACOES_VERBAS_MAPEADAS = {"solicitar", "autorizar", "revisar", "enviar_para_pagamento", "encerrar", "aceitar",
+                         "enviar", "aprovar"}
 
 
 def ref_de(obj) -> str:
     """Referência curta de um objeto tramitável (aparece no trace e no relatório)."""
     nomes = {"diaria": "diaria", "reembolsocombustivel": "reembolso", "prestacaocontasdiaria": "prestacao",
-             "suprimentodefundos": "suprimento"}
+             "suprimentodefundos": "suprimento", "prestacaocontassuprimento": "prestacao_suprimento"}
     return f"{nomes.get(obj._meta.model_name, obj._meta.model_name)}:{obj.pk}"
 
 
 def objeto_da_ref(ref: str):
     from apps.pagamentos.domain_models import Processo
-    from apps.suprimentos.models import SuprimentoDeFundos
+    from apps.suprimentos.models import PrestacaoContasSuprimento, SuprimentoDeFundos
 
     modelos = {"processo": Processo, "diaria": Diaria, "reembolso": ReembolsoCombustivel,
-               "prestacao": PrestacaoContasDiaria, "suprimento": SuprimentoDeFundos}
+               "prestacao": PrestacaoContasDiaria, "suprimento": SuprimentoDeFundos,
+               "prestacao_suprimento": PrestacaoContasSuprimento}
     tipo, _, pk = ref.partition(":")
     return modelos[tipo].objects.get(pk=int(pk))
 

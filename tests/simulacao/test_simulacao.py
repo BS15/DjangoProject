@@ -62,3 +62,30 @@ def test_diagnostico_explica_onde_o_caso_parou(tmp_path):
     saida = next(s for s in diag["saidas"] if s["acao"] == "registrar_comprovante")
     assert saida["quem_pode"]
     assert any("Pagamento em atraso não é permitido" in falha for falha in diag["ultimas_falhas"])
+
+
+def test_diarias_reembolso_e_suprimento(tmp_path):
+    """Verbas e suprimento pelas telas: diária com reembolso paga e prestada (C09), diária fora de SC
+    parada pela falta de tela para a autorização do COFECI (C11), diária sobreposta barrada no cadastro
+    (C12) e suprimento concedido, gasto, prestado e encerrado (C14)."""
+    rodada, correcoes, _ = rodar(["C09", "C11", "C12", "C14"], saida=tmp_path)
+    por_caso = {c.caso: c for c in correcoes}
+
+    c09 = por_caso["C09"]
+    assert c09.situacao == "CONFERE", c09.detalhes
+    assert c09.estado == "PAGA · prestação ACEITA · reembolso PAGA"
+    assert any("1100.00 km" in d and "R$ 1397.00" in d for d in c09.detalhes)
+
+    c11 = por_caso["C11"]
+    assert c11.situacao == "TRAVADO" and c11.estado == "RASCUNHO"
+    assert any(a["tipo"] == "sem_tela" and "AUTORIZAÇÃO DO COFECI" in a["descricao"]
+               for a in rodada.contexto.achados)
+
+    (d10,) = por_caso["C12"].defeitos
+    assert por_caso["C12"].situacao == "CONFERE"
+    assert d10["resultado"].startswith("barrado: cadastrar_diaria") and "Conflito de datas" in d10["resultado"]
+
+    c14 = por_caso["C14"]
+    assert c14.estado == "ENCERRADO · prestação ENCERRADA · processo ARQUIVADO"
+    assert c14.situacao == "DEFEITO_PASSOU"  # a revisão ingênua aprova despesas vedadas (julgamento humano)
+    assert any("saldo devolvido R$ 32.60" in d for d in c14.detalhes)

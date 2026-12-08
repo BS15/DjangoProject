@@ -13,6 +13,7 @@ import json
 from dataclasses import dataclass, field
 
 from apps.pagamentos.domain_models import Processo
+from apps.suprimentos.models import PrestacaoContasSuprimento, SuprimentoDeFundos
 from apps.verbas_indenizatorias.constants import EstadoVerba
 from apps.verbas_indenizatorias.models import (
     Diaria,
@@ -26,6 +27,23 @@ from .balcao_verbas import ACOES_VERBAS_MAPEADAS, objeto_da_ref, ref_de
 from .carga import Acervo, Caso
 from .politicas import POLITICAS, Contexto, politica_para
 from .semente import Mundo
+
+# Ações que fazem o trabalho andar sem mudar o estado de nada (criação, anexos, despesas, cálculo).
+ACOES_DE_PROGRESSO = {"criar_processo", "cadastrar_diaria", "pedir_reembolso", "conceder_suprimento",
+                      "lancar_despesa", "anexar_comprovantes", "informar_calculo", "anexar_documento"}
+
+
+def _datas_agendadas(caso: Caso) -> list[dt.date]:
+    datas = [caso.data_chegada]
+    depois = caso.dados.get("depois_da_viagem") or {}
+    if depois.get("data"):
+        datas.append(depois["data"])
+    datas += [d.get("campos", {}).get("data") for d in caso.dados.get("despesas_do_suprido", [])
+              if d.get("campos", {}).get("data")]
+    fim = ((caso.dados.get("concessao") or {}).get("periodo_aplicacao") or {}).get("fim")
+    if fim:
+        datas.append(fim + dt.timedelta(days=1))
+    return datas
 
 
 @dataclass
@@ -126,6 +144,8 @@ class Mesa:
         """Final no workflow; diária paga só termina com a prestação aceita; reembolso termina pago."""
         if obj.estado_def.final:
             return True
+        if isinstance(obj, SuprimentoDeFundos):
+            return obj.estado == "encerrado"
         if isinstance(obj, Diaria) and obj.estado == EstadoVerba.PAGA:
             prestacao = PrestacaoContasDiaria.objects.filter(diaria=obj).first()
             return prestacao is None or prestacao.estado == PrestacaoContasDiaria.ESTADO_ACEITA
@@ -145,7 +165,9 @@ class Mesa:
     def executar(self) -> Rodada:
         rodada = Rodada(casos=self.casos, contexto=self.ctx)
         inicio = min(c.data_chegada for c in self.casos)
-        ultima_chegada = max(c.data_chegada for c in self.casos)
+        # Último acontecimento agendado nos casos (chegada, volta da viagem, despesa, fim do período):
+        # antes dele, dias parados são espera, não travamento.
+        ultima_chegada = max(d for c in self.casos for d in _datas_agendadas(c))
         parados = 0
         for dia in _dias_uteis(inicio):
             if len(rodada.dias) >= self.max_dias:
@@ -158,7 +180,7 @@ class Mesa:
             for agente in self.agentes:
                 for resultado in agente.rotinas_pessoais() + agente.trabalhar():
                     self._registrar(rodada, dia, agente, resultado)
-                    mudou |= resultado.mudou_estado or resultado.acao in ("criar_processo", "cadastrar_diaria")
+                    mudou |= resultado.mudou_estado or (resultado.ok and resultado.acao in ACOES_DE_PROGRESSO)
             if dia >= ultima_chegada and self._tudo_terminado():
                 rodada.motivo_parada = "todos os processos dos casos chegaram a um estado final"
                 break
@@ -208,9 +230,24 @@ class Mesa:
                         saidas.append({"transicao": t.codigo, "acao": t.acao, "papel": t.papel, "quem_pode": quem,
                                        "bloqueios": wf.verificar(processo, t.codigo),
                                        "tela_mapeada": t.acao in ACOES_VERBAS_MAPEADAS})
+            if isinstance(processo, SuprimentoDeFundos):
+                prestacao = PrestacaoContasSuprimento.objects.filter(suprimento=processo).first()
+                if prestacao is not None:  # o suprimento fica aberto até a prestação ser aprovada
+                    suprimento, processo, ref = processo, prestacao, ref_de(prestacao)
+                    wf = get_workflow(processo)
+                    saidas = []
+                    for t in wf.definicao.transicoes_de(processo.estado):
+                        quem = [a.balcao.chave for a in self.agentes if wf.usuario_tem_papel(a.balcao.usuario, t.papel)]
+                        saidas.append({"transicao": t.codigo, "acao": t.acao, "papel": t.papel, "quem_pode": quem,
+                                       "bloqueios": wf.verificar(processo, t.codigo),
+                                       "tela_mapeada": t.acao in ACOES_VERBAS_MAPEADAS})
+                    ultimas_falhas = [r for r in rodada.registros
+                                      if r.ref in (ref, ref_de(suprimento)) and not r.ok][-3:]
             caso_id = (self.ctx.caso_do_processo.get(processo.pk, "") if isinstance(processo, Processo)
                        else self.ctx.caso_da_ref.get(ref) or self.ctx.caso_da_ref.get(
-                           ref_de(processo.diaria) if isinstance(processo, PrestacaoContasDiaria) else "", ""))
+                           ref_de(processo.diaria) if isinstance(processo, PrestacaoContasDiaria)
+                           else ref_de(processo.suprimento) if isinstance(processo, PrestacaoContasSuprimento)
+                           else "", ""))
             diagnosticos.append({
                 "ref": ref, "caso": caso_id,
                 "estado": processo.estado, "rotulo": processo.rotulo_estado, "saidas": saidas,

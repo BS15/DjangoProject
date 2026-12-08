@@ -25,6 +25,7 @@ from apps.pagamentos.services.revisao_fluxo import obter_tipos_documento_para_pr
 from apps.retencoes.models import DocumentoFiscal, LiquidacaoDocumentoFiscal
 from commons.workflow.api import get_workflow
 
+from .balcao_suprimento import BalcaoSuprimento
 from .balcao_verbas import BalcaoVerbas
 from .navegacao import Resposta, Sessao
 
@@ -92,7 +93,7 @@ def _pdf_upload(nome: str, conteudo: bytes) -> SimpleUploadedFile:
     return SimpleUploadedFile(nome, conteudo, content_type="application/pdf")
 
 
-class Balcao(BalcaoVerbas):
+class Balcao(BalcaoVerbas, BalcaoSuprimento):
     def __init__(self, chave: str, usuario):
         self.chave = chave
         self.usuario = usuario

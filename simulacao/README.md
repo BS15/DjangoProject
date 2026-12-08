@@ -42,4 +42,17 @@ Regras específicas do CRECI-SC (alíquotas, prazos, quem é proponente, mapa de
 
 ## Cobertura da Fase 0
 
-Processos de pagamento (casos C01–C08, C15, C16). Diárias, reembolso de combustível e suprimento de fundos (C09–C14) aparecem como "não coberto" até a próxima fase.
+Os 16 casos do acervo:
+
+- Processos de pagamento (C01–C08, C15, C16): cadastro, gestão fiscal, ateste, autorização, lançamento,
+  comprovante, conferência, contabilização, conselho e arquivamento. Comprovante recusado pela soma leva o
+  setor a desfazer o lançamento e pedir a cobrança corrigida (`respostas_do_mundo`).
+- Diárias (C09–C13): o servidor pede a diária (e o reembolso de combustível, se for de carro), o proponente
+  autoriza, o contas a pagar informa km e preço pelo mapa (`distancias_rodoviarias_km`), revisa, agrupa e paga;
+  o beneficiário presta contas depois da viagem e o contas a pagar aceita.
+- Suprimento de fundos (C14): concessão, pagamento, despesas do suprido ao longo do período, prestação com
+  devolução do saldo e aprovação; a conferência do processo só anda depois disso.
+
+A configuração da instalação (settings do `.env`, ex.: distância mínima do reembolso, documento exigido fora
+da jurisdição) vem de `acervo/mundo/parametros.yaml`, chave `configuracao_instalacao`. O envio para assinatura
+(Autentique) é simulado; nada sai para a rede.

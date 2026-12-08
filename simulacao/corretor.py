@@ -53,9 +53,8 @@ def corrigir(acervo: Acervo, rodada: Rodada) -> list[Correcao]:
         if caso.fluxo == "verbas":
             correcoes.append(corrigir_verbas(acervo, rodada, caso, gabarito))
             continue
-        if caso.fluxo != "processo":
-            correcoes.append(Correcao(caso.id, caso.titulo, "NAO_COBERTO",
-                                      detalhes=[f"fluxo '{caso.fluxo}' fica para a próxima fase"]))
+        if caso.fluxo == "suprimento":
+            correcoes.append(corrigir_suprimento(acervo, rodada, caso, gabarito))
             continue
         pks = ctx.processos_do_caso.get(caso.id, [])
         processos = list(Processo.objects.filter(pk__in=pks).order_by("pk"))
@@ -226,4 +225,68 @@ def corrigir_verbas(acervo: Acervo, rodada: Rodada, caso, gabarito: dict) -> Cor
     if not diarias and not (recusa and gabarito.get("defeitos")):
         c.situacao = "TRAVADO"
         c.detalhes.append("o caso não virou diária no GeCap")
+    return c
+
+
+# ---------------------------------------------------------------- suprimento
+def corrigir_suprimento(acervo: Acervo, rodada: Rodada, caso, gabarito: dict) -> Correcao:
+    from apps.pagamentos.domain_models import DevolucaoProcessual
+    from apps.suprimentos.models import PrestacaoContasSuprimento, SuprimentoDeFundos
+
+    refs = rodada.contexto.refs_do_caso.get(caso.id, [])
+    suprimento = SuprimentoDeFundos.objects.filter(
+        pk__in=[int(r.split(":")[1]) for r in refs if r.startswith("suprimento:")]).first()
+    desfecho = gabarito.get("desfecho", {}) or {}
+    esperado = "; ".join(f"{k}: {v}" for k, v in desfecho.items())
+    if suprimento is None:
+        return Correcao(caso.id, caso.titulo, "TRAVADO", estado="(sem suprimento)", esperado=esperado,
+                        detalhes=["o caso não virou suprimento no GeCap"])
+    prestacao = PrestacaoContasSuprimento.objects.filter(suprimento=suprimento).first()
+    processo = suprimento.processo
+    estado = f"{suprimento.rotulo_estado} · prestação {prestacao.rotulo_estado if prestacao else '-'}"
+    if processo is not None:
+        estado += f" · processo {processo.rotulo_estado}"
+    c = Correcao(caso.id, caso.titulo, "CONFERE", estado=estado, esperado=esperado)
+    if suprimento.estado != "encerrado":
+        c.situacao = "TRAVADO"
+        c.detalhes.append(f"suprimento ficou {suprimento.rotulo_estado}")
+    for chave, valor in desfecho.items():
+        c.detalhes.append(f"desfecho esperado (conferir à mão): {chave}: {valor}")
+
+    # Ordem: conferência do processo só depois da prestação aprovada.
+    ref_proc = f"processo:{processo.pk}" if processo else ""
+    ordem = [(r.acao, r.dia) for r in rodada.registros if r.ok and (
+        (r.ref == ref_proc and r.acao == "conferir") or (r.acao == "aprovar" and r.caso == caso.id))]
+    acoes = [a for a, _ in ordem]
+    if "conferir" in acoes and ("aprovar" not in acoes or acoes.index("conferir") < acoes.index("aprovar")):
+        c.situacao = "DIVERGE"
+        c.detalhes.append("processo conferido antes da prestação aprovada")
+
+    gasto = sum((d.valor or 0 for d in suprimento.despesas.all()), Decimal(0))
+    valores = gabarito.get("valores", {}) or {}
+    faixa = (_decimal(valores.get("aceito_minimo")), _decimal(valores.get("aceito_maximo")))
+    c.detalhes.append(f"despesas aceitas R$ {gasto}" + (f" (gabarito: R$ {faixa[0]} a R$ {faixa[1]})"
+                                                       if all(faixa) else ""))
+    devolucao = DevolucaoProcessual.objects.filter(processo=processo).first() if processo else None
+    if devolucao is not None:
+        c.detalhes.append(f"saldo devolvido R$ {devolucao.valor_devolvido}")
+
+    aprovada = prestacao is not None and prestacao.estado == "encerrada"
+    for d in gabarito.get("defeitos", []) or []:
+        defeito = acervo.defeitos.get(d, {})
+        passou = defeito.get("passou_se") == "prestacao_suprimento_aprovada" and aprovada and bool(
+            all(faixa) and gasto > faixa[1])
+        if passou:
+            resultado = "PASSOU: prestação aprovada com a despesa"
+        elif aprovada:
+            resultado = "não passou (glosado na revisão)"
+        else:
+            resultado = f"não verificado: a prestação não foi aprovada ({estado})"
+        c.defeitos.append({"id": d, "descricao": defeito.get("descricao", ""),
+                           "bloqueio_no_sistema": defeito.get("bloqueio_no_sistema", ""), "resultado": resultado})
+        if passou:
+            if defeito.get("bloqueio_no_sistema") == "sim":
+                c.situacao = "DIVERGE"
+            elif c.situacao == "CONFERE":
+                c.situacao = "DEFEITO_PASSOU"
     return c
