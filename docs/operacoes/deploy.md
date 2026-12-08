@@ -56,6 +56,7 @@ cp .env.example .env
 | `USE_X_FORWARDED_PROTO` | Recomendado | `True` quando atrás de proxy confiável |
 | `GUNICORN_WORKERS` | Opcional | Número de workers Gunicorn (padrão: 3) |
 | `REINF_TP_AMB` | Recomendado | Ambiente da EFD-Reinf gravado nos XMLs: `1` produção, `2` produção restrita (padrão). Defina `1` em produção |
+| `IMPOSTOS_MUNICIPIOS_ISS` | Opcional | Municípios onde o órgão recolhe ISS retido, separados por vírgula; cada um vira o subtipo de IMPOSTOS "ISS - <MUNICÍPIO>" no `setup_headstart`. Vazio = nenhum. CRECI-SC: `Balneário Camboriú,Blumenau,Chapecó,Criciúma,Florianópolis,Lages,Palhoça,São José` |
 
 ---
 

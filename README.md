@@ -150,7 +150,7 @@ O pipeline ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)) roda
 5. Suíte pytest com cobertura
 6. Testes de navegador (Playwright)
 
-Com tudo verde em `main`, o deploy segue automaticamente para o PythonAnywhere.
+O pipeline não faz deploy: a publicação é manual (ver [docs/operacoes/deploy.md](docs/operacoes/deploy.md)).
 
 ---
 

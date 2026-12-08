@@ -1,4 +1,4 @@
-name: CI/CD Pipeline (Audit & Deploy)
+name: CI (Audit & Tests)
 
 on:
   push:
@@ -82,17 +82,3 @@ jobs:
           # Navegador ausente é falha aqui, não skip (ver tests/e2e/conftest.py).
           E2E_OBRIGATORIO: '1'
         run: pytest tests/e2e -m e2e -n auto
-
-  deploy:
-    name: Deploy to Production
-    needs: [audit_and_test, e2e] # <--- CRITICAL: This forces deployment to wait for tests!
-    runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' # Only deploy on main branch
-    
-    steps:
-      - name: Deploy via PythonAnywhere API
-        uses: umuttopalak/pythonanywhere-deploy-action@v1.1.0
-        with:
-          username: ${{ secrets.PA_USERNAME }}
-          api_token: ${{ secrets.PA_API_TOKEN }}
-          domain_name: ${{ secrets.PA_DOMAIN_NAME }}
