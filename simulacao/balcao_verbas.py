@@ -26,7 +26,7 @@ VERBAS = "verbas_indenizatorias"
 
 # Transições de verbas, prestação e suprimento que o Balcão sabe fazer pela tela.
 ACOES_VERBAS_MAPEADAS = {"solicitar", "autorizar", "revisar", "enviar_para_pagamento", "encerrar", "aceitar",
-                         "enviar", "aprovar"}
+                         "devolver_para_correcao", "enviar", "aprovar"}
 
 
 def ref_de(obj) -> str:
@@ -115,6 +115,40 @@ class BalcaoVerbas:
         return self._transicao_obj("solicitar", diaria, lambda: self.sessao.submeter(
             reverse(f"{VERBAS}:diaria_detail", args=[diaria.pk]),
             reverse(f"{VERBAS}:solicitar_autorizacao_diaria_action", args=[diaria.pk])))
+
+    def anexar_documentos_diaria(self, diaria, documentos: list[tuple[str, str, bytes]]):
+        """Tela "Documentos da Solicitação" da diária: [(tipo de documento, nome do arquivo, pdf)]."""
+        tela = reverse(f"{VERBAS}:diaria_documentos_detail", args=[diaria.pk])
+        existentes = diaria.documentos.count()
+        dados = {"documento-TOTAL_FORMS": str(existentes + len(documentos)),
+                 "documento-INITIAL_FORMS": str(existentes), "documento-MIN_NUM_FORMS": "0",
+                 "documento-MAX_NUM_FORMS": "1000"}
+        for i, doc in enumerate(diaria.documentos.order_by("ordem", "pk")):
+            dados.update({f"documento-{i}-id": doc.pk, f"documento-{i}-tipo": doc.tipo_id,
+                          f"documento-{i}-ordem": doc.ordem})
+        faltando = []
+        for j, (tipo_nome, nome, conteudo) in enumerate(documentos):
+            i = existentes + j
+            tipo = TiposDocumento.objects.filter(
+                ativo=True, tipo_documento__iexact=tipo_nome,
+                tipo_pagamento__tipo_pagamento__iexact="VERBAS INDENIZATÓRIAS").first()
+            if tipo is None:
+                faltando.append(tipo_nome)
+                continue
+            dados.update({f"documento-{i}-tipo": str(tipo.pk), f"documento-{i}-ordem": str(i + 1),
+                          f"documento-{i}-arquivo": SimpleUploadedFile(nome, conteudo,
+                                                                         content_type="application/pdf")})
+        resposta = self.sessao.submeter(tela, reverse(f"{VERBAS}:diaria_documentos_action", args=[diaria.pk]), dados)
+        resultado = self._resultado_obj("anexar_documentos_diaria", diaria, resposta, diaria.estado)
+        if faltando:
+            resultado.ok = False
+            resultado.observacao = f"tipo(s) de documento sem cadastro: {', '.join(faltando)}"
+        return resultado
+
+    def devolver_prestacao(self, prestacao, justificativa: str):
+        return self._transicao_obj("devolver_para_correcao", prestacao, lambda: self.sessao.submeter(
+            reverse(f"{VERBAS}:revisar_prestacao_detail", args=[prestacao.pk]),
+            reverse(f"{VERBAS}:devolver_prestacao_action", args=[prestacao.pk]), {"justificativa": justificativa}))
 
     def diaria_oferece_upload(self, diaria) -> bool:
         """A tela da diária (hub) tem algum campo de arquivo para quem está logado?"""

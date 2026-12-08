@@ -40,6 +40,11 @@ diarias:
   # Destino fora de SC: a diária é marcada "fora da jurisdição" (exige o documento configurado abaixo).
   uf_da_jurisdicao: SC
   cidades_fora_da_jurisdicao: [Brasília]
+  # Documento que o solicitante junta à diária (tela "Documentos da Solicitação"), por modelo do acervo.
+  tipos_documento_pedido:
+    Autorização do COFECI: AUTORIZAÇÃO DO COFECI
+  # Quem a secretaria indica quando o proponente pedido não pode autorizar (ex.: é o próprio beneficiário).
+  proponente_substituto: carla_mendes
   # Documento que o beneficiário junta na prestação, por modelo do acervo → tipo de documento do GeCap.
   tipos_documento_prestacao:
     Relatório de viagem: RELATÓRIO DE VIAGEM

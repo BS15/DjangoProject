@@ -32,6 +32,13 @@ Prestação: <span class="badge {% if prestacao.estado == 'aberta' %}bg-warning 
     </div>
 </div>
 
+{% if motivo_devolucao %}
+<div class="alert alert-warning" id="alerta-devolucao-prestacao">
+    <i class="bi bi-arrow-return-left"></i> <strong>Prestação devolvida para correção:</strong> {{ motivo_devolucao }}
+    <div class="small mt-1">Corrija os comprovantes e encerre a prestação de novo.</div>
+</div>
+{% endif %}
+
 <div class="alert alert-light border small">
     Use o padrão spoke para anexar comprovantes e salvar ao final.
 </div>

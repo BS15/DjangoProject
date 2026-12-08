@@ -86,6 +86,7 @@ transicoes:
     rotulo: Solicitar autorização
     guardas:
       - documento_fora_da_jurisdicao: {}
+      - proponente_nao_e_beneficiario: {}
     efeitos:
       - definir_autorizada: {valor: false}
       - acompanhar_reembolsos_da_diaria: {acao: solicitar, de: rascunho}
@@ -95,6 +96,8 @@ transicoes:
     para: aprovada
     papel: autorizador_verbas
     rotulo: Autorizar
+    guardas:
+      - proponente_nao_e_beneficiario: {}
     efeitos:
       - definir_autorizada: {valor: true}
       - acompanhar_reembolsos_da_diaria: {acao: autorizar, de: solicitada}

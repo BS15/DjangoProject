@@ -244,6 +244,15 @@
       ]
     },
     {
+      "funcao": "apps/verbas_indenizatorias/views/diarias/actions.py::devolver_prestacao_action",
+      "permissoes": [
+        "verbas_indenizatorias.analisar_prestacao_contas"
+      ],
+      "transicoes": [
+        "devolver_para_correcao"
+      ]
+    },
+    {
       "funcao": "apps/verbas_indenizatorias/views/jetons/actions.py::solicitar_autorizacao_jeton_action",
       "permissoes": [
         "verbas_indenizatorias.pode_gerenciar_jetons"

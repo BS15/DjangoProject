@@ -114,6 +114,26 @@ def prestacao_suprimento_encerrada(obj):
     return []
 
 
+@guarda("prestacoes_das_diarias_aceitas", "Diárias vinculadas com a prestação de contas já aceita.")
+def prestacoes_das_diarias_aceitas(obj):
+    """A diária é paga antes da viagem; a conferência espera os comprovantes da prestação aceita."""
+    from apps.verbas_indenizatorias.constants import EstadoVerba
+    from apps.verbas_indenizatorias.models import PrestacaoContasDiaria
+
+    processo = obj
+    diarias = processo.diarias.exclude(estado__in=[EstadoVerba.CANCELADO, EstadoVerba.REJEITADA])
+    aceitas = set(PrestacaoContasDiaria.objects.filter(
+        diaria__in=diarias, estado=PrestacaoContasDiaria.ESTADO_ACEITA).values_list("diaria_id", flat=True))
+    pendentes = [pk for pk in diarias.values_list("pk", flat=True) if pk not in aceitas]
+    if pendentes:
+        ids = ", ".join(f"#{pk}" for pk in pendentes)
+        return [(
+            f"A diária {ids} ainda não teve a prestação de contas aceita: a conferência do processo só "
+            "avança depois que o beneficiário prestar contas e a prestação for aceita."
+        )]
+    return []
+
+
 @guarda("recolhimentos_impostos_completos", "Processo de impostos com relação, guia e comprovante por recolhimento.")
 def recolhimentos_impostos_completos(obj):
     processo = obj

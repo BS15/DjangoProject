@@ -83,6 +83,8 @@ urlpatterns = [
     path('jetons/', verbas_jeton_panels.jetons_list_view, name='jetons_list'),
     path('auxilios/', verbas_auxilio_panels.auxilios_list_view, name='auxilios_list'),
     path('agrupar/<str:tipo_verba>/', verbas_actions.agrupar_verbas_view, name='agrupar_verbas_detail'),
+    path('diarias/<int:pk>/documentos/', verbas_documentos_panels.diaria_documentos_view, name='diaria_documentos_detail'),
+    path('diarias/<int:pk>/documentos/action/', verbas_documentos_actions.diaria_documentos_action, name='diaria_documentos_action'),
     path('reembolsos/<int:pk>/documentos/', verbas_documentos_panels.reembolso_documentos_view, name='reembolso_documentos_detail'),
     path('reembolsos/<int:pk>/documentos/action/', verbas_documentos_actions.reembolso_documentos_action, name='reembolso_documentos_action'),
     path('jetons/<int:pk>/documentos/', verbas_documentos_panels.jeton_documentos_view, name='jeton_documentos_detail'),
@@ -128,6 +130,7 @@ urlpatterns = [
     path('prestacoes/revisar/iniciar/', verbas_diarias_actions.iniciar_revisao_prestacoes_action, name='iniciar_revisao_prestacoes_action'),
     path('prestacoes/revisar/sair/', verbas_diarias_actions.sair_revisao_prestacoes_action, name='sair_revisao_prestacoes_action'),
     path('prestacoes/<int:pk>/revisar/', verbas_diarias_panels.revisar_prestacao_view, name='revisar_prestacao_detail'),
+    path('prestacoes/<int:pk>/devolver/', verbas_diarias_actions.devolver_prestacao_action, name='devolver_prestacao_action'),
     path('prestacoes/<int:pk>/aceitar/', verbas_diarias_actions.aceitar_prestacao_action, name='aceitar_prestacao_action'),
 
     # Revisão de Solicitações

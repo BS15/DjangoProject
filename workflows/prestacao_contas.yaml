@@ -38,6 +38,12 @@ transicoes:
     para: encerrada
     papel: prestador
     rotulo: Encerrar prestação
+  devolver_para_correcao:
+    de: encerrada
+    para: aberta
+    papel: analista_prestacao
+    rotulo: Devolver para correção
+    exige_justificativa: true
   aceitar:
     de: [aberta, encerrada]
     para: aceita

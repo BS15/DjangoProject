@@ -30,7 +30,7 @@ o papel `prestador` com `qualquer_usuario: true`, e a decisão fica com `_pode_a
 | Aspecto | Detalhe |
 |---|---|
 | **Helpers** | `access.py` → `_pode_ver_diaria`, `_pode_editar_solicitacao`, `_e_dono_da_solicitacao` |
-| **Views** | cadastro (`diaria_create`, `add_diaria_action`, APIs do formulário), `minhas_diarias_list`, hub (`diaria_detail`), pedido de reembolso de combustível (`solicitar_reembolso_diaria_spoke`/`_action`), trechos do reembolso (`trechos_reembolso_spoke`, `salvar_trechos_reembolso_action`), `solicitar_autorizacao_diaria_action` |
+| **Views** | cadastro (`diaria_create`, `add_diaria_action`, APIs do formulário), `minhas_diarias_list`, hub (`diaria_detail`), pedido de reembolso de combustível (`solicitar_reembolso_diaria_spoke`/`_action`), trechos do reembolso (`trechos_reembolso_spoke`, `salvar_trechos_reembolso_action`), `solicitar_autorizacao_diaria_action`, documentos da solicitação (`diaria_documentos_detail`/`_action`: vê quem vê a diária; edita o dono em rascunho ou o backoffice) |
 | **Lógica** | Login basta para cadastrar. Ver a diária: backoffice (`pode_gerenciar_diarias`), quem a cadastrou (`criado_por`), o beneficiário (`credor.usuario`) ou o proponente. Solicitar e pedir o reembolso de combustível: backoffice, ou o dono enquanto a diária é rascunho. Trechos do reembolso: gestão de reembolsos até a revisão, ou o dono enquanto o reembolso é rascunho |
 | **Resposta ao negar** | `HttpResponseForbidden` |
 

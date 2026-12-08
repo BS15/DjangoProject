@@ -79,5 +79,14 @@
         </button>
     </form>
     {% endif %}
+    {% if pode_devolver %}
+    <form method="post" action="{% url 'verbas_indenizatorias:devolver_prestacao_action' prestacao.id %}" class="d-flex gap-2" id="form-devolver-prestacao">
+        {% csrf_token %}
+        <input type="text" name="justificativa" class="form-control" required placeholder="O que o beneficiário precisa corrigir" aria-label="Motivo da devolução">
+        <button type="submit" class="btn btn-outline-warning fw-bold text-nowrap">
+            <i class="bi bi-arrow-return-left"></i> Devolver para Correção
+        </button>
+    </form>
+    {% endif %}
 </div>
 {% endblock %}

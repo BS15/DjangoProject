@@ -36,6 +36,8 @@ LIVRES_PARA_LOGADO = {
     "verbas_indenizatorias:trechos_reembolso_spoke",  # quem vê a diária vê os trechos do reembolso
     "verbas_indenizatorias:salvar_trechos_reembolso_action",
     "verbas_indenizatorias:solicitar_autorizacao_diaria_action",
+    "verbas_indenizatorias:diaria_documentos_detail",  # documentos da solicitação: quem vê a diária
+    "verbas_indenizatorias:diaria_documentos_action",  # dono em rascunho ou backoffice
     "verbas_indenizatorias:api_valor_unitario_diaria",
     "verbas_indenizatorias:api_diarias_iniciais_por_beneficiario",
     # Suprido: vínculo credor.usuario (testado em tests/fluxos/test_suprimentos.py::TestQuemNaoPodeAgir).

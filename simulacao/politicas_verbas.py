@@ -62,16 +62,42 @@ class RotinasDeServidor(RotinasDoSuprido):
         origem = trechos[0]["origem"]
         destinos = list(dict.fromkeys(t["destino"] for t in trechos if t["destino"] != origem))
         fora = any(d in (self._parametro_verbas("cidades_fora_da_jurisdicao", padrao=[]) or []) for d in destinos)
-        r = self.balcao.cadastrar_diaria(
-            beneficiario=credor, proponente=proponente, data_solicitacao=self.ctx.dia,
-            saida=trechos[0]["data"], retorno=trechos[-1]["data"], origem=origem, destino=", ".join(destinos),
-            objetivo=pedido.get("motivo", caso.titulo), meio=meio, fora_da_jurisdicao=fora)
-        r.dados["caso"] = caso.id
+        def cadastrar(proponente):
+            r = self.balcao.cadastrar_diaria(
+                beneficiario=credor, proponente=proponente, data_solicitacao=self.ctx.dia,
+                saida=trechos[0]["data"], retorno=trechos[-1]["data"], origem=origem, destino=", ".join(destinos),
+                objetivo=pedido.get("motivo", caso.titulo), meio=meio, fora_da_jurisdicao=fora)
+            r.dados["caso"] = caso.id
+            return r
+
+        r = cadastrar(proponente)
         resultados = [r]
+        recusa = r.resposta.resumo() if r.resposta and not r.ok else ""
+        substituto = self.ctx.mundo.usuarios.get(self._parametro_verbas("proponente_substituto") or "")
+        if "campo Proponente" in recusa and substituto is not None and substituto != proponente:
+            self.ctx.achado("decisao", f"Cadastro recusou o proponente indicado ({pedido.get('proponente')}); "
+                            f"a diária foi refeita com {self._parametro_verbas('proponente_substituto')} como proponente",
+                            caso.id, agente=self.balcao.chave)
+            r = cadastrar(substituto)
+            resultados.append(r)
         if not r.ok or not r.ref:
             return resultados
         diaria = Diaria.objects.get(pk=int(r.ref.split(":")[1]))
         self.ctx.vincular_ref(caso, diaria)
+
+        mapa = self._parametro_verbas("tipos_documento_pedido", padrao={}) or {}
+        documentos = []
+        for doc in caso.dados.get("documentos_do_pedido", []):
+            if not mapa.get(doc["modelo"]):
+                self.ctx.achado("documento_sem_tipo", f"'{doc['modelo']}' ({doc['arquivo']}) sem tipo de documento "
+                                "na solicitação", caso.id, ref_de(diaria), self.balcao.chave)
+                continue
+            documentos.append((mapa[doc["modelo"]], doc["arquivo"],
+                               pdf_do_documento(doc["modelo"], doc.get("campos", {}), caso.id)))
+        if documentos:
+            rd = self.balcao.anexar_documentos_diaria(diaria, documentos)
+            rd.dados["caso"] = caso.id
+            resultados.append(rd)
 
         de_carro = [t for t in trechos if (meios.get(t.get("meio")) and meios[t["meio"]].gera_reembolso_combustivel)]
         if de_carro:

@@ -261,8 +261,9 @@ transicoes:
     papel: operador_contas_a_pagar
     em_lote: true
     guardas:
-      # Suprimento: o processo é pago antes da aplicação; a conferência espera a prestação.
+      # Suprimento e diária: pagos antes da aplicação/viagem; a conferência espera a prestação.
       - prestacao_suprimento_encerrada: {}
+      - prestacoes_das_diarias_aceitas: {}
     efeitos:
       - integrar_dominios_vinculados: {}
       - pagar_verbas_vinculadas: {}

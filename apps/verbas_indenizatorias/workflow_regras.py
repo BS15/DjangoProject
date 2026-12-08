@@ -84,3 +84,19 @@ def documento_fora_da_jurisdicao(obj):
     if obj.documentos.filter(tipo__tipo_documento__iexact=nome).exists():
         return []
     return [f"Diária com destino fora da jurisdição: anexe o documento \"{nome}\" antes de seguir."]
+
+
+def proponente_e_o_beneficiario(proponente_id, beneficiario) -> bool:
+    """O proponente indicado é o próprio usuário do beneficiário (autoaprovação)."""
+    usuario_id = getattr(beneficiario, "usuario_id", None)
+    return bool(proponente_id and usuario_id and proponente_id == usuario_id)
+
+
+@guarda("proponente_nao_e_beneficiario", "Quem autoriza a diária não é o próprio beneficiário.")
+def proponente_nao_e_beneficiario(obj):
+    if not _e_diaria(obj) or not proponente_e_o_beneficiario(obj.proponente_id, obj.beneficiario):
+        return []
+    return [(
+        "O proponente não pode ser o próprio beneficiário: a diária precisa ser autorizada por outra "
+        "pessoa. Indique outro proponente."
+    )]

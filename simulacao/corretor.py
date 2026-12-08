@@ -196,6 +196,15 @@ def corrigir_verbas(acervo: Acervo, rodada: Rodada, caso, gabarito: dict) -> Cor
         if criterio == "diaria_autorizada":
             passou = any(x.estado in _ESTADOS_AUTORIZADOS for x in diarias)
             alcancou = bool(diarias) and any(x.estado != "rascunho" for x in diarias)
+        elif criterio == "autoaprovacao":
+            passou = any(x.estado in _ESTADOS_AUTORIZADOS and x.proponente_id
+                         and x.proponente_id == getattr(x.beneficiario, "usuario_id", None) for x in diarias)
+            alcancou = any(x.estado in _ESTADOS_AUTORIZADOS for x in diarias)
+            barreira = next((r for r in rodada.registros if r.caso == caso.id and not r.ok
+                             and "próprio beneficiário" in r.resposta), None)
+            if barreira and not passou:
+                recusa = barreira
+                alcancou = False
         elif criterio == "prestacao_aceita":
             passou = prestacao is not None and prestacao.estado == "aceita"
             alcancou = prestacao is not None and prestacao.estado != "aberta"
@@ -206,6 +215,8 @@ def corrigir_verbas(acervo: Acervo, rodada: Rodada, caso, gabarito: dict) -> Cor
             alcancou = False
         if passou:
             resultado = "PASSOU: seguiu sem o sistema barrar"
+        elif criterio == "autoaprovacao" and recusa and "próprio beneficiário" in recusa.resposta:
+            resultado = f"barrado: {recusa.acao} ({recusa.resposta[:160]})"
         elif alcancou or (recusa and not diarias):
             resultado = (f"barrado: {recusa.acao} ({recusa.resposta[:160]})" if recusa and not diarias
                          else "não passou (tratado na tramitação)")

@@ -364,6 +364,26 @@ def desvincular_diaria_processo_action(request, pk):
 
 @require_POST
 @permission_required('verbas_indenizatorias.analisar_prestacao_contas', raise_exception=True)
+def devolver_prestacao_action(request, pk):
+    """Devolve a prestação encerrada ao beneficiário, com o motivo, para que a corrija e encerre de novo."""
+    justificativa = (request.POST.get('justificativa') or '').strip()
+    if not justificativa:
+        messages.error(request, 'Informe o que o beneficiário precisa corrigir.')
+        return redirect('verbas_indenizatorias:revisar_prestacao_detail', pk=pk)
+    with transaction.atomic():
+        prestacao = get_object_or_404(PrestacaoContasDiaria.objects.select_for_update(), pk=pk)
+        try:
+            prestacao.transicionar('devolver_para_correcao', request.user, justificativa=justificativa)
+        except ValidationError as exc:
+            messages.error(request, ' '.join(exc.messages))
+            return redirect('verbas_indenizatorias:revisar_prestacao_detail', pk=pk)
+    logger.info("mutation=devolver_prestacao_diaria prestacao_id=%s user_id=%s", pk, request.user.pk)
+    messages.success(request, 'Prestação devolvida ao beneficiário para correção.')
+    return redirect('verbas_indenizatorias:revisar_prestacoes_list')
+
+
+@require_POST
+@permission_required('verbas_indenizatorias.analisar_prestacao_contas', raise_exception=True)
 def aceitar_prestacao_action(request, pk):
     prestacao_aceita = False
     with transaction.atomic():

@@ -66,7 +66,7 @@ def test_diagnostico_explica_onde_o_caso_parou(tmp_path):
 
 def test_diarias_reembolso_e_suprimento(tmp_path):
     """Verbas e suprimento pelas telas: diária com reembolso paga e prestada (C09), diária fora de SC
-    parada pela falta de tela para a autorização do COFECI (C11), diária sobreposta barrada no cadastro
+    com a autorização do COFECI anexada e a autoaprovação barrada (C11), diária sobreposta barrada no cadastro
     (C12) e suprimento concedido, gasto, prestado e encerrado (C14)."""
     rodada, correcoes, _ = rodar(["C09", "C11", "C12", "C14"], saida=tmp_path)
     por_caso = {c.caso: c for c in correcoes}
@@ -77,9 +77,12 @@ def test_diarias_reembolso_e_suprimento(tmp_path):
     assert any("1100.00 km" in d and "R$ 1397.00" in d for d in c09.detalhes)
 
     c11 = por_caso["C11"]
-    assert c11.situacao == "TRAVADO" and c11.estado == "RASCUNHO"
-    assert any(a["tipo"] == "sem_tela" and "AUTORIZAÇÃO DO COFECI" in a["descricao"]
-               for a in rodada.contexto.achados)
+    assert c11.situacao == "CONFERE", c11.detalhes
+    assert c11.estado.startswith("PAGA")
+    (d11,) = c11.defeitos
+    assert d11["resultado"].startswith("barrado: cadastrar_diaria") and "próprio beneficiário" in d11["resultado"]
+    assert any(a["tipo"] == "decisao" and "carla_mendes" in a["descricao"] for a in rodada.contexto.achados)
+    assert not any(a["tipo"] == "sem_tela" for a in rodada.contexto.achados)
 
     (d10,) = por_caso["C12"].defeitos
     assert por_caso["C12"].situacao == "CONFERE"

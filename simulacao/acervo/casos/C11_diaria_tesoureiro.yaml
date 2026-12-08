@@ -15,3 +15,7 @@ pedido:
     - {origem: Brasília, destino: Florianópolis, data: 2027-01-29, meio: aéreo}
   motivo: Reunião do Sistema COFECI-CRECI
   proponente: diego_farias
+documentos_do_pedido:        # o que o diretor junta à solicitação (viagem fora de SC)
+  - arquivo: C11_autorizacao_cofeci.pdf
+    modelo: Autorização do COFECI
+    campos: {numero: "OF-COFECI 112/2027", data: 2027-01-07, autorizado: Diego Farias, evento: "Reunião do Sistema COFECI-CRECI, Brasília, 27 a 29/01/2027"}
