@@ -21,3 +21,7 @@ documentos:
       retencoes: {IRRF_CSLL_PIS_COFINS: 151.90}
       valor_liquido: 2298.10
       observacao: "Empresa optante pelo Simples Nacional"
+respostas_do_mundo:
+  grafica_desterro:
+    se_pedirem_boleto_ou_vencimento: {resposta: "Segue boleto pelo valor da nota. Somos optantes do Simples Nacional.", anexo: {arquivo: C15_boleto.pdf, modelo: Boleto bancário, campos: {beneficiario: {nome: Gráfica Desterro Ltda, cnpj: 43.231.948/0001-60}, banco: "748", vencimento: 2027-01-29, valor: 2450.00, linha_digitavel: "74891.12112 34567.801234 56789.012345 2 99990000245000"}}}
+    se_pedirem_reemissao_da_nota: {resposta: "Somos optantes do Simples (segue o extrato). A retenção saiu destacada por erro do emissor; não vamos cancelar a nota. Paguem o valor cheio do boleto.", anexo: {arquivo: C15_extrato_simples.pdf, modelo: Consulta optantes do Simples Nacional, campos: {empresa: "Gráfica Desterro Ltda (43.231.948/0001-60)", situacao: "Optante pelo Simples Nacional desde 01/01/2019", data: 2027-01-15}}}

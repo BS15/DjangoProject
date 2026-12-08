@@ -204,6 +204,29 @@ class Balcao(BalcaoVerbas, BalcaoSuprimento):
         resposta = self.sessao.post(reverse("pagamentos:editar_processo_documentos_action", args=[processo.pk]), dados)
         return self._resultado("anexar_documento", processo, resposta, dados={"tipo": tipo_documento, "arquivo": nome})
 
+    def remover_documento(self, processo, documento_id: int) -> Resultado:
+        """Exclui um documento pela tela de documentos (formset, "excluir"), como o operador."""
+        tipos = obter_tipos_documento_para_processo(processo)
+        formset = DocumentoFormSet(instance=processo, prefix="documento", form_kwargs={"tipo_queryset": tipos})
+        existentes = [f for f in formset.forms if f.instance.pk]
+        dados = {
+            "documento-TOTAL_FORMS": str(len(existentes)),
+            "documento-INITIAL_FORMS": str(len(existentes)),
+            "documento-MIN_NUM_FORMS": "0",
+            "documento-MAX_NUM_FORMS": "1000",
+        }
+        for i, form in enumerate(existentes):
+            dados[f"documento-{i}-id"] = form.instance.pk
+            dados[f"documento-{i}-tipo"] = form.instance.tipo_id
+            dados[f"documento-{i}-ordem"] = form.instance.ordem
+            if form.instance.pk == int(documento_id):
+                dados[f"documento-{i}-DELETE"] = "on"
+        resposta = self.sessao.post(reverse("pagamentos:editar_processo_documentos_action", args=[processo.pk]), dados)
+        resultado = self._resultado("remover_documento", processo, resposta, dados={"documento": documento_id})
+        if resultado.ok and processo.documentos.filter(pk=documento_id).exists():
+            resultado.ok, resultado.observacao = False, "o documento continua no processo"
+        return resultado
+
     def registrar_nota_fiscal(self, processo, documento, *, emitente=None, cnpj_emitente="", numero, serie="",
                               data_emissao, valor_bruto: Decimal, fiscal=None,
                               retencoes: list[tuple] = ()) -> Resultado:

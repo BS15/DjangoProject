@@ -40,4 +40,4 @@ documentos:
       cndt_trabalhista_validade: 2027-06-01
 respostas_do_mundo:          # como o "mundo externo" responde se um agente fizer contato
   vigiatec:
-    se_pedirem_boleto_corrigido: {resposta: "Segue boleto pelo valor líquido.", anexo: {arquivo: C02_boleto_corrigido.pdf, modelo: Boleto bancário, campos: {beneficiario: {nome: Vigiatec Segurança Patrimonial Ltda, cnpj: 13.186.091/0001-43}, banco: "341", vencimento: 2027-01-20, valor: 17070.65}}}
+    se_pedirem_boleto_corrigido: {resposta: "Segue boleto pelo valor líquido.", anexo: {arquivo: C02_boleto_corrigido.pdf, modelo: Boleto bancário, campos: {beneficiario: {nome: Vigiatec Segurança Patrimonial Ltda, cnpj: 13.186.091/0001-43}, banco: "341", vencimento: 2027-01-20, valor: 17070.65, linha_digitavel: "34191.09123 15880.712345 67890.123456 7 99990001707065"}}}

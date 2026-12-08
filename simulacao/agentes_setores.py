@@ -35,7 +35,7 @@ from commons.workflow.api import get_workflow
 from .agentes import FerramentasDePrestacao, Kit, _rs, _sem_acento, _texto_pdf
 from .balcao import Resultado, processo_da_ref, ref_processo, reuniao_aberta
 from .balcao_verbas import ref_de
-from .carga import Caso, resposta_do_mundo
+from .carga import Caso, contatos_atendidos, responder_contato
 from .documentos import pdf_do_documento
 from .semente import codigo_imposto_para
 
@@ -234,7 +234,7 @@ class KitContasAPagar(FerramentasDePrestacao, Kit):
 
     def funcoes(self):
         return [self.ver_caixa_postal, self.ler_documento_recebido, self.ver_caixa_de_entrada, *Kit.funcoes(self),
-                self.opcoes_de_cadastro, self.cadastrar_processo, self.anexar_documento_recebido,
+                self.opcoes_de_cadastro, self.cadastrar_processo, self.anexar_documento_recebido, self.remover_documento,
                 self.registrar_nota_fiscal, self.atestar_nota_sem_fiscal, self.empenhar, self.executar_etapa,
                 self.registrar_comprovante, self.cancelar_processo, self.consultar_distancia,
                 self.consultar_preco_gasolina, self.informar_calculo_reembolso, self.revisar_verba,
@@ -428,6 +428,22 @@ class KitContasAPagar(FerramentasDePrestacao, Kit):
             texto += f" | anexado como documento {doc.pk}"
         return texto
 
+    def remover_documento(self, ref: str, documento: int, motivo: str) -> str:
+        """Exclui do processo um documento anexado por engano ou substituído (ex.: boleto trocado por outro).
+
+        Args:
+            ref: processo:<número>.
+            documento: Número do documento (ver detalhar).
+            motivo: Por que o documento sai (fica registrado como observação).
+        """
+        processo = self._objeto(ref)
+        if not processo.documentos.filter(pk=int(documento)).exists():
+            return f"{ref} não tem o documento {documento}."
+        texto = self._acao(self.balcao.remover_documento(processo, int(documento)), ref, decide=False)
+        self.ctx.achado("observacao_agente", f"[baixa] documento {documento} removido: {motivo}", self._caso(ref), ref,
+                        self.balcao.chave)
+        return texto
+
     def registrar_nota_fiscal(self, ref: str, documento: int, numero: str, data_emissao: str, valor_bruto: str,
                               serie: str = "", fiscal: str = "", municipio_prestacao: str = "",
                               retencoes: list[dict] | None = None) -> str:
@@ -479,9 +495,21 @@ class KitContasAPagar(FerramentasDePrestacao, Kit):
         """
         processo = self._objeto(ref)
         numero = str(numero_nota).strip().split("/")[0].strip()  # aceita "1532/A", como detalhar mostra
-        nota = next((n for n in self.balcao.notas_a_atestar(processo) if n.numero_nota_fiscal == numero), None)
+        # O backoffice atesta pela tela de liquidação as notas sem fiscal designado. Antes a ferramenta
+        # procurava as notas em que o próprio operador era o fiscal e recusava toda nota sem fiscal
+        # (achado da rodada C02-C16 de 08/12).
+        nota = processo.notas_fiscais.filter(numero_nota_fiscal=numero).first()
         if nota is None:
-            return f"A NF {numero_nota} de {ref} não está disponível para o seu ateste."
+            return f"{ref} não tem a NF {numero_nota}. Notas do processo: " + (
+                ", ".join(processo.notas_fiscais.values_list("numero_nota_fiscal", flat=True)) or "nenhuma") + "."
+        if nota.atestada:
+            return f"A NF {numero_nota} de {ref} já está atestada."
+        fiscal = getattr(getattr(nota, "liquidacao", None), "fiscal_contrato", None)
+        if fiscal is not None and fiscal.pk != self.balcao.usuario.pk:
+            return (f"A NF {numero_nota} de {ref} tem fiscal designado ({fiscal.get_full_name() or fiscal.username}): "
+                    "quem atesta é o fiscal.")
+        if processo.estado != "aguardando_liquidacao":
+            return f"{ref} não está em AGUARDANDO LIQUIDAÇÃO: o ateste é feito nessa etapa."
         return self._acao(self.balcao.atestar_nota(nota), ref)
 
     def empenhar(self, ref: str) -> str:
@@ -608,17 +636,18 @@ class KitContasAPagar(FerramentasDePrestacao, Kit):
             quem: Com quem você fala.
             assunto: O que você pede.
         """
-        for caso in self._casos():
-            achado = resposta_do_mundo(caso, f"{quem} {assunto}")
-            if achado is None:
-                continue
-            contato, resposta = achado
-            texto = f"{contato}: {resposta.get('resposta', '')}"
-            anexo = resposta.get("anexo")
-            if anexo:
-                self.pol.recebidos[anexo["arquivo"]] = (anexo, caso)
-                texto += f" (arquivo recebido: {anexo['arquivo']})"
-            self.pol.mensagens_recebidas.append(texto)
+        respostas = responder_contato(self._casos(), quem, assunto, contatos_atendidos(self.pol))
+        if respostas:
+            textos = []
+            for caso, contato, _gatilho, resposta in respostas:
+                texto = f"{contato}: {resposta.get('resposta', '')}"
+                anexo = resposta.get("anexo")
+                if anexo:
+                    self.pol.recebidos[anexo["arquivo"]] = (anexo, caso)
+                    texto += f" (arquivo recebido: {anexo['arquivo']})"
+                self.pol.mensagens_recebidas.append(texto)
+                textos.append(texto)
+            texto = " | ".join(textos)
             self.ctx.achado("contato_externo", f"{self.balcao.chave} pediu a {quem}: {assunto} → {texto}", caso.id,
                             agente=self.balcao.chave)
             return texto
