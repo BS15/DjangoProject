@@ -15,24 +15,36 @@ python manage.py simular --zerar-banco --manter-banco   # flush antes (só com D
 
 Por padrão tudo roda numa transação desfeita no fim: **o banco não muda**. Leva cerca de 1 segundo por caso.
 
-### Com agentes Claude (Fase 1)
+### Com agentes Claude
 
 ```bash
 pip install -r requirements-simulacao.txt
-ant auth login            # conta do Claude Console (separada do claude.ai), ou exporte ANTHROPIC_API_KEY
-python manage.py simular C07 C13 --agente ordenador --agente beneficiario --agente analista_prestacao
-python manage.py simular --agente ordenador=sonnet --limite-usd 2
+export ANTHROPIC_API_KEY=...        # ou `ant auth login` (conta do Claude Console, separada do claude.ai)
+python manage.py simular C01 C09 --agente todos --limite-usd 3
+python manage.py simular C07 --agente ordenador=sonnet
 ```
 
-Três papéis podem decidir com IA: `ordenador` (autoriza ou recusa pagamentos com justificativa; autoriza as
-diárias em que é proponente), `beneficiario` (pede a diária, anexa o que o sistema exigir, presta contas e pode
-pedir documentos a terceiros) e `analista_prestacao` (aceita ou devolve a prestação de contas da diária). Os
-demais papéis seguem as políticas determinísticas. Modelo padrão `claude-opus-5-5` (aceita `opus`, `sonnet`,
-`haiku` ou o id completo); também por variável `SIMULACAO_MODELO_<PAPEL>` (`deterministico` desliga).
+Papéis que podem decidir com IA (`--agente <papel>[=modelo]`, repetível, ou `SIMULACAO_MODELO_<PAPEL>`):
+
+| Papel | O que o agente faz pelas telas |
+|---|---|
+| `contas_a_pagar` | Lê os expedientes e arquivos que chegam, cadastra o processo, anexa documentos, registra a nota fiscal (retenções e fiscal), empenha, toca a esteira (avançar, enviar, lançar, comprovante, conferir, arquivar), atende recusas pedindo ao credor; nas verbas, consulta mapa e preço da gasolina, informa o cálculo do reembolso, revisa e agrupa; analisa a prestação de contas da diária |
+| `fiscal` | Atesta (ou não) as notas do seu contrato |
+| `ordenador` | Autoriza ou recusa pagamentos com justificativa; autoriza as diárias em que é proponente |
+| `contador` | Contabiliza ou recusa com justificativa |
+| `conselheiro` | Aprova em reunião ou recusa com justificativa |
+| `proponente` | Autoriza as diárias em que foi indicado |
+| `beneficiario` | Pede a diária (e o reembolso), anexa o que o sistema exigir, presta contas, pede documentos a terceiros |
+| `analista_prestacao` | Só a análise da prestação, com o resto do contas a pagar determinístico |
+
+`--agente todos` liga os sete primeiros (cobre processo e diária de ponta a ponta). O suprimento de fundos
+segue determinístico. Modelo padrão `claude-opus-5-5` (aceita `opus`, `sonnet`, `haiku` ou o id completo;
+`deterministico` desliga).
 
 Isso **gasta créditos da API**. A rodada para sozinha no teto `--limite-usd` (padrão US$ 5, ou
-`SIMULACAO_LIMITE_USD`); cada item sai da caixa do agente depois de 2 expedientes sem decisão ou 4 no total.
-As personas (o prompt de cada papel) ficam em `acervo/personas/`, junto das outras regras do órgão.
+`SIMULACAO_LIMITE_USD`). O agente só é chamado no dia em que tem item na fila; cada item sai da fila do
+agente depois de 2 expedientes sem decisão ou 4 na mesma etapa. As personas (o prompt de cada papel) ficam
+em `acervo/personas/`, junto das outras regras do órgão.
 
 ## O que sai (por rodada, em `simulacao/saidas/<data-hora>/`)
 
@@ -55,7 +67,8 @@ Com `--manter-banco`, dá para entrar no GeCap como qualquer persona (usuário =
 | `balcao.py` | O que um usuário vê (caixa de entrada pelo motor de workflow) e faz (cada ação pela view real) |
 | `politicas.py` | Fase 0: cada setor faz o óbvio, sem julgamento. O contas a pagar atende a recusa do ordenador pedindo ao credor o que foi apontado |
 | `ia.py` | Fase 1: escolha do modelo por papel, conversa pelo Tool Runner do SDK `anthropic`, conta de tokens e teto de custo |
-| `agentes.py` | Fase 1: as ferramentas de cada papel (só o que a tela daquela pessoa mostra) e quando cada agente é chamado |
+| `agentes.py` | Ferramentas comuns, beneficiário, proponente, ordenador e analista da prestação; quando cada agente é chamado |
+| `agentes_setores.py` | Contas a pagar, fiscal, contador e conselheiro com IA |
 | `mesa.py` | Relógio do mês (dias úteis), chegadas do acervo, laço de agentes, parada por término ou travamento, diagnóstico |
 | `corretor.py` | Compara banco e gabarito; para cada defeito plantado, diz se o sistema barrou |
 | `relatorio.py` | `relatorio.md`, `resumo.json`, `trace.jsonl` |

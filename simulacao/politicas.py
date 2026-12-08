@@ -77,6 +77,7 @@ class Politica(RotinasDeServidor):
         # Agentes Claude: casos de diária sob esta pessoa, documentos e mensagens recebidos de fora,
         # e quantas conversas seguidas cada item ficou sem decisão.
         self.casos_de_verbas: list[Caso] = []
+        self.casos_recebidos: list[Caso] = []  # expedientes de pagamento entregues ao contas a pagar com IA
         self.recebidos: dict[str, tuple[dict, Caso]] = {}
         self.mensagens_recebidas: list[str] = []
         self.conversas_sem_decisao: dict[str, int] = {}
@@ -112,7 +113,12 @@ class ContasAPagar(TrabalhoDeVerbas, TrabalhoDeSuprimento, Politica):
         self.recusas_atendidas: set[int] = set()  # registros de recusa do ordenador já tratados
         self.aguardando_providencia: set[int] = set()  # processos recusados que o setor não conseguiu resolver
 
+    def _ia(self, papel: str) -> bool:
+        return bool(self.ctx.ia and self.ctx.ia.ativo(papel))
+
     def trabalhar(self) -> list[Resultado]:
+        if self._ia("contas_a_pagar"):
+            return self._trabalhar_com_ia()
         resultados = []
         while self.caixa_postal:
             caso = self.caixa_postal.pop(0)
@@ -128,6 +134,23 @@ class ContasAPagar(TrabalhoDeVerbas, TrabalhoDeSuprimento, Politica):
         resultados.extend(self.revisar_prestacoes_suprimento())
         resultados.extend(self._uma_acao_por_item(self._tratar))
         return resultados
+
+    def _trabalhar_com_ia(self) -> list[Resultado]:
+        """Agente Claude no contas a pagar; o suprimento de fundos segue a política determinística."""
+        from .agentes_setores import KitContasAPagar, trabalho_por_kit
+
+        resultados = []
+        while self.caixa_postal:
+            caso = self.caixa_postal.pop(0)
+            if caso.fluxo == "suprimento":
+                resultados.extend(self.conceder(caso))
+            elif caso.fluxo == "processo":
+                self.casos_recebidos.append(caso)
+            else:
+                self.ctx.achado("nao_coberto", f"Fluxo '{caso.fluxo}' não é tratado pelo contas a pagar", caso.id,
+                                agente=self.balcao.chave)
+        resultados.extend(self.revisar_prestacoes_suprimento())
+        return resultados + trabalho_por_kit(self, KitContasAPagar)
 
     # -------------------------------------------------------------- cadastro
     def _parametro(self, *chaves, padrao=None):
@@ -366,6 +389,10 @@ class Fiscal(Politica):
     nome = "fiscal"
 
     def trabalhar(self) -> list[Resultado]:
+        if self.ctx.ia and self.ctx.ia.ativo("fiscal"):
+            from .agentes_setores import KitFiscal, trabalho_por_kit
+
+            return trabalho_por_kit(self, KitFiscal)
         resultados = []
         for processo in Processo.objects.filter(estado="aguardando_liquidacao"):
             for nota in self.balcao.notas_a_atestar(processo):
@@ -389,6 +416,10 @@ class Contador(Politica):
     nome = "contador"
 
     def trabalhar(self) -> list[Resultado]:
+        if self.ctx.ia and self.ctx.ia.ativo("contador"):
+            from .agentes_setores import KitContador, trabalho_por_kit
+
+            return trabalho_por_kit(self, KitContador)
         return self._uma_acao_por_item(
             lambda processo, item: self.balcao.contabilizar(processo) if "contabilizar" in item.acoes else None)
 
@@ -397,6 +428,10 @@ class Conselheiro(Politica):
     nome = "conselheiro"
 
     def trabalhar(self) -> list[Resultado]:
+        if self.ctx.ia and self.ctx.ia.ativo("conselheiro"):
+            from .agentes_setores import KitConselheiro, trabalho_por_kit
+
+            return trabalho_por_kit(self, KitConselheiro)
         itens = [i for i in self.balcao.caixa_de_entrada() if "aprovar_conselho" in i.acoes]
         if not itens:
             return []
@@ -420,6 +455,10 @@ class Proponente(Politica):
     nome = "proponente"
 
     def trabalhar(self) -> list[Resultado]:
+        if self.ctx.ia and self.ctx.ia.ativo("proponente"):
+            from .agentes import trabalho_do_proponente
+
+            return trabalho_do_proponente(self)
         return self.autorizar_diarias()
 
 

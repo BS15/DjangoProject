@@ -1,11 +1,12 @@
 """Agentes Claude na simulação (Fase 1): configuração, conversa pelo Tool Runner e conta do custo.
 
-Cada papel com IA (ordenador, beneficiário, analista da prestação) conversa com o Claude pelo
+Cada papel com IA (contas a pagar, fiscal, ordenador, contador, conselheiro, proponente, beneficiário,
+analista da prestação) conversa com o Claude pelo
 ``tool_runner`` do SDK ``anthropic``. As ferramentas são as do Balcão do próprio usuário (ver
 ``agentes.py``): o agente só faz o que a tela deixaria aquela pessoa fazer.
 
-Escolha por papel: ``--agente ordenador=claude-opus-5-5`` no comando ``simular`` ou a variável
-``SIMULACAO_MODELO_ORDENADOR`` (idem ``_BENEFICIARIO`` e ``_ANALISTA_PRESTACAO``). Sem nada, ou com
+Escolha por papel: ``--agente ordenador=claude-opus-5-5`` no comando ``simular`` (``--agente todos`` liga
+todos os setores) ou a variável ``SIMULACAO_MODELO_<PAPEL>``. Sem nada, ou com
 ``deterministico``, o papel segue a política determinística da Fase 0. Credencial: ``ant auth login``
 (conta do Claude Console, separada do claude.ai) ou ``ANTHROPIC_API_KEY``.
 """
@@ -16,7 +17,11 @@ import os
 from dataclasses import dataclass, field
 from typing import Any
 
-PAPEIS_IA = ("ordenador", "beneficiario", "analista_prestacao")
+# Papéis que podem decidir com IA. "todos" liga os que cobrem processo e diária de ponta a ponta
+# (contas_a_pagar já inclui a análise da prestação; analista_prestacao é para usá-la sozinha).
+PAPEIS_IA = ("contas_a_pagar", "fiscal", "ordenador", "contador", "conselheiro", "proponente", "beneficiario",
+             "analista_prestacao")
+TODOS = ("contas_a_pagar", "fiscal", "ordenador", "contador", "conselheiro", "proponente", "beneficiario")
 MODELO_PADRAO = "claude-opus-5-5"
 APELIDOS = {"claude": MODELO_PADRAO, "opus": "claude-opus-5-5", "sonnet": "claude-sonnet-5-5",
             "haiku": "claude-haiku-5-5"}
@@ -93,8 +98,11 @@ class ConfigIA:
         for item in agentes or []:
             papel, _, modelo = item.partition("=")
             papel = papel.strip().lower()
+            if papel == "todos":
+                modelos.update({p: modelo.strip() or MODELO_PADRAO for p in TODOS})
+                continue
             if papel not in PAPEIS_IA:
-                raise ValueError(f"Papel sem agente Claude: {papel} (use {', '.join(PAPEIS_IA)})")
+                raise ValueError(f"Papel sem agente Claude: {papel} (use {', '.join(PAPEIS_IA)} ou todos)")
             modelos[papel] = modelo.strip() or MODELO_PADRAO
         modelos = {p: APELIDOS.get(m, m) for p, m in modelos.items() if m and m != "deterministico"}
         if not modelos:

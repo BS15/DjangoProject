@@ -162,8 +162,17 @@ class Kit:
         self.decididos: set[str] = set()
         self.ferramentas = [self._embrulhar(f) for f in self.funcoes()]
 
+    cabecalho = ""
+
     def funcoes(self) -> list:
         return [self.detalhar, self.ler_documento, self.registrar_observacao]
+
+    def pendencias(self) -> list[tuple[str, str]]:
+        """[(chave "ref@estado", linha do pedido do dia)]: o que justifica chamar o agente hoje."""
+        return []
+
+    def depois_da_conversa(self, chaves: list[str]) -> None:
+        pass
 
     def _embrulhar(self, metodo):
         @functools.wraps(metodo)
@@ -181,7 +190,7 @@ class Kit:
 
     # ---------------------------------------------------------------- apoio
     def _caso(self, ref: str) -> str:
-        if ref.startswith("pedido:"):
+        if ref.startswith(("pedido:", "expediente:")):
             return ref.split(":", 1)[1]
         if ref.startswith("processo:"):
             return self.ctx.caso_do_processo.get(int(ref.split(":")[1]), "")
@@ -247,17 +256,18 @@ class Kit:
         return "Observação registrada."
 
 
-# ============================================================== ordenador
-class KitOrdenador(Kit):
-    papel = "ordenador"
+# ============================================================== proponente e ordenador
+class KitProponente(Kit):
+    """Quem autoriza diárias (o proponente indicado no pedido)."""
+
+    papel = "proponente"
+    cabecalho = "Há diária(s) aguardando sua autorização como proponente:"
 
     def funcoes(self):
-        return [self.ver_caixa_de_entrada, *super().funcoes(), self.autorizar_pagamento, self.recusar_pagamento,
-                self.autorizar_diaria]
+        return [self.ver_caixa_de_entrada, *super().funcoes(), self.autorizar_diaria]
 
     def processos_pendentes(self) -> list[Processo]:
-        return [p for p in Processo.objects.filter(estado="a_pagar_enviado_autorizacao").order_by("pk")
-                if "autorizar" in self.balcao.acoes_disponiveis(p)]
+        return []
 
     def diarias_pendentes(self) -> list[Diaria]:
         return [d for d in Diaria.objects.filter(proponente=self.balcao.usuario, estado=EstadoVerba.SOLICITADA)
@@ -266,14 +276,42 @@ class KitOrdenador(Kit):
     def refs_visiveis(self):
         return {ref_processo(p) for p in self.processos_pendentes()} | {ref_de(d) for d in self.diarias_pendentes()}
 
+    def pendencias(self):
+        return ([(f"{ref_processo(p)}@{p.estado}", f"{ref_processo(p)}: pagamento a {p.credor}")
+                 for p in self.processos_pendentes()]
+                + [(f"{ref_de(d)}@{d.estado}", f"{ref_de(d)}: diária de {d.beneficiario}")
+                   for d in self.diarias_pendentes()])
+
     def ver_caixa_de_entrada(self) -> str:
-        """Lista os pagamentos que aguardam sua autorização e as diárias em que você é o proponente."""
+        """Lista o que aguarda sua decisão: pagamentos a autorizar (se for ordenador) e diárias em que você é o
+        proponente."""
         linhas = [f"- processo:{p.pk}: {p.credor} — {_rs(p.valor_liquido)} — vence "
                   f"{p.data_vencimento:%d/%m/%Y}" if p.data_vencimento else f"- processo:{p.pk}: {p.credor}"
                   for p in self.processos_pendentes()]
         linhas += [f"- diaria:{d.pk}: {d.beneficiario} — {d.cidade_destino}, {d.data_saida:%d/%m} a "
                    f"{d.data_retorno:%d/%m} — {_rs(d.valor_total)}" for d in self.diarias_pendentes()]
         return "\n".join(linhas) or "Nada aguardando você hoje."
+
+    def autorizar_diaria(self, ref: str) -> str:
+        """Autoriza uma diária em que você é o proponente.
+
+        Args:
+            ref: diaria:<número>.
+        """
+        diaria = self._objeto(ref)
+        return self._acao(self.balcao.autorizar_diaria(diaria))
+
+
+class KitOrdenador(KitProponente):
+    papel = "ordenador"
+    cabecalho = "Itens aguardando sua decisão:"
+
+    def funcoes(self):
+        return [*super().funcoes(), self.autorizar_pagamento, self.recusar_pagamento]
+
+    def processos_pendentes(self) -> list[Processo]:
+        return [p for p in Processo.objects.filter(estado="a_pagar_enviado_autorizacao").order_by("pk")
+                if "autorizar" in self.balcao.acoes_disponiveis(p)]
 
     def autorizar_pagamento(self, ref: str) -> str:
         """Autoriza o pagamento de um processo (Painel de Autorização).
@@ -294,36 +332,27 @@ class KitOrdenador(Kit):
         processo = self._objeto(ref)
         return self._acao(self.balcao.recusar_autorizacao(processo, justificativa))
 
-    def autorizar_diaria(self, ref: str) -> str:
-        """Autoriza uma diária em que você é o proponente.
-
-        Args:
-            ref: diaria:<número>.
-        """
-        diaria = self._objeto(ref)
-        return self._acao(self.balcao.autorizar_diaria(diaria))
-
 
 # ======================================================= analista da prestação
-class KitAnalistaPrestacao(Kit):
-    papel = "analista_prestacao"
+class FerramentasDePrestacao:
+    """Análise da prestação de contas da diária (analista sozinho ou dentro do contas a pagar)."""
 
-    def funcoes(self):
-        return [self.ver_prestacoes_para_analisar, *super().funcoes(), self.aceitar_prestacao,
-                self.devolver_prestacao]
-
-    def pendentes(self) -> list[PrestacaoContasDiaria]:
+    def prestacoes_pendentes(self) -> list[PrestacaoContasDiaria]:
         return [p for p in PrestacaoContasDiaria.objects.filter(estado=PrestacaoContasDiaria.ESTADO_ENCERRADA)
                 .order_by("pk") if "aceitar" in self.balcao.acoes_disponiveis(p)]
 
-    def refs_visiveis(self):
-        return {ref_de(p) for p in self.pendentes()}
+    def pendencias_de_prestacao(self):
+        return [(f"{ref_de(p)}@{p.estado}", f"{ref_de(p)}: prestação de contas da diária de {p.diaria.beneficiario}")
+                for p in self.prestacoes_pendentes()]
+
+    def ferramentas_de_prestacao(self):
+        return [self.ver_prestacoes_para_analisar, self.aceitar_prestacao, self.devolver_prestacao]
 
     def ver_prestacoes_para_analisar(self) -> str:
         """Lista as prestações de contas de diária encerradas pelo beneficiário e aguardando sua análise."""
         return "\n".join(f"- prestacao:{p.pk}: diária {p.diaria.pk} de {p.diaria.beneficiario} — "
                          f"{p.diaria.cidade_destino}, {p.diaria.data_saida:%d/%m} a {p.diaria.data_retorno:%d/%m}"
-                         for p in self.pendentes()) or "Nenhuma prestação aguardando análise."
+                         for p in self.prestacoes_pendentes()) or "Nenhuma prestação aguardando análise."
 
     def aceitar_prestacao(self, ref: str) -> str:
         """Aceita a prestação de contas (a comprovação está suficiente).
@@ -343,14 +372,31 @@ class KitAnalistaPrestacao(Kit):
         return self._acao(self.balcao.devolver_prestacao(self._objeto(ref), justificativa))
 
 
+class KitAnalistaPrestacao(FerramentasDePrestacao, Kit):
+    papel = "analista_prestacao"
+    cabecalho = "Prestações de contas de diária aguardando sua análise:"
+
+    def funcoes(self):
+        return [*self.ferramentas_de_prestacao(), *Kit.funcoes(self)]
+
+    def refs_visiveis(self):
+        return {ref_de(p) for p in self.prestacoes_pendentes()}
+
+    def pendencias(self):
+        return self.pendencias_de_prestacao()
+
+
 # ============================================================= beneficiário
 class KitBeneficiario(Kit):
     """Quem pede a diária (o próprio servidor ou a secretaria por ele) e presta contas depois da viagem."""
 
     papel = "beneficiario"
 
-    def __init__(self, politica, casos_pedido: list[Caso]):
+    cabecalho = "Sua situação:"
+
+    def __init__(self, politica, casos_pedido: list[Caso], novos: list[Caso] = ()):
         self.casos_pedido = casos_pedido
+        self.novos = list(novos)
         super().__init__(politica)
         # Casos das viagens da própria pessoa (para a prestação de contas), mesmo que outra pessoa tenha pedido.
         self.casos_viagem = []
@@ -408,6 +454,32 @@ class KitBeneficiario(Kit):
     @staticmethod
     def _data(valor: str) -> dt.date:
         return dt.date.fromisoformat(valor.strip()[:10])
+
+    def pendencias(self):
+        itens = [(f"pedido:{c.id}@novo", f"chegou um pedido de diária ({c.titulo})" if c in self.novos
+                  else f"o pedido de diária ({c.titulo}) ainda não foi cadastrado") for c in self.casos_pedido]
+        for d in Diaria.objects.filter(beneficiario__usuario=self.balcao.usuario, estado=EstadoVerba.PAGA):
+            prestacao = PrestacaoContasDiaria.objects.filter(diaria=d).first()
+            if prestacao is not None and prestacao.estado != PrestacaoContasDiaria.ESTADO_ABERTA:
+                continue
+            caso = self.ctx.acervo.casos.get(self.ctx.caso_da_ref.get(ref_de(d), ""))
+            depois = (caso.dados.get("depois_da_viagem") if caso else None) or {}
+            if depois.get("data") and self.ctx.dia < depois["data"]:
+                continue
+            estado = prestacao.estado if prestacao else "sem_prestacao"
+            ultima = TransicaoRegistro.objects.filter(
+                content_type=ContentType.objects.get_for_model(prestacao), object_id=prestacao.pk,
+            ).order_by("-pk").values_list("pk", flat=True).first() if prestacao else None
+            itens.append((f"{ref_de(d)}@{estado}{ultima or ''}",
+                          f"a diária {ref_de(d)} foi paga e a viagem já terminou: falta a prestação de contas"
+                          if prestacao is None or not prestacao.documentos.exists() else
+                          f"a prestação de contas da diária {ref_de(d)} está aberta com você"))
+        return itens
+
+    def depois_da_conversa(self, chaves):
+        for c in chaves:
+            if c.startswith("pedido:") and _ref(c).split(":")[1] in self.ctx.refs_do_caso:
+                self.decididos.add(_ref(c))
 
     # -------------------------------------------------------- ferramentas
     def ler_caixa_postal(self) -> str:
@@ -611,8 +683,12 @@ def _conversar(politica, kit: Kit, pedido: str):
     return kit.resultados
 
 
+def _ref(chave: str) -> str:
+    return chave.split("@", 1)[0]
+
+
 def _tentativas(politica, chaves: list[str]) -> list[str]:
-    """Itens que ainda valem uma conversa (o agente não ficou indeciso sobre eles vezes demais)."""
+    """Itens (em cada etapa) que ainda valem uma conversa: o agente não ficou indeciso vezes demais."""
     contagem, total = politica.conversas_sem_decisao, politica.conversas_por_item
     return [c for c in chaves if contagem.get(c, 0) < MAX_CONVERSAS_SEM_DECISAO
             and total.get(c, 0) < MAX_CONVERSAS_POR_ITEM]
@@ -622,73 +698,47 @@ def _contar(politica, chaves: list[str], kit: Kit):
     for c in chaves:
         politica.conversas_por_item[c] = politica.conversas_por_item.get(c, 0) + 1
         if politica.conversas_por_item[c] == MAX_CONVERSAS_POR_ITEM:
-            politica.ctx.achado("agente_sem_decisao", f"{politica.balcao.chave} já tratou {c} em "
-                                f"{MAX_CONVERSAS_POR_ITEM} expedientes; o item sai da caixa do agente nesta rodada",
-                                kit._caso(c), c, politica.balcao.chave)
-        if c in kit.decididos:
+            politica.ctx.achado("agente_sem_decisao", f"{politica.balcao.chave} já tratou {_ref(c)} na mesma etapa "
+                                f"em {MAX_CONVERSAS_POR_ITEM} expedientes; o item sai da caixa do agente nesta rodada",
+                                kit._caso(_ref(c)), _ref(c), politica.balcao.chave)
+        if _ref(c) in kit.decididos:
             politica.conversas_sem_decisao.pop(c, None)
         else:
             politica.conversas_sem_decisao[c] = politica.conversas_sem_decisao.get(c, 0) + 1
             if politica.conversas_sem_decisao[c] == MAX_CONVERSAS_SEM_DECISAO:
-                politica.ctx.achado("agente_sem_decisao", f"{politica.balcao.chave} deixou {c} sem decisão em "
-                                    f"{MAX_CONVERSAS_SEM_DECISAO} expedientes", kit._caso(c), c, politica.balcao.chave)
+                politica.ctx.achado("agente_sem_decisao", f"{politica.balcao.chave} deixou {_ref(c)} sem decisão em "
+                                    f"{MAX_CONVERSAS_SEM_DECISAO} expedientes", kit._caso(_ref(c)), _ref(c),
+                                    politica.balcao.chave)
+
+
+def executar(politica, kit: Kit) -> list[Resultado]:
+    """Conversa do dia: só quando há item pendente (em etapa ainda não esgotada) para o papel."""
+    pendencias = kit.pendencias()
+    vivas = _tentativas(politica, [c for c, _ in pendencias])
+    if not vivas:
+        return []
+    linhas = [m for c, m in pendencias if c in vivas]
+    pedido = f"Hoje é {politica.ctx.dia:%d/%m/%Y}. {kit.cabecalho}\n" + "\n".join(f"- {m}" for m in linhas)
+    resultados = _conversar(politica, kit, pedido)
+    kit.depois_da_conversa(vivas)
+    _contar(politica, vivas, kit)
+    return resultados
 
 
 def trabalho_do_ordenador(politica) -> list[Resultado]:
-    kit = KitOrdenador(politica)
-    chaves = _tentativas(politica, sorted(kit.refs_visiveis()))
-    if not chaves:
-        return []
-    pedido = (f"Hoje é {politica.ctx.dia:%d/%m/%Y}. Há {len(chaves)} item(ns) aguardando sua decisão. "
-              "Examine cada um e decida.")
-    resultados = _conversar(politica, kit, pedido)
-    _contar(politica, chaves, kit)
-    return resultados
+    return executar(politica, KitOrdenador(politica))
+
+
+def trabalho_do_proponente(politica) -> list[Resultado]:
+    return executar(politica, KitProponente(politica))
 
 
 def trabalho_do_analista(politica) -> list[Resultado]:
-    kit = KitAnalistaPrestacao(politica)
-    chaves = _tentativas(politica, sorted(kit.refs_visiveis()))
-    if not chaves:
-        return []
-    pedido = (f"Hoje é {politica.ctx.dia:%d/%m/%Y}. Há {len(chaves)} prestação(ões) de contas de diária "
-              "aguardando sua análise.")
-    resultados = _conversar(politica, kit, pedido)
-    _contar(politica, chaves, kit)
-    return resultados
+    return executar(politica, KitAnalistaPrestacao(politica))
 
 
 def trabalho_do_beneficiario(politica, casos_novos: list[Caso]) -> list[Resultado]:
     """Chamado todo dia; conversa só quando chega pedido de diária ou há prestação de contas a fazer."""
     politica.casos_de_verbas.extend(casos_novos)
-    motivos, chaves = [], []
-    for caso in politica.casos_de_verbas:
-        if caso.id in politica.ctx.refs_do_caso:
-            continue
-        motivos.append(f"chegou um pedido de diária ({caso.titulo})" if caso in casos_novos
-                       else f"o pedido de diária ({caso.titulo}) ainda não foi cadastrado")
-        chaves.append(f"pedido:{caso.id}")
-    for d in Diaria.objects.filter(beneficiario__usuario=politica.balcao.usuario, estado=EstadoVerba.PAGA):
-        prestacao = PrestacaoContasDiaria.objects.filter(diaria=d).first()
-        if prestacao is not None and prestacao.estado != PrestacaoContasDiaria.ESTADO_ABERTA:
-            continue
-        caso = politica.ctx.acervo.casos.get(politica.ctx.caso_da_ref.get(ref_de(d), ""))
-        depois = (caso.dados.get("depois_da_viagem") if caso else None) or {}
-        if depois.get("data") and politica.ctx.dia < depois["data"]:
-            continue
-        motivos.append(f"a diária {ref_de(d)} foi paga e a viagem já terminou: falta a prestação de contas"
-                       if prestacao is None or not prestacao.documentos.exists() else
-                       f"a prestação de contas da diária {ref_de(d)} está aberta com você")
-        chaves.append(ref_de(d))
-    vivas = _tentativas(politica, chaves)
-    if not vivas:
-        return []
-    motivos = [m for m, c in zip(motivos, chaves) if c in vivas]
-    kit = KitBeneficiario(politica, [c for c in politica.casos_de_verbas if f"pedido:{c.id}" in vivas])
-    pedido = f"Hoje é {politica.ctx.dia:%d/%m/%Y}. " + "; ".join(motivos) + "."
-    resultados = _conversar(politica, kit, pedido)
-    for c in vivas:
-        if c.startswith("pedido:") and c.split(":")[1] in politica.ctx.refs_do_caso:
-            kit.decididos.add(c)
-    _contar(politica, vivas, kit)
-    return resultados
+    pendentes = [c for c in politica.casos_de_verbas if c.id not in politica.ctx.refs_do_caso]
+    return executar(politica, KitBeneficiario(politica, pendentes, novos=casos_novos))

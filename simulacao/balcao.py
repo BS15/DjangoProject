@@ -267,13 +267,23 @@ class Balcao(BalcaoVerbas, BalcaoSuprimento):
         ))
 
     def recusar_autorizacao(self, processo, justificativa: str) -> Resultado:
+        return self._recusar("recusar_autorizacao", "pagamentos:recusar_autorizacao_action", processo, justificativa)
+
+    def recusar_contabilizacao(self, processo, justificativa: str) -> Resultado:
+        return self._recusar("recusar_contabilizacao", "pagamentos:recusar_contabilizacao_action", processo,
+                             justificativa)
+
+    def recusar_conselho(self, processo, justificativa: str) -> Resultado:
+        return self._recusar("recusar_conselho", "pagamentos:recusar_conselho_action", processo, justificativa)
+
+    def _recusar(self, acao, rota, processo, justificativa: str) -> Resultado:
+        """Recusa com pendência (tipo + descrição), como o formulário de recusa das telas."""
         tipo, _ = TiposDePendencias.objects.get_or_create(tipo_pendencia="DOCUMENTAÇÃO INCOMPLETA")
-        resultado = self._transicao("recusar_autorizacao", processo, lambda: self.sessao.post(
-            reverse("pagamentos:recusar_autorizacao_action", args=[processo.pk]),
-            {"tipo": tipo.pk, "descricao": justificativa},
+        resultado = self._transicao(acao, processo, lambda: self.sessao.post(
+            reverse(rota, args=[processo.pk]), {"tipo": tipo.pk, "descricao": justificativa},
         ))
         # A tela confirma a recusa com mensagem vermelha ("não autorizado e devolvido"): vale o estado.
-        if resultado.mudou_estado and resultado.estado_depois == "a_pagar_pendente_autorizacao":
+        if resultado.mudou_estado:
             resultado.ok = True
         return resultado
 
@@ -390,6 +400,7 @@ class Balcao(BalcaoVerbas, BalcaoSuprimento):
     ACOES_MAPEADAS = {
         "empenhar", "avancar_para_pagamento", "enviar_para_autorizacao", "autorizar", "recusar_autorizacao",
         "lancar", "desfazer_lancamento", "registrar_comprovante", "cancelar", "conferir", "contabilizar", "aprovar_conselho", "arquivar",
+        "recusar_contabilizacao", "recusar_conselho",
     }
 
 
