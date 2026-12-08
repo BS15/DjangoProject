@@ -11,6 +11,8 @@ import io
 import logging
 from decimal import Decimal
 
+from django.utils import timezone
+from django.utils.dateparse import parse_date
 from pypdf import PdfReader
 
 from apps.pagamentos.fluxo import ACOES_USADAS, PROCESSO_PAGAMENTO, ROTAS_USADAS
@@ -137,6 +139,32 @@ def comprovantes_somam_valor_liquido(obj, *, tolerancia: str = "0.01"):
             f"Soma dos comprovantes de pagamento ({format_brl_currency(soma)}) é diferente do "
             f"valor líquido do processo ({format_brl_currency(valor_liquido)}). "
             f"Diferença: {format_brl_currency(diferenca)}."
+        )]
+    return []
+
+
+@guarda("pagamento_ate_o_vencimento", "Pagamento (data informada ou hoje) não posterior ao vencimento.")
+def pagamento_ate_o_vencimento(obj, *, data: str = "hoje", mensagem: str = ""):
+    """Pagamento em atraso é vedado: vencimento >= data de pagamento (também validado em Processo.clean).
+
+    ``data``: ``hoje`` (lançamento: o pagamento sai agora) ou ``data_pagamento`` (comprovante: data
+    informada na baixa). Processo sem vencimento não é barrado por esta guarda.
+    """
+    processo = obj
+    vencimento = processo.data_vencimento
+    if not vencimento:
+        return []
+    if data == "data_pagamento":
+        pagamento = processo.data_pagamento
+        if isinstance(pagamento, str):
+            pagamento = parse_date(pagamento)
+    else:
+        pagamento = timezone.localdate()
+    if pagamento and pagamento > vencimento:
+        return [mensagem or (
+            f"Pagamento em atraso não é permitido: o vencimento foi em {vencimento:%d/%m/%Y} e o pagamento "
+            f"seria em {pagamento:%d/%m/%Y}. Solicite ao credor a reemissão do documento com novo vencimento "
+            "e atualize o vencimento do processo."
         )]
     return []
 

@@ -230,6 +230,9 @@ transicoes:
     para: lancado_aguardando_comprovante
     papel: operador_contas_a_pagar
     em_lote: true
+    guardas:
+      # Pagamento em atraso é vedado: o lançamento é o pagamento de hoje.
+      - pagamento_ate_o_vencimento: {data: hoje}
   desfazer_lancamento:
     de: lancado_aguardando_comprovante
     para: a_pagar_autorizado
@@ -248,6 +251,7 @@ transicoes:
       - comprovantes_somam_valor_liquido: {}
         exceto_se:
           - campo_contem: {campo: tipo_pagamento.tipo_pagamento, texto: SUPRIMENTO}
+      - pagamento_ate_o_vencimento: {data: data_pagamento}
     efeitos:
       - integrar_dominios_vinculados: {}
       - pagar_verbas_vinculadas: {}
