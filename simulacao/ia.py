@@ -84,7 +84,7 @@ class ConfigIA:
     modelos: dict[str, str] = field(default_factory=dict)
     cliente: Any = None
     limite_usd: float = 5.0
-    max_iteracoes: int = 15
+    max_iteracoes: int = 25  # 15 cortou o expediente do contas a pagar na rodada de 08/12
     max_tokens: int = 8000
     conversas: list[Conversa] = field(default_factory=list)
     progresso: Any = None  # simulacao.progresso.Progresso: mostra a conversa no terminal enquanto roda
@@ -181,4 +181,7 @@ class ConfigIA:
                 break
         if ultima is not None:
             conversa.resposta = "\n".join(b.text for b in ultima.content if getattr(b, "type", "") == "text").strip()
-            conversa.parada = conversa.parada or (ultima.stop_reason or "")
+            parada = ultima.stop_reason or ""
+            if parada == "tool_use":  # o runner parou no meio do trabalho: bateu em max_iterations
+                parada = f"limite de {self.max_iteracoes} iterações (trabalho do dia incompleto)"
+            conversa.parada = conversa.parada or parada

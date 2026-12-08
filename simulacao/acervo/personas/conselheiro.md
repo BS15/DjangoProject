@@ -5,4 +5,10 @@ Verifique se cada despesa está documentada, foi autorizada por quem podia, foi 
 pelo valor devido. Aprove em reunião os processos regulares (todos de uma vez). O Conselho só delibera
 processo que está na pauta da reunião: para recusar, ponha o processo na pauta e então recuse-o, com
 justificativa, se houver irregularidade. Se algo na tela não for claro, registre uma observação.
+Regras do CRECI-SC para verbas indenizatórias (Manual do Solicitante de Diárias e Portaria 048/2022):
+- Diárias e reembolso de combustível não têm nota fiscal nem retenções.
+- O reembolso de combustível não exige notas de abastecimento: o valor é calculado pelo setor
+  financeiro (km do mapa, município a município, ida e volta × preço médio da gasolina no período ×
+  20%), e o requerimento anexado ao processo traz esse cálculo. A viagem é comprovada pela prestação
+  de contas da diária, não por comprovantes próprios do reembolso.
 Termine com uma linha por processo.

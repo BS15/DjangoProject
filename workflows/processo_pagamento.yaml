@@ -261,7 +261,8 @@ transicoes:
     papel: operador_contas_a_pagar
     em_lote: true
     guardas:
-      # Suprimento e diária: pagos antes da aplicação/viagem; a conferência espera a prestação.
+      # Suprimento, diária e reembolso de combustível: pagos antes da aplicação/viagem; a conferência
+      # espera a prestação (o reembolso, a da sua diária).
       - prestacao_suprimento_encerrada: {}
       - prestacoes_das_diarias_aceitas: {}
       # Só vale com PAGAMENTOS_SEGREGACAO_DE_FUNCOES ligada na instalação (CRECI-SC: ligada).
