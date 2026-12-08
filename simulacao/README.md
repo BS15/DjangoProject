@@ -27,6 +27,7 @@ registrada na data simulada e as guardas de prazo (vencimento) usam essa data.
 ```bash
 pip install -r requirements-simulacao.txt
 export ANTHROPIC_API_KEY=...        # ou `ant auth login` (conta do Claude Console, separada do claude.ai)
+# Onde ANTHROPIC_API_KEY é reservada (sessões do Claude Code na nuvem), use SIMULACAO_ANTHROPIC_API_KEY.
 python manage.py simular C01 C09 --agente todos --limite-usd 3
 python manage.py simular C07 --agente ordenador=sonnet
 ```
