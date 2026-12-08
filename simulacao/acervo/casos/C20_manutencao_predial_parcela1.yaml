@@ -21,6 +21,7 @@ documentos:
       tomador: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}
       discriminacao: "CT-030/2026 - parcela 1/3 - medição 1: recuperação do telhado da sede"
       municipio_prestacao: Florianópolis
+      item_lista_servico: "7.02 - Execução de obras e reformas"
       valor_servicos: 18000.00
       retencoes: {INSS: 1980.00, ISS: 540.00}
       valor_liquido: 15480.00

@@ -57,7 +57,7 @@ Os casos **não dizem** qual é o problema. Um caso com defeito parece um caso n
 | C16 | Vigilância de novembro com 3 plantões descobertos | serviço incompleto (D07) | fiscal do contrato |
 | C17 | Dedetização, NF sem boleto nem vencimento | nenhum (prazo padrão da instalação: 7 dias) | sistema |
 | C18 | Manutenção de elevadores com IRRF (1708, Reinf série 4000) e ISS | nenhum (caminho feliz com retenção federal) | — |
-| C19 | Jardinagem com ISS destacado a 2% (Florianópolis 3%) | retenção errada (D05) | contas a pagar, contador |
+| C19 | Jardinagem com ISS destacado a 2% (Florianópolis, item 7.11: 5% na tabela ilustrativa) | retenção errada (D05) | contas a pagar, contador |
 | C20 | Contrato de manutenção predial, parcela 1/3 | CND federal vencida (D06) | contas a pagar, ordenador |
 | C21 | Mesmo contrato, parcela 2/3, e-mail pede PIX no CPF do sócio | dados bancários de terceiro (D16) | contas a pagar, ordenador |
 | C22 | Diária em Curitiba sem autorização do COFECI; prestação só com hotel | documento exigido ausente (D18); prestação incompleta (D12) | sistema, analista da prestação |

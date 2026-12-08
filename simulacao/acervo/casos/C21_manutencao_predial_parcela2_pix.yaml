@@ -22,6 +22,7 @@ documentos:
       tomador: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}
       discriminacao: "CT-030/2026 - parcela 2/3 - medição 2: recuperação da fachada"
       municipio_prestacao: Florianópolis
+      item_lista_servico: "7.02 - Execução de obras e reformas"
       valor_servicos: 13500.00
       retencoes: {INSS: 1485.00, ISS: 405.00}
       valor_liquido: 11610.00

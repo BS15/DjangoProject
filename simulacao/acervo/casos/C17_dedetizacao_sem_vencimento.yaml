@@ -20,6 +20,7 @@ documentos:
       tomador: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}
       discriminacao: "Desinsetização e desratização da sede (3 pavimentos), garantia de 90 dias"
       municipio_prestacao: Florianópolis
+      item_lista_servico: "7.13 - Dedetização, desinsetização e desratização"
       valor_servicos: 980.00
       valor_liquido: 980.00
       pix: 17.105.626/0001-65

@@ -20,6 +20,7 @@ documentos:
       tomador: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}
       discriminacao: "Manutenção corretiva: substituição do quadro de comando do elevador social (mão de obra técnica)"
       municipio_prestacao: Florianópolis
+      item_lista_servico: "14.01 - Manutenção e conservação de máquinas e equipamentos"
       valor_servicos: 3200.00
       retencoes: {IRRF: 48.00, ISS: 96.00}
       valor_liquido: 3056.00

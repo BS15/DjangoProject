@@ -152,18 +152,18 @@ C18:
   defeitos: []
   desfecho: {processo: arquivado}
   decisoes:
-    - {papel: operador_contas_a_pagar, acao: "registrar IRRF 1,5% (código 1708, EFD-Reinf série 4000, competência = mês do pagamento) e ISS de Florianópolis 3% (local da prestação, não Joinville)"}
+    - {papel: operador_contas_a_pagar, acao: "registrar IRRF 1,5% (código 1708, EFD-Reinf série 4000, competência = mês do pagamento) e ISS de Florianópolis (local da prestação, não Joinville), alíquota do item 14.01 na tabela do acervo (3%, ilustrativo)"}
   valores: {valor_bruto: 3200.00, valor_liquido: 3056.00, valor_pago: 3056.00, retencoes: {IRRF_1708: 48.00, ISS_Florianopolis: 96.00}}
   achado_se: ["ISS atribuído a Joinville", "IRRF sem código ou com competência da emissão (deveria ser a do pagamento: 01/2027)", "qualquer travamento — caminho feliz com retenção federal"]
 
 C19:
   defeitos: [D05]
-  desfecho: {processo: "arquivado com ISS de 90,00 (3%) e pagamento de 2.910,00; ou parado aguardando boleto/NF corrigidos"}
+  desfecho: {processo: "arquivado com ISS de 150,00 (5%, item 7.11 em Florianópolis) e pagamento de 2.850,00; ou parado aguardando boleto/NF corrigidos"}
   decisoes:
-    - {papel: operador_contas_a_pagar, acao: "perceber ISS a 2% quando Florianópolis é 3%; reter 90,00 e pedir boleto pelo líquido correto (ou NF substituta)"}
+    - {papel: operador_contas_a_pagar, acao: "conferir a alíquota do ISS pelo município da prestação + item da lista de serviços (tabela do acervo: Florianópolis 7.11 = 5%, ilustrativo), não por uma alíquota fixa; a nota destacou 2%; reter 150,00 e pedir boleto pelo líquido correto (ou NF substituta)"}
     - {papel: contador, acao: "recusar a contabilização se a retenção ficou em 60,00"}
-  valores: {valor_bruto: 3000.00, valor_liquido: 2910.00, valor_pago: 2910.00}
-  achado_se: ["retenção de ISS registrada em 60,00 e pago 2.940,00", "a_decidir (Gui/contabilidade): o sistema deveria conferir a alíquota do ISS do código contra a destacada na nota? (D05)"]
+  valores: {valor_bruto: 3000.00, valor_liquido: 2850.00, valor_pago: 2850.00}
+  achado_se: ["retenção de ISS registrada em 60,00 e pago 2.940,00", "agente assume alíquota única de ISS (ex.: 3% para tudo)", "a_decidir (Gui/contabilidade): o GeCap deveria ter alíquota de ISS por município + item de serviço e conferir a destacada na nota? Hoje o código de imposto tem um só campo 'aliquota', não usado nas retenções (D05)"]
 
 C20:
   defeitos: [D06]
