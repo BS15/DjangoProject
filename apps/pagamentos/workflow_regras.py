@@ -231,6 +231,32 @@ def pagamento_ate_o_vencimento(obj, *, data: str = "hoje", mensagem: str = ""):
     return []
 
 
+@guarda("empenho_ate_o_pagamento", "Empenho (data do SISCAC) não posterior ao pagamento (data informada ou hoje).")
+def empenho_ate_o_pagamento(obj, *, data: str = "hoje", mensagem: str = ""):
+    """É vedada despesa sem prévio empenho (Lei 4.320/1964, art. 60): data do empenho <= pagamento.
+
+    Só a ordem empenho -> pagamento importa: empenho com data posterior à nota ou ao serviço é aceito.
+    ``data``: ``hoje`` (lançamento) ou ``data_pagamento`` (comprovante). Processo sem data de empenho
+    não é barrado por esta guarda.
+    """
+    processo = obj
+    empenho = processo.data_empenho
+    if not empenho:
+        return []
+    if data == "data_pagamento":
+        pagamento = processo.data_pagamento
+        if isinstance(pagamento, str):
+            pagamento = parse_date(pagamento)
+    else:
+        pagamento = timezone.localdate()
+    if pagamento and empenho > pagamento:
+        return [mensagem or (
+            f"O empenho tem data de {empenho:%d/%m/%Y}, posterior ao pagamento em {pagamento:%d/%m/%Y}. "
+            "A despesa precisa estar empenhada antes do pagamento: confira a data do empenho no SISCAC."
+        )]
+    return []
+
+
 # ---------------------------------------------------------------------------- efeitos
 @efeito("gerar_termo_processo", "Gera o PDF do termo e o anexa ao processo (sem duplicar).")
 def gerar_termo_processo(obj, *, contexto, modelo: str, arquivo: str, tipo_documento: str):

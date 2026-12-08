@@ -233,6 +233,8 @@ transicoes:
     guardas:
       # Pagamento em atraso é vedado: o lançamento é o pagamento de hoje.
       - pagamento_ate_o_vencimento: {data: hoje}
+      # Despesa sem prévio empenho é vedada (Lei 4.320, art. 60); empenho posterior à nota é aceito.
+      - empenho_ate_o_pagamento: {data: hoje}
   desfazer_lancamento:
     de: lancado_aguardando_comprovante
     para: a_pagar_autorizado
@@ -252,6 +254,7 @@ transicoes:
         exceto_se:
           - campo_contem: {campo: tipo_pagamento.tipo_pagamento, texto: SUPRIMENTO}
       - pagamento_ate_o_vencimento: {data: data_pagamento}
+      - empenho_ate_o_pagamento: {data: data_pagamento}
     efeitos:
       - integrar_dominios_vinculados: {}
       - pagar_verbas_vinculadas: {}
