@@ -116,7 +116,12 @@ def test_gerador_respeita_origem_dos_processos(admin_client):
 
 def test_gerador_cria_processos_de_verbas_so_por_agrupamento(admin_client):
     """Todo processo de verbas gerado vem do agrupamento: tem diárias e valor igual à soma delas."""
+    import random
+
     from django.db.models import Sum
+
+    # O gerador sorteia estado e agrupamento: sem semente, às vezes nenhuma diária é agrupada (falha rara no CI).
+    random.seed(20261208)
 
     from apps.pagamentos.domain_models import EstadoProcesso, Processo
 
