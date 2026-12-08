@@ -15,7 +15,7 @@ from apps.retencoes.models import RetencaoImposto
 from apps.retencoes.services.impostos import (
     agrupar_retencoes_em_recolhimentos,
     anexar_guia_recolhimento,
-    registrar_recolhimento,
+    confirmar_recolhimento,
 )
 from apps.retencoes.views.acesso import acao_de_fluxo
 
@@ -139,44 +139,35 @@ def anexar_guia_recolhimento_action(request: HttpRequest) -> HttpResponse:
 
 @require_POST
 @acao_de_fluxo(fluxo.ACAO_REGISTRAR_RECOLHIMENTO, "retencoes.pode_registrar_recolhimento")
-def anexar_documentos_retencoes_action(request: HttpRequest) -> HttpResponse:
-    """Anexa o comprovante (e a guia, se ainda faltar) ao recolhimento (código × competência)."""
+def confirmar_recolhimento_action(request: HttpRequest) -> HttpResponse:
+    """Confirma o comprovante que veio da baixa do processo: as retenções ficam recolhidas."""
     destino = reverse("retencoes:impostos_list") + "?visao=recolhimento"
-    recolhimento_id = (request.POST.get("recolhimento_id") or "").strip()
-
-    if not recolhimento_id:
-        messages.warning(request, "Selecione o recolhimento para anexar a guia e o comprovante.")
+    recolhimento_id = _recolhimento_id_do_post(request)
+    if recolhimento_id is None:
+        messages.warning(request, "Selecione o recolhimento a confirmar.")
         return redirect('retencoes:impostos_list')
-    if not recolhimento_id.isdigit():
-        messages.error(request, "Recolhimento inválido.")
-        return redirect(destino)
 
     try:
-        recolhimento = registrar_recolhimento(
-            int(recolhimento_id),
-            request.FILES.get("guia_arquivo"),
-            request.FILES.get("comprovante_arquivo"),
-            request.user,
-        )
+        recolhimento = confirmar_recolhimento(recolhimento_id, request.user)
     except ValidationError as exc:
         for msg in exc.messages:
             messages.error(request, msg)
         return redirect(destino)
 
     logger.info(
-        "mutation=registrar_recolhimento recolhimento_id=%s processo_id=%s user_id=%s",
+        "mutation=confirmar_recolhimento recolhimento_id=%s processo_id=%s user_id=%s",
         recolhimento.pk, recolhimento.processo_recolhimento_id, request.user.pk,
     )
     messages.success(
         request,
-        f"Comprovante anexado ao {recolhimento} (Processo #{recolhimento.processo_recolhimento_id}).",
+        f"{recolhimento} confirmado (Processo #{recolhimento.processo_recolhimento_id}): retenções recolhidas.",
     )
     return redirect(destino)
 
 
 __all__ = [
     "agrupar_retencoes_action",
-    "anexar_documentos_retencoes_action",
     "anexar_guia_recolhimento_action",
+    "confirmar_recolhimento_action",
     "preparar_revisao_agrupamento_action",
 ]

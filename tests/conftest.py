@@ -364,3 +364,39 @@ class ProcessoBuilder:
 @pytest.fixture
 def builder(headstart):
     return ProcessoBuilder()
+
+
+def baixa_do_recolhimento(recolhimento, usuario, *, guia: bool = True, comprovante: bool = True):
+    """Semeia o caminho até a confirmação: guia anexada, processo lançado e baixa com o comprovante do banco.
+
+    A baixa (etapa de comprovantes do contas a pagar) é semeada direto: o comprovante vira documento do
+    processo e o efeito ``comprovante_para_o_recolhimento`` o liga ao recolhimento.
+    """
+    from apps.pagamentos.domain_models import (
+        DocumentoProcesso,
+        Processo,
+        TiposDeDocumento,
+    )
+    from apps.retencoes.services.impostos import (
+        anexar_guia_recolhimento,
+        vincular_comprovante_do_processo,
+    )
+
+    if guia and not recolhimento.guia_id:
+        anexar_guia_recolhimento(
+            recolhimento.pk, SimpleUploadedFile("darf.pdf", pdf_bytes(), content_type="application/pdf"),
+            recolhimento.total_retido, date(2099, 12, 31), usuario,
+        )
+    processo = Processo.objects.get(pk=recolhimento.processo_recolhimento_id)
+    if processo.estado != "lancado_aguardando_comprovante":
+        posicionar(processo, "lancado_aguardando_comprovante")
+    if comprovante:
+        tipo = TiposDeDocumento.objects.filter(tipo_documento__iexact="Comprovante de Pagamento").first() \
+            or TiposDeDocumento.objects.create(tipo_documento="Comprovante de Pagamento")
+        DocumentoProcesso.objects.create(
+            processo=processo, tipo=tipo, ordem=99,
+            arquivo=ContentFile(pdf_bytes(), name=f"Comprovante_Proc_{processo.pk}_1.pdf"),
+        )
+        vincular_comprovante_do_processo(processo)
+    recolhimento.refresh_from_db()
+    return recolhimento

@@ -23,12 +23,12 @@ from apps.retencoes.services.impostos import (
     CREDOR_ORGAO_ARRECADADOR,
     agrupar_retencoes_em_recolhimentos,
     anexar_guia_recolhimento,
+    confirmar_recolhimento,
     prazo_legal_do_recolhimento,
-    registrar_recolhimento,
 )
 from commons.workflow.api import get_workflow
 from commons.workflow.carga import posicionar
-from tests.conftest import avancar, mensagens, pdf_bytes
+from tests.conftest import avancar, baixa_do_recolhimento, mensagens, pdf_bytes
 
 pytestmark = pytest.mark.django_db
 
@@ -179,23 +179,29 @@ def test_retencao_tardia_descarta_a_guia_com_aviso(fiscal, retencao):
     assert processo.data_vencimento == date(2027, 1, 20)
 
 
-def test_comprovante_depois_da_guia_conclui_o_recolhimento(fiscal, retencao):
+def test_comprovante_unico_vem_da_baixa_e_aguarda_confirmacao(fiscal, retencao):
+    """Gui (08/12): o comprovante é um só, o do contas a pagar na baixa; vai para o recolhimento e espera
+    a confirmação do operador de retenções."""
     r1 = retencao()
     _, recolhimento = _agrupar(fiscal.user, r1)
-    anexar_guia_recolhimento(recolhimento.pk, _pdf(), "94.50", "2027-01-20", fiscal.user)
-    with pytest.raises(ValidationError, match="depois que a guia foi paga"):
-        registrar_recolhimento(recolhimento.pk, None, _pdf("comp.pdf"), fiscal.user)
-    _guia_paga(recolhimento)
-    with pytest.raises(ValidationError, match="já tem guia"):
-        registrar_recolhimento(recolhimento.pk, _pdf(), _pdf("comp.pdf"), fiscal.user)
-    registrar_recolhimento(recolhimento.pk, None, _pdf("comp.pdf"), fiscal.user)
+    baixa_do_recolhimento(recolhimento, fiscal.user, comprovante=False)
+    with pytest.raises(ValidationError, match="ainda não chegou"):
+        confirmar_recolhimento(recolhimento.pk, fiscal.user)
+    baixa_do_recolhimento(recolhimento, fiscal.user)
+    processo = recolhimento.processo_recolhimento
+    comprovantes = processo.documentos.filter(tipo__tipo_documento__iexact="Comprovante de Pagamento")
+    assert list(comprovantes.values_list("pk", flat=True)) == [recolhimento.comprovante_id]
+    r1.refresh_from_db()
+    assert r1.estado == "agrupada"  # aguardando a confirmação
+
+    confirmar_recolhimento(recolhimento.pk, fiscal.user)
     recolhimento.refresh_from_db()
     r1.refresh_from_db()
     assert recolhimento.documentacao_completa()
     assert r1.estado == "recolhida"
 
 
-def test_pela_tela_guia_e_depois_comprovante(fiscal, retencao):
+def test_pela_tela_guia_baixa_e_confirmacao(fiscal, retencao):
     r1 = retencao()
     _, recolhimento = _agrupar(fiscal.user, r1)
     resposta = fiscal.post(
@@ -207,18 +213,16 @@ def test_pela_tela_guia_e_depois_comprovante(fiscal, retencao):
     assert any("Guia anexada" in m for m in mensagens(resposta)), mensagens(resposta)
     html = resposta.content.decode()
     assert "20/01/2027" in html
-    assert reverse("retencoes:anexar_documentos_retencoes_action") not in html  # guia ainda não paga
+    assert reverse("retencoes:confirmar_recolhimento_action") not in html  # baixa ainda não feita
 
-    _guia_paga(recolhimento)
+    baixa_do_recolhimento(recolhimento, fiscal.user)
     html = fiscal.get(reverse("retencoes:impostos_list"), {"visao": "recolhimento"}).content.decode()
-    assert reverse("retencoes:anexar_documentos_retencoes_action") in html
+    assert reverse("retencoes:confirmar_recolhimento_action") in html
 
     resposta = fiscal.post(
-        reverse("retencoes:anexar_documentos_retencoes_action"),
-        {"recolhimento_id": recolhimento.pk, "comprovante_arquivo": _pdf("comp.pdf")},
-        follow=True,
+        reverse("retencoes:confirmar_recolhimento_action"), {"recolhimento_id": recolhimento.pk}, follow=True,
     )
-    assert any("Comprovante anexado" in m for m in mensagens(resposta)), mensagens(resposta)
+    assert any("confirmado" in m for m in mensagens(resposta)), mensagens(resposta)
     recolhimento.refresh_from_db()
     assert recolhimento.documentacao_completa()
 
@@ -231,3 +235,35 @@ def test_pela_tela_guia_sem_valor_mostra_erro(fiscal, retencao):
         follow=True,
     )
     assert any("Informe o valor da guia" in m for m in mensagens(resposta))
+
+
+def test_baixa_pelo_motor_liga_o_comprovante_ao_recolhimento(fiscal, retencao, persona_factory):
+    """A transição registrar_comprovante (etapa de comprovantes do contas a pagar) leva o comprovante ao
+    recolhimento pelo efeito comprovante_para_o_recolhimento; a conferência espera a confirmação."""
+    from django.core.files.base import ContentFile
+
+    from apps.pagamentos.domain_models import DocumentoProcesso, TiposDeDocumento
+    from apps.pagamentos.domain_models.documentos import ComprovanteDePagamento
+
+    _, recolhimento = _agrupar(fiscal.user, retencao())
+    anexar_guia_recolhimento(recolhimento.pk, _pdf(), "94.50", "2099-12-31", fiscal.user)
+    processo = Processo.objects.get(pk=recolhimento.processo_recolhimento_id)
+    posicionar(processo, "lancado_aguardando_comprovante")
+    tipo, _ = TiposDeDocumento.objects.get_or_create(
+        tipo_documento__iexact="Comprovante de Pagamento", defaults={"tipo_documento": "Comprovante de Pagamento"})
+    doc = DocumentoProcesso.objects.create(processo=processo, tipo=tipo, ordem=99,
+                                          arquivo=ContentFile(pdf_bytes(), name="Comprovante_Proc_1.pdf"))
+    ComprovanteDePagamento.objects.create(processo=processo, valor_pago=Decimal("94.50"),
+                                          data_pagamento=date(2026, 12, 15), tipo=tipo,
+                                          arquivo=ContentFile(pdf_bytes(), name="Comprovante_Proc_1.pdf"))
+    processo.data_pagamento = date(2026, 12, 15)
+    processo.save(update_fields=["data_pagamento"])
+
+    contas = persona_factory("contas", grupos=[GRUPO_CONTAS_A_PAGAR])
+    processo.transicionar("registrar_comprovante", contas.user)
+    recolhimento.refresh_from_db()
+    assert recolhimento.comprovante_id == doc.pk
+    assert not recolhimento.comprovante_confirmado_em
+    processo.refresh_from_db()
+    erros = get_workflow(processo).verificar(processo, "conferir")
+    assert any("operador de retenções" in e for e in erros), erros

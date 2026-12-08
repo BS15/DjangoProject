@@ -176,21 +176,26 @@
     </td>
     <td>{% if recolhimento.relatorio_id %}<i class="bi bi-check-circle-fill text-success" title="Anexada"></i>{% else %}<i class="bi bi-x-circle text-danger" title="Pendente"></i>{% endif %}</td>
     <td>{% if recolhimento.guia_id %}<i class="bi bi-check-circle-fill text-success" title="Anexada"></i>{% else %}<i class="bi bi-x-circle text-danger" title="Pendente"></i>{% endif %}</td>
-    <td>{% if recolhimento.comprovante_id %}<i class="bi bi-check-circle-fill text-success" title="Anexado"></i>{% else %}<i class="bi bi-x-circle text-danger" title="Pendente"></i>{% endif %}</td>
+    <td>{% if recolhimento.comprovante_confirmado_em %}<i class="bi bi-check-circle-fill text-success" title="Confirmado"></i>{% elif recolhimento.comprovante_id %}<i class="bi bi-hourglass-split text-warning" title="Veio da baixa; aguarda confirmação"></i>{% else %}<i class="bi bi-x-circle text-danger" title="Pendente"></i>{% endif %}</td>
     <td>
         {% if perms.retencoes.pode_registrar_recolhimento and recolhimento.aceita_guia %}
         <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#modalAnexarGuia{{ recolhimento.pk }}">
             <i class="bi bi-receipt"></i> {% if recolhimento.guia_id %}Trocar guia{% else %}Anexar guia{% endif %}
         </button>
         {% endif %}
-        {% if perms.retencoes.pode_registrar_recolhimento and recolhimento.aceita_comprovante %}
-        <button type="button" class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#modalAnexarRecolhimento{{ recolhimento.pk }}">
-            <i class="bi bi-paperclip"></i> Anexar comprovante
-        </button>
+        {% if perms.retencoes.pode_registrar_recolhimento and recolhimento.aguarda_confirmacao %}
+        <a href="{{ recolhimento.comprovante.arquivo.url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary" title="Comprovante da baixa do processo">
+            <i class="bi bi-file-earmark-pdf"></i> Comprovante
+        </a>
+        <form method="post" action="{% url 'retencoes:confirmar_recolhimento_action' %}" class="d-inline">
+            {% csrf_token %}
+            <input type="hidden" name="recolhimento_id" value="{{ recolhimento.pk }}">
+            <button type="submit" class="btn btn-sm btn-danger"><i class="bi bi-check2-circle"></i> Confirmar recolhimento</button>
+        </form>
         {% elif recolhimento.documentacao_completa %}
         <span class="badge bg-success"><i class="bi bi-file-earmark-check"></i> Completo</span>
         {% elif recolhimento.guia_id and not recolhimento.aceita_guia %}
-        <small class="text-muted">Comprovante após o pagamento da guia</small>
+        <small class="text-muted">Comprovante vem da baixa do processo (contas a pagar)</small>
         {% endif %}
     </td>
 </tr>
@@ -261,31 +266,6 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
                 <button type="submit" class="btn btn-danger"><i class="bi bi-receipt"></i> Anexar guia</button>
-            </div>
-        </form>
-    </div>
-</div>
-{% endif %}
-{% if recolhimento.aceita_comprovante %}
-<div class="modal fade" id="modalAnexarRecolhimento{{ recolhimento.pk }}" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
-        <form method="post" action="{% url 'retencoes:anexar_documentos_retencoes_action' %}" enctype="multipart/form-data" class="modal-content">
-            {% csrf_token %}
-            <input type="hidden" name="recolhimento_id" value="{{ recolhimento.pk }}">
-            <div class="modal-header">
-                <h5 class="modal-title">Comprovante {{ recolhimento.codigo_imposto.codigo }} – {{ recolhimento.competencia|date:"m/Y" }}</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
-            </div>
-            <div class="modal-body">
-                <p class="small text-muted mb-3">Processo #{{ recolhimento.processo_recolhimento_id }}. Com o comprovante do pagamento da guia, o recolhimento fica completo e as retenções, recolhidas.</p>
-                <div class="mb-3">
-                    <label class="form-label" for="comprovante{{ recolhimento.pk }}">Comprovante de pagamento</label>
-                    <input class="form-control" type="file" name="comprovante_arquivo" id="comprovante{{ recolhimento.pk }}" accept=".pdf,.png,.jpg,.jpeg" required>
-                </div>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-                <button type="submit" class="btn btn-danger"><i class="bi bi-paperclip"></i> Anexar</button>
             </div>
         </form>
     </div>

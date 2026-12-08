@@ -173,11 +173,18 @@ def prestacoes_das_diarias_aceitas(obj):
 
 
 @guarda("recolhimentos_impostos_completos", "Processo de impostos com relação, guia e comprovante por recolhimento.")
-def recolhimentos_impostos_completos(obj):
+def recolhimentos_impostos_completos(obj, *, comprovante: bool = True):
     processo = obj
     from apps.pagamentos.validators import validar_completude_recolhimento_impostos
 
-    return validar_completude_recolhimento_impostos(processo)
+    return validar_completude_recolhimento_impostos(processo, exigir_comprovante=comprovante)
+
+
+@guarda("recolhimento_confirmado", "Recolhimento de impostos com o comprovante confirmado pelo operador de retenções.")
+def recolhimento_confirmado(obj):
+    from apps.retencoes.services.impostos import verificar_recolhimento_confirmado
+
+    return verificar_recolhimento_confirmado(obj)
 
 
 @guarda("recolhimento_com_guia", "Processo de recolhimento de impostos com a guia anexada.")
@@ -245,6 +252,13 @@ def gerar_termo_processo(obj, *, contexto, modelo: str, arquivo: str, tipo_docum
     from apps.pagamentos.services.processo_documentos import gerar_anexo_por_tipo
 
     gerar_anexo_por_tipo(processo, modelo, processo, arquivo.format(id=processo.id), tipo_documento)
+
+
+@efeito("comprovante_para_o_recolhimento", "Liga o comprovante da baixa ao recolhimento de impostos do processo.")
+def comprovante_para_o_recolhimento(obj, *, contexto):
+    from apps.retencoes.services.impostos import vincular_comprovante_do_processo
+
+    vincular_comprovante_do_processo(obj)
 
 
 @efeito("integrar_dominios_vinculados", "Documentos e status de verbas/suprimentos vinculados ao processo.")

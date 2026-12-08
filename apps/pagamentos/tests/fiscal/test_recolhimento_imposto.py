@@ -18,7 +18,10 @@ from apps.retencoes.models import (
     DocumentoPagamentoImposto,
     RetencaoImposto,
 )
-from apps.retencoes.services.impostos import registrar_recolhimento
+from apps.retencoes.services.impostos import (
+    confirmar_recolhimento,
+    vincular_comprovante_do_processo,
+)
 from commons.workflow.api import get_workflow
 
 pytestmark = pytest.mark.django_db
@@ -90,10 +93,24 @@ class TestTurnpike:
     def test_processo_impostos_sem_recolhimento_e_bloqueado(self, processo_impostos):
         assert _erros_recolhimento(processo_impostos)
 
-    @pytest.mark.parametrize("faltando", ["relatorio", "guia", "comprovante"])
+    @pytest.mark.parametrize("faltando", ["relatorio", "guia"])
     def test_recolhimento_incompleto_bloqueia(self, processo_impostos, recolhimento_factory, faltando):
         recolhimento_factory(processo_impostos, **{faltando: False})
         assert _erros_recolhimento(processo_impostos)
+
+    def test_baixa_nao_espera_comprovante_do_recolhimento(self, processo_impostos, recolhimento_factory):
+        """O comprovante do recolhimento é o da própria baixa: ele não pode ser pré-requisito dela."""
+        recolhimento_factory(processo_impostos, comprovante=False)
+        assert _erros_recolhimento(processo_impostos) == []
+
+    def test_conferencia_espera_a_confirmacao_do_recolhimento(self, processo_factory, recolhimento_factory, admin_user):
+        processo = processo_factory(status=CONFERENCIA, tipo_pagamento_nome="IMPOSTOS")
+        recolhimento = recolhimento_factory(processo)
+        erros = get_workflow(processo).verificar(processo, "conferir")
+        assert any("aguarda a confirmação do operador de retenções" in e for e in erros), erros
+        confirmar_recolhimento(recolhimento.pk, admin_user)
+        erros = get_workflow(processo).verificar(processo, "conferir")
+        assert not any("operador de retenções" in e for e in erros), erros
 
     def test_recolhimento_completo_libera(self, processo_impostos, recolhimento_factory):
         recolhimento_factory(processo_impostos)
@@ -104,44 +121,40 @@ class TestTurnpike:
         assert _erros_recolhimento(processo) == []
 
 
-class TestRegistrarRecolhimento:
-    def test_anexa_guia_e_comprovante_e_marca_retencoes_recolhidas(
-        self, processo_factory, recolhimento_factory, add_nota_fiscal, codigo, pdf_bytes, admin_user
+class TestConfirmarRecolhimento:
+    def test_comprovante_da_baixa_vai_para_o_recolhimento_e_a_confirmacao_recolhe(
+        self, processo_factory, recolhimento_factory, add_nota_fiscal, codigo, admin_user, add_documento_processo
     ):
-        # A guia já foi paga: o comprovante do recolhimento só entra com o processo lançado.
         processo = processo_factory(tipo_pagamento_nome="IMPOSTOS", status=LANCADO)
-        recolhimento = recolhimento_factory(processo, guia=False, comprovante=False)
+        recolhimento = recolhimento_factory(processo, comprovante=False)
         nota = add_nota_fiscal(processo_factory(), atestada=True)
         retencao = RetencaoImposto.objects.create(
             nota_fiscal=nota, codigo=codigo, valor=Decimal("10.00"), processo_pagamento=processo,
         )
         retencao.transicionar("agrupar", admin_user)
 
-        registrar_recolhimento(
-            recolhimento.pk, _pdf("darf.pdf", pdf_bytes), _pdf("comp.pdf", pdf_bytes), admin_user
-        )
+        comprovante = add_documento_processo(processo, tipo_nome="Comprovante de Pagamento", nome_arquivo="comp.pdf")
+        vincular_comprovante_do_processo(processo)
+        recolhimento.refresh_from_db()
+        assert recolhimento.comprovante_id == comprovante.pk  # o mesmo arquivo da baixa
+        assert not recolhimento.documentacao_completa()
 
+        confirmar_recolhimento(recolhimento.pk, admin_user)
         recolhimento.refresh_from_db()
         retencao.refresh_from_db()
         assert recolhimento.documentacao_completa()
-        assert recolhimento.guia.processo_id == recolhimento.comprovante.processo_id == processo.pk
+        assert recolhimento.comprovante_confirmado_por == admin_user
         assert retencao.rotulo_estado == "RECOLHIDA"
 
-    def test_reanexacao_e_recusada(self, processo_factory, recolhimento_factory, pdf_bytes):
+    def test_reconfirmacao_e_recusada(self, processo_factory, recolhimento_factory, admin_user):
         recolhimento = recolhimento_factory(processo_factory(tipo_pagamento_nome="IMPOSTOS"))
-        guia_original = recolhimento.guia_id
-        with pytest.raises(ValidationError):
-            registrar_recolhimento(recolhimento.pk, _pdf("darf.pdf", pdf_bytes), _pdf("comp.pdf", pdf_bytes), None)
-        recolhimento.refresh_from_db()
-        assert recolhimento.guia_id == guia_original
+        confirmar_recolhimento(recolhimento.pk, admin_user)
+        with pytest.raises(ValidationError, match="já foi confirmado"):
+            confirmar_recolhimento(recolhimento.pk, admin_user)
 
-    def test_arquivo_ausente_ou_invalido_e_recusado(self, processo_factory, recolhimento_factory, pdf_bytes):
-        recolhimento = recolhimento_factory(processo_factory(tipo_pagamento_nome="IMPOSTOS"), guia=False, comprovante=False)
-        with pytest.raises(ValidationError):
-            registrar_recolhimento(recolhimento.pk, _pdf("darf.pdf", pdf_bytes), None, None)
-        with pytest.raises(ValidationError):
-            registrar_recolhimento(
-                recolhimento.pk, SimpleUploadedFile("darf.exe", b"MZ\x90\x00binario"), _pdf("comp.pdf", pdf_bytes), None
-            )
+    def test_sem_comprovante_da_baixa_nao_confirma(self, processo_factory, recolhimento_factory, admin_user):
+        recolhimento = recolhimento_factory(processo_factory(tipo_pagamento_nome="IMPOSTOS"), comprovante=False)
+        with pytest.raises(ValidationError, match="ainda não chegou"):
+            confirmar_recolhimento(recolhimento.pk, admin_user)
         recolhimento.refresh_from_db()
-        assert not recolhimento.guia_id and not recolhimento.comprovante_id
+        assert not recolhimento.comprovante_confirmado_em

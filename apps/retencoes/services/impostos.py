@@ -6,11 +6,12 @@ processo de IMPOSTOS. O recolhimento é ``DocumentoPagamentoImposto``.
 
 Ordem do recolhimento: agrupar (o processo nasce com o credor e o prazo legal configurados no
 código) → anexar a guia (antes de enviar para autorização: grava valor e vencimento da guia, que
-passam a ser os do processo) → autorizar, lançar e pagar → anexar o comprovante.
+passam a ser os do processo) → autorizar, lançar e pagar → o contas a pagar dá baixa com o
+comprovante do banco, que vai sozinho para o recolhimento → o operador de retenções confirma.
 
 Ciclo da retenção (D5) no motor de workflow (``workflows/retencao_imposto.yaml``): a retenção nasce
 no estado inicial, vai para o processo de recolhimento pela ação ``agrupar`` e é dada como recolhida
-pela ação ``registrar_recolhimento`` quando o recolhimento recebe guia e comprovante.
+pela ação ``registrar_recolhimento`` quando o operador de retenções confirma o comprovante.
 """
 
 import calendar
@@ -47,7 +48,6 @@ if TYPE_CHECKING:
     from apps.retencoes.models import DocumentoPagamentoImposto, RetencaoImposto
 
 DOC_GUIA = "GUIA DE RECOLHIMENTO DE IMPOSTOS"
-DOC_COMPROVANTE = "COMPROVANTE DE RECOLHIMENTO DE IMPOSTOS"
 DOC_RELATORIO_AGRUPAMENTO = "RELATÓRIO DE RETENÇÕES AGRUPADAS"
 
 CREDOR_ORGAO_ARRECADADOR = "Órgão Arrecadador (A Definir)"
@@ -432,16 +432,9 @@ def _criar_documento_guia(processo, guia):
     )
 
 
-def _guia_ja_paga(processo) -> bool:
-    """O processo de recolhimento já foi lançado (pagamento feito) ou está selado (pago)."""
-    from apps.pagamentos import fluxo
-
-    return processo.estado in fluxo.destinos("lancar") or fluxo.esta_selado(processo)
-
-
-def recolhimento_aceita_comprovante(recolhimento) -> bool:
-    return bool(recolhimento.guia_id and not recolhimento.comprovante_id
-                and _guia_ja_paga(recolhimento.processo_recolhimento))
+def recolhimento_aguarda_confirmacao(recolhimento) -> bool:
+    """O comprovante do processo (registrado pelo contas a pagar) já está no recolhimento e falta confirmar."""
+    return bool(recolhimento.comprovante_id and not recolhimento.comprovante_confirmado_em)
 
 
 def recolhimento_aceita_guia(recolhimento) -> bool:
@@ -497,60 +490,67 @@ def anexar_guia_recolhimento(recolhimento_id: int, guia, valor, vencimento, usua
     return recolhimento
 
 
-def registrar_recolhimento(recolhimento_id: int, guia, comprovante, usuario) -> "DocumentoPagamentoImposto":
-    """Anexa o comprovante (e a guia, se ainda não anexada) e executa ``registrar_recolhimento``.
+TIPO_COMPROVANTE_DE_PAGAMENTO = "Comprovante de Pagamento"
 
-    O caminho normal é a guia entrar antes da autorização (``anexar_guia_recolhimento``); aqui ela
-    só é aceita se o recolhimento ainda não tiver guia. Re-anexação é recusada: substituir
-    documentos depois do pagamento exige ação explícita (fora deste fluxo).
+
+def vincular_comprovante_do_processo(processo) -> "DocumentoPagamentoImposto | None":
+    """Liga ao recolhimento o comprovante que o contas a pagar registrou na baixa do processo.
+
+    O comprovante é um só: o PDF do banco que o contas a pagar anexa na etapa de comprovantes, como em
+    qualquer pagamento. Ele vira o comprovante do recolhimento e aguarda a confirmação do operador de
+    retenções (``confirmar_recolhimento``). Processo sem recolhimento: nada a fazer.
     """
-    if not comprovante:
-        raise ValidationError("É obrigatório anexar o comprovante para concluir a operação.")
-    for arquivo in (guia, comprovante):
-        if arquivo:
-            validar_arquivo_seguro(arquivo)
-            arquivo.seek(0)
+    DocumentoPagamentoImposto = apps.get_model("retencoes", "DocumentoPagamentoImposto")
+    recolhimento = (
+        DocumentoPagamentoImposto.objects.select_for_update().filter(processo_recolhimento_id=processo.pk).first()
+    )
+    if recolhimento is None or recolhimento.comprovante_id:
+        return recolhimento
+    comprovante = (
+        processo.documentos.filter(tipo__tipo_documento__iexact=TIPO_COMPROVANTE_DE_PAGAMENTO).order_by("-pk").first()
+    )
+    if comprovante is None:
+        return recolhimento
+    recolhimento.comprovante = comprovante
+    recolhimento.save(update_fields=["comprovante", "updated_at"])
+    return recolhimento
 
+
+def confirmar_recolhimento(recolhimento_id: int, usuario) -> "DocumentoPagamentoImposto":
+    """O operador de retenções confere o comprovante vindo da baixa e dá as retenções como recolhidas."""
     with transaction.atomic():
         recolhimento = _travar_recolhimento(recolhimento_id)
-
-        if recolhimento.comprovante_id:
+        if recolhimento.comprovante_confirmado_em:
+            raise ValidationError(f"{recolhimento} já foi confirmado.")
+        if not recolhimento.guia_id:
+            raise ValidationError(f"{recolhimento} não tem guia anexada.")
+        if not recolhimento.comprovante_id:
             raise ValidationError(
-                f"{recolhimento} já possui comprovante anexado. "
-                "A substituição de documentos exige ação explícita."
+                f"{recolhimento}: o comprovante ainda não chegou. Ele vem da baixa do Processo "
+                f"#{recolhimento.processo_recolhimento_id}, feita pelo contas a pagar na etapa de comprovantes."
             )
-        if recolhimento.guia_id and guia:
-            raise ValidationError(
-                f"{recolhimento} já tem guia anexada. Anexe só o comprovante."
-            )
-        if not recolhimento.guia_id and not guia:
-            raise ValidationError("É obrigatório anexar a guia e o comprovante para concluir a operação.")
-
+        recolhimento.comprovante_confirmado_em = timezone.now()
+        recolhimento.comprovante_confirmado_por = usuario if getattr(usuario, "pk", None) else None
+        recolhimento.save(update_fields=["comprovante_confirmado_em", "comprovante_confirmado_por", "updated_at"])
         processo = recolhimento.processo_recolhimento
-        if not _guia_ja_paga(processo):
-            raise ValidationError(
-                f"{recolhimento}: o comprovante só entra depois que a guia foi paga (Processo #{processo.pk} "
-                f"lançado); hoje o processo está em {processo.rotulo_estado or processo.estado}."
-            )
-        campos = ["comprovante", "updated_at"]
-        if guia:
-            recolhimento.guia = _criar_documento_guia(processo, guia)
-            campos.append("guia")
-        recolhimento.comprovante = DocumentoProcesso.objects.create(
-            processo=processo,
-            arquivo=ContentFile(comprovante.read(), name=f"comprovante_proc_{processo.pk}_{comprovante.name}"),
-            tipo=_get_tipo_documento_impostos(DOC_COMPROVANTE),
-            ordem=_proxima_ordem(processo),
-        )
-        recolhimento.save(update_fields=campos)
-
         _executar_acao_nas_retencoes(
             list(processo.impostos_recolhidos.select_for_update().order_by("pk")),
             ACAO_REGISTRAR_RECOLHIMENTO,
             usuario,
         )
-
     return recolhimento
+
+
+def verificar_recolhimento_confirmado(processo) -> list[str]:
+    """A conferência do processo de recolhimento espera o operador de retenções confirmar o comprovante."""
+    DocumentoPagamentoImposto = apps.get_model("retencoes", "DocumentoPagamentoImposto")
+    recolhimento = DocumentoPagamentoImposto.objects.filter(processo_recolhimento_id=processo.pk).first()
+    if recolhimento is None or recolhimento.comprovante_confirmado_em:
+        return []
+    return [(
+        f"O {recolhimento} aguarda a confirmação do operador de retenções (painel de impostos, visão "
+        "Recolhimentos) antes da conferência."
+    )]
 
 
 def verificar_guia_do_recolhimento(processo) -> list[str]:
@@ -568,8 +568,11 @@ def verificar_guia_do_recolhimento(processo) -> list[str]:
 # ---------------------------------------------------------------------------
 # Turnpike e painel (Etapa 6.4)
 # ---------------------------------------------------------------------------
-def verificar_completude_documentos_impostos(processo) -> list[str]:
-    """Lista o que falta no recolhimento do processo de IMPOSTOS. Lista vazia = completo."""
+def verificar_completude_documentos_impostos(processo, exigir_comprovante: bool = True) -> list[str]:
+    """Lista o que falta no recolhimento do processo de IMPOSTOS. Lista vazia = completo.
+
+    Na baixa do processo (``exigir_comprovante=False``) o comprovante ainda vai chegar: é o da própria baixa.
+    """
     DocumentoPagamentoImposto = apps.get_model("retencoes", "DocumentoPagamentoImposto")
     recolhimento = DocumentoPagamentoImposto.objects.filter(processo_recolhimento_id=processo.pk).first()
     if recolhimento is None:
@@ -579,7 +582,7 @@ def verificar_completude_documentos_impostos(processo) -> list[str]:
         pendentes.append("relação de retenções")
     if not recolhimento.guia_id:
         pendentes.append("guia")
-    if not recolhimento.comprovante_id:
+    if exigir_comprovante and not recolhimento.comprovante_id:
         pendentes.append("comprovante")
     return pendentes
 
@@ -598,6 +601,7 @@ def pares_com_recolhimento_completo(pares) -> set:
         relatorio__isnull=False,
         guia__isnull=False,
         comprovante__isnull=False,
+        comprovante_confirmado_em__isnull=False,
     ).values_list("codigo_imposto_id", "competencia")
     return set(completos) & pares
 
@@ -608,12 +612,14 @@ __all__ = [
     "agrupar_retencoes_em_recolhimentos",
     "anexar_guia_recolhimento",
     "anexar_relatorio_agrupamento_retencoes_no_processo",
+    "confirmar_recolhimento",
     "pares_com_recolhimento_completo",
     "prazo_legal_do_recolhimento",
-    "recolhimento_aceita_comprovante",
     "recolhimento_aceita_guia",
-    "registrar_recolhimento",
+    "recolhimento_aguarda_confirmacao",
     "separar_em_blocos_de_recolhimento",
     "verificar_completude_documentos_impostos",
     "verificar_guia_do_recolhimento",
+    "verificar_recolhimento_confirmado",
+    "vincular_comprovante_do_processo",
 ]

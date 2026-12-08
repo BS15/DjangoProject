@@ -19,7 +19,7 @@ urlpatterns = [
     path('impostos/preparar-revisao/action/', impostos_actions.preparar_revisao_agrupamento_action, name='preparar_revisao_agrupamento_action'),
     path('impostos/agrupar/action/', impostos_actions.agrupar_retencoes_action, name='agrupar_retencoes_action'),
     path('impostos/anexar-guia/action/', impostos_actions.anexar_guia_recolhimento_action, name='anexar_guia_recolhimento_action'),
-    path('impostos/anexar-documentos/action/', impostos_actions.anexar_documentos_retencoes_action, name='anexar_documentos_retencoes_action'),
+    path('impostos/confirmar-recolhimento/action/', impostos_actions.confirmar_recolhimento_action, name='confirmar_recolhimento_action'),
     path('reinf/gerar-lotes/action/', reinf_actions.gerar_lote_reinf_action, name='gerar_lote_reinf_action'),
     path('reinf/transmitir-lotes/action/', reinf_actions.transmitir_lote_reinf_action, name='transmitir_lote_reinf_action'),
 ]

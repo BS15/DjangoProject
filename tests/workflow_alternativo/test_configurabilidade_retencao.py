@@ -13,11 +13,10 @@ from pathlib import Path
 import pytest
 from django.conf import settings
 from django.contrib.auth.models import Group
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.pagamentos.domain_models import EstadoProcesso, Processo
+from apps.pagamentos.domain_models import EstadoProcesso
 from apps.retencoes.filters import RetencaoIndividualFilter
 from apps.retencoes.models import (
     CodigosImposto,
@@ -25,9 +24,8 @@ from apps.retencoes.models import (
     RetencaoImposto,
 )
 from commons.workflow import carregador
-from commons.workflow.carga import posicionar
 from commons.workflow.excecoes import TransicaoBloqueada
-from tests.conftest import pdf_bytes
+from tests.conftest import baixa_do_recolhimento
 
 pytestmark = pytest.mark.django_db
 
@@ -78,15 +76,11 @@ def test_fluxo_renomeado_com_etapa_extra(cenario_etapa_extra, persona_factory, b
     retencao.refresh_from_db()
     assert retencao.estado == "em_guia" and retencao.processo_pagamento_id
 
-    # Guia e comprovante pela tela (ação "registrar_recolhimento" = transição "pagar_guia").
+    # Confirmação do recolhimento pela tela (ação "registrar_recolhimento" = transição "pagar_guia").
     recolhimento = DocumentoPagamentoImposto.objects.get(processo_recolhimento=retencao.processo_pagamento)
-    # A guia foi paga (processo lançado): só então o comprovante do recolhimento entra.
-    posicionar(Processo.objects.get(pk=retencao.processo_pagamento_id), "lancado_aguardando_comprovante")
-    fiscal.post(reverse("retencoes:anexar_documentos_retencoes_action"), {
-        "recolhimento_id": str(recolhimento.pk),
-        "guia_arquivo": SimpleUploadedFile("darf.pdf", pdf_bytes(), content_type="application/pdf"),
-        "comprovante_arquivo": SimpleUploadedFile("comp.pdf", pdf_bytes(), content_type="application/pdf"),
-    })
+    # Guia, baixa do processo com o comprovante do banco e confirmação pela tela.
+    baixa_do_recolhimento(recolhimento, fiscal.user)
+    fiscal.post(reverse("retencoes:confirmar_recolhimento_action"), {"recolhimento_id": str(recolhimento.pk)})
     retencao.refresh_from_db()
     assert retencao.estado == "guia_paga"
     assert retencao.rotulo_estado == "GUIA PAGA - A CONFERIR"

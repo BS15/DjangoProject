@@ -368,6 +368,20 @@ class DocumentoPagamentoImposto(models.Model):
         help_text="Total a pagar na guia: o imposto retido mais multa e juros, se a guia sair em atraso.",
     )
     vencimento_guia = models.DateField("Vencimento da guia", null=True, blank=True)
+    comprovante_confirmado_em = models.DateTimeField(
+        "Comprovante confirmado em",
+        null=True,
+        blank=True,
+        help_text="O comprovante vem da baixa do processo (contas a pagar); o operador de retenções confirma.",
+    )
+    comprovante_confirmado_por = models.ForeignKey(
+        User,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='+',
+        verbose_name="Comprovante confirmado por",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     history = HistoricalRecords()
@@ -389,8 +403,8 @@ class DocumentoPagamentoImposto(models.Model):
         super().save(*args, **kwargs)
 
     def documentacao_completa(self) -> bool:
-        """True quando relação, guia e comprovante estão anexados."""
-        return bool(self.relatorio_id and self.guia_id and self.comprovante_id)
+        """True quando relação, guia e comprovante (confirmado) estão no recolhimento."""
+        return bool(self.relatorio_id and self.guia_id and self.comprovante_id and self.comprovante_confirmado_em)
 
     @property
     def guia_e_comprovante_anexados(self) -> bool:
