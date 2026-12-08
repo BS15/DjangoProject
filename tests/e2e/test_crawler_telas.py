@@ -83,7 +83,6 @@ PARAMETROS_POR_ROTA: dict[str, dict[str, str]] = {
         )
     },
     "pagamentos:processo_pdf_detail": {"processo_id": "processo"},
-    "pagamentos:devolucao_create": {"processo_id": "processo_pago"},
     "pagamentos:conferencia_processo_detail": {"pk": "processo_conferencia"},
     "pagamentos:contabilizacao_processo_detail": {"pk": "processo_contabilizar"},
     "pagamentos:conselho_processo_detail": {"pk": "processo_conselho"},
@@ -120,7 +119,6 @@ PARAMETROS_POR_ROTA: dict[str, dict[str, str]] = {
             "verbas_indenizatorias:cancelar_diaria_spoke",
             "verbas_indenizatorias:prestacao_diaria_detail",
             "verbas_indenizatorias:contingencia_diaria_create",
-            "verbas_indenizatorias:devolucao_diaria_create",
             "verbas_indenizatorias:pcd_pdf",
             "verbas_indenizatorias:termo_prestacao_contas_pdf",
             "verbas_indenizatorias:relatorio_viagem_pdf",
@@ -151,6 +149,8 @@ PARAMETROS_POR_ROTA: dict[str, dict[str, str]] = {
         )
     },
     "suprimentos:revisar_prestacao_detail": {"pk": "prestacao_suprimento"},
+    # valores a receber
+    "valores_receber:detalhe": {"pk": "valor_a_receber"},
     # cadastros
     "cadastros:credor_detail": {"pk": "credor"},
     "cadastros:credor_edit": {"pk": "credor"},
@@ -273,6 +273,15 @@ def semente(builder, personas):
         processo=processo_supr,
     )
     s["prestacao_suprimento"] = PrestacaoContasSuprimento.objects.get_or_create(suprimento=s["suprimento"])[0]
+
+    # Valor a receber (irregularidade em apuração: a tela mostra os formulários de ação)
+    from apps.valores_receber.models import ValorAReceber
+    from apps.valores_receber.services import criar_valor_a_receber
+
+    s["valor_a_receber"] = criar_valor_a_receber(
+        processo=s["processo_pago"], motivo=ValorAReceber.MOTIVO_PAGAMENTO_A_MAIOR, valor=Decimal("50.00"),
+        descricao="Pagamento em duplicidade", devedor=s["processo_pago"].credor, automatico=True,
+    )
     return s
 
 

@@ -13,6 +13,7 @@ from .audit_builders import (
     _get_unified_history,
 )
 from .contingencias import (
+    abrir_contingencia,
     determinar_requisitos_contingencia,
     normalizar_dados_propostos_contingencia,
     processar_aprovacao_contingencia,
@@ -60,6 +61,7 @@ __all__ = [
     "_processar_acao_lote",
     "_processo_fila_detalhe_view",
     "_recusar_processo_view",
+    "abrir_contingencia",
     "determinar_requisitos_contingencia",
     "normalizar_dados_propostos_contingencia",
     "processar_aprovacao_contingencia",

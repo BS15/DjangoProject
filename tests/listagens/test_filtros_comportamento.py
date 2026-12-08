@@ -18,7 +18,6 @@ from apps.pagamentos.filters import (
     AEmpenharFilter,
     ArquivamentoFilter,
     ContingenciaFilter,
-    DevolucaoFilter,
     ProcessoFilter,
 )
 from apps.retencoes.filters import (
@@ -154,16 +153,6 @@ def test_a_empenhar_lista_apenas_tipos_de_pagamento_ativos(builder):
 # ---------------------------------------------------------------------------
 # Suporte (Devolução / Contingência)
 # ---------------------------------------------------------------------------
-def test_devolucao_filter_usa_input_date_nativo(db):
-    from apps.pagamentos.domain_models import Devolucao
-
-    campos = DevolucaoFilter({}, queryset=Devolucao.objects.none()).form.fields
-
-    assert campos["data_devolucao__gte"].widget.attrs["type"] == "date"
-    assert campos["data_devolucao__lte"].widget.attrs["type"] == "date"
-    assert "form-control" in campos["data_devolucao__gte"].widget.attrs["class"]
-
-
 def test_contingencia_filter_por_status_e_solicitante(builder, persona_factory):
     ana = persona_factory("ana").user
     bruno = persona_factory("bruno").user

@@ -184,6 +184,7 @@ def subtipos_pagamento():
 
 GRUPOS_PERMISSOES = {
     "FUNCIONARIO(A) CONTAS A PAGAR": [
+        "valores_receber.pode_gerir_valores_a_receber",
         "pagamentos.pode_visualizar_processos_pagamento",
         "pagamentos.pode_editar_processos_pagamento",
         "pagamentos.operador_contas_a_pagar",
@@ -205,6 +206,7 @@ GRUPOS_PERMISSOES = {
         "verbas_indenizatorias.visualizar_prestacao_contas",
     ],
     "SUPERVISOR(A) CONTAS A PAGAR": [
+        "valores_receber.pode_gerir_valores_a_receber",
         "pagamentos.pode_visualizar_processos_pagamento",
         "pagamentos.pode_editar_processos_pagamento",
         "pagamentos.operador_contas_a_pagar",
@@ -229,6 +231,8 @@ GRUPOS_PERMISSOES = {
     ],
     # Diárias: qualquer funcionário logado cadastra e solicita (sem grupo); o proponente autoriza.
     "ORDENADOR(A) DE DESPESA": [
+        "valores_receber.pode_visualizar_valores_a_receber",
+        "valores_receber.pode_decidir_contraditorio",
         "pagamentos.pode_visualizar_processos_pagamento",
         "pagamentos.pode_autorizar_pagamento",
         # Proponente de diárias (presidência/diretoria): autoriza as diárias em que for indicado.
@@ -236,6 +240,7 @@ GRUPOS_PERMISSOES = {
         "pagamentos.pode_aprovar_contingencia_ordenador",
     ],
     "CONTADOR(A)": [
+        "valores_receber.pode_visualizar_valores_a_receber",
         "pagamentos.pode_visualizar_processos_pagamento",
         "pagamentos.pode_contabilizar",
         "pagamentos.pode_revisar_contingencia_contadora",
@@ -243,6 +248,7 @@ GRUPOS_PERMISSOES = {
         "retencoes.pode_transmitir_reinf",
     ],
     "CONSELHEIRO(A) FISCAL": [
+        "valores_receber.pode_visualizar_valores_a_receber",
         "pagamentos.pode_visualizar_processos_pagamento",
         "pagamentos.pode_auditar_conselho",
         "pagamentos.pode_aprovar_contingencia_conselho",

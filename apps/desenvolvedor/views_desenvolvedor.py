@@ -81,9 +81,12 @@ _GRUPOS_PERMISSOES_FAKE = {
         "suprimentos.acesso_backoffice",
         "suprimentos.pode_gerir_prestacao_contas_suprimento",
         "verbas_indenizatorias.analisar_prestacao_contas",
+        "valores_receber.pode_gerir_valores_a_receber",
     ],
     "FISCAL DE CONTRATO": ["pagamentos.pode_atestar_liquidacao"],
-    "ORDENADOR(A) DE DESPESA": ["pagamentos.pode_visualizar_processos_pagamento", "pagamentos.pode_autorizar_pagamento"],
+    "ORDENADOR(A) DE DESPESA": ["pagamentos.pode_visualizar_processos_pagamento", "pagamentos.pode_autorizar_pagamento",
+                                "valores_receber.pode_decidir_contraditorio",
+                                "valores_receber.pode_visualizar_valores_a_receber"],
     "CONTADOR(A)": ["pagamentos.pode_visualizar_processos_pagamento", "pagamentos.pode_contabilizar"],
     "CONSELHEIRO(A) FISCAL": ["pagamentos.pode_visualizar_processos_pagamento", "pagamentos.pode_auditar_conselho"],
     "OPERADOR(A) DE RETENÇÕES": [

@@ -32,6 +32,13 @@ from apps.verbas_indenizatorias.models import (
 )
 from commons.shared.access_utils import user_is_entity_owner
 
+# Arquivos do valor a receber: tipo de documento → campo do modelo.
+TIPOS_VALOR_A_RECEBER = {
+    "valor_receber_notificacao": "notificacao",
+    "valor_receber_defesa": "defesa",
+    "valor_receber_autorizacao": "autorizacao_desconto",
+}
+
 
 def _resolve_documento(tipo_documento, documento_id):
     """Resolve documento e objeto-pai para validação de acesso."""
@@ -50,6 +57,11 @@ def _resolve_documento(tipo_documento, documento_id):
     if tipo_documento == "devolucao":
         documento = get_object_or_404(DevolucaoProcessual, id=documento_id)
         return documento, documento.processo
+    if tipo_documento in TIPOS_VALOR_A_RECEBER:
+        from apps.valores_receber.models import ValorAReceber
+
+        valor = get_object_or_404(ValorAReceber, id=documento_id)
+        return valor, valor
     if tipo_documento == "fiscal":
         from apps.retencoes.models import DocumentoFiscal
 
@@ -96,6 +108,14 @@ def _has_access(user, tipo_documento, objeto_pai):
     if user.is_superuser or user.has_perm("pagamentos.pode_auditar_conselho"):
         return True
 
+    if tipo_documento in TIPOS_VALOR_A_RECEBER or tipo_documento == "devolucao":
+        from apps.valores_receber.views import pode_ver
+
+        if pode_ver(user):
+            return True
+        if tipo_documento in TIPOS_VALOR_A_RECEBER:
+            return False
+
     if tipo_documento == "verba_diaria_comprov":
         from apps.verbas_indenizatorias.views.diarias.access import (
             _pode_acessar_prestacao,
@@ -121,6 +141,8 @@ def _get_arquivo(documento, tipo_documento):
         return getattr(documento, "arquivo_assinado", None)
     if tipo_documento == "processo_arquivo_final":
         return getattr(documento, "arquivo_final", None)
+    if tipo_documento in TIPOS_VALOR_A_RECEBER:
+        return getattr(documento, TIPOS_VALOR_A_RECEBER[tipo_documento], None)
     return (
         getattr(documento, "arquivo", None)
         or getattr(documento, "comprovante", None)

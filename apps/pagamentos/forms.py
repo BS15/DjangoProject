@@ -11,7 +11,6 @@ from apps.cadastros.models import ContasBancarias
 from apps.pagamentos.domain_models import ContaFixa
 from apps.pagamentos.models import (
     ComprovanteDePagamento,
-    Devolucao,
     DocumentoOrcamentario,
     DocumentoProcesso,
     Pendencia,
@@ -401,20 +400,6 @@ PendenciaFormSet = inlineformset_factory(
     extra=1,
     can_delete=True
 )
-
-
-class DevolucaoForm(forms.ModelForm):
-    """Formulário para registrar devoluções vinculadas a um processo."""
-
-    class Meta:
-        model = Devolucao
-        fields = ['valor_devolvido', 'data_devolucao', 'motivo', 'comprovante']
-        widgets = {
-            'valor_devolvido': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
-            'data_devolucao': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date', 'class': 'form-control'}),
-            'motivo': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
-            'comprovante': forms.ClearableFileInput(attrs={'class': 'form-control'}),
-        }
 
 
 class ContaFixaForm(forms.ModelForm):

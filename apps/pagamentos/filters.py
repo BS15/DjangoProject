@@ -9,7 +9,6 @@ from apps.pagamentos import fluxo
 from apps.pagamentos.models import (
     STATUS_CONTINGENCIA,
     Contingencia,
-    Devolucao,
     Pendencia,
     Processo,
     TiposDePagamento,
@@ -67,30 +66,6 @@ class PendenciaFilter(BaseStyledFilterSet):
     class Meta:
         model = Pendencia
         fields = ['tipo', 'status']
-
-
-class DevolucaoFilter(BaseStyledFilterSet):
-    """Filtro para devoluções com critérios por período, processo e credor."""
-
-    processo__id = django_filters.NumberFilter(label="Nº do Processo")
-    processo__credor__nome = icontains_filter(label="Credor")
-    data_devolucao__gte = django_filters.DateFilter(
-        field_name='data_devolucao', lookup_expr='gte', label='Data Devolução (de)'
-    )
-    data_devolucao__lte = django_filters.DateFilter(
-        field_name='data_devolucao', lookup_expr='lte', label='Data Devolução (até)'
-    )
-    motivo = icontains_filter(label='Motivo')
-
-    class Meta:
-        model = Devolucao
-        fields = []
-
-    def __init__(self, *args, **kwargs):
-        """Inicializa filtros de devolução com widgets de data no formato nativo."""
-        super().__init__(*args, **kwargs)
-        self.form.fields['data_devolucao__gte'].widget.attrs['type'] = 'date'
-        self.form.fields['data_devolucao__lte'].widget.attrs['type'] = 'date'
 
 
 class ContingenciaFilter(BaseStyledFilterSet):

@@ -205,6 +205,10 @@ def test_esteira_completa_via_http(personas, operador, suprido):
     assert prestacao.encerrado_por == operador.user
     assert _status_suprimento(suprimento) == "ENCERRADO"
     assert DevolucaoProcessual.objects.get(processo=processo).valor_devolvido == Decimal("100.00")
+    # O saldo devolvido entra na lista única de valores a receber, já quitado (acerto regular).
+    valor = suprimento.valores_a_receber.get()
+    assert (valor.motivo, valor.natureza, valor.estado) == ("saldo_suprimento", "acerto_regular", "recebido")
+    assert valor.devedor == suprimento.suprido
 
     # 7. Conferência e contabilização do processo seguem a esteira normal.
     fila = operador.post(reverse("pagamentos:iniciar_conferencia_action"), {"processo_ids": [processo.pk]})
@@ -328,8 +332,7 @@ class TestFluxoFelizSuprimento:
         pagina = _hub(operador, suprimento).content.decode()
         assert reverse("suprimentos:cancelar_suprimento_spoke", args=[suprimento.pk]) in pagina
         assert f'href="{reverse("suprimentos:cancelar_suprimento_action", args=[suprimento.pk])}"' not in pagina
-        assert reverse("pagamentos:devolucao_create", args=[suprimento.processo.pk]) in pagina
-        assert f'href="{reverse("pagamentos:registrar_devolucao_action", args=[suprimento.processo.pk])}"' not in pagina
+        assert f'{reverse("valores_receber:novo")}?processo={suprimento.processo.pk}&suprimento={suprimento.pk}' in pagina
 
     def test_hub_mostra_a_cada_papel_so_os_seus_comandos(self, novo_suprimento, operador, suprido):
         suprimento = novo_suprimento()

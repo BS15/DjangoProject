@@ -6,7 +6,6 @@ from django.db import transaction
 from apps.pagamentos import fluxo
 from apps.pagamentos.domain_models import (
     CancelamentoProcessual,
-    DevolucaoProcessual,
 )
 from commons.shared.views import (  # noqa: F401  (reexportado: extrator único, BUG-020)
     extrair_dados_devolucao_do_post,
@@ -50,15 +49,22 @@ def _validar_dados_devolucao(dados_devolucao: dict | None, entidade_paga: bool, 
         raise ValidationError("O comprovante da devolução é obrigatório.")
 
 
-def _criar_devolucao(processo, dados_devolucao: dict, motivo_padrao: str):
-    """Cria o registro de DevolucaoProcessual dentro de uma transação atômica já aberta."""
+def _criar_devolucao(processo, dados_devolucao: dict, motivo_padrao: str, *, usuario, devedor, diaria=None,
+                     suprimento=None):
+    """Registra a devolução do cancelamento após o pagamento como valor a receber já recebido.
+
+    Acerto regular (o cancelamento é a decisão; o dinheiro já voltou): entra na lista única de valores a
+    receber, quitado, com o comprovante como recebimento. Roda na transação atômica já aberta.
+    """
+    from apps.valores_receber.models import ValorAReceber
+    from apps.valores_receber.services import registrar_valor_ja_recebido
+
     motivo = (dados_devolucao.get("motivo") or "").strip() or motivo_padrao
-    DevolucaoProcessual.objects.create(
-        processo=processo,
-        valor_devolvido=dados_devolucao["valor_devolvido"],
-        data_devolucao=dados_devolucao["data_devolucao"],
-        motivo=motivo,
-        comprovante=dados_devolucao["comprovante"],
+    registrar_valor_ja_recebido(
+        processo=processo, motivo=ValorAReceber.MOTIVO_CANCELAMENTO_APOS_PAGAMENTO,
+        valor=dados_devolucao["valor_devolvido"], descricao=motivo, comprovante=dados_devolucao["comprovante"],
+        data=dados_devolucao["data_devolucao"], usuario=usuario, devedor=devedor, diaria=diaria,
+        suprimento=suprimento,
     )
 
 
@@ -91,6 +97,7 @@ def registrar_cancelamento_processo(processo, justificativa: str, usuario, dados
                 processo,
                 dados_devolucao,
                 motivo_padrao=f"Devolução referente ao cancelamento do Processo #{processo.pk}.",
+                usuario=usuario, devedor=processo.credor,
             )
         _set_processo_cancelado(processo, usuario, justificativa)
         CancelamentoProcessual.objects.create(
@@ -217,6 +224,8 @@ def cancelar_verba(verba, justificativa: str, usuario, dados_devolucao: dict | N
                 processo,
                 dados_devolucao,
                 motivo_padrao=f"Devolução referente ao cancelamento da verba {identificador} após o pagamento.",
+                usuario=usuario, devedor=getattr(verba, "beneficiario", None) or processo.credor,
+                diaria=verba if type(verba).__name__ == "Diaria" else None,
             )
             # Vínculo e ``autorizada`` são preservados: o pagamento aconteceu e segue no total do processo.
             _definir_status_cancelado(verba, usuario, justificativa)
@@ -272,6 +281,7 @@ def cancelar_suprimento(suprimento, justificativa: str, usuario, dados_devolucao
                 processo,
                 dados_devolucao,
                 motivo_padrao=f"Devolução referente ao cancelamento do Suprimento #{suprimento.pk}.",
+                usuario=usuario, devedor=suprimento.suprido, suprimento=suprimento,
             )
         try:
             suprimento.transicionar("cancelar", usuario, justificativa=justificativa.strip())
