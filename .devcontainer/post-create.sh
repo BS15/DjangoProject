@@ -31,7 +31,7 @@ echo "📚 Installing Python dependencies..."
 if [ -f "requirements.txt" ]; then
   pip install -r requirements.txt
 fi
-# Simulação com agentes Claude (simulacao/): SDK anthropic. A chave vem do segredo ANTHROPIC_API_KEY do Codespaces.
+# Simulação com agentes Claude (simulacao/): SDK anthropic. A chave vem do segredo ANTHROPIC_API_KEY (ou SIMULACAO_ANTHROPIC_API_KEY) do Codespaces.
 if [ -f "requirements-simulacao.txt" ]; then
   pip install -r requirements-simulacao.txt
 fi
