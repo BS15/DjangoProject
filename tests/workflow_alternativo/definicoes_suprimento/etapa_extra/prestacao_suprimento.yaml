@@ -1,0 +1,64 @@
+# Cenário de configurabilidade: estados renomeados e uma etapa a mais na revisão (dupla conferência:
+# o controle interno confere antes da aprovação). A fila de revisão mostra as duas etapas pelo painel.
+workflow: prestacao_suprimento
+versao: 1
+modelo: suprimentos.PrestacaoContasSuprimento
+
+papeis:
+  suprido:
+    qualquer_usuario: true
+  controle_interno:
+    grupos: ["CONTROLE INTERNO"]
+  revisor:
+    permissoes: [suprimentos.pode_gerir_prestacao_contas_suprimento]
+
+paineis:
+  fila:
+    titulo: Revisão
+    estados: [em_conferencia, conferida]
+    papel: revisor
+    url: suprimentos:revisar_prestacoes_list
+    menu: false
+
+estados:
+  em_elaboracao:
+    rotulo: EM ELABORAÇÃO
+    inicial: true
+    etiquetas: [aceita_despesas]
+  em_conferencia:
+    rotulo: EM CONFERÊNCIA
+  conferida:
+    rotulo: CONFERIDA PELO CONTROLE INTERNO
+  homologada:
+    rotulo: HOMOLOGADA
+    final: true
+
+transicoes:
+  submeter:
+    acao: enviar
+    de: em_elaboracao
+    para: em_conferencia
+    papel: suprido
+    guardas:
+      - termo_fidedignidade_assinado: {}
+      - saldo_suprimento_comprovado: {}
+  conferir:
+    de: em_conferencia
+    para: conferida
+    papel: controle_interno
+  devolver:
+    acao: devolver_para_correcao
+    de: [em_conferencia, conferida]
+    para: em_elaboracao
+    papel: revisor
+    exige_justificativa: true
+  homologar:
+    acao: aprovar
+    de: conferida
+    para: homologada
+    papel: revisor
+    guardas:
+      - processo_do_suprimento_pago: {}
+    efeitos:
+      - registrar_devolucao_saldo_suprimento: {}
+      - encerrar_suprimento: {}

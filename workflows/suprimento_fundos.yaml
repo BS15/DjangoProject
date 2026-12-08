@@ -1,0 +1,61 @@
+# Workflow do suprimento de fundos — versão 1.
+#
+# SuprimentoDeFundos herda ObjetoComWorkflow (WORKFLOW = "suprimento_fundos"): o estado gravado é o
+# código abaixo e só muda por transição do motor. A prestação de contas tem fluxo próprio
+# (workflows/prestacao_suprimento.yaml); aprovar a prestação encerra o suprimento (transição
+# automática `encerrar`, disparada pelo efeito `encerrar_suprimento`).
+#
+# Ordem decidida (Lei 4.320, art. 68: "pagar antes, prestar contas depois"): o processo de pagamento
+# do suprimento percorre a esteira normal até PAGO - EM CONFERÊNCIA; o suprido lança as despesas e
+# envia a prestação; a conferência do processo espera a guarda `prestacao_suprimento_encerrada`
+# (apps/pagamentos/workflow_regras.py), liberada pelos estados com a etiqueta `libera_conferencia`.
+#
+# O código NÃO depende dos códigos de estado abaixo (ver apps/suprimentos/fluxo.py):
+# * ações chamam a transição pela `acao` (padrão: o código): `cancelar`, `encerrar`;
+# * agrupamentos vêm de etiquetas:
+#     aceita_despesas      recursos em aplicação: o suprido lança despesas (se a prestação estiver
+#                          aberta) e as despesas não ficam seladas pelo pagamento do processo;
+#     libera_conferencia   o suprimento não segura mais a conferência do processo.
+# Os blocos de domínio estão em apps/suprimentos/workflow_regras.py.
+
+workflow: suprimento_fundos
+versao: 1
+modelo: suprimentos.SuprimentoDeFundos
+
+papeis:
+  concessor_suprimento:
+    descricao: >-
+      Contas a pagar: concede e cancela suprimentos. A concessão (cadastro) e o cancelamento exigem
+      também o acesso ao backoffice de suprimentos na tela.
+    permissoes: [suprimentos.pode_gerenciar_concessao_suprimento]
+
+estados:
+  aberto:
+    rotulo: ABERTO
+    inicial: true
+    etiquetas: [aceita_despesas]
+    cor: warning
+  encerrado:
+    rotulo: ENCERRADO
+    etiquetas: [libera_conferencia]
+    cor: success
+  cancelado:
+    rotulo: CANCELADO / ANULADO
+    final: true
+    etiquetas: [libera_conferencia]
+    cor: danger
+
+transicoes:
+  encerrar:
+    # Disparada pela aprovação da prestação de contas (efeito `encerrar_suprimento`).
+    de: aberto
+    para: encerrado
+    automatica: true
+    rotulo: Encerrar (prestação aprovada)
+  cancelar:
+    # Depois do pagamento ao suprido, o cancelamento exige a devolução (a tela coleta os dados).
+    de: [aberto, encerrado]
+    para: cancelado
+    papel: concessor_suprimento
+    rotulo: Cancelar suprimento
+    exige_justificativa: true

@@ -15,49 +15,21 @@ from commons.shared.file_validators import validar_arquivo_seguro
 from commons.shared.models import DocumentoBase
 from commons.shared.processo_guards import is_processo_selado as _is_processo_selado
 from commons.shared.storage_utils import _delete_file, caminho_documento
+from commons.workflow.models import DominioSeladoQuerySet, ObjetoComWorkflow
+
+# Unificado em commons/workflow (Fase 4): bloqueia mutação em massa e mudança de estado fora do motor.
+SealedMutationQuerySet = DominioSeladoQuerySet
 
 
-class SealedMutationQuerySet(models.QuerySet):
-    """Bloqueia mutações em massa que contornam save/clean do domínio."""
+class SuprimentoDeFundos(ObjetoComWorkflow):
+    """Concessão de suprimento com controle de saldo e prestação de contas.
 
-    def update(self, **kwargs):
-        """Bloqueia update() em massa para proteger invariantes do domínio."""
-        raise DjangoValidationError(
-            "Mutações em massa via update() são proibidas neste domínio. "
-            "Use métodos de entidade/serviço com validações de negócio."
-        )
+    Ciclo de vida no workflow ``suprimento_fundos`` (``workflows/suprimento_fundos.yaml``): o estado
+    só muda por ``transicionar``; suprimento novo salvo sem estado nasce no estado inicial.
+    """
 
-    def bulk_update(self, objs, fields, batch_size=None):
-        """Bloqueia bulk_update() em massa para proteger invariantes do domínio."""
-        raise DjangoValidationError(
-            "Mutações em massa via bulk_update() são proibidas neste domínio. "
-            "Use métodos de entidade/serviço com validações de negócio."
-        )
-
-    def bulk_create(self, objs, batch_size=None, ignore_conflicts=False, update_conflicts=False, update_fields=None, unique_fields=None):
-        """Bloqueia bulk_create() em massa para proteger invariantes do domínio."""
-        raise DjangoValidationError(
-            "Inserções em massa via bulk_create() são proibidas neste domínio. "
-            "Use criação canônica por entidade para garantir invariantes."
-        )
-
-
-class StatusChoicesSuprimentoDeFundos(models.Model):
-    """Catálogo de status para o ciclo de suprimento de fundos."""
-
-    # This replaces your hard-coded choices
-    status_choice = models.CharField(max_length=100, unique=True)
-
-    # Pro-tip for administrative systems: Never delete tax codes, just deactivate them.
-    # This prevents old invoices from breaking if a code is retired.
-    is_active = models.BooleanField(default=True)
-
-    def __str__(self):
-        return f"{self.status_choice}"
-
-
-class SuprimentoDeFundos(models.Model):
-    """Concessão de suprimento com controle de saldo e prestação de contas."""
+    WORKFLOW = "suprimento_fundos"
+    INICIAR_AO_CRIAR = True
 
     processo = models.ForeignKey('pagamentos.Processo', on_delete=models.CASCADE, related_name='suprimentos', null=True,
                                  blank=True)
@@ -79,7 +51,6 @@ class SuprimentoDeFundos(models.Model):
     valor_devolvido = models.DecimalField("Valor Devolvido (R$)", max_digits=10, decimal_places=2, blank=True,
                                           null=True, validators=[MinValueValidator(0)])
 
-    status = models.ForeignKey('StatusChoicesSuprimentoDeFundos', on_delete=models.PROTECT, blank=True, null=True)
     _CAMPOS_SENSIVEIS_POS_PAGAMENTO = {
         "suprido_id",
         "valor_liquido",
@@ -252,14 +223,15 @@ class DespesaSuprimento(models.Model):
         """Processo que sela a despesa.
 
         O processo do suprimento é pago antes da aplicação (crédito no cartão do suprido): enquanto
-        o suprimento está ABERTO, a prestação de contas está em curso e as despesas não são seladas
-        pelo pagamento. Encerrado ou cancelado o suprimento, vale o selo do processo.
+        o suprimento está em estado com a etiqueta ``aceita_despesas``, a prestação de contas está
+        em curso e as despesas não são seladas pelo pagamento. Fora dele, vale o selo do processo.
         """
+        from apps.suprimentos.fluxo import ACEITA_DESPESAS, tem_etiqueta
+
         if not self.suprimento_id:
             return None
         suprimento = self.suprimento
-        status = (suprimento.status.status_choice.upper() if suprimento.status_id else "")
-        if status == "ABERTO":
+        if tem_etiqueta(suprimento, ACEITA_DESPESAS):
             return None
         return suprimento.processo
 
@@ -380,24 +352,21 @@ def cleanup_old_file_on_save_docsuprimento(sender, instance, **kwargs):
         _delete_file(old.arquivo)
 
 
-class PrestacaoContasSuprimento(models.Model):
-    """Prestação de contas do suprimento de fundos com ciclo de submissão e revisão operacional."""
+class PrestacaoContasSuprimento(ObjetoComWorkflow):
+    """Prestação de contas do suprimento de fundos com ciclo de submissão e revisão operacional.
 
-    STATUS_ABERTA = "ABERTA"
-    STATUS_ENVIADA = "ENVIADA"
-    STATUS_ENCERRADA = "ENCERRADA"
-    STATUS_CHOICES = [
-        (STATUS_ABERTA, "Aberta"),
-        (STATUS_ENVIADA, "Aguardando Revisão"),
-        (STATUS_ENCERRADA, "Encerrada"),
-    ]
+    Ciclo de vida no workflow ``prestacao_suprimento`` (``workflows/prestacao_suprimento.yaml``):
+    enviar, devolver para correção e aprovar são transições do motor.
+    """
+
+    WORKFLOW = "prestacao_suprimento"
+    INICIAR_AO_CRIAR = True
 
     suprimento = models.OneToOneField(
         'SuprimentoDeFundos',
         on_delete=models.PROTECT,
         related_name='prestacao_contas',
     )
-    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=STATUS_ABERTA)
 
     # Campos preenchidos ao enviar a prestação
     comprovante_devolucao = models.FileField(
@@ -447,7 +416,14 @@ class PrestacaoContasSuprimento(models.Model):
     history = HistoricalRecords()
 
     def __str__(self):
-        return f"Prestação #{self.pk} - Suprimento #{self.suprimento_id} [{self.get_status_display()}]"
+        return f"Prestação #{self.pk} - Suprimento #{self.suprimento_id} [{self.rotulo_estado}]"
+
+    @property
+    def aberta(self) -> bool:
+        """Ainda recebe despesas e pode ser enviada pelo suprido (etiqueta ``aceita_despesas``)."""
+        from apps.suprimentos.fluxo import ACEITA_DESPESAS, tem_etiqueta
+
+        return tem_etiqueta(self, ACEITA_DESPESAS)
 
 
 # ==============================================================================

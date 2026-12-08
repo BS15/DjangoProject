@@ -1,0 +1,34 @@
+# Cenário de configurabilidade: códigos de estado renomeados (o código usa ações e etiquetas).
+workflow: suprimento_fundos
+versao: 1
+modelo: suprimentos.SuprimentoDeFundos
+
+papeis:
+  concessao:
+    permissoes: [suprimentos.pode_gerenciar_concessao_suprimento]
+
+estados:
+  em_aplicacao:
+    rotulo: EM APLICAÇÃO
+    inicial: true
+    etiquetas: [aceita_despesas]
+  prestado:
+    rotulo: CONTAS PRESTADAS
+    etiquetas: [libera_conferencia]
+  anulado:
+    rotulo: ANULADO
+    final: true
+    etiquetas: [libera_conferencia]
+
+transicoes:
+  fechar:
+    acao: encerrar
+    de: em_aplicacao
+    para: prestado
+    automatica: true
+  anular:
+    acao: cancelar
+    de: [em_aplicacao, prestado]
+    para: anulado
+    papel: concessao
+    exige_justificativa: true

@@ -32,7 +32,6 @@ from apps.pagamentos.domain_models import (
 from apps.suprimentos.models import (
     DespesaSuprimento,
     PrestacaoContasSuprimento,
-    StatusChoicesSuprimentoDeFundos,
     SuprimentoDeFundos,
 )
 from apps.suprimentos.services.processo_integration import FORMA_PAGAMENTO_SUPRIMENTO
@@ -76,7 +75,6 @@ def novo_suprimento(suprido, builder):
     """
     def criar(valor="500.00", taxa="10.00", estado=EstadoProcesso.PAGO_EM_CONFERENCIA, credor=None):
         credor = credor or suprido.credor
-        status_aberto, _ = StatusChoicesSuprimentoDeFundos.objects.get_or_create(status_choice="ABERTO")
         # Nasce A EMPENHAR, como na concessão, e só depois é posto na etapa pedida.
         processo = builder.criar(EstadoProcesso.A_EMPENHAR, tipo="SUPRIMENTO DE FUNDOS",
                                  forma=FORMA_PAGAMENTO_SUPRIMENTO, credor=credor, valor=Decimal(valor))
@@ -85,7 +83,7 @@ def novo_suprimento(suprido, builder):
         suprimento = SuprimentoDeFundos.objects.create(
             suprido=credor, lotacao="Fiscalização", valor_liquido=Decimal(valor), taxa_saque=Decimal(taxa),
             inicio_periodo=date(2026, 1, 1), fim_periodo=date(2026, 1, 31), data_recibo=date(2026, 1, 2),
-            status=status_aberto, processo=processo,
+            processo=processo,
         )
         posicionar(processo, estado)
         return suprimento
@@ -124,7 +122,7 @@ def _prestacao(suprimento):
 
 def _status_suprimento(suprimento):
     suprimento.refresh_from_db()
-    return suprimento.status.status_choice.upper() if suprimento.status else ""
+    return suprimento.rotulo_estado
 
 
 def _hub(persona, suprimento):
@@ -193,7 +191,7 @@ def test_esteira_completa_via_http(personas, operador, suprido):
                            {"confirma_fidedignidade": "on", "comprovante_devolucao": pdf_upload("gru.pdf"),
                             "data_devolucao": "2026-02-01"}), "envio da prestação")
     prestacao = _prestacao(suprimento)
-    assert prestacao.status == PrestacaoContasSuprimento.STATUS_ENVIADA
+    assert prestacao.estado == "enviada"
 
     # 6. O operador acha a prestação na fila, revisa e aprova.
     fila = ok(operador.get(reverse("suprimentos:revisar_prestacoes_list")), "fila de revisão")
@@ -202,7 +200,7 @@ def test_esteira_completa_via_http(personas, operador, suprido):
                            reverse("suprimentos:aprovar_prestacao_suprimento_action", args=[prestacao.pk])),
        "aprovação")
     prestacao.refresh_from_db()
-    assert prestacao.status == PrestacaoContasSuprimento.STATUS_ENCERRADA
+    assert prestacao.estado == "encerrada"
     assert prestacao.encerrado_por == operador.user
     assert _status_suprimento(suprimento) == "ENCERRADO"
     assert DevolucaoProcessual.objects.get(processo=processo).valor_devolvido == Decimal("100.00")
@@ -292,21 +290,21 @@ class TestFluxoFelizSuprimento:
         suprimento = novo_suprimento(valor="200.00", taxa="0")
         _despesa(suprido, suprimento, valor="200.00")
         _enviar(suprido, suprimento)
-        assert _prestacao(suprimento).status == PrestacaoContasSuprimento.STATUS_ENVIADA
+        assert _prestacao(suprimento).estado == "enviada"
 
     def test_aprovacao_encerra_suprimento_e_libera_conferencia(self, novo_suprimento, suprido, operador):
         suprimento = novo_suprimento(valor="500.00", taxa="0")
         _despesa(suprido, suprimento, valor="200.00")
         _enviar(suprido, suprimento, comprovante_devolucao=pdf_upload("gru.pdf"), data_devolucao="2026-02-01")
         prestacao = _prestacao(suprimento)
-        assert prestacao.status == PrestacaoContasSuprimento.STATUS_ENVIADA
+        assert prestacao.estado == "enviada"
 
         assert operador.get(reverse("suprimentos:revisar_prestacoes_list")).status_code == 200
         assert operador.get(reverse("suprimentos:revisar_prestacao_detail", args=[prestacao.pk])).status_code == 200
         resposta = _aprovar(operador, prestacao)
 
         prestacao.refresh_from_db()
-        assert prestacao.status == PrestacaoContasSuprimento.STATUS_ENCERRADA
+        assert prestacao.estado == "encerrada"
         assert _status_suprimento(suprimento) == "ENCERRADO"
         assert status_de(suprimento.processo) == EstadoProcesso.PAGO_EM_CONFERENCIA
         devolucao = DevolucaoProcessual.objects.get(processo=suprimento.processo)
@@ -364,7 +362,7 @@ class TestExcecoesSuprimento:
         _despesa(suprido, suprimento, valor="100.00")
         resposta = _enviar(suprido, suprimento)
         prestacao = PrestacaoContasSuprimento.objects.filter(suprimento=suprimento).first()
-        assert prestacao is None or prestacao.status == PrestacaoContasSuprimento.STATUS_ABERTA
+        assert prestacao is None or prestacao.estado == "aberta"
         assert resposta.status_code < 500
 
     def test_envio_exige_termo_de_fidedignidade(self, novo_suprimento, suprido):
@@ -372,7 +370,7 @@ class TestExcecoesSuprimento:
         _despesa(suprido, suprimento, valor="100.00")
         suprido.post(reverse("suprimentos:enviar_prestacao_suprimento_action", args=[suprimento.pk]), {})
         prestacao = PrestacaoContasSuprimento.objects.filter(suprimento=suprimento).first()
-        assert prestacao is None or prestacao.status == PrestacaoContasSuprimento.STATUS_ABERTA
+        assert prestacao is None or prestacao.estado == "aberta"
 
     def test_despesa_bloqueada_apos_envio_da_prestacao(self, novo_suprimento, suprido):
         """suprimento_fundos.md §3: despesas só enquanto a prestação estiver ABERTA."""
@@ -408,7 +406,7 @@ class TestExcecoesSuprimento:
         prestacao = obter_ou_criar_prestacao_suprimento(suprimento)
         resposta = _aprovar(operador, prestacao)
         prestacao.refresh_from_db()
-        assert prestacao.status == PrestacaoContasSuprimento.STATUS_ABERTA
+        assert prestacao.estado == "aberta"
         assert resposta.status_code < 500
 
     def test_aprovacao_antes_do_pagamento_e_recusada(self, novo_suprimento, suprido, operador):
@@ -417,7 +415,7 @@ class TestExcecoesSuprimento:
         _despesa(suprido, suprimento, valor="100.00")
         _enviar(suprido, suprimento)
         resposta = _aprovar(operador, _prestacao(suprimento))
-        assert _prestacao(suprimento).status == PrestacaoContasSuprimento.STATUS_ENVIADA
+        assert _prestacao(suprimento).estado == "enviada"
         assert _status_suprimento(suprimento) == "ABERTO"
         assert status_de(suprimento.processo) == EstadoProcesso.A_PAGAR_AUTORIZADO
         assert any("ainda não foi pago" in m for m in mensagens(operador.get(resposta["Location"])))
@@ -479,7 +477,7 @@ class TestQuemNaoPodeAgir:
         assert persona.post(reverse("suprimentos:cancelar_suprimento_action", args=[suprimento.pk]),
                             {"justificativa": "x"}).status_code == 403
         assert SuprimentoDeFundos.objects.count() == 1
-        assert _prestacao(suprimento).status == PrestacaoContasSuprimento.STATUS_ENVIADA
+        assert _prestacao(suprimento).estado == "enviada"
         assert _status_suprimento(suprimento) == "ABERTO"
 
     def test_suprido_nao_concede_nao_aprova_nem_cancela(self, novo_suprimento, suprido):
@@ -493,7 +491,7 @@ class TestQuemNaoPodeAgir:
         assert _aprovar(suprido, prestacao).status_code == 403
         assert suprido.post(reverse("suprimentos:cancelar_suprimento_action", args=[suprimento.pk]),
                             {"justificativa": "x"}).status_code == 403
-        assert _prestacao(suprimento).status == PrestacaoContasSuprimento.STATUS_ENVIADA
+        assert _prestacao(suprimento).estado == "enviada"
 
     def test_suprido_cai_no_proprio_painel_depois_do_login(self, novo_suprimento, suprido, personas):
         """BUG-070: LOGIN_REDIRECT_URL levava o suprido à home de processos (403)."""
@@ -532,7 +530,7 @@ class TestQuemNaoPodeAgir:
         tela = operador_suprido.get(reverse("suprimentos:revisar_prestacao_detail", args=[prestacao.pk]))
         assert reverse("suprimentos:aprovar_prestacao_suprimento_action", args=[prestacao.pk]) not in tela.content.decode()
         assert _aprovar(operador_suprido, prestacao).status_code == 403
-        assert _prestacao(suprimento).status == PrestacaoContasSuprimento.STATUS_ENVIADA
+        assert _prestacao(suprimento).estado == "enviada"
 
 
 # ---------------------------------------------------------------------------
@@ -616,7 +614,7 @@ class TestDevolucaoParaCorrecao:
 
         assert self._devolver(operador, prestacao).status_code == 302
         prestacao.refresh_from_db()
-        assert prestacao.status == PrestacaoContasSuprimento.STATUS_ABERTA
+        assert prestacao.estado == "aberta"
         assert prestacao.motivo_devolucao == "Nota fiscal ilegível"
         assert prestacao.devolvido_por == operador.user
         assert prestacao.termo_fidedignidade_assinado is False
@@ -628,7 +626,7 @@ class TestDevolucaoParaCorrecao:
         _despesa(suprido, suprimento, valor="100.00")  # correção: nova despesa
         _enviar(suprido, suprimento)  # reenvio sem novo arquivo: vale o comprovante já anexado
         prestacao.refresh_from_db()
-        assert prestacao.status == PrestacaoContasSuprimento.STATUS_ENVIADA
+        assert prestacao.estado == "enviada"
         assert suprimento.despesas.count() == 2
 
         _aprovar(operador, prestacao)
@@ -640,7 +638,7 @@ class TestDevolucaoParaCorrecao:
         resposta = self._devolver(operador, prestacao, motivo="  ")
         assert resposta.status_code < 500
         prestacao.refresh_from_db()
-        assert prestacao.status == PrestacaoContasSuprimento.STATUS_ENVIADA
+        assert prestacao.estado == "enviada"
 
     def test_so_prestacao_enviada_e_devolvida(self, novo_suprimento, operador):
         from apps.suprimentos.services.prestacao import (
@@ -658,7 +656,7 @@ class TestDevolucaoParaCorrecao:
         assert self._devolver(personas[papel], prestacao).status_code == 403
         assert self._devolver(suprido, prestacao).status_code == 403
         prestacao.refresh_from_db()
-        assert prestacao.status == PrestacaoContasSuprimento.STATUS_ENVIADA
+        assert prestacao.estado == "enviada"
 
     def test_operador_que_e_o_suprido_nao_devolve_a_propria(self, novo_suprimento, persona_factory, builder):
         operador_suprido = persona_factory("op_supr", grupos=["FUNCIONARIO(A) CONTAS A PAGAR"], perms=PERMS_SUPRIDO)

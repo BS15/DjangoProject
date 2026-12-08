@@ -17,7 +17,9 @@ from commons.workflow.carregador import carregar
 
 DEFINICOES = Path(__file__).parent / "definicoes"
 CENARIOS = ["simplificado", "renomeado", "condicional_correcao", "analise_paralela", "versao2", "dupla_alcada_overlay"]
-OUTROS_WORKFLOWS = ("verba_indenizatoria.yaml", "prestacao_contas.yaml")
+OUTROS_WORKFLOWS = (
+    "verba_indenizatoria.yaml", "prestacao_contas.yaml", "suprimento_fundos.yaml", "prestacao_suprimento.yaml",
+)
 
 
 def montar(cenario: str):

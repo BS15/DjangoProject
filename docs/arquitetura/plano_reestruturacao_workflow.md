@@ -48,7 +48,7 @@ Levantamento feito sobre o código atual (números aproximados, excluindo migra�
 |---|---|---|
 | `Processo` | FK `StatusOpcoesProcesso` + `StatusProcesso` (TextChoices, 12 estados) | `verificar_turnpike` (`apps/pagamentos/validators.py`), `avancar_status`, `_enforce_domain_seal`, tuplas `STATUS_PROCESSO_*` |
 | `Diaria`, `ReembolsoCombustivel`, `Jeton`, `AuxilioRepresentacao` | FK `StatusChoicesVerbasIndenizatorias` + `StatusVerbaDomainMixin.definir_status` | `verificar_turnpike_diaria` (dict), chamadas literais `definir_status("APROVADA")` |
-| `SuprimentoDeFundos` | FK `StatusChoicesSuprimentoDeFundos` | `apps/suprimentos/services/` |
+| `SuprimentoDeFundos` | FK `StatusChoicesSuprimentoDeFundos` (migrado na Fase 4) | `apps/suprimentos/services/` |
 | `PrestacaoContasSuprimento`, `PrestacaoContasDiaria` | `CharField` com `STATUS_CHOICES` (ABERTA/ENVIADA/ENCERRADA) | atribuição direta em `services/prestacao.py` |
 | `RetencaoImposto` | FK `StatusChoicesRetencoes` | `get_or_create(status_choice__iexact="A RETER")` etc. |
 | `ContingenciaProcessual`, `ContingenciaDiaria` | `CharField` `STATUS_CONTINGENCIA` + booleanos `exige_aprovacao_*` + colunas fixas por aprovador | `apps/pagamentos/views/helpers/contingencias.py` |
@@ -761,7 +761,7 @@ efeito); `tests/fluxos/test_verbas_no_motor.py` (prestação e migração 0004);
 `test_diarias.py::...test_registrar_comprovante_paga_as_verbas_pelo_efeito` (baixa real do processo
 pelo motor); `apps/pagamentos/tests/test_verbas_status_domain_method.py` reescrito para o motor.
 
-### Fase 4: Suprimentos e retenções
+### Fase 4: Suprimentos e retenções — suprimentos concluídos, retenções pendentes
 
 - `suprimento_fundos.yaml`, `prestacao_contas.yaml` (reuso), `retencao_imposto.yaml`.
 - Remover `StatusChoicesSuprimentoDeFundos`, `StatusChoicesRetencoes` e os `get_or_create` por
@@ -770,6 +770,36 @@ pelo motor); `apps/pagamentos/tests/test_verbas_status_domain_method.py` reescri
 
 **Critério de aceite:** `test_suprimentos.py`, `test_retencoes.py`, `test_reinf.py`,
 `test_notas_fiscais_retencoes.py` verdes.
+
+#### Resultado da Fase 4 (suprimento de fundos)
+
+Suprimento de fundos concluído; retenções seguem pendentes (`StatusChoicesRetencoes`).
+
+- `SuprimentoDeFundos` herda `ObjetoComWorkflow` (`WORKFLOW = "suprimento_fundos"`,
+  `INICIAR_AO_CRIAR`): `aberto` → `encerrado` (automática) / `cancelado`.
+  `StatusChoicesSuprimentoDeFundos` e o FK `status` foram removidos.
+- `PrestacaoContasSuprimento` herda `ObjetoComWorkflow` (`WORKFLOW = "prestacao_suprimento"`):
+  `aberta` → `enviada` → `encerrada`, com `devolver_para_correcao` (`enviada` → `aberta`).
+  **Desvio do plano:** não reusa `prestacao_contas.yaml`. O ciclo da diária não tem envio nem
+  devolução, e o papel de análise é de verbas; reusar deixaria o analista de diárias aprovar contas
+  de suprimento.
+- Mesmo padrão do processo (PR #387): o código chama ações, consulta etiquetas
+  (`aceita_despesas`, `libera_conferencia`) e acha a fila de revisão pelo painel da rota; o acesso às
+  telas é a permissão Django de sempre **ou** o papel do YAML (`apps/suprimentos/views/acesso.py`).
+  `registrar_uso` declara ações e rota para os avisos W001/W002.
+- Regras como blocos (`apps/suprimentos/workflow_regras.py`): guardas `termo_fidedignidade_assinado`,
+  `saldo_suprimento_comprovado`, `processo_do_suprimento_pago`; efeitos
+  `registrar_devolucao_saldo_suprimento` e `encerrar_suprimento`. A guarda do processo
+  `prestacao_suprimento_encerrada` passou a ler a etiqueta `libera_conferencia`.
+- Segregação de funções (quem prestou as contas não aprova nem devolve) fica na tela e no serviço:
+  guardas não recebem o usuário.
+- `SealedMutationQuerySet` unificado em `commons.workflow.models.DominioSeladoQuerySet`
+  (os dois apps mantêm o nome antigo como apelido).
+- Migração `apps/suprimentos/migrations/0005_estado_workflow.py` sem cópia de dados (ambiente de
+  desenvolvimento, clean slate).
+- Testes: `tests/fluxos/test_suprimentos.py`, `tests/e2e/test_jornada_suprimento_fundos.py` e o
+  cenário `tests/workflow_alternativo/test_configurabilidade_suprimento.py` (códigos renomeados e
+  uma etapa de conferência por grupo antes da aprovação).
 
 ### Fase 5: Contingências, pendências e cancelamentos
 

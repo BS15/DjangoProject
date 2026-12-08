@@ -4,7 +4,7 @@ import logging
 from typing import Any
 
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required, permission_required
+from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse
@@ -15,6 +15,7 @@ from apps.pagamentos.services.cancelamentos import (
     cancelar_suprimento,
     extrair_dados_devolucao_do_post,
 )
+from apps.suprimentos import fluxo
 from apps.suprimentos.forms import DespesaSuprimentoForm, EnviarPrestacaoSuprimentoForm
 from apps.suprimentos.models import PrestacaoContasSuprimento, SuprimentoDeFundos
 from apps.suprimentos.services.prestacao import (
@@ -22,14 +23,16 @@ from apps.suprimentos.services.prestacao import (
     encerrar_prestacao_suprimento,
     enviar_prestacao_suprimento,
     obter_ou_criar_prestacao_suprimento,
+    prestou_as_contas,
 )
 
+from ..acesso import acao_de_fluxo
 from ..helpers import (
-    _e_suprido,
     _pode_acessar_suprimento,
     _prestacao_aberta,
     _suprimento_encerrado,
 )
+from .panels import PERMISSOES_CONCESSAO, PERMISSOES_REVISAO
 
 logger = logging.getLogger(__name__)
 
@@ -87,12 +90,8 @@ def enviar_prestacao_suprimento_action(request: HttpRequest, pk: int) -> HttpRes
 
     prestacao = obter_ou_criar_prestacao_suprimento(suprimento)
 
-    if prestacao.status == PrestacaoContasSuprimento.STATUS_ENVIADA:
-        messages.warning(request, "A prestação de contas já foi enviada e aguarda revisão.")
-        return redirect("suprimentos:suprimento_detail", pk=suprimento.id)
-
-    if prestacao.status == PrestacaoContasSuprimento.STATUS_ENCERRADA:
-        messages.warning(request, "A prestação de contas já está encerrada.")
+    if not fluxo.acao_disponivel(prestacao, "enviar"):
+        messages.warning(request, f"A prestação de contas não pode ser enviada: está em \"{prestacao.rotulo_estado}\".")
         return redirect("suprimentos:suprimento_detail", pk=suprimento.id)
 
     comprovante = form.cleaned_data.get("comprovante_devolucao")
@@ -119,7 +118,7 @@ def enviar_prestacao_suprimento_action(request: HttpRequest, pk: int) -> HttpRes
 
 
 @require_POST
-@permission_required("suprimentos.pode_gerir_prestacao_contas_suprimento", raise_exception=True)
+@acao_de_fluxo(fluxo.PRESTACAO_SUPRIMENTO, "aprovar", *PERMISSOES_REVISAO)
 def aprovar_prestacao_suprimento_action(request: HttpRequest, pk: int) -> HttpResponse:
     """Operador aprova a prestação de contas, aciona a devolução automática e encerra o suprimento."""
     prestacao: Any = get_object_or_404(
@@ -127,12 +126,12 @@ def aprovar_prestacao_suprimento_action(request: HttpRequest, pk: int) -> HttpRe
         pk=pk,
     )
 
-    if prestacao.status != PrestacaoContasSuprimento.STATUS_ENVIADA:
+    if not fluxo.acao_disponivel(prestacao, "aprovar"):
         messages.warning(request, "Esta prestação não está aguardando revisão.")
         return redirect("suprimentos:revisar_prestacao_detail", pk=prestacao.id)
 
     # Segregação de funções: quem presta as contas (o suprido, ou quem enviou) não as aprova.
-    if _e_suprido(request.user, prestacao.suprimento) or prestacao.submetido_por_id == request.user.pk:
+    if prestou_as_contas(request.user, prestacao):
         raise PermissionDenied("Quem prestou as contas não pode aprovar a própria prestação.")
 
     try:
@@ -156,12 +155,12 @@ def aprovar_prestacao_suprimento_action(request: HttpRequest, pk: int) -> HttpRe
 
 
 @require_POST
-@permission_required("suprimentos.pode_gerir_prestacao_contas_suprimento", raise_exception=True)
+@acao_de_fluxo(fluxo.PRESTACAO_SUPRIMENTO, "devolver_para_correcao", *PERMISSOES_REVISAO)
 def devolver_prestacao_suprimento_action(request: HttpRequest, pk: int) -> HttpResponse:
     """Revisor devolve a prestação ao suprido para correção, com o motivo."""
     prestacao: Any = get_object_or_404(PrestacaoContasSuprimento.objects.select_related("suprimento__suprido"), pk=pk)
 
-    if _e_suprido(request.user, prestacao.suprimento) or prestacao.submetido_por_id == request.user.pk:
+    if prestou_as_contas(request.user, prestacao):
         raise PermissionDenied("Quem prestou as contas não pode revisar a própria prestação.")
 
     try:
@@ -176,9 +175,7 @@ def devolver_prestacao_suprimento_action(request: HttpRequest, pk: int) -> HttpR
 
 
 @require_POST
-@permission_required(
-    ["suprimentos.acesso_backoffice", "suprimentos.pode_gerenciar_concessao_suprimento"], raise_exception=True
-)
+@acao_de_fluxo(fluxo.SUPRIMENTO_FUNDOS, "cancelar", *PERMISSOES_CONCESSAO)
 def cancelar_suprimento_action(request: HttpRequest, pk: int) -> HttpResponse:
     """Cancela suprimento com justificativa e registra trilha formal de cancelamento."""
     justificativa = (request.POST.get("justificativa") or "").strip()

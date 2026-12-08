@@ -41,7 +41,6 @@ from django.urls import reverse
 from apps.pagamentos.domain_models import ContaFixa, EstadoProcesso
 from apps.suprimentos.models import (
     PrestacaoContasSuprimento,
-    StatusChoicesSuprimentoDeFundos,
     SuprimentoDeFundos,
 )
 from apps.verbas_indenizatorias.constants import EstadoVerba
@@ -114,7 +113,7 @@ PARAMETROS_POR_ROTA: dict[str, dict[str, str]] = {
         for nome in (
             "verbas_indenizatorias:diaria_detail",
             "verbas_indenizatorias:vinculo_diaria_spoke",
-            "verbas_indenizatorias:trechos_diaria_spoke",
+            "verbas_indenizatorias:solicitar_reembolso_diaria_spoke",
             "verbas_indenizatorias:devolucao_diaria_spoke",
             "verbas_indenizatorias:apostila_diaria_spoke",
             "verbas_indenizatorias:cancelar_diaria_spoke",
@@ -131,7 +130,7 @@ PARAMETROS_POR_ROTA: dict[str, dict[str, str]] = {
     **{
         f"verbas_indenizatorias:{nome}": {"pk": verba}
         for verba, nomes in (
-            ("reembolso", ("reembolso_documentos_detail", "reembolso_edit", "reembolso_detail",
+            ("reembolso", ("reembolso_documentos_detail", "reembolso_edit", "reembolso_detail", "trechos_reembolso_spoke",
                            "cancelar_reembolso_spoke")),
             ("jeton", ("jeton_documentos_detail", "jeton_edit", "jeton_detail", "cancelar_jeton_spoke")),
             ("auxilio", ("auxilio_documentos_detail", "auxilio_edit", "auxilio_detail", "cancelar_auxilio_spoke")),
@@ -264,13 +263,12 @@ def semente(builder, personas):
     )
 
     # Suprimento com prestação enviada
-    status_aberto, _ = StatusChoicesSuprimentoDeFundos.objects.get_or_create(status_choice="ABERTO")
     suprido = builder.credor(tipo="PF", usuario=admin)
     processo_supr = builder.criar(EstadoProcesso.A_EMPENHAR, tipo="SUPRIMENTO DE FUNDOS", credor=suprido)
     s["suprimento"] = SuprimentoDeFundos.objects.create(
         suprido=suprido, lotacao="Fiscalização", valor_liquido=Decimal("500.00"), taxa_saque=Decimal("10.00"),
         inicio_periodo=date(2026, 1, 1), fim_periodo=date(2026, 1, 31), data_recibo=date(2026, 1, 2),
-        status=status_aberto, processo=processo_supr,
+        processo=processo_supr,
     )
     s["prestacao_suprimento"] = PrestacaoContasSuprimento.objects.get_or_create(suprimento=s["suprimento"])[0]
     return s

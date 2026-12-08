@@ -10,7 +10,6 @@ from django.utils import timezone
 
 from apps.suprimentos.models import (
     DespesaSuprimento,
-    PrestacaoContasSuprimento,
     SuprimentoDeFundos,
 )
 
@@ -23,7 +22,8 @@ class TestSuprimentoDeFundosModel:
         suprimento = suprimento_factory()
         assert suprimento.pk is not None
         assert suprimento.valor_liquido == Decimal("500.00")
-        assert suprimento.status.status_choice == "ABERTO"
+        assert suprimento.estado == "aberto"
+        assert suprimento.rotulo_estado == "ABERTO"
 
     def test_valor_gasto_property(self, suprimento_factory, despesa_factory):
         """Propriedade valor_gasto deve somar despesas vinculadas."""
@@ -145,14 +145,13 @@ class TestDespesaSuprimentoModel:
         assert "proibidas" in str(exc_info.value).lower()
 
     def test_processo_referencia_retorna_processo_suprimento(
-        self, despesa_factory, suprimento_factory, processo_factory, status_factory
+        self, despesa_factory, suprimento_factory, processo_factory
     ):
         """Suprimento encerrado: o processo vinculado sela as despesas."""
         processo = processo_factory()
         suprimento = suprimento_factory(processo=processo)
         despesa = despesa_factory(suprimento=suprimento)
-        suprimento.status = status_factory("ENCERRADO")
-        suprimento.save(update_fields=["status"])
+        suprimento.transicionar("encerrar", None, automatica=True)
 
         assert despesa._processo_referencia() == processo
 
@@ -177,22 +176,24 @@ class TestPrestacaoContasSuprimentoModel:
     """Testes para o modelo PrestacaoContasSuprimento."""
 
     def test_create_prestacao_basica(self, prestacao_contas_factory):
-        """Prestação de contas deve ser criada com status padrão ABERTA."""
+        """Prestação de contas nasce no estado inicial do fluxo prestacao_suprimento."""
         prestacao = prestacao_contas_factory()
         assert prestacao.pk is not None
-        assert prestacao.status == PrestacaoContasSuprimento.STATUS_ABERTA
+        assert prestacao.estado == "aberta"
+        assert prestacao.aberta
 
-    def test_status_choices(self):
-        """Deve ter todos os status esperados."""
-        assert PrestacaoContasSuprimento.STATUS_ABERTA == "ABERTA"
-        assert PrestacaoContasSuprimento.STATUS_ENVIADA == "ENVIADA"
-        assert PrestacaoContasSuprimento.STATUS_ENCERRADA == "ENCERRADA"
+    def test_estado_so_muda_pelo_motor(self, prestacao_contas_factory):
+        """Atribuir o estado e salvar é recusado: só transição do motor muda o estado."""
+        prestacao = prestacao_contas_factory()
+        prestacao.estado = "encerrada"
+        with pytest.raises(ValidationError):
+            prestacao.save()
 
     def test_str_representation(self, prestacao_contas_factory):
-        """__str__ deve retornar representação legível com status."""
-        prestacao = prestacao_contas_factory(status=PrestacaoContasSuprimento.STATUS_ENVIADA)
+        """__str__ deve retornar representação legível com o rótulo do estado."""
+        prestacao = prestacao_contas_factory()
         assert "Prestação" in str(prestacao)
-        assert "ENVIADA" in str(prestacao) or "Aguardando Revisão" in str(prestacao)
+        assert "ABERTA" in str(prestacao)
 
     def test_one_to_one_with_suprimento(self, suprimento_factory, prestacao_contas_factory):
         """Deve ser one-to-one com SuprimentoDeFundos."""
@@ -221,7 +222,6 @@ class TestModelValidations:
                 valor_liquido=Decimal("-100.00"),
                 inicio_periodo=timezone.localdate(),
                 fim_periodo=timezone.localdate() + timedelta(days=30),
-                status_id=1
             ).full_clean()
 
     def test_taxa_saque_nao_negativa(self, suprimento_factory):

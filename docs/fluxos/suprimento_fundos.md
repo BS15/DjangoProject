@@ -1,6 +1,16 @@
 # Fluxo: Suprimento de Fundos
 
-Este documento descreve o workflow operacional vigente de [suprimentos](/negocio/glossario_conselho.md#suprimento-de-fundos), incluindo a nova etapa formal de [prestação de contas](/negocio/glossario_conselho.md#prestacao-de-contas) (`ABERTA → ENVIADA → ENCERRADA`) e a integração com o [Processo](/negocio/glossario_conselho.md#processo).
+Este documento descreve o workflow operacional vigente de [suprimentos](/negocio/glossario_conselho.md#suprimento-de-fundos), incluindo a etapa formal de [prestação de contas](/negocio/glossario_conselho.md#prestacao-de-contas) (`aberta → enviada → encerrada`) e a integração com o [Processo](/negocio/glossario_conselho.md#processo).
+
+O suprimento e a prestação estão no motor de workflow (`commons/workflow`), como o processo e as
+verbas. Estados, transições, papéis, guardas, efeitos e a fila de revisão vêm de
+`workflows/suprimento_fundos.yaml` e `workflows/prestacao_suprimento.yaml`; os blocos de regra estão
+em `apps/suprimentos/workflow_regras.py` e as consultas à definição em `apps/suprimentos/fluxo.py`.
+O código chama as transições pela ação (`enviar`, `devolver_para_correcao`, `aprovar`, `cancelar`,
+`encerrar`), agrupa estados por etiqueta (`aceita_despesas`, `libera_conferencia`) e acha a fila de
+revisão pelo painel ligado à rota `suprimentos:revisar_prestacoes_list`. Por isso uma instalação pode
+renomear estados ou acrescentar etapas no YAML sem mexer no código
+(ver `tests/workflow_alternativo/test_configurabilidade_suprimento.py`).
 
 ---
 
@@ -18,7 +28,7 @@ stateDiagram-v2
     PRESTACAO_ABERTA --> PRESTACAO_ENVIADA : enviar_prestacao_suprimento_action (suprido)
     PRESTACAO_ENVIADA --> PRESTACAO_ABERTA : devolver_prestacao_suprimento_action (operador, com motivo)
     PRESTACAO_ENVIADA --> PRESTACAO_ENCERRADA : aprovar_prestacao_suprimento_action (operador, nunca o suprido)
-    PRESTACAO_ENCERRADA --> SUPRIMENTO_ENCERRADO : _atualizar_status_apos_fechamento
+    PRESTACAO_ENCERRADA --> SUPRIMENTO_ENCERRADO : efeito encerrar_suprimento (transição automática encerrar)
     SUPRIMENTO_ENCERRADO --> PROCESSO_PAGO_A_CONTABILIZAR : conferir (guarda prestacao_suprimento_encerrada)
     PROCESSO_PAGO_A_CONTABILIZAR --> [*]
 ```
@@ -43,17 +53,20 @@ O suprido vê no painel apenas os próprios suprimentos.
 
 ### `SuprimentoDeFundos`
 
-- Estado inicial: `ABERTO`.
-- Estado final: `ENCERRADO`.
+- Workflow `suprimento_fundos`: `aberto` (inicial, etiqueta `aceita_despesas`) → `encerrado`
+  (automática, pela aprovação da prestação) e `cancelado` (final). `encerrado` e `cancelado` têm a
+  etiqueta `libera_conferencia`. O suprimento salvo pela primeira vez nasce no estado inicial.
 - Mantém vínculo com [Processo](/negocio/glossario_conselho.md#processo) financeiro criado automaticamente.
 
 ### `PrestacaoContasSuprimento`
 
 - Relacionamento `OneToOne` com `SuprimentoDeFundos`.
-- Estados:
-  - `ABERTA` (edição/liberação para envio),
-  - `ENVIADA` (fila de revisão operacional),
-  - `ENCERRADA` (aprovada/fechada).
+- Workflow `prestacao_suprimento`:
+  - `aberta` (etiqueta `aceita_despesas`: o suprido lança despesas e envia),
+  - `enviada` ("AGUARDANDO REVISÃO", estado do painel da fila de revisão),
+  - `encerrada` (final, aprovada).
+- Não reusa `workflows/prestacao_contas.yaml` (diárias): o ciclo tem devolução para correção e os
+  papéis são do backoffice de suprimentos.
 
 ### Selagem de domínio (immutability gate)
 
@@ -148,7 +161,7 @@ Recusas:
 Na aprovação:
 
 1. Se houver saldo remanescente, cria `Devolucao` automaticamente no `Processo` com base no comprovante da prestação.
-2. Executa `_atualizar_status_apos_fechamento`: `SuprimentoDeFundos` vai para `ENCERRADO`.
+2. O efeito `encerrar_suprimento` executa a transição automática `encerrar`: o suprimento vai para `encerrado`.
 3. Fecha a prestação (`encerrado_em`, `encerrado_por`).
 4. A conferência do processo (`conferir`), até então barrada pela guarda `prestacao_suprimento_encerrada`, fica liberada.
 
@@ -173,11 +186,11 @@ reenvio, o comprovante de devolução já anexado continua valendo; anexar outro
 **Serviço:** `cancelar_suprimento` (`apps/pagamentos/services/cancelamentos.py`)
 
 - Justificativa é sempre obrigatória.
-- **Quando o suprimento está `ENCERRADO` ou o processo já foi pago** (numerário creditado), o formulário exige os dados de devolução correspondente (valor, data e comprovante). A `DevolucaoProcessual` é criada atomicamente na mesma transação.
+- **Quando o processo já foi pago** (o que vale para todo suprimento `encerrado`) (numerário creditado), o formulário exige os dados de devolução correspondente (valor, data e comprovante). A `DevolucaoProcessual` é criada atomicamente na mesma transação.
 - A transação atômica:
   1. Cria `DevolucaoProcessual` no processo vinculado (se encerrado).
-  2. Define status do processo como `CANCELADO / ANULADO`.
-  3. Define status do suprimento como `CANCELADO / ANULADO`.
+  2. Executa a transição `cancelar` do suprimento (com a justificativa; o motor confere a origem e o papel `concessor_suprimento`).
+  3. Executa `cancelar_por_vinculo` no processo (`CANCELADO / ANULADO`).
   4. Grava `CancelamentoProcessual` (tipo `SUPRIMENTO`).
 
 Consulte o [Fluxo de Cancelamento](cancelamento.md) para a especificação completa.

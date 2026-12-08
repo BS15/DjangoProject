@@ -96,10 +96,14 @@ def notas_fiscais_aptas(obj):
 
 @guarda("prestacao_suprimento_encerrada", "Suprimento de fundos vinculado com a prestação de contas já aprovada.")
 def prestacao_suprimento_encerrada(obj):
+    from apps.suprimentos.fluxo import LIBERA_CONFERENCIA, tem_etiqueta
+
     processo = obj
+    # Estados com a etiqueta ``libera_conferencia`` (workflows/suprimento_fundos.yaml): encerrado
+    # (prestação aprovada) e cancelado.
     pendentes = [
-        suprimento.pk for suprimento in processo.suprimentos.select_related("status")
-        if (suprimento.status.status_choice.upper() if suprimento.status else "") not in {"ENCERRADO", "CANCELADO / ANULADO"}
+        suprimento.pk for suprimento in processo.suprimentos.all()
+        if not tem_etiqueta(suprimento, LIBERA_CONFERENCIA)
     ]
     if pendentes:
         ids = ", ".join(f"#{pk}" for pk in pendentes)

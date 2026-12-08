@@ -1,0 +1,28 @@
+{% extends "layouts/base_form.html" %}
+
+{% block page_title %}Trechos do Reembolso #{{ reembolso.id }}{% endblock %}
+{% block form_max_width %}1000px{% endblock %}
+{% block page_heading %}<i class="bi bi-signpost-split"></i> Trechos em veículo próprio · Reembolso #{{ reembolso.id }}{% endblock %}
+{% block page_subtitle %}
+{{ reembolso.beneficiario.nome }} · Diária #{{ reembolso.diaria_id }} · {{ reembolso.data_saida|date:"d/m/Y" }} a {{ reembolso.data_retorno|date:"d/m/Y" }}.
+{% endblock %}
+
+{% block page_actions %}
+<a href="{% url 'verbas_indenizatorias:diaria_detail' pk=reembolso.diaria_id %}" class="btn btn-outline-secondary btn-sm">Voltar à diária</a>
+{% endblock %}
+
+{% block form_action %}{% url 'verbas_indenizatorias:salvar_trechos_reembolso_action' pk=reembolso.id %}{% endblock %}
+
+{% block form_fields %}
+{% if not editavel %}
+<div class="alert alert-warning">O reembolso está {{ reembolso.rotulo_estado }}: os trechos não podem ser alterados por você agora.</div>
+{% endif %}
+{% include "verbas/_tabela_trechos_reembolso.html" %}
+{% endblock %}
+
+{% block form_actions %}
+<a href="{% url 'verbas_indenizatorias:diaria_detail' pk=reembolso.diaria_id %}" class="btn btn-outline-secondary me-2">Cancelar</a>
+{% if editavel %}
+<button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i> Salvar trechos</button>
+{% endif %}
+{% endblock %}
