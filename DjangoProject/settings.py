@@ -213,6 +213,11 @@ VERBAS_REEMBOLSO_EXIGE_DESTINO_NAO_LIMITROFE = os.getenv(
 # - Tipo de documento exigido na diária com destino fora da jurisdição do órgão (vazio = nenhum).
 VERBAS_DOCUMENTO_EXIGIDO_FORA_JURISDICAO = os.getenv('VERBAS_DOCUMENTO_EXIGIDO_FORA_JURISDICAO', '')
 
+# Municípios onde o órgão recolhe ISS retido: cada um vira o subtipo "ISS - <MUNICÍPIO>" de IMPOSTOS
+# (setup_headstart), dado ao processo de recolhimento pelo código de imposto. Lista separada por vírgula;
+# vazio = nenhum. CRECI-SC: ver .env.example.
+IMPOSTOS_MUNICIPIOS_ISS = [m.strip() for m in os.getenv('IMPOSTOS_MUNICIPIOS_ISS', '').split(',') if m.strip()]
+
 # Segregação de funções no processo de pagamento: quem lançou o pagamento ou registrou o comprovante
 # não confere o mesmo processo (guarda executor_diferente na transição conferir de workflows/processo_pagamento.yaml).
 # Desligada por padrão; CRECI-SC: ligada.
