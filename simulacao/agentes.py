@@ -184,6 +184,9 @@ class Kit:
             if self.conversa is not None:
                 self.conversa.chamadas.append({"ferramenta": metodo.__name__, "entrada": kwargs or list(args),
                                                "saida": saida[:2000]})
+            progresso = getattr(self.ctx.ia, "progresso", None)
+            if progresso is not None:
+                progresso.ferramenta(metodo.__name__, kwargs or list(args), saida)
             return saida
 
         return self._beta_tool(chamada)
