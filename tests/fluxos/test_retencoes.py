@@ -28,7 +28,7 @@ from apps.retencoes.models import (
 from apps.retencoes.services.impostos import agrupar_retencoes_em_recolhimentos
 from commons.workflow.api import get_workflow
 from commons.workflow.models import TransicaoRegistro
-from tests.conftest import avancar, pdf_bytes, status_de
+from tests.conftest import avancar, baixa_do_recolhimento, pdf_bytes, status_de
 
 pytestmark = pytest.mark.django_db
 
@@ -111,12 +111,13 @@ def _agrupar(persona, *retencoes):
 
 
 def _anexar(persona, retencao, guia=True, comprovante=True, recolhimento_id=None):
-    dados = {"recolhimento_id": str(recolhimento_id if recolhimento_id is not None else _recolhimento(retencao).pk)}
-    if guia:
-        dados["guia_arquivo"] = SimpleUploadedFile("darf.pdf", pdf_bytes(), content_type="application/pdf")
-    if comprovante:
-        dados["comprovante_arquivo"] = SimpleUploadedFile("comp.pdf", pdf_bytes(), content_type="application/pdf")
-    return persona.post(reverse("retencoes:anexar_documentos_retencoes_action"), dados)
+    """Guia anexada, baixa do processo com o comprovante do banco e confirmação pela tela do operador."""
+    if recolhimento_id is None:
+        recolhimento = _recolhimento(retencao)
+        if not recolhimento.comprovante_id:
+            baixa_do_recolhimento(recolhimento, persona.user, guia=guia, comprovante=comprovante)
+        recolhimento_id = recolhimento.pk
+    return persona.post(reverse("retencoes:confirmar_recolhimento_action"), {"recolhimento_id": str(recolhimento_id)})
 
 
 def _processo_agrupado(retencao):
@@ -203,7 +204,8 @@ class TestFluxoFelizRetencoes:
         painel = fiscal.get(reverse("retencoes:impostos_list"), {"visao": "recolhimento"})
         html = painel.content.decode()
         assert painel.status_code == 200
-        assert reverse("retencoes:anexar_documentos_retencoes_action") in html
+        # Antes da autorização o painel oferece a guia; o comprovante vem da baixa do processo.
+        assert reverse("retencoes:anexar_guia_recolhimento_action") in html
         assert f'name="recolhimento_id" value="{recolhimento.pk}"' in html
         assert 'enctype="multipart/form-data"' in html
         _anexar(fiscal, r1)
@@ -214,7 +216,7 @@ class TestFluxoFelizRetencoes:
 @pytest.mark.excecao
 class TestExcecoesRetencoes:
     @pytest.mark.parametrize("rota", ["preparar_revisao_agrupamento_action", "agrupar_retencoes_action",
-                                      "anexar_documentos_retencoes_action"])
+                                      "confirmar_recolhimento_action"])
     def test_selecao_vazia_volta_ao_painel(self, fiscal, rota):
         resposta = fiscal.post(reverse(f"retencoes:{rota}"), {})
         assert resposta.status_code == 302
@@ -251,7 +253,8 @@ class TestExcecoesRetencoes:
         resposta = _anexar(fiscal, r1, **ajuste)
         recolhimento = _recolhimento(r1)
         assert resposta.status_code == 302
-        assert not recolhimento.guia_id and not recolhimento.comprovante_id
+        assert not recolhimento.documentacao_completa()
+        assert not recolhimento.comprovante_confirmado_em
 
     def test_reanexacao_e_recusada(self, fiscal, retencao_agrupada):
         r1 = retencao_agrupada()
@@ -291,6 +294,10 @@ class TestExcecoesRetencoes:
         r1 = nova_retencao()
         _agrupar(fiscal, r1)
         processo = _processo_agrupado(r1)
+        fiscal.post(reverse("retencoes:anexar_guia_recolhimento_action"), {
+            "recolhimento_id": _recolhimento(r1).pk, "valor_guia": "100.00", "vencimento_guia": "2099-12-31",
+            "guia_arquivo": SimpleUploadedFile("darf.pdf", pdf_bytes(), content_type="application/pdf"),
+        })
         avancar(processo, EstadoProcesso.A_PAGAR_ENVIADO_PARA_AUTORIZACAO, personas["operador"].user)
         r2 = nova_retencao()
         _agrupar(fiscal, r2)
@@ -358,7 +365,7 @@ def _templates_que_referenciam(nome_url):
 
 
 def test_anexacao_tem_formulario_na_interface():
-    assert _templates_que_referenciam("retencoes:anexar_documentos_retencoes_action")
+    assert _templates_que_referenciam("retencoes:confirmar_recolhimento_action")
 
 
 def test_painel_reinf_esta_no_menu():
