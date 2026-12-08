@@ -2,9 +2,9 @@ name: CI/CD Pipeline (Audit & Deploy)
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, simulacao ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, simulacao ]
 
 jobs:
   audit_and_test:
