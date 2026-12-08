@@ -173,7 +173,6 @@ def _ambiente_isolado(settings, tmp_path):
     settings.MEDIA_ROOT = str(tmp_path / "media")
     # Em CI DEBUG=False liga SECURE_SSL_REDIRECT; o client de teste usa http.
     settings.SECURE_SSL_REDIRECT = False
-    settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
 
 @pytest.fixture

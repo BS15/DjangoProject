@@ -71,8 +71,10 @@ _JS_CANDIDATOS = """() => {
     if (!r.width || !r.height || getComputedStyle(el).visibility === 'hidden') return;
     const texto = (el.innerText || el.value || el.getAttribute('aria-label') || el.title || '')
       .trim().replace(/\\s+/g, ' ').slice(0, 40);
-    const assinatura = [el.tagName, el.type || '', el.name || '', el.className, texto,
+    let assinatura = [el.tagName, el.type || '', el.name || '', el.className, texto,
       el.getAttribute('data-bs-target') || el.getAttribute('href') || '', el.getAttribute('onclick') || ''].join('|');
+    // Linhas de tabela repetem o mesmo controle com outro id/valor: basta clicar no de uma linha.
+    if (el.closest('tbody')) assinatura = 'linha|' + assinatura.replace(/\\d+/g, 'N');
     el.setAttribute('data-crawler', String(itens.length));
     itens.push({assinatura, descricao: `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''} "${texto}"`});
   });
@@ -158,7 +160,10 @@ class Pagina:
         self.nav, self.url = nav, url
         self.endereco = f"{ORIGEM}{url}"
         self.visita = Visita()
-        self._pendentes = 0
+        # Requisições em voo do documento atual. Uma navegação esquece as do documento anterior:
+        # as que ela interrompe nem sempre disparam ``requestfinished``/``requestfailed`` e deixariam
+        # toda espera seguinte presa até o limite (3 s por clique).
+        self._em_voo = set()
         self.page = page = nav.browser.new_page(viewport={"width": 1400, "height": 900})
         visita = self.visita
         page.context.on("page", lambda popup: popup.close())  # window.open / target=_blank
@@ -170,18 +175,16 @@ class Pagina:
             else None,
         )
         page.on("dialog", self._dialogo)
-        page.on("request", lambda r: self._contar(+1))
-        page.on("requestfinished", lambda r: self._contar(-1))
-        page.on("requestfailed", lambda r: self._contar(-1))
+        page.on("request", lambda r: self._em_voo.add(r))
+        page.on("requestfinished", lambda r: self._em_voo.discard(r))
+        page.on("requestfailed", lambda r: self._em_voo.discard(r))
+        page.on("framenavigated", lambda frame: self._em_voo.clear() if frame == page.main_frame else None)
         page.on("response", self._resposta)
         page.route("**/*", self._rota)
         # O navegador começa com os cookies que o cliente de teste já tem (sessão, csrftoken).
         cookies = [{"name": nome, "value": m.value, "url": ORIGEM} for nome, m in nav.client.cookies.items()]
         if cookies:
             page.context.add_cookies(cookies)
-
-    def _contar(self, delta):
-        self._pendentes += delta
 
     def _dialogo(self, dialogo):
         self.visita.dialogos.append(dialogo.message)
@@ -237,7 +240,7 @@ class Pagina:
 
     def esperar_rede(self, maximo_ms=3000):
         for _ in range(maximo_ms // 50):
-            if self._pendentes <= 0:
+            if not self._em_voo:
                 return
             self.page.wait_for_timeout(50)
 
