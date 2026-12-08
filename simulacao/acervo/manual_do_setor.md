@@ -22,6 +22,11 @@ ilustrativos são da simulação.
 - Parcela de contrato é paga como COMPRAS EVENTUAIS. A classificação do tipo de pagamento, sozinha, não é
   motivo de recusa: se achar que o tipo está errado, registre uma observação.
 
+## Despesa de exercício anterior
+- O órgão trabalha com restos a pagar. Despesa de um exercício empenhada ou paga no seguinte (ex.: serviço de
+  dezembro, empenho de janeiro) segue o fluxo normal: não há ato formal de reconhecimento de dívida e o GeCap
+  não exige documento a mais. A distinção é só contábil, no SISCAC. Não recuse nem peça documento por isso.
+
 ## Certidões de regularidade
 - São um documento que o setor pode juntar ao processo (contas fixas, compras eventuais). Não são requisito
   para autorizar, pagar, contabilizar nem aprovar: não recuse e não cobre certidão por falta dela.
