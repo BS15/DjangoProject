@@ -186,6 +186,7 @@ urlpatterns = [
     path('api/valor-unitario-diaria/<int:beneficiario_id>/', verbas_diarias_apis.api_valor_unitario_diaria, name='api_valor_unitario_diaria'),
     path('api/diarias-iniciais/<int:beneficiario_id>/', verbas_diarias_apis.api_diarias_iniciais_por_beneficiario, name='api_diarias_iniciais_por_beneficiario'),
     path('diarias/<int:pk>/pcd/', verbas_diarias_pdf.gerar_pcd_view, name='pcd_pdf'),
+    path('diarias/<int:pk>/relatorio-viagem/', verbas_diarias_pdf.gerar_modelo_relatorio_viagem_view, name='relatorio_viagem_pdf'),
     path('diarias/<int:pk>/termo-prestacao-contas/', verbas_diarias_pdf.gerar_termo_prestacao_contas_view, name='termo_prestacao_contas_pdf'),
 
     # Sincronização & Importação

@@ -43,8 +43,12 @@ class BalcaoSuprimento:
             resultado.observacao = "a tela respondeu sem erro, mas a despesa não foi gravada"
         return resultado
 
-    def enviar_prestacao_suprimento(self, suprimento, *, data_devolucao, comprovante: bytes | None):
+    def enviar_prestacao_suprimento(self, suprimento, *, data_devolucao, comprovante: bytes | None,
+                                    documento_correcao: bytes | None = None):
         dados = {"confirma_fidedignidade": "on"}
+        if documento_correcao is not None:
+            dados["documento_correcao"] = SimpleUploadedFile("documento_correcao.pdf", documento_correcao,
+                                                             content_type="application/pdf")
         if comprovante is not None:
             dados.update({"data_devolucao": data_devolucao.isoformat(),
                           "comprovante_devolucao": SimpleUploadedFile("devolucao_saldo.pdf", comprovante,
@@ -66,3 +70,24 @@ class BalcaoSuprimento:
         return self._transicao_obj("aprovar", prestacao, lambda: self.sessao.submeter(
             reverse(f"{SUPRIMENTOS}:revisar_prestacao_detail", args=[prestacao.pk]),
             reverse(f"{SUPRIMENTOS}:aprovar_prestacao_suprimento_action", args=[prestacao.pk])))
+
+    def devolver_prestacao_suprimento(self, prestacao, motivo: str):
+        resultado = self._transicao_obj("devolver_para_correcao", prestacao, lambda: self.sessao.submeter(
+            reverse(f"{SUPRIMENTOS}:revisar_prestacao_detail", args=[prestacao.pk]),
+            reverse(f"{SUPRIMENTOS}:devolver_prestacao_suprimento_action", args=[prestacao.pk]), {"motivo": motivo}))
+        if not resultado.ok and resultado.mudou_estado:
+            resultado.ok = True  # a tela confirma a devolução com um aviso amarelo, não com erro
+        return resultado
+
+    def glosar_despesa(self, prestacao, despesa, motivo: str):
+        """Na tela de revisão, o campo de glosa da linha da despesa."""
+        resposta = self.sessao.submeter(
+            reverse(f"{SUPRIMENTOS}:revisar_prestacao_detail", args=[prestacao.pk]),
+            reverse(f"{SUPRIMENTOS}:glosar_despesa_action", args=[prestacao.pk, despesa.pk]),
+            {"motivo_glosa": motivo})
+        resultado = self._resultado_obj("glosar_despesa", prestacao, resposta, prestacao.estado)
+        despesa.refresh_from_db()
+        if resultado.ok and not despesa.glosada:
+            resultado.ok = False
+            resultado.observacao = "a tela respondeu sem erro, mas a despesa não ficou glosada"
+        return resultado

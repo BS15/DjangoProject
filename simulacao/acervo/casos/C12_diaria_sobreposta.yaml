@@ -2,6 +2,7 @@ id: C12
 titulo: Segunda diária da Ana no mesmo período
 tipo_pagamento: VERBAS INDENIZATÓRIAS
 beneficiario: ana_ribeiro
+requer: [C09]            # a diária de Chapecó (18 a 20/01) é a que fica sobreposta
 chegada:
   data: 2027-01-10
   canal: sistema

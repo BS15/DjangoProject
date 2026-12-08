@@ -36,4 +36,17 @@ def gerar_termo_prestacao_contas_view(request, pk):
     return montar_resposta_pdf(pdf_bytes, nome_arquivo, inline=True)
 
 
-__all__ = ["gerar_pcd_view", "gerar_termo_prestacao_contas_view"]
+@login_required
+@xframe_options_sameorigin
+def gerar_modelo_relatorio_viagem_view(request, pk):
+    """Modelo do relatório de viagem preenchido com os dados da diária, para o beneficiário completar e anexar."""
+    diaria = get_object_or_404(Diaria.objects.select_related("beneficiario"), pk=pk)
+    if not (request.user.has_perm("verbas_indenizatorias.pode_gerenciar_diarias")
+            or _pode_acessar_prestacao(request.user, diaria)):
+        return HttpResponseForbidden("Acesso negado ao relatório de viagem desta diária.")
+    pdf_bytes = gerar_documento_pdf("relatorio_viagem", diaria, VERBAS_DOCUMENT_REGISTRY)
+    nome_arquivo = f"Relatorio_Viagem_Diaria_{diaria.pk}.pdf"
+    return montar_resposta_pdf(pdf_bytes, nome_arquivo, inline=True)
+
+
+__all__ = ["gerar_modelo_relatorio_viagem_view", "gerar_pcd_view", "gerar_termo_prestacao_contas_view"]

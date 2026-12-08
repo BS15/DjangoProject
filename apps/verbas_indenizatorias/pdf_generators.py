@@ -48,8 +48,10 @@ def _format_date(value, fallback="Não informado"):
 
 
 def _get_cargo_funcao(beneficiario):
-    """Obtém cargo/função do beneficiário."""
-    return _safe_text(getattr(beneficiario, "cargo_funcao", None))
+    """Cargo/função do beneficiário como sai no documento: só o cargo, sem o grupo interno da tabela
+    ("GRUPO -> CARGO" é o texto do cadastro; achado da rodada C03-C14 de 08/12)."""
+    cargo = getattr(beneficiario, "cargo_funcao", None)
+    return _safe_text(getattr(cargo, "cargo_funcao", None) or cargo)
 
 
 def _get_data_evento(obj):
@@ -767,11 +769,89 @@ class TermoPrestacaoContasDocument(BasePDFDocument):
         c.drawCentredString(sig_right_x, sig_y - 12, "Operador / Fiscal")
 
 
+class RelatorioViagemDocument(BasePDFDocument):
+    """Modelo do relatório de viagem da diária, já preenchido com os dados da diária.
+
+    O beneficiário baixa, descreve as atividades de cada dia, assina e anexa na prestação de contas
+    (decisão de 08/12/2026: "modelo para baixar"). ``atividades`` (data → texto) preenche as linhas;
+    sem ele, cada dia sai com linhas em branco. Uma página só (o timbrado é mesclado na primeira).
+    """
+
+    def draw_content(self):
+        import datetime as _dt
+
+        diaria = self.obj
+        atividades = self.kwargs.get("atividades") or {}
+        c = self.canvas
+        width, height = self.page_width, self.page_height
+        margem = 60
+        largura = width - 2 * margem
+        y = height - 150
+
+        c.setFont("Helvetica-Bold", 13)
+        c.drawCentredString(width / 2.0, y, "RELATÓRIO DE VIAGEM")
+        y -= 22
+        beneficiario = diaria.beneficiario
+        linhas = [
+            f"Diária nº: {diaria.numero_siscac or diaria.pk}",
+            f"Beneficiário: {_safe_text(getattr(beneficiario, 'nome', None))}",
+            f"Cargo/função: {_get_cargo_funcao(beneficiario)}",
+            f"Origem: {_safe_text(diaria.cidade_origem)}    Destino(s): {_safe_text(diaria.cidade_destino)}",
+            f"Período: {_format_date(diaria.data_saida)} a {_format_date(diaria.data_retorno)}",
+        ]
+        c.setFont("Helvetica", 10)
+        for linha in linhas:
+            c.drawString(margem, y, linha)
+            y -= 14
+        y = _draw_wrapped_text(c, f"Objetivo: {_safe_text(diaria.objetivo)}", margem, y, largura,
+                               font_name="Helvetica", font_size=10, leading=14, justify=False)
+        y -= 10
+        c.setFont("Helvetica-Bold", 11)
+        c.drawString(margem, y, "Atividades realizadas em cada dia")
+        y -= 16
+
+        dias = []
+        if diaria.data_saida and diaria.data_retorno and diaria.data_retorno >= diaria.data_saida:
+            total = (diaria.data_retorno - diaria.data_saida).days + 1
+            dias = [diaria.data_saida + _dt.timedelta(days=i) for i in range(total)]
+        rodape = 150  # espaço para local, data e assinatura
+        por_dia = max(28, min(90, (y - rodape) / max(1, len(dias))))
+        for dia in dias:
+            if y - por_dia < rodape:
+                c.setFont("Helvetica-Oblique", 9)
+                c.drawString(margem, y, "(continue no verso ou em folha anexa)")
+                y -= 14
+                break
+            c.setFont("Helvetica-Bold", 10)
+            c.drawString(margem, y, f"{_format_date(dia)}:")
+            fim_do_dia = y - por_dia
+            texto = atividades.get(dia) or atividades.get(dia.isoformat()) if atividades else None
+            if texto:
+                _draw_wrapped_text(c, str(texto), margem + 70, y, largura - 70, font_name="Helvetica",
+                                   font_size=9, leading=12, justify=False)
+            else:
+                linha_y = y - 4
+                while linha_y > fim_do_dia + 6:
+                    c.line(margem + 70, linha_y, width - margem, linha_y)
+                    linha_y -= 14
+            y = fim_do_dia
+
+        y = min(y, rodape) - 10
+        cidade = getattr(settings, "ORGAO_CIDADE", "") or "______________________"
+        c.setFont("Helvetica", 10)
+        c.drawString(margem, y, f"Local e data: {cidade}, ____/____/________")
+        assinatura_y = y - 50
+        c.line(width / 2.0 - 120, assinatura_y, width / 2.0 + 120, assinatura_y)
+        c.setFont("Helvetica", 9)
+        c.drawCentredString(width / 2.0, assinatura_y - 12, "Assinatura do beneficiário")
+
+
 # Registry de documentos específicos de Verbas Indenizatórias
 VERBAS_DOCUMENT_REGISTRY = {
     'scd': SCDDocument,
     'pcd': PCDDocument,
     'termo_prestacao_contas': TermoPrestacaoContasDocument,
+    'relatorio_viagem': RelatorioViagemDocument,
     'recibo_reembolso': ReciboDocument,
     'recibo_auxilio': ReciboDocument,
     'recibo_jeton': ReciboDocument,
@@ -782,6 +862,7 @@ __all__ = [
     "VERBAS_DOCUMENT_REGISTRY",
     "PCDDocument",
     "ReciboDocument",
+    "RelatorioViagemDocument",
     "SCDDocument",
     "TermoPrestacaoContasDocument",
 ]

@@ -354,7 +354,30 @@ class CerebroDosSetores(CerebroRoteirizado):
         m = re.match(r"- (prestacao:\d+):", linha)
         if m:
             return [("aceitar_prestacao", {"ref": m.group(1)})]
+        m = re.match(r"- (prestacao_suprimento:(\d+)):", linha)
+        if m:
+            return self._prestacao_suprimento(m.group(1), int(m.group(2)))
         return []
+
+    def _prestacao_suprimento(self, ref, pk):
+        """Como o analista do gabarito do C14: glosa o que não pode ser aceito (hotel = diária; cadeira = bem
+        permanente acima do limite; cupom no CPF do suprido), devolve pedindo o recolhimento e aprova o reenvio."""
+        from apps.suprimentos.models import PrestacaoContasSuprimento
+
+        prestacao = PrestacaoContasSuprimento.objects.get(pk=pk)
+        despesas = list(prestacao.suprimento.despesas.all())
+        no_cpf = {str(d["campos"]["numero"]) for c in self.acervo.casos.values()
+                  for d in c.dados.get("despesas_do_suprido", []) if "CPF" in str(d["campos"].get("consumidor", ""))}
+        irregulares = [d for d in despesas if not d.glosada and (
+            d.alertas_revisao or "Hospedagem" in d.detalhamento or d.nota_fiscal in no_cpf)]
+        leituras = [("ver_prestacao_suprimento", {"ref": ref})] + [
+            ("ler_comprovante_despesa", {"ref": ref, "nota_fiscal": d.nota_fiscal}) for d in despesas]
+        if not irregulares and prestacao.valor_a_comprovar == 0:
+            return leituras + [("aprovar_prestacao_suprimento", {"ref": ref})]
+        glosas = [("glosar_despesa", {"ref": ref, "nota_fiscal": d.nota_fiscal,
+                                      "motivo": f"Não aceita no suprimento ({d.estabelecimento})"}) for d in irregulares]
+        return leituras + glosas + [("devolver_prestacao_suprimento", {
+            "ref": ref, "motivo": "Despesas glosadas: recolha o valor glosado e anexe o comprovante complementar."})]
 
     def _nota(self, ref, caso):
         from apps.pagamentos.domain_models import Processo
@@ -455,3 +478,29 @@ def test_todos_os_setores_com_agentes_processo_e_diaria_de_ponta_a_ponta(tmp_pat
     assert ("elisa_souza", "conferir") not in {(r.agente, r.acao) for r in rodada.registros}
     assert all(r.dados.get("agente_ia") for r in rodada.registros
                if r.ok and r.caso in ("C01", "C09") and r.papel != "conferente")
+
+
+def test_analista_glosa_suprimento_e_aprova_depois_do_comprovante_complementar(tmp_path):
+    """C14 com o contas a pagar como agente (o sistema avisa, o analista decide; depois do envio o suprido não
+    mexe nas despesas): a revisão mostra os avisos e o PDF de cada despesa, o analista glosa hotel, cadeira e o
+    cupom no CPF e devolve; o suprido recolhe a diferença e reenvia com o comprovante complementar; o analista
+    aprova só o posto."""
+    cerebro = CerebroDosSetores()
+    ia = _ia(cerebro, ["contas_a_pagar"], limite=50)
+    rodada, correcoes, _ = rodar(["C14"], saida=tmp_path, ia=ia)
+
+    acoes = [(r.acao, r.ok) for r in rodada.registros]
+    assert [a for a, ok in acoes if a == "glosar_despesa" and ok] == ["glosar_despesa"] * 3, rodada.diagnosticos
+    assert ("devolver_para_correcao", True) in acoes
+    assert ("aprovar", True) in acoes
+    assert not any(a == "lancar_despesa" and r.dia > "2027-02-04" for (a, _), r in zip(acoes, rodada.registros))
+    vistos = [t for c in cerebro.requisicoes for m in c["messages"] if m["role"] == "user"
+              and not isinstance(m["content"], str) for t in _resultados([m])]
+    assert any("acima do limite por despesa (R$ 800,00)." in t for t in vistos)
+    assert any("CPF 787.789.328-07" in t for t in vistos)  # o cupom do mercado, lido no PDF
+    (c14,) = correcoes
+    assert "processo conferido antes da prestação aprovada" not in c14.detalhes, c14.detalhes
+    assert [r.dados["saldo_devolvido"] for r in rodada.registros if r.acao == "enviar" and r.ok] == [
+        "32.60", "1717.40"]  # o saldo no envio; no reenvio, o complementar das glosas
+    assert any("despesas aceitas R$ 250.00" in d for d in c14.detalhes), c14.detalhes
+    assert any("saldo devolvido R$ 1750.00" in d for d in c14.detalhes), c14.detalhes

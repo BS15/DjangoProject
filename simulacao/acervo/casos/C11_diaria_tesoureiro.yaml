@@ -19,3 +19,6 @@ documentos_do_pedido:        # o que o diretor junta à solicitação (viagem fo
   - arquivo: C11_autorizacao_cofeci.pdf
     modelo: Autorização do COFECI
     campos: {numero: "OF-COFECI 112/2027", data: 2027-01-07, autorizado: Diego Farias, evento: "Reunião do Sistema COFECI-CRECI, Brasília, 27 a 29/01/2027"}
+respostas_do_mundo:
+  secretaria:
+    se_pedirem_outro_proponente: {resposta: "Diárias da diretoria são propostas pela presidente: indique Carla Mendes como proponente."}

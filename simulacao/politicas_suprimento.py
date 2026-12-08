@@ -31,6 +31,9 @@ class RotinasDoSuprido:
             prestacao = PrestacaoContasSuprimento.objects.filter(suprimento=suprimento).first()
             if prestacao is not None and prestacao.estado != "aberta":
                 continue
+            if prestacao is not None and prestacao.ja_enviada:
+                resultados.extend(self._reenviar_com_acrescimos(suprimento, prestacao, caso))
+                continue  # depois do envio o suprido não lança nem altera despesas
             lancadas = self.despesas_lancadas.setdefault(suprimento.pk, set())
             for doc in caso.dados.get("despesas_do_suprido", []):
                 campos = doc.get("campos", {})
@@ -60,6 +63,30 @@ class RotinasDoSuprido:
                 r.dados.update({"caso": caso.id, "saldo_devolvido": str(saldo)})
                 resultados.append(r)
         return resultados
+
+    def _reenviar_com_acrescimos(self, suprimento, prestacao, caso) -> list:
+        """Devolvida para correção: as despesas não mudam. Se a glosa aumentou o valor a recolher, o suprido
+        deposita a diferença e anexa o comprovante complementar; senão, anexa uma declaração respondendo ao
+        motivo (o documento de correção que ele tem à mão)."""
+        marca = (prestacao.pk, str(prestacao.devolvido_em))
+        atendidas = getattr(self, "devolucoes_de_suprimento_atendidas", None)
+        if atendidas is None:
+            atendidas = self.devolucoes_de_suprimento_atendidas = set()
+        if marca in atendidas:
+            return []
+        atendidas.add(marca)
+        falta = prestacao.valor_a_comprovar
+        comprovante = documento = None
+        if falta > 0:
+            comprovante = pdf_do_documento("Comprovante de devolução de saldo (GRU/depósito)",
+                                           {"valor": float(falta), "data": self.ctx.dia}, caso.id)
+        else:
+            documento = pdf_do_documento("Declaração do suprido", {
+                "texto": f"Em resposta à devolução: {prestacao.motivo_devolucao}", "data": self.ctx.dia}, caso.id)
+        r = self.balcao.enviar_prestacao_suprimento(suprimento, data_devolucao=self.ctx.dia, comprovante=comprovante,
+                                                    documento_correcao=documento)
+        r.dados.update({"caso": caso.id, "saldo_devolvido": str(falta), "reenvio": True})
+        return [r]
 
 
 class TrabalhoDeSuprimento:

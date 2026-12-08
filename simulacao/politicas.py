@@ -137,7 +137,8 @@ class ContasAPagar(TrabalhoDeVerbas, TrabalhoDeSuprimento, Politica):
         return resultados
 
     def _trabalhar_com_ia(self) -> list[Resultado]:
-        """Agente Claude no contas a pagar; o suprimento de fundos segue a política determinística."""
+        """Agente Claude no contas a pagar (inclui a revisão da prestação do suprimento); a concessão do
+        suprimento segue a política determinística."""
         from .agentes_setores import KitContasAPagar, trabalho_por_kit
 
         resultados = []
@@ -150,7 +151,6 @@ class ContasAPagar(TrabalhoDeVerbas, TrabalhoDeSuprimento, Politica):
             else:
                 self.ctx.achado("nao_coberto", f"Fluxo '{caso.fluxo}' não é tratado pelo contas a pagar", caso.id,
                                 agente=self.balcao.chave)
-        resultados.extend(self.revisar_prestacoes_suprimento())
         return resultados + trabalho_por_kit(self, KitContasAPagar)
 
     # -------------------------------------------------------------- cadastro

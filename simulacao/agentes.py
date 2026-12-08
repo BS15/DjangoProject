@@ -135,6 +135,38 @@ def texto_reembolso(r) -> str:
     return "\n".join(linhas)
 
 
+def texto_suprimento(s) -> str:
+    """Suprimento de fundos e a sua prestação (antes detalhar dava erro de tipo: tratava como diária)."""
+    linhas = [
+        f"suprimento:{s.pk} — {s.rotulo_estado}",
+        f"Suprido: {s.suprido}; lotação: {s.lotacao}; valor {_rs(s.valor_liquido)}",
+        f"Período de aplicação: {s.inicio_periodo:%d/%m/%Y} a {s.fim_periodo:%d/%m/%Y}",
+        f"Processo de pagamento: {'processo:' + str(s.processo_id) if s.processo_id else '—'}",
+        "Despesas:",
+    ]
+    for d in s.despesas.order_by("data", "pk"):
+        linhas.append(f"- {d.data:%d/%m/%Y} {d.estabelecimento} (CNPJ/CPF {d.cnpj_cpf or '—'}), NF/cupom "
+                      f"{d.nota_fiscal}: {d.detalhamento} — {_rs(d.valor)}")
+        linhas += [f"    ⚠ {a}" for a in d.alertas_revisao]  # os avisos que a tela de revisão mostra
+        if d.glosada:
+            linhas.append(f"    GLOSADA: {d.motivo_glosa}")
+    if not s.despesas.exists():
+        linhas.append("- nenhuma")
+    linhas.append(f"Despesas aceitas: {_rs(s.valor_gasto)}; glosado: {_rs(s.valor_glosado)}; "
+                  f"saldo a recolher: {_rs(s.saldo_remanescente)}")
+    prestacao = getattr(s, "prestacao_contas", None)  # reverso OneToOne: ausente levanta AttributeError
+    if prestacao is not None:
+        linhas.append(f"Prestação de contas prestacao_suprimento:{prestacao.pk}: {prestacao.rotulo_estado}")
+        linhas.append(f"Devolução comprovada: {_rs(prestacao.total_devolvido)}; falta comprovar: "
+                      f"{_rs(prestacao.valor_a_comprovar)}")
+        linhas += [f"Acréscimo do reenvio: {a.get_tipo_display()}" + (f" {_rs(a.valor)}" if a.valor else "")
+                   for a in prestacao.anexos_correcao.all()]
+        if prestacao.motivo_devolucao:
+            linhas.append(f"Última devolução para correção: {prestacao.motivo_devolucao}")
+    linhas += ["Tramitação:", *_historico(s)]
+    return "\n".join(linhas)
+
+
 def texto_diaria(d: Diaria) -> str:
     prestacao = PrestacaoContasDiaria.objects.filter(diaria=d).first()
     linhas = [
@@ -277,7 +309,18 @@ class Kit:
             return texto_diaria(obj.diaria)
         if isinstance(obj, ReembolsoCombustivel):
             return texto_reembolso(obj)
-        return texto_diaria(obj)
+        if isinstance(obj, Diaria):
+            return texto_diaria(obj)
+        from apps.suprimentos.models import (
+            PrestacaoContasSuprimento,
+            SuprimentoDeFundos,
+        )
+
+        if isinstance(obj, PrestacaoContasSuprimento):
+            obj = obj.suprimento
+        if isinstance(obj, SuprimentoDeFundos):
+            return texto_suprimento(obj)
+        return f"{ref}: tipo de item sem detalhe nesta ferramenta; consulte o processo de pagamento dele."
 
     def ler_documento(self, ref: str, documento: int) -> str:
         """Lê o texto de um documento anexado a um item.
@@ -460,7 +503,7 @@ class KitBeneficiario(Kit):
         return [self.ler_caixa_postal, self.documentos_em_maos, self.ler_documento_em_maos, self.opcoes_do_formulario,
                 self.pedir_diaria, self.pedir_reembolso_combustivel, self.anexar_documento_ao_pedido,
                 self.solicitar_diaria, self.minhas_diarias, self.detalhar, self.anexar_comprovante_prestacao,
-                self.encerrar_prestacao, self.contatar, self.registrar_observacao]
+                self.preencher_relatorio_de_viagem, self.encerrar_prestacao, self.contatar, self.registrar_observacao]
 
     # -------------------------------------------------------------- apoio
     def _minhas(self):
@@ -515,6 +558,8 @@ class KitBeneficiario(Kit):
             caso = self.ctx.acervo.casos.get(self.ctx.caso_da_ref.get(ref_de(d), ""))
             depois = (caso.dados.get("depois_da_viagem") if caso else None) or {}
             if depois.get("data") and self.ctx.dia < depois["data"]:
+                continue
+            if self.ctx.dia <= d.data_retorno:  # a viagem ainda não terminou (C12 dizia que sim)
                 continue
             estado = prestacao.estado if prestacao else "sem_prestacao"
             ultima = TransicaoRegistro.objects.filter(
@@ -680,6 +725,27 @@ class KitBeneficiario(Kit):
         conteudo, _ = self._pdf(arquivo)
         return self._acao(self.balcao.anexar_comprovantes_prestacao(diaria, [(tipo_documento, arquivo, conteudo)]),
                           ref, decide=False)
+
+    def preencher_relatorio_de_viagem(self, ref: str, atividades_por_dia: dict[str, str]) -> str:
+        """Baixa o modelo de relatório de viagem da tela da prestação (já vem com os dados da diária), escreve as
+        atividades de cada dia, assina e anexa na prestação como RELATÓRIO DE VIAGEM.
+
+        Args:
+            ref: diaria:<número>.
+            atividades_por_dia: O que você fez em cada dia da viagem, por data (AAAA-MM-DD → texto).
+        """
+        from apps.verbas_indenizatorias.pdf_generators import RelatorioViagemDocument
+
+        diaria = self._objeto(ref)
+        problema = self.balcao.modelo_relatorio_viagem_disponivel(diaria)
+        if problema:
+            return f"Não deu para baixar o modelo: {problema}."
+        atividades = {str(k)[:10]: str(v) for k, v in (atividades_por_dia or {}).items() if str(v).strip()}
+        if not atividades:
+            return "Escreva as atividades de ao menos um dia antes de anexar."
+        conteudo = RelatorioViagemDocument(diaria, atividades=atividades).generate()
+        return self._acao(self.balcao.anexar_comprovantes_prestacao(
+            diaria, [("RELATÓRIO DE VIAGEM", f"relatorio_viagem_diaria_{diaria.pk}.pdf", conteudo)]), ref, decide=False)
 
     def encerrar_prestacao(self, ref: str) -> str:
         """Encerra a prestação de contas e a envia para análise.

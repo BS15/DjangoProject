@@ -46,17 +46,31 @@ def _exigir_segregacao(user, prestacao):
         raise PermissionDenied("Quem prestou as contas não pode revisar a própria prestação.")
 
 
-def enviar_prestacao_suprimento(prestacao, comprovante, data_devolucao, user):
+def enviar_prestacao_suprimento(prestacao, comprovante, data_devolucao, user, documento_correcao=None):
     """Registra o envio da prestação pelo suprido (ação ``enviar``).
 
-    A guarda ``saldo_suprimento_comprovado`` exige o comprovante de devolução quando há saldo
-    remanescente; no reenvio (prestação devolvida para correção) vale o comprovante já anexado.
+    Primeiro envio: o comprovante é o depósito do saldo (o valor registrado é o saldo do momento).
+    Reenvio (prestação devolvida para correção): só acréscimo. O comprovante vira devolução complementar,
+    no valor que falta comprovar (glosas), e ``documento_correcao`` (nota reemitida, declaração) é anexado;
+    as despesas enviadas não mudam. A guarda ``saldo_suprimento_comprovado`` confere saldo + glosas.
     """
+    from apps.suprimentos.models import AnexoCorrecaoSuprimento
     from commons.workflow.api import get_workflow
 
-    if comprovante:
+    reenvio = prestacao.ja_enviada
+    complementar = None
+    if comprovante and reenvio and prestacao.comprovante_devolucao:
+        complementar = AnexoCorrecaoSuprimento(
+            prestacao=prestacao, tipo=AnexoCorrecaoSuprimento.DEVOLUCAO, arquivo=comprovante,
+            valor=prestacao.valor_a_comprovar, data=data_devolucao, enviado_por=user,
+        )
+        prestacao._valor_complementar_pendente = complementar.valor
+    elif comprovante:
         prestacao.comprovante_devolucao = comprovante
-    if data_devolucao:
+        prestacao.valor_devolucao = max(prestacao.suprimento.saldo_remanescente, 0)
+        if data_devolucao:
+            prestacao.data_devolucao = data_devolucao
+    elif data_devolucao and not reenvio:
         prestacao.data_devolucao = data_devolucao
     prestacao.termo_fidedignidade_assinado = True
 
@@ -69,10 +83,17 @@ def enviar_prestacao_suprimento(prestacao, comprovante, data_devolucao, user):
         raise ValidationError(erros)
 
     with transaction.atomic():
+        if complementar is not None:
+            complementar.save()
+        if documento_correcao:
+            AnexoCorrecaoSuprimento.objects.create(
+                prestacao=prestacao, tipo=AnexoCorrecaoSuprimento.DOCUMENTO, arquivo=documento_correcao,
+                enviado_por=user,
+            )
         prestacao.submetido_em = timezone.now()
         prestacao.submetido_por = user
         prestacao.save(update_fields=[
-            "comprovante_devolucao", "data_devolucao", "termo_fidedignidade_assinado",
+            "comprovante_devolucao", "data_devolucao", "valor_devolucao", "termo_fidedignidade_assinado",
             "submetido_em", "submetido_por",
         ])
         _transicionar(prestacao, "enviar", user)
@@ -103,10 +124,53 @@ def encerrar_prestacao_suprimento(prestacao, user):
     return prestacao
 
 
+def glosar_despesa(prestacao, despesa, user, motivo):
+    """Revisor glosa uma despesa da prestação enviada: ela fica registrada, mas não é aceita.
+
+    O valor passa a compor o que o suprido recolhe; se o depósito do envio não cobre, a aprovação fica
+    bloqueada até o suprido anexar o comprovante complementar (devolução para correção).
+    """
+    motivo = (motivo or "").strip()
+    if not motivo:
+        raise ValidationError("Informe o motivo da glosa.")
+    _exigir_revisao_em_curso(user, prestacao, despesa)
+    despesa.glosada = True
+    despesa.motivo_glosa = motivo
+    despesa.glosada_em = timezone.now()
+    despesa.glosada_por = user
+    despesa.save(update_fields=["glosada", "motivo_glosa", "glosada_em", "glosada_por"])
+    logger.info("mutation=glosar_despesa_suprimento prestacao_id=%s despesa_id=%s user_id=%s",
+                prestacao.pk, despesa.pk, user.pk)
+    return despesa
+
+
+def desfazer_glosa(prestacao, despesa, user):
+    """Revisor volta atrás numa glosa (a despesa volta a ser aceita)."""
+    _exigir_revisao_em_curso(user, prestacao, despesa)
+    despesa.glosada = False
+    despesa.motivo_glosa = ""
+    despesa.glosada_em = None
+    despesa.glosada_por = None
+    despesa.save(update_fields=["glosada", "motivo_glosa", "glosada_em", "glosada_por"])
+    return despesa
+
+
+def _exigir_revisao_em_curso(user, prestacao, despesa):
+    from commons.workflow.api import get_workflow
+
+    _exigir_segregacao(user, prestacao)
+    if despesa.suprimento_id != prestacao.suprimento_id:
+        raise ValidationError("A despesa não é desta prestação.")
+    acoes = {t.acao for t in get_workflow(prestacao).transicoes_disponiveis(prestacao, user)}
+    if not acoes & {"aprovar", "devolver_para_correcao"}:
+        raise ValidationError("Só é possível glosar durante a revisão da prestação (aguardando revisão).")
+
+
 def devolver_prestacao_suprimento(prestacao, user, motivo):
     """Revisor devolve a prestação enviada ao suprido para correção (ação ``devolver_para_correcao``).
 
-    O suprido volta a poder lançar despesas e reenviar; o termo de fidedignidade precisa ser aceito de novo.
+    O suprido só acrescenta (comprovante de devolução complementar, documento de correção) e reenvia:
+    as despesas enviadas não mudam. O termo de fidedignidade precisa ser aceito de novo.
     """
     motivo = (motivo or "").strip()
     if not motivo:
