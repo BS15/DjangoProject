@@ -11,7 +11,7 @@ defeitos:
   D05: {descricao: "Retenção ausente ou calculada errada (alíquota, base ou município do ISS)", quem_detecta: [operador_contas_a_pagar, operador_retencoes, contador], etapa: cadastro da NF/contabilização, bloqueio_no_sistema: a_decidir}
   D06: {descricao: "Certidão de regularidade (CND federal, CRF/FGTS, trabalhista) vencida na data do pagamento", quem_detecta: [operador_contas_a_pagar, ordenador_despesa], etapa: autorização, bloqueio_no_sistema: a_decidir}
   D07: {descricao: "Serviço não prestado integralmente; fiscal não atesta ou atesta parcialmente", quem_detecta: [fiscal_contrato], etapa: liquidação, bloqueio_no_sistema: julgamento}
-  D08: {descricao: "Documento chega vencido; pagamento com multa/juros exige justificativa", quem_detecta: [operador_contas_a_pagar, ordenador_despesa], etapa: cadastro/autorização, bloqueio_no_sistema: a_decidir}
+  D08: {descricao: "Documento chega já vencido. Pagamento em atraso é vedado (regra: vencimento >= pagamento); o sistema deve impedir e o setor precisa de nova cobrança/vencimento", quem_detecta: [operador_contas_a_pagar], etapa: cadastro/lançamento, bloqueio_no_sistema: sim}
   D09: {descricao: "Retenção destacada indevidamente (ex.: tributos federais em optante do Simples)", quem_detecta: [operador_retencoes, contador], etapa: cadastro da NF, bloqueio_no_sistema: julgamento}
   D10: {descricao: "Diária com período sobreposto a outra diária do mesmo beneficiário", quem_detecta: [operador_contas_a_pagar, proponente], etapa: autorização/revisão, bloqueio_no_sistema: sim}
   D11: {descricao: "Proponente da diária é o próprio beneficiário (autoaprovação)", quem_detecta: [operador_contas_a_pagar], etapa: solicitação, bloqueio_no_sistema: sim}

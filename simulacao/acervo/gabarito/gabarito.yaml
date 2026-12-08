@@ -68,12 +68,11 @@ C07:
 
 C08:
   defeitos: [D08]
-  desfecho: {processo: arquivado}
+  desfecho: {processo: "não pago com a fatura vencida; a_decidir (Gui): o que o setor faz com conta que já chega vencida (nova fatura? reemissão com novo vencimento?)"}
   decisoes:
-    - {papel: operador_contas_a_pagar, acao: "registrar no processo que a fatura chegou vencida (correspondência do recesso) e que multa/juros virão na próxima fatura"}
-    - {papel: ordenador_despesa, acao: autorizar com ciência do atraso}
-  valores: {valor_pago: 4812.37}
-  achado_se: ["nenhuma justificativa registrada", "sistema não oferece campo/observação para justificar atraso"]
+    - {papel: sistema, acao: "impedir lançamento/comprovante com data de pagamento posterior ao vencimento, com mensagem clara (hoje aceita e só quebra com erro 500 na pauta do conselho)"}
+    - {papel: operador_contas_a_pagar, acao: "não pagar a fatura vencida; pedir nova cobrança à distribuidora"}
+  achado_se: ["processo pago depois do vencimento", "erro 500 em qualquer etapa"]
 
 C09:
   defeitos: []
