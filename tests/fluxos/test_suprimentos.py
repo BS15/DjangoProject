@@ -747,3 +747,21 @@ def test_sem_limite_configurado_nao_ha_aviso_de_valor(novo_suprimento, suprido, 
     suprimento = novo_suprimento(valor="5000.00", taxa="0")
     _despesa(suprido, suprimento, valor="4000.00")
     assert suprimento.despesas.get().alertas_revisao == []
+
+
+@pytest.mark.parametrize(("data", "aviso"), [
+    ("2026-01-01", "Data anterior ao recebimento do numerário/início da aplicação (02/01/2026)."),
+    ("2026-02-03", "Data posterior ao fim do período de aplicação (31/01/2026)."),
+])
+def test_revisao_avisa_nota_fora_do_periodo_de_aplicacao(novo_suprimento, suprido, operador, data, aviso):
+    """Manual do suprimento (CRECI-SC, regra geral): a nota não pode ser anterior ao recebimento do numerário
+    nem posterior ao fim da aplicação. O sistema avisa; o analista decide."""
+    suprimento = novo_suprimento(valor="500.00", taxa="0")
+    suprido.post(reverse("suprimentos:adicionar_despesa_action", args=[suprimento.pk]), {
+        "data": data, "estabelecimento": "Papelaria Central", "nota_fiscal": "123",
+        "detalhamento": "Material de expediente", "valor": "200.00", "arquivo": pdf_upload("nf.pdf"),
+    })
+    assert suprimento.despesas.get().alertas_revisao == [aviso]
+    _enviar(suprido, suprimento, comprovante_devolucao=pdf_upload("gru.pdf"), data_devolucao="2026-02-01")
+    tela = operador.get(reverse("suprimentos:revisar_prestacao_detail", args=[_prestacao(suprimento).pk]))
+    assert aviso in tela.content.decode()
