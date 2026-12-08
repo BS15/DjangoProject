@@ -28,7 +28,7 @@ from apps.retencoes.models import (
 from apps.retencoes.services.impostos import agrupar_retencoes_em_recolhimentos
 from commons.workflow.api import get_workflow
 from commons.workflow.models import TransicaoRegistro
-from tests.conftest import avancar, pdf_bytes, status_de
+from tests.conftest import avancar, baixa_do_recolhimento, pdf_bytes, status_de
 
 pytestmark = pytest.mark.django_db
 
@@ -111,12 +111,13 @@ def _agrupar(persona, *retencoes):
 
 
 def _anexar(persona, retencao, guia=True, comprovante=True, recolhimento_id=None):
-    dados = {"recolhimento_id": str(recolhimento_id if recolhimento_id is not None else _recolhimento(retencao).pk)}
-    if guia:
-        dados["guia_arquivo"] = SimpleUploadedFile("darf.pdf", pdf_bytes(), content_type="application/pdf")
-    if comprovante:
-        dados["comprovante_arquivo"] = SimpleUploadedFile("comp.pdf", pdf_bytes(), content_type="application/pdf")
-    return persona.post(reverse("retencoes:anexar_documentos_retencoes_action"), dados)
+    """Guia anexada, baixa do processo com o comprovante do banco e confirmação pela tela do operador."""
+    if recolhimento_id is None:
+        recolhimento = _recolhimento(retencao)
+        if not recolhimento.comprovante_id:
+            baixa_do_recolhimento(recolhimento, persona.user, guia=guia, comprovante=comprovante)
+        recolhimento_id = recolhimento.pk
+    return persona.post(reverse("retencoes:confirmar_recolhimento_action"), {"recolhimento_id": str(recolhimento_id)})
 
 
 def _processo_agrupado(retencao):
@@ -203,7 +204,8 @@ class TestFluxoFelizRetencoes:
         painel = fiscal.get(reverse("retencoes:impostos_list"), {"visao": "recolhimento"})
         html = painel.content.decode()
         assert painel.status_code == 200
-        assert reverse("retencoes:anexar_documentos_retencoes_action") in html
+        # Antes da autorização o painel oferece a guia; o comprovante vem da baixa do processo.
+        assert reverse("retencoes:anexar_guia_recolhimento_action") in html
         assert f'name="recolhimento_id" value="{recolhimento.pk}"' in html
         assert 'enctype="multipart/form-data"' in html
         _anexar(fiscal, r1)
@@ -214,7 +216,7 @@ class TestFluxoFelizRetencoes:
 @pytest.mark.excecao
 class TestExcecoesRetencoes:
     @pytest.mark.parametrize("rota", ["preparar_revisao_agrupamento_action", "agrupar_retencoes_action",
-                                      "anexar_documentos_retencoes_action"])
+                                      "confirmar_recolhimento_action"])
     def test_selecao_vazia_volta_ao_painel(self, fiscal, rota):
         resposta = fiscal.post(reverse(f"retencoes:{rota}"), {})
         assert resposta.status_code == 302
@@ -251,7 +253,8 @@ class TestExcecoesRetencoes:
         resposta = _anexar(fiscal, r1, **ajuste)
         recolhimento = _recolhimento(r1)
         assert resposta.status_code == 302
-        assert not recolhimento.guia_id and not recolhimento.comprovante_id
+        assert not recolhimento.documentacao_completa()
+        assert not recolhimento.comprovante_confirmado_em
 
     def test_reanexacao_e_recusada(self, fiscal, retencao_agrupada):
         r1 = retencao_agrupada()
@@ -291,6 +294,10 @@ class TestExcecoesRetencoes:
         r1 = nova_retencao()
         _agrupar(fiscal, r1)
         processo = _processo_agrupado(r1)
+        fiscal.post(reverse("retencoes:anexar_guia_recolhimento_action"), {
+            "recolhimento_id": _recolhimento(r1).pk, "valor_guia": "100.00", "vencimento_guia": "2099-12-31",
+            "guia_arquivo": SimpleUploadedFile("darf.pdf", pdf_bytes(), content_type="application/pdf"),
+        })
         avancar(processo, EstadoProcesso.A_PAGAR_ENVIADO_PARA_AUTORIZACAO, personas["operador"].user)
         r2 = nova_retencao()
         _agrupar(fiscal, r2)
@@ -358,7 +365,7 @@ def _templates_que_referenciam(nome_url):
 
 
 def test_anexacao_tem_formulario_na_interface():
-    assert _templates_que_referenciam("retencoes:anexar_documentos_retencoes_action")
+    assert _templates_que_referenciam("retencoes:confirmar_recolhimento_action")
 
 
 def test_painel_reinf_esta_no_menu():
@@ -463,3 +470,46 @@ def test_conferencia_so_libera_retencao_recolhida(fiscal, nova_retencao):
     _anexar(fiscal, retencao)
     retencao.refresh_from_db()
     assert retencao.estado in fluxo.estados_com_etiqueta(fluxo.RECOLHIDA)
+
+
+# ---------------------------------------------------------------------------
+# Simulação de retenções (rodada 6, 2026-12-08): nota cancelada e transmissão da Reinf
+# ---------------------------------------------------------------------------
+def _retencao_de_processo_cancelado(builder, codigo="1708"):
+    codigo, _ = CodigosImposto.objects.get_or_create(
+        codigo=codigo, defaults={"aliquota": Decimal("1.50"), "regra_competencia": "pagamento"})
+    processo = builder.criar(EstadoProcesso.CANCELADO_ANULADO)
+    nota = builder.nota_fiscal(processo, valor=Decimal("1000.00"))
+    return RetencaoImposto.objects.create(
+        nota_fiscal=nota, beneficiario=builder.credor(), codigo=codigo, valor=Decimal("60.00"),
+        data_pagamento=HOJE, rendimento_tributavel=Decimal("1000.00"),
+    )
+
+
+def test_retencao_de_processo_cancelado_nao_vai_para_recolhimento(fiscal, builder, nova_retencao):
+    """A NF foi cancelada e o processo também: não houve pagamento, não há imposto a recolher. No mesmo lote,
+    a retenção válida segue para o recolhimento."""
+    cancelada = _retencao_de_processo_cancelado(builder)
+    valida = nova_retencao(Decimal("100.00"))
+
+    resposta = _agrupar(fiscal, cancelada, valida)
+
+    assert _processo_agrupado(cancelada) is None
+    assert cancelada.estado == get_workflow(cancelada).definicao.estado_inicial.codigo
+    processo = _processo_agrupado(valida)
+    assert processo is not None and processo.valor_liquido == Decimal("100.00")
+    mensagens = [str(m) for m in resposta.wsgi_request._messages]
+    assert any("processo encerrado sem pagamento" in m for m in mensagens)
+
+
+def test_guarda_recusa_agrupar_retencao_de_processo_cancelado(fiscal, builder, nova_retencao):
+    from commons.workflow.excecoes import TransicaoBloqueada
+
+    cancelada = _retencao_de_processo_cancelado(builder)
+    outra = nova_retencao()
+    agrupar_retencoes_em_recolhimentos([outra], fiscal.user)
+    outra.refresh_from_db()
+    RetencaoImposto.objects.filter(pk=cancelada.pk).update(processo_pagamento=outra.processo_pagamento)
+    cancelada.refresh_from_db()
+    with pytest.raises(TransicaoBloqueada, match="não há imposto a recolher"):
+        cancelada.transicionar("agrupar", fiscal.user)

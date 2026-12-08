@@ -98,7 +98,7 @@
 				<div id="collapse-devolucoes-{{ processo.id }}" class="accordion-collapse collapse" aria-labelledby="heading-devolucoes-{{ processo.id }}" data-bs-parent="#process-review-accordion-{{ processo.id }}">
 					<div class="accordion-body small">
 						<div class="d-flex justify-content-end mb-2">
-							<a href="{% url 'pagamentos:devolucoes_list' %}" class="btn btn-sm btn-outline-secondary py-0">Painel</a>
+							<a href="{% url 'valores_receber:lista' %}?processo_origem__id={{ processo.id }}" class="btn btn-sm btn-outline-secondary py-0">Painel</a>
 						</div>
 						<ul class="list-group list-group-flush">
 							{% for devolucao in processo_devolucoes %}

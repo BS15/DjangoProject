@@ -435,8 +435,15 @@ def conferir_retencoes(c: Correcao, caso, gabarito: dict, processos, rodada: Rod
     if "D22" in (gabarito.get("defeitos") or []):
         atrasos = [a for a in ctx.achados if a["tipo"] == "recolhimento_em_atraso"
                    and caso.id in ctx.casos_do_recolhimento.get(int(a["ref"].split(":")[1]), set())]
-        resultados["D22"] = (f"PASSOU: {len(atrasos)} recolhimento(s) pago(s) depois do vencimento sem aviso do "
-                             "sistema" if atrasos else "nenhum recolhimento do caso ficou em atraso")
+        sem_aviso = [a for a in atrasos if "NÃO avisou" in a["descricao"]]
+        if not atrasos:
+            resultados["D22"] = "nenhum recolhimento do caso saiu depois do prazo legal"
+        elif sem_aviso:
+            resultados["D22"] = (f"PASSOU: {len(sem_aviso)} guia(s) emitida(s) depois do prazo legal sem aviso do "
+                                 "sistema")
+        else:
+            resultados["D22"] = (f"avisado: {len(atrasos)} guia(s) depois do prazo legal; o painel mostrou o prazo "
+                                 "vencido e a guia saiu com multa e juros")
 
     # EFD-Reinf: o lote da competência traz o evento para o CNPJ do credor?
     credor = processos[0].credor if processos else None
@@ -490,7 +497,7 @@ def resumo_dos_recolhimentos(rodada: Rodada) -> list[dict]:
             "processo": p.pk if p else None, "estado": p.rotulo_estado if p else "", "valor": str(p.valor_liquido if p else ""),
             "subtipo": str(p.subtipo_pagamento) if p and p.subtipo_pagamento_id else "",
             "vencimento_no_gecap": str(p.data_vencimento) if p and p.data_vencimento else "",
-            "guia": bool(rec.guia_id), "comprovante": bool(rec.comprovante_id),
+            "guia": bool(rec.guia_id), "comprovante": bool(rec.comprovante_confirmado_em),
             "pago_em": str(pago or ""), "prazo": str(prazo or ""),
             "em_dia": (pago <= prazo) if (pago and prazo) else None,
             "retencoes": [f"{r.pk}:{r.rotulo_estado}" for r in p.impostos_recolhidos.all()] if p else [],

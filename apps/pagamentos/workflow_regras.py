@@ -173,11 +173,25 @@ def prestacoes_das_diarias_aceitas(obj):
 
 
 @guarda("recolhimentos_impostos_completos", "Processo de impostos com relação, guia e comprovante por recolhimento.")
-def recolhimentos_impostos_completos(obj):
+def recolhimentos_impostos_completos(obj, *, comprovante: bool = True):
     processo = obj
     from apps.pagamentos.validators import validar_completude_recolhimento_impostos
 
-    return validar_completude_recolhimento_impostos(processo)
+    return validar_completude_recolhimento_impostos(processo, exigir_comprovante=comprovante)
+
+
+@guarda("recolhimento_confirmado", "Recolhimento de impostos com o comprovante confirmado pelo operador de retenções.")
+def recolhimento_confirmado(obj):
+    from apps.retencoes.services.impostos import verificar_recolhimento_confirmado
+
+    return verificar_recolhimento_confirmado(obj)
+
+
+@guarda("recolhimento_com_guia", "Processo de recolhimento de impostos com a guia anexada.")
+def recolhimento_com_guia(obj):
+    from apps.retencoes.services.impostos import verificar_guia_do_recolhimento
+
+    return verificar_guia_do_recolhimento(obj)
 
 
 @guarda("exige_documento_do_tipo", "Ao menos um documento anexado do tipo informado.")
@@ -231,6 +245,32 @@ def pagamento_ate_o_vencimento(obj, *, data: str = "hoje", mensagem: str = ""):
     return []
 
 
+@guarda("empenho_ate_o_pagamento", "Empenho (data do SISCAC) não posterior ao pagamento (data informada ou hoje).")
+def empenho_ate_o_pagamento(obj, *, data: str = "hoje", mensagem: str = ""):
+    """É vedada despesa sem prévio empenho (Lei 4.320/1964, art. 60): data do empenho <= pagamento.
+
+    Só a ordem empenho -> pagamento importa: empenho com data posterior à nota ou ao serviço é aceito.
+    ``data``: ``hoje`` (lançamento) ou ``data_pagamento`` (comprovante). Processo sem data de empenho
+    não é barrado por esta guarda.
+    """
+    processo = obj
+    empenho = processo.data_empenho
+    if not empenho:
+        return []
+    if data == "data_pagamento":
+        pagamento = processo.data_pagamento
+        if isinstance(pagamento, str):
+            pagamento = parse_date(pagamento)
+    else:
+        pagamento = timezone.localdate()
+    if pagamento and empenho > pagamento:
+        return [mensagem or (
+            f"O empenho tem data de {empenho:%d/%m/%Y}, posterior ao pagamento em {pagamento:%d/%m/%Y}. "
+            "A despesa precisa estar empenhada antes do pagamento: confira a data do empenho no SISCAC."
+        )]
+    return []
+
+
 # ---------------------------------------------------------------------------- efeitos
 @efeito("gerar_termo_processo", "Gera o PDF do termo e o anexa ao processo (sem duplicar).")
 def gerar_termo_processo(obj, *, contexto, modelo: str, arquivo: str, tipo_documento: str):
@@ -238,6 +278,13 @@ def gerar_termo_processo(obj, *, contexto, modelo: str, arquivo: str, tipo_docum
     from apps.pagamentos.services.processo_documentos import gerar_anexo_por_tipo
 
     gerar_anexo_por_tipo(processo, modelo, processo, arquivo.format(id=processo.id), tipo_documento)
+
+
+@efeito("comprovante_para_o_recolhimento", "Liga o comprovante da baixa ao recolhimento de impostos do processo.")
+def comprovante_para_o_recolhimento(obj, *, contexto):
+    from apps.retencoes.services.impostos import vincular_comprovante_do_processo
+
+    vincular_comprovante_do_processo(obj)
 
 
 @efeito("integrar_dominios_vinculados", "Documentos e status de verbas/suprimentos vinculados ao processo.")

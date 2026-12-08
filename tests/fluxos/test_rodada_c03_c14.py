@@ -21,14 +21,17 @@ def _texto_pdf(conteudo):
 
 
 def test_termo_de_auditoria_mostra_devolucao_sem_r_duplicado_e_motivo_inteiro(builder):
-    from apps.pagamentos.models import Devolucao
     from apps.pagamentos.pdf_generators import TermoAuditoriaDocument
+    from apps.valores_receber.models import ValorAReceber
+    from apps.valores_receber.services import registrar_valor_ja_recebido
     from tests.conftest import pdf_upload
 
     processo = builder.em_status(EstadoProcesso.PAGO_EM_CONFERENCIA)
     motivo = "Devolução automática de saldo remanescente do suprimento #1. Valor gasto: R$ 1967.40."
-    Devolucao.objects.create(processo=processo, valor_devolvido=Decimal("32.60"), data_devolucao=datetime.date(2030, 2, 5),
-                             motivo=motivo, comprovante=pdf_upload("gru.pdf"))
+    registrar_valor_ja_recebido(
+        processo=processo, motivo=ValorAReceber.MOTIVO_SALDO_SUPRIMENTO, valor=Decimal("32.60"), descricao=motivo,
+        comprovante=pdf_upload("gru.pdf"), data=datetime.date(2030, 2, 5), usuario=None, devedor=processo.credor,
+    )
     texto = " ".join(_texto_pdf(TermoAuditoriaDocument(processo, letterhead_path="").generate()).split())
     assert "R$ R$" not in texto and "32,60" in texto and "1967.40" in texto
 

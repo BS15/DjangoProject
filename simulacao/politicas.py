@@ -534,7 +534,8 @@ class Contador(RotinaReinfDoContador, Politica):
 
 
 class OperadorRetencoes(TrabalhoDeRetencoes, Politica):
-    """Agrupa as retenções do mês fechado, anexa guia e comprovante e gera o lote da EFD-Reinf."""
+    """Agrupa as retenções do mês fechado, anexa a guia antes da autorização e o comprovante depois do
+    pagamento, e gera o lote da EFD-Reinf."""
 
     nome = "operador_retencoes"
 

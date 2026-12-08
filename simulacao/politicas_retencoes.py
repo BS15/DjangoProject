@@ -1,8 +1,10 @@
 """Política determinística do operador de retenções e rotina da EFD-Reinf do contador (Fase 0).
 
 O operador de retenções faz o óbvio, sem julgamento: no mês seguinte à competência, agrupa tudo o que
-o painel de impostos oferece; quando o banco paga a guia (processo de recolhimento lançado), anexa
-guia e comprovante; depois que os recolhimentos da competência fecham (ou no dia configurado), gera o
+o painel de impostos oferece; emite e anexa a guia (valor e vencimento; multa e juros se o prazo legal
+já passou) para o processo de recolhimento poder ir para autorização; quando o banco paga a guia
+e o contas a pagar dá baixa com o comprovante do banco (que vai sozinho para o recolhimento), confirma o
+recolhimento; depois que os recolhimentos da competência fecham (ou no dia configurado), gera o
 lote da EFD-Reinf. O contador transmite o lote. Assim se mede o que o próprio GeCap barra.
 
 Prazos, guias e dia da Reinf vêm do acervo (``parametros.recolhimento_de_retencoes``): são regras do
@@ -56,6 +58,55 @@ def guia_do_codigo(ctx, codigo: str) -> str:
     return (regra.get("guia") if isinstance(regra, dict) else None) or "Guia de recolhimento"
 
 
+def ultimo_dia_util_do_mes(dia: dt.date) -> dt.date:
+    data = dia.replace(day=calendar.monthrange(dia.year, dia.month)[1])
+    while data.weekday() >= 5:
+        data -= dt.timedelta(days=1)
+    return data
+
+
+def emitir_guia(ctx, recolhimento) -> dict:
+    """O "mundo" emite a guia do recolhimento (DARF/DAM) no dia de hoje.
+
+    No prazo: valor = total retido, vencimento = prazo do calendário do setor. Fora do prazo: a guia sai
+    com multa e juros (``encargos_de_atraso`` do acervo, ilustrativo) e vence no último dia útil do mês,
+    como o DARF calculado no Sicalc.
+    """
+    from decimal import ROUND_HALF_UP, Decimal
+
+    codigo = recolhimento.codigo_imposto.codigo
+    total = recolhimento.total_retido
+    prazo = prazo_do_recolhimento(ctx, codigo, recolhimento.competencia)
+    hoje = ctx.dia
+    atrasada = bool(prazo and hoje > prazo)
+    valor, vencimento, encargos = total, prazo or ultimo_dia_util_do_mes(hoje), Decimal(0)
+    if atrasada:
+        regra = configuracao(ctx).get("encargos_de_atraso") or {}
+        dias = (hoje - prazo).days
+        multa = min(Decimal(str(regra.get("multa_por_dia_pct", 0.33))) * dias, Decimal(str(regra.get("multa_max_pct", 20))))
+        juros = Decimal(str(regra.get("juros_pct", 1)))
+        encargos = (total * (multa + juros) / 100).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        valor, vencimento = total + encargos, ultimo_dia_util_do_mes(hoje)
+    caso = rotulo_recolhimento(recolhimento)
+    pdf = pdf_do_documento(guia_do_codigo(ctx, codigo), {
+        "codigo_receita": codigo, "competencia": rotulo_competencia(recolhimento.competencia),
+        "valor_principal": float(total), "multa_e_juros": float(encargos), "valor_total": float(valor),
+        "vencimento": vencimento, "contribuinte": ctx.acervo.orgao.get("nome", "Órgão")}, caso)
+    return {"pdf": pdf, "valor": valor, "vencimento": vencimento, "prazo": prazo, "atrasada": atrasada,
+            "encargos": encargos, "caso": caso}
+
+
+def registrar_atraso(ctx, recolhimento, guia: dict, chave_balcao: str, avisado: bool) -> None:
+    """Achado (não bloqueio): guia emitida depois do prazo legal; anota se o GeCap avisou."""
+    processo = recolhimento.processo_recolhimento
+    aviso = ("o GeCap avisou (prazo legal vencido no painel)" if avisado
+             else "o GeCap NÃO avisou do prazo vencido")
+    ctx.achado("recolhimento_em_atraso",
+               f"{guia['caso']}: guia emitida em {ctx.dia:%d/%m/%Y}, prazo legal {guia['prazo']:%d/%m/%Y}; "
+               f"saiu com R$ {guia['encargos']:.2f} de multa e juros, vencimento {guia['vencimento']:%d/%m/%Y}; "
+               + aviso, guia["caso"], f"processo:{processo.pk}", chave_balcao)
+
+
 def rotulo_recolhimento(recolhimento) -> str:
     return f"RET {recolhimento.codigo_imposto.codigo} {rotulo_competencia(recolhimento.competencia)}"
 
@@ -66,7 +117,7 @@ class TrabalhoDeRetencoes:
     def tratar_retencoes(self) -> list[Resultado]:
         resultados = []
         resultados += self._agrupar_meses_fechados()
-        resultados += self._registrar_recolhimentos_pagos()
+        resultados += self._cuidar_dos_recolhimentos()
         resultados += self._gerar_reinf()
         return resultados
 
@@ -92,41 +143,43 @@ class TrabalhoDeRetencoes:
         return [resultado]
 
     # ------------------------------------------------- guia e comprovante
-    def _registrar_recolhimentos_pagos(self) -> list[Resultado]:
+    def _precisa_de_guia(self, recolhimento) -> bool:
+        """Sem guia, ou com guia vencida, enquanto a tela ainda deixa anexar (antes da autorização)."""
+        if not recolhimento.tela_guia:
+            return False
+        if not recolhimento.guia_id:
+            return True
+        return bool(recolhimento.vencimento_guia and recolhimento.vencimento_guia < self.ctx.dia)
+
+    def _cuidar_dos_recolhimentos(self) -> list[Resultado]:
         resultados = []
         desvio = (configuracao(self.ctx).get("desvios_do_operador") or {})
         for recolhimento in self.balcao.recolhimentos_na_tela():
-            processo = recolhimento.processo_recolhimento
-            if recolhimento.guia_e_comprovante_anexados or processo is None:
+            if recolhimento.processo_recolhimento is None or recolhimento.comprovante_confirmado_em:
                 continue
-            # Só depois que o banco pagou a guia (processo lançado): antes disso não há comprovante.
-            if processo.estado != "lancado_aguardando_comprovante":
-                continue
-            codigo = recolhimento.codigo_imposto.codigo
-            prazo = prazo_do_recolhimento(self.ctx, codigo, recolhimento.competencia)
             caso = rotulo_recolhimento(recolhimento)
-            campos = {"codigo_receita": codigo, "competencia": rotulo_competencia(recolhimento.competencia),
-                      "valor": float(processo.valor_liquido), "vencimento": prazo or "—",
-                      "contribuinte": self.ctx.acervo.orgao.get("nome", "Órgão")}
-            guia = pdf_do_documento(guia_do_codigo(self.ctx, codigo), campos, caso)
-            comprovante = pdf_do_documento("Comprovante de pagamento", {
-                "favorecido": guia_do_codigo(self.ctx, codigo), "valor": float(processo.valor_liquido),
-                "data": self.ctx.dia}, caso)
-            if desvio.get("anexar_guia_sem_comprovante") and not self.ctx.desvios_feitos.get("sem_comprovante"):
-                self.ctx.desvios_feitos["sem_comprovante"] = ref_recolhimento(recolhimento)
-                r = self.balcao.registrar_recolhimento(recolhimento, guia=guia, comprovante=None)
+            if self._precisa_de_guia(recolhimento):
+                guia = emitir_guia(self.ctx, recolhimento)
+                if guia["atrasada"]:
+                    registrar_atraso(self.ctx, recolhimento, guia, self.balcao.chave, recolhimento.tela_prazo_vencido)
+                r = self.balcao.anexar_guia(recolhimento, guia=guia["pdf"], valor=guia["valor"],
+                                            vencimento=guia["vencimento"])
                 r.dados["caso"] = caso
-                r.dados["desvio"] = "anexar_guia_sem_comprovante"
                 resultados.append(r)
-                continue  # tenta do jeito certo no próximo expediente
-            if prazo and self.ctx.dia > prazo:
-                self.ctx.achado("recolhimento_em_atraso",
-                                f"{caso}: guia paga em {self.ctx.dia:%d/%m/%Y}, vencimento {prazo:%d/%m/%Y}. "
-                                "O processo de recolhimento não tem vencimento no GeCap e nada avisou do atraso "
-                                "(guia sem multa e juros)", caso, f"processo:{processo.pk}", self.balcao.chave)
-            r = self.balcao.registrar_recolhimento(recolhimento, guia=guia, comprovante=comprovante)
-            r.dados["caso"] = caso
-            resultados.append(r)
+                if r.ok and desvio.get("confirmar_antes_da_baixa") \
+                        and not self.ctx.desvios_feitos.get("confirmar_antes_da_baixa"):
+                    # Desvio plantado: confirmar o recolhimento antes da baixa do processo (o GeCap deve recusar).
+                    self.ctx.desvios_feitos["confirmar_antes_da_baixa"] = ref_recolhimento(recolhimento)
+                    d = self.balcao.confirmar_recolhimento(recolhimento)
+                    d.dados["caso"] = caso
+                    d.dados["desvio"] = "confirmar_antes_da_baixa"
+                    resultados.append(d)
+                continue
+            # O comprovante vem da baixa do processo (contas a pagar); a tela então oferece a confirmação.
+            if recolhimento.tela_confirmar:
+                r = self.balcao.confirmar_recolhimento(recolhimento)
+                r.dados["caso"] = caso
+                resultados.append(r)
         return resultados
 
     # ----------------------------------------------------------- EFD-Reinf
@@ -147,7 +200,7 @@ class TrabalhoDeRetencoes:
             seguinte = mes_seguinte(competencia)
             pendentes = DocumentoPagamentoImposto.objects.filter(
                 competencia=competencia, codigo_imposto__serie_reinf__in=["S2000", "S4000"],
-            ).exclude(guia__isnull=False, comprovante__isnull=False).exists()
+            ).exclude(guia__isnull=False, comprovante_confirmado_em__isnull=False).exists()
             if hoje < seguinte.replace(day=dia_geracao) and pendentes:
                 continue
             if self.ctx.tentativas_reinf.get(chave) == hoje:

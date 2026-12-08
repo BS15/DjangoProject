@@ -1,0 +1,30 @@
+{% extends "layouts/base_form.html" %}
+
+{% block page_title %}Novo valor a receber{% endblock %}
+{% block page_heading %}<i class="bi bi-cash-coin text-success"></i> Novo valor a receber{% endblock %}
+{% block page_subtitle %}Para o que não tem fluxo próprio (pagamento a maior, credor errado, multa e juros...). Saldos de suprimento, glosas e cancelamentos já entram sozinhos.{% endblock %}
+
+{% block page_actions %}
+<a href="{% url 'valores_receber:lista' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> Voltar</a>
+{% endblock %}
+
+{% block form_action %}{% url 'valores_receber:novo' %}{% if query %}?{{ query }}{% endif %}{% endblock %}
+
+{% block form_fields %}
+{% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+<div class="row g-3">
+{% for field in form %}
+<div class="{% if field.name == 'descricao' %}col-12{% else %}col-md-6{% endif %}">
+    <label class="fw-bold text-secondary small mb-1" for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="text-danger">*</span>{% endif %}</label>
+    {{ field }}
+    {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+    {% if field.errors %}<div class="text-danger small mt-1">{{ field.errors }}</div>{% endif %}
+</div>
+{% endfor %}
+</div>
+{% endblock %}
+
+{% block form_actions %}
+<a href="{% url 'valores_receber:lista' %}" class="btn btn-secondary px-4">Cancelar</a>
+<button type="submit" class="btn btn-success px-4 fw-bold"><i class="bi bi-check-lg"></i> Registrar</button>
+{% endblock %}

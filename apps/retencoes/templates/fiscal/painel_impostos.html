@@ -73,6 +73,7 @@
 <th class="no-sort">Processo</th>
 <th class="no-sort">Status do Processo</th>
 <th class="no-sort">Total</th>
+<th class="no-sort">Vencimento</th>
 <th class="no-sort">Relação</th>
 <th class="no-sort">Guia</th>
 <th class="no-sort">Comprovante</th>
@@ -161,22 +162,46 @@
     </td>
     <td><small>{{ recolhimento.processo_recolhimento.rotulo_estado|default:"-" }}</small></td>
     <td class="text-danger fw-bold">R$ {{ recolhimento.processo_recolhimento.valor_liquido|floatformat:2 }}</td>
+    <td>
+        {% if recolhimento.vencimento_guia %}
+        {{ recolhimento.vencimento_guia|date:"d/m/Y" }} <small class="text-muted">(guia)</small>
+        {% elif recolhimento.prazo_legal %}
+        {{ recolhimento.prazo_legal|date:"d/m/Y" }} <small class="text-muted">(prazo legal)</small>
+        {% else %}-{% endif %}
+        {% if recolhimento.prazo_legal_vencido %}
+        <br><span class="badge bg-warning text-dark" title="O imposto ainda deve ser recolhido, com multa e juros na guia.">
+            <i class="bi bi-exclamation-triangle"></i> Prazo legal vencido
+        </span>
+        {% endif %}
+    </td>
     <td>{% if recolhimento.relatorio_id %}<i class="bi bi-check-circle-fill text-success" title="Anexada"></i>{% else %}<i class="bi bi-x-circle text-danger" title="Pendente"></i>{% endif %}</td>
     <td>{% if recolhimento.guia_id %}<i class="bi bi-check-circle-fill text-success" title="Anexada"></i>{% else %}<i class="bi bi-x-circle text-danger" title="Pendente"></i>{% endif %}</td>
-    <td>{% if recolhimento.comprovante_id %}<i class="bi bi-check-circle-fill text-success" title="Anexado"></i>{% else %}<i class="bi bi-x-circle text-danger" title="Pendente"></i>{% endif %}</td>
+    <td>{% if recolhimento.comprovante_confirmado_em %}<i class="bi bi-check-circle-fill text-success" title="Confirmado"></i>{% elif recolhimento.comprovante_id %}<i class="bi bi-hourglass-split text-warning" title="Veio da baixa; aguarda confirmação"></i>{% else %}<i class="bi bi-x-circle text-danger" title="Pendente"></i>{% endif %}</td>
     <td>
-        {% if perms.retencoes.pode_registrar_recolhimento and not recolhimento.guia_e_comprovante_anexados %}
-        <button type="button" class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#modalAnexarRecolhimento{{ recolhimento.pk }}">
-            <i class="bi bi-paperclip"></i> Anexar guia e comprovante
+        {% if perms.retencoes.pode_registrar_recolhimento and recolhimento.aceita_guia %}
+        <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#modalAnexarGuia{{ recolhimento.pk }}">
+            <i class="bi bi-receipt"></i> {% if recolhimento.guia_id %}Trocar guia{% else %}Anexar guia{% endif %}
         </button>
+        {% endif %}
+        {% if perms.retencoes.pode_registrar_recolhimento and recolhimento.aguarda_confirmacao %}
+        <a href="{{ recolhimento.comprovante.arquivo.url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary" title="Comprovante da baixa do processo">
+            <i class="bi bi-file-earmark-pdf"></i> Comprovante
+        </a>
+        <form method="post" action="{% url 'retencoes:confirmar_recolhimento_action' %}" class="d-inline">
+            {% csrf_token %}
+            <input type="hidden" name="recolhimento_id" value="{{ recolhimento.pk }}">
+            <button type="submit" class="btn btn-sm btn-danger"><i class="bi bi-check2-circle"></i> Confirmar recolhimento</button>
+        </form>
         {% elif recolhimento.documentacao_completa %}
         <span class="badge bg-success"><i class="bi bi-file-earmark-check"></i> Completo</span>
+        {% elif recolhimento.guia_id and not recolhimento.aceita_guia %}
+        <small class="text-muted">Comprovante vem da baixa do processo (contas a pagar)</small>
         {% endif %}
     </td>
 </tr>
 {% empty %}
 <tr>
-    <td colspan="9" class="text-center text-muted py-4">Nenhum recolhimento gerado. Agrupe retenções na visão Individual.</td>
+    <td colspan="10" class="text-center text-muted py-4">Nenhum recolhimento gerado. Agrupe retenções na visão Individual.</td>
 </tr>
 {% endfor %}
 {% else %}
@@ -209,30 +234,38 @@
 {% block extra_js %}
 {% if visao == "recolhimento" and perms.retencoes.pode_registrar_recolhimento %}
 {% for recolhimento in recolhimentos %}
-{% if not recolhimento.guia_e_comprovante_anexados %}
-<div class="modal fade" id="modalAnexarRecolhimento{{ recolhimento.pk }}" tabindex="-1" aria-hidden="true">
+{% if recolhimento.aceita_guia %}
+<div class="modal fade" id="modalAnexarGuia{{ recolhimento.pk }}" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
-        <form method="post" action="{% url 'retencoes:anexar_documentos_retencoes_action' %}" enctype="multipart/form-data" class="modal-content">
+        <form method="post" action="{% url 'retencoes:anexar_guia_recolhimento_action' %}" enctype="multipart/form-data" class="modal-content">
             {% csrf_token %}
             <input type="hidden" name="recolhimento_id" value="{{ recolhimento.pk }}">
             <div class="modal-header">
-                <h5 class="modal-title">Recolhimento {{ recolhimento.codigo_imposto.codigo }} – {{ recolhimento.competencia|date:"m/Y" }}</h5>
+                <h5 class="modal-title">Guia {{ recolhimento.codigo_imposto.codigo }} – {{ recolhimento.competencia|date:"m/Y" }}</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
             </div>
             <div class="modal-body">
-                <p class="small text-muted mb-3">Processo #{{ recolhimento.processo_recolhimento_id }}. Os arquivos são anexados ao processo e o recolhimento fica completo.</p>
+                <p class="small text-muted mb-3">Processo #{{ recolhimento.processo_recolhimento_id }}. A guia entra antes da autorização: o valor e o vencimento dela passam a ser os do processo.
+                {% if recolhimento.prazo_legal %}Prazo legal: {{ recolhimento.prazo_legal|date:"d/m/Y" }}.{% endif %}
+                {% if recolhimento.prazo_legal_vencido %}<strong>O prazo legal passou: a guia deve trazer multa e juros.</strong>{% endif %}</p>
                 <div class="mb-3">
-                    <label class="form-label" for="guia{{ recolhimento.pk }}">Guia de recolhimento (DARF/GPS)</label>
-                    <input class="form-control" type="file" name="guia_arquivo" id="guia{{ recolhimento.pk }}" accept=".pdf,.png,.jpg,.jpeg" required>
+                    <label class="form-label" for="guiaArq{{ recolhimento.pk }}">Guia de recolhimento (DARF/GPS/DAM)</label>
+                    <input class="form-control" type="file" name="guia_arquivo" id="guiaArq{{ recolhimento.pk }}" accept=".pdf,.png,.jpg,.jpeg" required>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label" for="comprovante{{ recolhimento.pk }}">Comprovante de pagamento</label>
-                    <input class="form-control" type="file" name="comprovante_arquivo" id="comprovante{{ recolhimento.pk }}" accept=".pdf,.png,.jpg,.jpeg" required>
+                <div class="row">
+                    <div class="col mb-3">
+                        <label class="form-label" for="valorGuia{{ recolhimento.pk }}">Valor total da guia</label>
+                        <input class="form-control" type="number" step="0.01" min="0.01" name="valor_guia" id="valorGuia{{ recolhimento.pk }}" value="{{ recolhimento.valor_guia|default_if_none:recolhimento.processo_recolhimento.valor_liquido|stringformat:'s' }}" required>
+                    </div>
+                    <div class="col mb-3">
+                        <label class="form-label" for="vencGuia{{ recolhimento.pk }}">Vencimento da guia</label>
+                        <input class="form-control" type="date" name="vencimento_guia" id="vencGuia{{ recolhimento.pk }}" value="{{ recolhimento.vencimento_guia|default_if_none:recolhimento.prazo_legal|date:'Y-m-d' }}" required>
+                    </div>
                 </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
-                <button type="submit" class="btn btn-danger"><i class="bi bi-paperclip"></i> Anexar</button>
+                <button type="submit" class="btn btn-danger"><i class="bi bi-receipt"></i> Anexar guia</button>
             </div>
         </form>
     </div>

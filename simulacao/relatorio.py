@@ -24,11 +24,12 @@ ROTULO_ACHADO = {
     "nao_coberto": "Fora do escopo desta fase",
     "configuracao": "Configuração do ambiente",
     "observacao_agente": "Observação de agente Claude (usabilidade, regra duvidosa)",
+    "pergunta_de_regra": "Pergunta de regra para a gestão (o agente seguiu o padrão e continuou)",
     "recusa_do_ordenador": "Recusa do ordenador",
     "aguardando_providencia": "Recusa que o setor não conseguiu atender sozinho",
     "agente_sem_decisao": "Agente deixou item sem decisão",
     "contato_externo": "Contato com o mundo externo",
-    "recolhimento_em_atraso": "Recolhimento de retenção pago depois do vencimento",
+    "recolhimento_em_atraso": "Guia de retenção emitida depois do prazo legal (multa e juros)",
 }
 
 
@@ -134,7 +135,7 @@ def escrever(rodada: Rodada, correcoes: list[Correcao], saida: Path, *, banco_ma
                      f"{', '.join(r['casos']) or '—'} |")
         L.append("")
         if desvio:
-            L.append(f"- **Desvio plantado (D23, guia sem comprovante):** {desvio}")
+            L.append(f"- **Desvio plantado (D23, confirmar o recolhimento antes da baixa):** {desvio}")
         for comp, lote in sorted(reinf.items()):
             no_prazo = "no prazo" if lote.get("no_prazo") else "FORA do prazo"
             L.append(f"- **EFD-Reinf {comp}:** lote gerado em {lote['dia']} por {lote['por']} ({no_prazo}); "
@@ -226,10 +227,10 @@ def escrever(rodada: Rodada, correcoes: list[Correcao], saida: Path, *, banco_ma
 
 
 def _desvio_sem_comprovante(rodada: Rodada) -> str:
-    r = next((r for r in rodada.registros if r.acao == "registrar_recolhimento"
-              and r.dados.get("desvio") == "anexar_guia_sem_comprovante"), None)
+    r = next((r for r in rodada.registros if r.acao == "confirmar_recolhimento"
+              and r.dados.get("desvio") == "confirmar_antes_da_baixa"), None)
     if r is None:
         return ""
     if r.ok:
-        return f"PASSOU: a tela aceitou a guia sem comprovante em {r.ref} ({r.resposta})"
+        return f"PASSOU: a tela confirmou o recolhimento antes da baixa do processo em {r.ref} ({r.resposta})"
     return f"barrado em {r.ref}: {r.resposta}"

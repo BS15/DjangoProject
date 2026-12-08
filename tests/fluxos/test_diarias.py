@@ -15,7 +15,6 @@ from django.urls import reverse
 from apps.pagamentos.domain_models import CancelamentoProcessual, EstadoProcesso
 from apps.verbas_indenizatorias.constants import EstadoVerba
 from apps.verbas_indenizatorias.models import (
-    DevolucaoDiaria,
     Diaria,
     Jeton,
     MeiosDeTransporte,
@@ -123,18 +122,20 @@ class TestFluxoFelizDiaria:
 
     def test_hub_e_spokes_da_diaria_abrem(self, nova_diaria, gestor):
         diaria = nova_diaria(STATUS_VERBA_APROVADA)
-        for nome in ("diaria_detail", "vinculo_diaria_spoke", "devolucao_diaria_spoke", "cancelar_diaria_spoke"):
+        for nome in ("diaria_detail", "vinculo_diaria_spoke", "cancelar_diaria_spoke"):
             resposta = gestor.get(reverse(f"verbas_indenizatorias:{nome}", args=[diaria.pk]))
             assert resposta.status_code == 200, f"{nome} -> {resposta.status_code}"
 
-    def test_registrar_devolucao_dentro_do_valor(self, nova_diaria, gestor):
+    def test_devolucao_da_diaria_abre_valor_a_receber(self, nova_diaria, gestor, builder):
+        """Devolução de diária não utilizada = valor a receber (acerto regular), na lista única."""
         diaria = nova_diaria(STATUS_VERBA_APROVADA)
-        gestor.post(
-            reverse("verbas_indenizatorias:registrar_devolucao_diaria_action", args=[diaria.pk]),
-            {"valor_devolvido": "100.00", "data_devolucao": "2026-05-10", "motivo": "Retorno antecipado"},
-        )
-        assert DevolucaoDiaria.objects.filter(diaria=diaria).exists()
-        assert _status(diaria) == STATUS_VERBA_APROVADA, "Devolução é registro paralelo; não altera a diária."
+        sem_processo = gestor.get(reverse("verbas_indenizatorias:devolucao_diaria_spoke", args=[diaria.pk]))
+        assert sem_processo.url == reverse("verbas_indenizatorias:diaria_detail", args=[diaria.pk])
+        diaria.processo = builder.criar(EstadoProcesso.PAGO_EM_CONFERENCIA)
+        diaria._bypass_domain_seal = True
+        diaria.save(update_fields=["processo"])
+        resposta = gestor.get(reverse("verbas_indenizatorias:devolucao_diaria_spoke", args=[diaria.pk]))
+        assert resposta.url == f"{reverse('valores_receber:novo')}?processo={diaria.processo_id}&diaria={diaria.pk}"
 
 
 @pytest.mark.excecao
@@ -178,15 +179,6 @@ class TestExcecoesDiaria:
             reverse("verbas_indenizatorias:vincular_diaria_processo_action", args=[diaria.pk]), {"processo_id": processo.pk}
         )
         assert resposta.status_code == 403
-
-    def test_devolucao_acima_do_valor_total_e_recusada(self, nova_diaria, gestor):
-        diaria = nova_diaria(STATUS_VERBA_APROVADA, valor_total=Decimal("100.00"))
-        resposta = gestor.post(
-            reverse("verbas_indenizatorias:registrar_devolucao_diaria_action", args=[diaria.pk]),
-            {"valor_devolvido": "150.00", "data_devolucao": "2026-05-10", "motivo": "x"},
-        )
-        assert not DevolucaoDiaria.objects.filter(diaria=diaria).exists()
-        assert resposta.status_code < 500
 
 
 def _vincular(gestor, diaria, processo):
@@ -513,31 +505,6 @@ class TestSobreposicaoDePeriodo:
         nova = self._nova_no_mesmo_periodo(base)
         nova.save()
         assert nova.pk
-
-
-@pytest.mark.excecao
-class TestDevolucoesAcumuladas:
-    def _devolver(self, gestor, diaria, valor):
-        return gestor.post(
-            reverse("verbas_indenizatorias:registrar_devolucao_diaria_action", args=[diaria.pk]),
-            {"valor_devolvido": valor, "data_devolucao": "2026-05-10", "motivo": "Retorno antecipado"},
-        )
-
-    def test_soma_das_devolucoes_nao_pode_exceder_o_total(self, nova_diaria, gestor):
-        diaria = nova_diaria(STATUS_VERBA_APROVADA, valor_total=Decimal("100.00"))
-        self._devolver(gestor, diaria, "60.00")
-        resposta = self._devolver(gestor, diaria, "60.00")
-        assert resposta.status_code < 500
-        assert list(DevolucaoDiaria.objects.filter(diaria=diaria).values_list("valor_devolvido", flat=True)) == [
-            Decimal("60.00")
-        ]
-
-    def test_devolucoes_ate_o_saldo_sao_aceitas(self, nova_diaria, gestor):
-        diaria = nova_diaria(STATUS_VERBA_APROVADA, valor_total=Decimal("100.00"))
-        self._devolver(gestor, diaria, "60.00")
-        self._devolver(gestor, diaria, "40.00")
-        assert DevolucaoDiaria.objects.filter(diaria=diaria).count() == 2
-
 
 
 # --------------------------------------------------------------------------------------------

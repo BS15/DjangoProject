@@ -111,6 +111,12 @@ def semear(acervo: Acervo) -> Mundo:
         credor.save(update_fields=["conta"])
         mundo.credores[chave] = credor
 
+    recolhimento = acervo.parametros.get("recolhimento_de_retencoes") or {}
+    arrecadadores = {}
+    for chave, dados in (recolhimento.get("orgaos_arrecadadores") or {}).items():
+        arrecadadores[chave] = Credor.objects.create(nome=dados["nome"][:50], cpf_cnpj=_so_digitos(dados["cnpj"]),
+                                                     tipo="PJ")
+    prazos = recolhimento.get("prazos") or {}
     for dados in acervo.parametros.get("codigos_imposto", []):
         subtipo = None
         if dados.get("subtipo"):
@@ -124,6 +130,9 @@ def semear(acervo: Acervo) -> Mundo:
             aliquota=Decimal(str(dados["aliquota"])) if dados.get("aliquota") is not None else None,
             subtipo_pagamento=subtipo,
             natureza_rendimento=str(dados["natureza_rendimento"]) if dados.get("natureza_rendimento") else None,
+            # Configuração do recolhimento no código (admin): quem recebe a guia e o dia do vencimento legal.
+            credor_recolhimento=arrecadadores.get((prazos.get(str(dados["codigo"])) or {}).get("credor")),
+            dia_vencimento_recolhimento=(prazos.get(str(dados["codigo"])) or {}).get("dia"),
         )
         mundo.codigos_imposto.append((dados, codigo))
     # Identificação do órgão na EFD-Reinf (Dados do Contribuinte), a partir de mundo/orgao.yaml.

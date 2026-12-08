@@ -44,7 +44,7 @@ Papéis que podem decidir com IA (`--agente <papel>[=modelo]`, repetível, ou `S
 | `contador` | Contabiliza ou recusa com justificativa |
 | `conselheiro` | Aprova em reunião ou recusa com justificativa |
 | `proponente` | Autoriza as diárias em que foi indicado |
-| `operador_retencoes` | No mês seguinte à competência agrupa as retenções no painel de impostos, anexa guia e comprovante quando o banco paga a guia e gera o lote da EFD-Reinf |
+| `operador_retencoes` | No mês seguinte à competência agrupa as retenções no painel de impostos, anexa a guia (valor e vencimento) antes da autorização, confirma o recolhimento quando a baixa do contas a pagar traz o comprovante e gera o lote da EFD-Reinf |
 | `beneficiario` | Pede a diária (e o reembolso), anexa o que o sistema exigir, presta contas, pede documentos a terceiros |
 | `analista_prestacao` | Só a análise da prestação, com o resto do contas a pagar determinístico |
 
@@ -99,7 +99,9 @@ aconteceu até ali (a parada aparece no relatório). Um segundo Ctrl+C sai sem r
 
 Depois que os processos dos casos pagam, o operador de retenções (`OPERADOR(A) DE RETENÇÕES`) agrupa no mês
 seguinte à competência o que o painel de impostos oferece; o processo de recolhimento (IMPOSTOS) segue a esteira
-normal (autorização, lançamento); quando o banco paga a guia, ele anexa guia e comprovante (retenções RECOLHIDAS)
+normal: ele anexa a guia (valor e vencimento; multa e juros se o prazo legal passou) antes da autorização, e
+depois da baixa do processo pelo contas a pagar (o comprovante do banco vai sozinho para o recolhimento)
+confirma o recolhimento (retenções RECOLHIDAS)
 e, fechada a competência, gera o lote da EFD-Reinf, que o contador transmite. Prazos, guias e o dia da Reinf vêm de
 `acervo/mundo/parametros.yaml` (`recolhimento_de_retencoes`), assim como os desvios plantados no operador. O
 relatório ganha a seção "Recolhimentos das retenções e EFD-Reinf" e o gabarito confere `retencoes_esperadas`
