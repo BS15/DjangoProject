@@ -17,6 +17,8 @@ import os
 from dataclasses import dataclass, field
 from typing import Any
 
+from .progresso import NULO
+
 # Papéis que podem decidir com IA. "todos" liga os que cobrem processo e diária de ponta a ponta
 # (contas_a_pagar já inclui a análise da prestação; analista_prestacao é para usá-la sozinha).
 PAPEIS_IA = ("contas_a_pagar", "fiscal", "ordenador", "contador", "conselheiro", "proponente", "beneficiario",
@@ -85,6 +87,7 @@ class ConfigIA:
     max_iteracoes: int = 15
     max_tokens: int = 8000
     conversas: list[Conversa] = field(default_factory=list)
+    progresso: Any = None  # simulacao.progresso.Progresso: mostra a conversa no terminal enquanto roda
 
     @classmethod
     def montar(cls, agentes: list[str] | None = None, *, ambiente=None, cliente=None, limite_usd=None):
@@ -143,6 +146,18 @@ class ConfigIA:
         conversa = Conversa(str(dia), papel, agente, modelo, pedido)
         self.conversas.append(conversa)
         kit.conversa = conversa
+        progresso = self.progresso or NULO
+        progresso.conversa_inicio(conversa)
+        try:
+            self._rodar_conversa(conversa, modelo, persona, pedido, kit, progresso)
+        except KeyboardInterrupt:
+            conversa.parada = "interrompida (Ctrl+C)"
+            raise
+        finally:
+            progresso.conversa_fim(conversa)
+        return conversa
+
+    def _rodar_conversa(self, conversa, modelo, persona, pedido, kit, progresso) -> None:
         runner = self._cliente().beta.messages.tool_runner(
             model=modelo,
             max_tokens=self.max_tokens,
@@ -157,6 +172,7 @@ class ConfigIA:
         for mensagem in runner:
             ultima = mensagem
             conversa.uso.somar(modelo, mensagem.usage)
+            progresso.resposta_api(conversa, mensagem)
             if self.usd >= self.limite_usd:
                 conversa.parada = "limite de custo"
                 runner_close = getattr(runner, "close", None)
@@ -166,4 +182,3 @@ class ConfigIA:
         if ultima is not None:
             conversa.resposta = "\n".join(b.text for b in ultima.content if getattr(b, "type", "") == "text").strip()
             conversa.parada = conversa.parada or (ultima.stop_reason or "")
-        return conversa

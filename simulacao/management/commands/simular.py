@@ -1,7 +1,9 @@
-"""python manage.py simular [C01 C03 ...] [--manter-banco] [--saida DIR] [--agente ordenador=claude-opus-5-5]
+"""python manage.py simular [C01 C03 ...] [--manter-banco] [--saida DIR] [--agente ordenador=claude-opus-5-5] [-v 0-3]
 
 Roda os casos do acervo com os setores simulados e escreve o relatório da rodada.
 Por padrão tudo acontece numa transação desfeita no fim: o banco não muda.
+Enquanto roda, mostra o progresso (dia, papel, ferramentas, custo) no terminal e em
+``<saida>/progresso.log``; ``-v 0`` cala, ``-v 2`` e ``-v 3`` detalham (ver ``simulacao/progresso.py``).
 """
 
 from __future__ import annotations
@@ -22,6 +24,7 @@ from simulacao.carga import Acervo
 from simulacao.corretor import corrigir
 from simulacao.ia import ConfigIA
 from simulacao.mesa import Mesa
+from simulacao.progresso import NULO, Progresso
 from simulacao.relatorio import escrever
 from simulacao.semente import SENHA_PERSONAS, semear
 
@@ -53,19 +56,25 @@ def autentique_simulada():
         yield enviados
 
 
-def rodar(ids=None, *, acervo_dir=None, saida=None, manter_banco=False, max_dias=45, ia=None):
+def rodar(ids=None, *, acervo_dir=None, saida=None, manter_banco=False, max_dias=45, ia=None, progresso=None):
     """Executa a simulação e devolve (rodada, correcoes, caminho_do_relatorio)."""
     acervo = Acervo.carregar(acervo_dir)
     casos = acervo.selecionar(ids)
     saida = Path(saida) if saida else (
         Path(settings.BASE_DIR) / "simulacao" / "saidas" / timezone.localtime().strftime("%Y%m%d-%H%M%S"))
     resultado = {}
+    progresso = progresso or NULO
+    if ia is not None and progresso is not NULO:
+        ia.progresso, progresso.ia = progresso, ia
 
     def _executar():
+        progresso.escrever("Preparando o mundo simulado (usuários, credores, contratos)…")
         mundo = semear(acervo)
-        rodada = Mesa(acervo, mundo, casos, max_dias=max_dias, ia=ia).executar()
+        rodada = Mesa(acervo, mundo, casos, max_dias=max_dias, ia=ia, progresso=progresso).executar()
+        progresso.fim(rodada.motivo_parada)
         for aviso in mundo.avisos:
             rodada.contexto.achado("configuracao", aviso)
+        progresso.escrever("Conferindo com o gabarito e escrevendo o relatório…")
         correcoes = corrigir(acervo, rodada)
         caminho = escrever(rodada, correcoes, saida, banco_mantido=manter_banco, senha=SENHA_PERSONAS)
         resultado.update(rodada=rodada, correcoes=correcoes, caminho=caminho)
@@ -125,14 +134,22 @@ class Command(BaseCommand):
         if ia:
             self.stdout.write("Agentes Claude: " + ", ".join(f"{p}={m}" for p, m in ia.modelos.items())
                               + f" (limite US$ {ia.limite_usd:.2f})")
+        saida = Path(opts["saida"]) if opts["saida"] else (
+            Path(settings.BASE_DIR) / "simulacao" / "saidas" / timezone.localtime().strftime("%Y%m%d-%H%M%S"))
+        progresso = Progresso(self.stdout, verbosidade=opts["verbosity"])
+        log = progresso.abrir_log(saida)
+        self.stdout.write(f"Progresso também em {log} (acompanhe com: tail -f {log})")
         try:
-            rodada, correcoes, caminho = rodar(opts["casos"] or None, acervo_dir=opts["acervo"], saida=opts["saida"],
-                                               manter_banco=opts["manter_banco"], max_dias=opts["max_dias"], ia=ia)
+            with progresso:
+                rodada, correcoes, caminho = rodar(opts["casos"] or None, acervo_dir=opts["acervo"], saida=saida,
+                                                   manter_banco=opts["manter_banco"], max_dias=opts["max_dias"], ia=ia,
+                                                   progresso=progresso)
         except KeyError as exc:
             raise CommandError(str(exc)) from exc
+        self.stdout.write("")
         for c in correcoes:
             self.stdout.write(f"{c.caso:4} {c.situacao:12} {c.estado}")
         self.stdout.write(f"\nParada: {rodada.motivo_parada}")
         if ia:
             self.stdout.write(f"Custo estimado da API: US$ {ia.usd:.2f} em {len(ia.conversas)} conversa(s)")
-        self.stdout.write(self.style.SUCCESS(f"Relatório: {caminho}"))
+        self.stdout.write(self.style.SUCCESS(f"Simulação concluída. Relatório: {caminho}"))
