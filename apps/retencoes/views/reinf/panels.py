@@ -1,17 +1,19 @@
 """Views de painel para EFD-Reinf."""
 from decimal import Decimal
 
-from django.contrib.auth.decorators import permission_required
 from django.shortcuts import render
 from django.utils import timezone
 
 from apps.retencoes.models import RetencaoImposto
 from apps.retencoes.services import get_serie_2000_data, get_serie_4000_data
+from commons.shared.access_utils import any_permission_required
 
 from .shared import parse_competencia
 
 
-@permission_required("retencoes.pode_gerar_reinf", raise_exception=True)
+# Quem gera o lote (operador de retenções) e quem o transmite (contadora, decisão D9) abrem o painel; os botões
+# de cada ação aparecem conforme a permissão.
+@any_permission_required("retencoes.pode_gerar_reinf", "retencoes.pode_transmitir_reinf")
 def painel_reinf_view(request):
     """Renderiza command center da EFD-Reinf por competência."""
     now = timezone.localtime()

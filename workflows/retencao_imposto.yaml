@@ -50,6 +50,8 @@ transicoes:
     rotulo: Agrupar em processo de recolhimento
     guardas:
       - vinculada_a_processo_de_recolhimento: {}
+      # Nota de processo cancelado (encerrado sem pagamento) não tem imposto a recolher.
+      - processo_de_origem_nao_encerrado_sem_pagamento: {}
   registrar_recolhimento:
     de: agrupada
     para: recolhida
