@@ -42,6 +42,7 @@ from apps.retencoes.fluxo import ACAO_AGRUPAR, ACAO_REGISTRAR_RECOLHIMENTO
 from apps.retencoes.services.impostos_relatorios import (
     gerar_relatorio_retencoes_agrupamento_pdf,
 )
+from apps.retencoes.sinais import encargos_de_atraso
 from commons.shared.file_validators import validar_arquivo_seguro
 
 if TYPE_CHECKING:
@@ -447,7 +448,8 @@ def anexar_guia_recolhimento(recolhimento_id: int, guia, valor, vencimento, usua
 
     O valor e o vencimento da guia passam a ser os do processo de recolhimento: o ordenador
     autoriza o que vai ser pago, e o lançamento confere o vencimento da guia. A guia pode cobrar
-    mais que o imposto retido (multa e juros de atraso), nunca menos.
+    mais que o imposto retido (multa e juros de atraso), nunca menos. Multa e juros são pagos aqui, no
+    próprio processo, e anunciados pelo sinal ``encargos_de_atraso`` (ressarcimento pelo responsável).
     """
     valor_guia = _valor_decimal(valor)
     vencimento_guia = _data(vencimento)
@@ -474,6 +476,7 @@ def anexar_guia_recolhimento(recolhimento_id: int, guia, valor, vencimento, usua
                 f"O valor da guia ({valor_guia:.2f}) é menor que o total retido ({total:.2f}). "
                 "Confira a guia: ela não pode recolher menos que o imposto retido."
             )
+        encargos_anteriores = recolhimento.encargos or Decimal(0)
         if recolhimento.guia_id:
             _descartar_guia(recolhimento)
 
@@ -486,6 +489,10 @@ def anexar_guia_recolhimento(recolhimento_id: int, guia, valor, vencimento, usua
         processo.valor_liquido = valor_guia
         processo.data_vencimento = vencimento_guia
         processo.save(update_fields=["valor_bruto", "valor_liquido", "data_vencimento"])
+        if encargos_anteriores or recolhimento.encargos:
+            # Gancho do fluxo de valores a receber: multa e juros a ressarcir pelo servidor responsável.
+            encargos_de_atraso.send(sender=type(recolhimento), recolhimento=recolhimento,
+                                    valor=recolhimento.encargos, usuario=usuario)
 
     return recolhimento
 

@@ -267,3 +267,25 @@ def test_baixa_pelo_motor_liga_o_comprovante_ao_recolhimento(fiscal, retencao, p
     processo.refresh_from_db()
     erros = get_workflow(processo).verificar(processo, "conferir")
     assert any("operador de retenções" in e for e in erros), erros
+
+
+def test_guia_com_encargos_anuncia_o_ressarcimento(fiscal, retencao):
+    """Multa e juros ficam no processo de recolhimento; o sinal encargos_de_atraso é o gancho do fluxo de
+    valores a receber (ressarcimento pelo servidor responsável)."""
+    from apps.retencoes.sinais import encargos_de_atraso
+
+    recebidos = []
+
+    def ouvir(sender, recolhimento, valor, usuario, **kwargs):
+        recebidos.append((recolhimento.pk, valor, usuario))
+
+    encargos_de_atraso.connect(ouvir)
+    try:
+        _, recolhimento = _agrupar(fiscal.user, retencao())
+        anexar_guia_recolhimento(recolhimento.pk, _pdf(), "94.50", "2027-01-20", fiscal.user)
+        assert recebidos == []  # guia sem encargos
+        anexar_guia_recolhimento(recolhimento.pk, _pdf(), "101.30", "2027-02-05", fiscal.user)
+        anexar_guia_recolhimento(recolhimento.pk, _pdf(), "94.50", "2027-01-20", fiscal.user)
+    finally:
+        encargos_de_atraso.disconnect(ouvir)
+    assert recebidos == [(recolhimento.pk, Decimal("6.80"), fiscal.user), (recolhimento.pk, Decimal("0.00"), fiscal.user)]

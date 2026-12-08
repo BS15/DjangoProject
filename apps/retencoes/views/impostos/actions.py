@@ -132,7 +132,10 @@ def anexar_guia_recolhimento_action(request: HttpRequest) -> HttpResponse:
         f"vencimento {recolhimento.vencimento_guia:%d/%m/%Y}. O processo já pode ir para autorização."
     )
     if recolhimento.encargos:
-        mensagem += f" A guia inclui R$ {recolhimento.encargos:.2f} de multa e juros."
+        mensagem += (
+            f" A guia inclui R$ {recolhimento.encargos:.2f} de multa e juros, pagos neste processo; o valor deve "
+            "ser ressarcido ao órgão pelo servidor responsável pelo atraso."
+        )
     messages.success(request, mensagem)
     return redirect(destino)
 
