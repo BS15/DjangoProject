@@ -32,8 +32,25 @@ def _get_next_url(request, *, allow_referer=False):
 @permission_required("pagamentos.pode_editar_processos_pagamento", raise_exception=True)
 def add_process_view(request):
     """Renderiza a tela de criação da capa inicial do processo."""
-    processo_form = ProcessoForm(prefix="processo")
-    next_url = _get_next_url(request, allow_referer=True)
+    demanda, avisos_demanda, inicial = None, [], None
+    if request.GET.get("demanda"):
+        # Novo processo a partir de uma demanda da caixa de entrada: capa pré-preenchida.
+        from django.core.exceptions import ValidationError
+
+        from apps.demandas.processo_integration import (
+            contexto_cadastro,
+            demanda_para_cadastro,
+        )
+
+        try:
+            demanda = demanda_para_cadastro(request.GET["demanda"], request.user)
+        except ValidationError as exc:
+            for mensagem in exc.messages:
+                messages.error(request, mensagem)
+            return redirect("demandas:caixa_entrada")
+        inicial, avisos_demanda = contexto_cadastro(demanda)
+    processo_form = ProcessoForm(prefix="processo", initial=inicial)
+    next_url = _get_next_url(request, allow_referer=not demanda)
 
     return render(
         request,
@@ -42,6 +59,8 @@ def add_process_view(request):
             "processo_form": processo_form,
             "next_url": next_url,
             "trigger_a_empenhar_checked": False,
+            "demanda": demanda,
+            "avisos_demanda": avisos_demanda,
         },
     )
 

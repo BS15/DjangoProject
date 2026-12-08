@@ -1,0 +1,207 @@
+{% extends "layouts/base_detail.html" %}
+{% load ui_listas %}
+
+{% block detail_breadcrumb %}
+<a href="{% url 'demandas:caixa_entrada' %}" class="btn btn-outline-secondary btn-sm mb-3"><i class="bi bi-arrow-left"></i> Caixa de entrada</a>
+{% endblock %}
+
+{% block detail_header %}
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+    <div>
+        <h4 class="fw-bold mb-1"><i class="bi bi-inbox-fill text-primary"></i> Demanda #{{ demanda.pk }} — {{ demanda.assunto }}</h4>
+        <div class="text-muted">
+            {{ demanda.get_origem_display }}{% if demanda.protocolo_externo %} · protocolo {{ demanda.protocolo_externo }}{% endif %}
+            · recebida em {{ demanda.recebida_em|date:"d/m/Y" }} · de {{ demanda.remetente_nome }}{% if demanda.remetente_contato %} ({{ demanda.remetente_contato }}){% endif %}
+            {% if demanda.responsavel %} · triagem: {{ demanda.responsavel.get_full_name|default:demanda.responsavel.username }}{% endif %}
+        </div>
+    </div>
+    <div class="text-end">
+        {% status_badge demanda %}
+        {% if demanda.processo_id %}
+        <div class="mt-2"><a href="{% url 'pagamentos:process_detail' demanda.processo_id %}" class="btn btn-sm btn-outline-success" id="link-processo">
+            <i class="bi bi-folder2-open"></i> {% if demanda.juntada %}Juntada ao{% else %}Virou o{% endif %} processo #{{ demanda.processo_id }}</a></div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block detail_body %}
+{% if avisos %}
+<div class="alert alert-warning shadow-sm" id="avisos-demanda">
+    <div class="fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill"></i> Avisos da triagem (não impedem o aceite; confirme que está ciente)</div>
+    <ul class="mb-0">{% for a in avisos %}<li data-aviso="{{ a.codigo }}">{{ a.mensagem }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+{% if demanda.ultima_devolucao and demanda.estado != "aceita" %}
+<div class="alert alert-secondary shadow-sm">
+    <div class="fw-bold">Última devolução ({{ demanda.ultima_devolucao.criado_em|date:"d/m/Y H:i" }})</div>
+    {{ demanda.ultima_devolucao.justificativa|linebreaksbr }}
+</div>
+{% endif %}
+
+<div class="row g-4">
+<div class="col-lg-7">
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white fw-bold">Dados informados</div>
+        <div class="card-body">
+            <dl class="row mb-0">
+                <dt class="col-sm-4">Credor</dt>
+                <dd class="col-sm-8">{{ demanda.credor|default:"—" }}</dd>
+                <dt class="col-sm-4">Tipo / subtipo</dt>
+                <dd class="col-sm-8">{{ demanda.tipo_pagamento|default:"—" }}{% if demanda.subtipo_pagamento %} / {{ demanda.subtipo_pagamento }}{% endif %}</dd>
+                <dt class="col-sm-4">Nº da nota/fatura</dt>
+                <dd class="col-sm-8">{{ demanda.numero_documento|default:"—" }}</dd>
+                <dt class="col-sm-4">Valor informado</dt>
+                <dd class="col-sm-8">{% if demanda.valor_informado is not None %}{{ demanda.valor_informado|br_currency }}{% else %}—{% endif %}</dd>
+                <dt class="col-sm-4">Vencimento</dt>
+                <dd class="col-sm-8">{{ demanda.vencimento_informado|date:"d/m/Y"|default:"—" }}</dd>
+                {% if demanda.descricao %}<dt class="col-sm-4">Observações</dt><dd class="col-sm-8">{{ demanda.descricao|linebreaksbr }}</dd>{% endif %}
+            </dl>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white fw-bold d-flex justify-content-between">
+            <span>Documentos recebidos</span>
+            <span class="small text-muted fw-normal">ordem e tipo com que entram no processo</span>
+        </div>
+        <div class="card-body p-0">
+            <form method="post" action="{% url 'demandas:organizar_documentos_action' demanda.pk %}" id="form-documentos">
+                {% csrf_token %}
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light"><tr><th style="width:70px">Ordem</th><th>Arquivo</th><th>Tipo no processo</th><th class="text-center">Copiar</th></tr></thead>
+                    <tbody>
+                    {% for doc in documentos %}
+                    <tr {% if not doc.incluir %}class="text-muted"{% endif %}>
+                        <td>{% if pode.editar %}<input type="number" min="1" name="ordem_{{ doc.pk }}" value="{{ doc.ordem }}" class="form-control form-control-sm">{% else %}{{ doc.ordem }}{% endif %}</td>
+                        <td>
+                            <a href="{% url 'pagamentos:arquivo_seguro_detail' 'demanda_doc' doc.pk %}" target="_blank"><i class="bi bi-file-earmark-pdf"></i> {{ doc }}</a>
+                            <div class="small text-muted">{% if doc.rodada %}reenvio {{ doc.rodada }} · {% endif %}{{ doc.enviado_em|date:"d/m/Y" }} · <span title="SHA-256">{{ doc.hash_sha256|slice:":12" }}…</span>
+                                {% if doc.documento_processo_id %} · <span class="text-success">copiado</span>{% endif %}</div>
+                        </td>
+                        <td>
+                            {% if pode.editar %}
+                            <select name="tipo_{{ doc.pk }}" class="form-select form-select-sm">
+                                <option value="">Documento recebido (padrão)</option>
+                                {% for t in tipos_documento %}<option value="{{ t.pk }}" {% if doc.tipo_id == t.pk %}selected{% endif %}>{{ t.tipo_documento }}</option>{% endfor %}
+                            </select>
+                            {% else %}{{ doc.tipo.tipo_documento|default:"Documento recebido" }}{% endif %}
+                        </td>
+                        <td class="text-center">{% if pode.editar %}<input type="checkbox" class="form-check-input" name="incluir_{{ doc.pk }}" {% if doc.incluir %}checked{% endif %}>{% else %}{% if doc.incluir %}<i class="bi bi-check-lg"></i>{% endif %}{% endif %}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="4" class="text-center text-muted py-3">Nenhum documento.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+                {% if pode.editar and documentos %}
+                <div class="p-2 text-end"><button class="btn btn-outline-primary btn-sm">Salvar organização</button></div>
+                {% endif %}
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-white fw-bold">Trilha</div>
+        <ul class="list-group list-group-flush small">
+            {% for t in trilha %}
+            <li class="list-group-item">
+                <span class="text-muted">{{ t.criado_em|date:"d/m/Y H:i" }}</span> ·
+                <strong>{{ t.transicao|default:"início" }}</strong> → {{ t.estado_destino }}
+                {% if t.usuario %} · {{ t.usuario.get_full_name|default:t.usuario.username }}{% endif %}
+                {% if t.justificativa %}<div class="text-muted">{{ t.justificativa }}</div>{% endif %}
+                {% if t.dados.avisos %}<div class="text-warning-emphasis">Ciente de: {% for a in t.dados.avisos %}{{ a.mensagem }}{% if not forloop.last %}; {% endif %}{% endfor %}</div>{% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
+
+<div class="col-lg-5">
+    {% if pode.assumir %}
+    <form method="post" action="{% url 'demandas:assumir_action' demanda.pk %}" class="mb-3" id="form-assumir">
+        {% csrf_token %}
+        <button class="btn btn-outline-primary w-100 fw-bold"><i class="bi bi-person-check"></i> Assumir a triagem</button>
+    </form>
+    {% endif %}
+
+    {% if pode.aceitar %}
+    <div class="card shadow-sm border-success mb-3">
+        <div class="card-header bg-white fw-bold text-success">Aceitar</div>
+        <div class="card-body">
+            <a href="{{ url_criar_processo }}" class="btn btn-success w-100 fw-bold mb-3" id="btn-criar-processo">
+                <i class="bi bi-plus-square"></i> Criar processo a partir da demanda
+            </a>
+            <p class="small text-muted mb-2">Ou junte os documentos a um processo que já existe (nota substituta, boleto corrigido, documento que faltava):</p>
+            <form method="post" action="{% url 'demandas:juntar_action' demanda.pk %}" id="form-juntar">
+                {% csrf_token %}
+                <div class="input-group input-group-sm mb-2">
+                    <span class="input-group-text">Processo nº</span>
+                    {{ form_juntar.processo }}
+                    <button class="btn btn-outline-success">Juntar</button>
+                </div>
+                {% if avisos %}<div class="form-check small">{{ form_juntar.ciente }} <label class="form-check-label" for="{{ form_juntar.ciente.id_for_label }}">{{ form_juntar.ciente.label }}</label></div>{% endif %}
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if pode.reenvio %}
+    <div class="card shadow-sm border-info mb-3">
+        <div class="card-header bg-white fw-bold">Registrar correção recebida</div>
+        <div class="card-body">
+            <form method="post" enctype="multipart/form-data" action="{% url 'demandas:reenvio_action' demanda.pk %}" id="form-reenvio">
+                {% csrf_token %}
+                {% for field in form_reenvio %}<div class="mb-2"><label class="small fw-bold">{{ field.label }}</label>{{ field }}</div>{% endfor %}
+                <button class="btn btn-info btn-sm fw-bold">Registrar reenvio</button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if pode.devolver %}
+    <div class="card shadow-sm border-warning mb-3">
+        <div class="card-header bg-white fw-bold">Devolver ao remetente</div>
+        <div class="card-body">
+            <p class="small text-muted">Escreva o que precisa ser corrigido: é o texto que o remetente vai receber.</p>
+            <form method="post" action="{% url 'demandas:devolver_action' demanda.pk %}" id="form-devolver">
+                {% csrf_token %}
+                {{ form_justificativa.justificativa }}
+                <button class="btn btn-warning btn-sm fw-bold mt-2">Devolver</button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if pode.editar %}
+    <div class="card shadow-sm border-0 mb-3">
+        <div class="card-header bg-white fw-bold">Corrigir dados</div>
+        <div class="card-body">
+            <form method="post" action="{% url 'demandas:editar_action' demanda.pk %}" id="form-editar">
+                {% csrf_token %}
+                {% for field in form_edicao %}
+                <div class="mb-2"><label class="small fw-bold">{{ field.label }}</label>{{ field }}</div>
+                {% endfor %}
+                <button class="btn btn-outline-primary btn-sm">Salvar</button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if pode.descartar %}
+    <div class="card shadow-sm border-danger mb-3">
+        <div class="card-header bg-white fw-bold text-danger">Descartar</div>
+        <div class="card-body">
+            <p class="small text-muted">Duplicada, enviada ao setor errado ou sem objeto.</p>
+            <form method="post" action="{% url 'demandas:descartar_action' demanda.pk %}" id="form-descartar">
+                {% csrf_token %}
+                <textarea name="justificativa" class="form-control" rows="2" required></textarea>
+                <button class="btn btn-outline-danger btn-sm mt-2">Descartar</button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+</div>
+</div>
+{% endblock %}

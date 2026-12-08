@@ -1,0 +1,93 @@
+# Workflow da demanda de entrada (caixa de entrada do setor) — versão 1.
+#
+# Demanda herda ObjetoComWorkflow (WORKFLOW = "demanda_entrada"). Uma demanda é um pedido de
+# pagamento que chegou ao setor e ainda não é processo: nota com boleto, fatura, requerimento,
+# segunda via. Chega à mão (e-mail, protocolo em papel, balcão) ou, depois da integração, pelo
+# sistema de processos da instituição (docs/arquitetura/plano_integracao_sistema_processos.md).
+#
+# Termina de um destes jeitos:
+#   aceita      vira processo novo, ou é juntada a um processo que já existe (documentos copiados);
+#   devolvida   volta ao remetente com justificativa; a correção chega na MESMA demanda (reenvio);
+#   descartada  duplicada, setor errado ou sem objeto, com justificativa.
+#
+# O código NÃO depende dos códigos de estado (ver apps/demandas/fluxo.py):
+# * chama as transições pela ``acao``: assumir, aceitar, devolver, registrar_reenvio, descartar;
+# * agrupa estados por etiquetas:
+#     na_caixa   conta como pendente de triagem (lista padrão da caixa de entrada);
+#     editavel   dados e documentos da demanda ainda podem ser corrigidos/organizados.
+# * a lista fica no painel cuja ``url`` é demandas:caixa_entrada.
+# Os blocos de domínio estão em apps/demandas/workflow_regras.py.
+
+workflow: demanda_entrada
+versao: 1
+modelo: demandas.Demanda
+
+papeis:
+  triagem:
+    descricao: Recebe, organiza, aceita (cria ou junta a processo), devolve ou descarta demandas.
+    permissoes: [demandas.pode_triar_demandas]
+
+paineis:
+  caixa_entrada:
+    titulo: Caixa de entrada
+    estados: [recebida, em_triagem, reenviada]
+    papel: triagem
+    url: demandas:caixa_entrada
+    icone: bi-inbox-fill
+    menu: false  # link próprio na barra lateral (pré-pagamento)
+
+estados:
+  recebida:
+    rotulo: RECEBIDA
+    inicial: true
+    etiquetas: [na_caixa, editavel]
+    cor: info
+  em_triagem:
+    rotulo: EM TRIAGEM
+    etiquetas: [na_caixa, editavel]
+    cor: warning
+  reenviada:
+    rotulo: REENVIADA PELO REMETENTE
+    etiquetas: [na_caixa, editavel]
+    cor: info
+  devolvida:
+    rotulo: DEVOLVIDA AO REMETENTE
+    cor: secondary
+  aceita:
+    rotulo: ACEITA
+    final: true
+    cor: success
+  descartada:
+    rotulo: DESCARTADA
+    final: true
+    cor: dark
+
+transicoes:
+  assumir:
+    de: [recebida, reenviada]
+    para: em_triagem
+    papel: triagem
+    rotulo: Assumir a triagem
+  aceitar:
+    # O serviço cria o processo (ou escolhe o existente), liga-o à demanda e copia os documentos
+    # antes desta transição; a guarda confere que a ligação existe.
+    de: [recebida, em_triagem, reenviada]
+    para: aceita
+    papel: triagem
+    guardas:
+      - demanda_com_processo: {}
+  devolver:
+    de: [recebida, em_triagem, reenviada]
+    para: devolvida
+    papel: triagem
+    exige_justificativa: true
+  registrar_reenvio:
+    # A correção chegou (e-mail, papel): novos documentos entram na mesma demanda.
+    de: devolvida
+    para: reenviada
+    papel: triagem
+  descartar:
+    de: [recebida, em_triagem, reenviada, devolvida]
+    para: descartada
+    papel: triagem
+    exige_justificativa: true

@@ -607,7 +607,7 @@ protocolo externo em `dados`, para a trilha mostrar "aprovado por parecer nº X,
 
 | Fase | Entrega | Depende do 1Doc? | Esforço |
 |---|---|---|---|
-| A | **Caixa de entrada manual**: app `demandas`, workflow, telas (lista, triagem com visualizador de PDF, aceitar/juntar/devolver/descartar), avisos de duplicidade e vencimento, criação do processo a partir da demanda | Não | 1 a 2 semanas |
+| A ✅ | **Caixa de entrada manual** (entregue, ver [Caixa de Entrada](../fluxos/caixa_entrada.md)): app `demandas`, workflow, telas (lista, triagem com visualizador de PDF, aceitar/juntar/devolver/descartar), avisos de duplicidade e vencimento, criação do processo a partir da demanda | Não | 1 a 2 semanas |
 | B | **N conselheiros**: `MembroConselhoFiscal`, `AnaliseConselho`, período na reunião, distribuição (igual/risco/manual), impedimento, tela "minha parte" | Não | 1 semana |
 | C | **Painel por risco e dossiê**: `AvisoReconhecido` gravado nas telas com "Estou ciente", pontuação configurável, amostra com semente, dossiê PDF + planilha, upload manual do parecer assinado com aprovação em lote | Não | 1 a 2 semanas |
 | D | **Adaptador + falso**: interface, DTOs, `SemSistemaProcessos`, `SistemaProcessosFalso`, `ReferenciaExterna`, `EnvioExterno`, comandos de envio/recebimento, endpoint de aviso com HMAC, tela Integrações, efeitos `avisar_origem` / `registrar_no_sistema_processos`, número GeCap, restrições de unicidade, hashes e relatório de conciliação (5.5), teste de ponta a ponta com o falso | Não | 1 a 2 semanas |

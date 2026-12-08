@@ -92,6 +92,7 @@ nav:
       - Suprimento de Fundos: modulos/suprimento_fundos.md
       - Módulo Fiscal: modulos/modulo_fiscal.md
   - Fluxos Operacionais:
+      - Caixa de Entrada de Demandas: fluxos/caixa_entrada.md
       - Pagamentos: fluxos/pagamentos.md
       - Pagamentos (Operador Contas a Pagar): fluxos/pagamentos_operador_contas_pagar.md
       - Retenções: fluxos/retencoes.md
