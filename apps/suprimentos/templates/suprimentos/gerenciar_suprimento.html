@@ -22,11 +22,12 @@
         <p class="mb-1">{{ prestacao.motivo_devolucao|linebreaksbr }}</p>
         <small class="text-muted">
             {% if prestacao.devolvido_por %}{{ prestacao.devolvido_por.get_full_name|default:prestacao.devolvido_por.username }}, {% endif %}{{ prestacao.devolvido_em|date:"d/m/Y H:i" }}.
-            Corrija as despesas e envie a prestação novamente.
+            As despesas enviadas não podem ser alteradas: reenvie a prestação anexando o que foi pedido
+            (comprovante de devolução complementar ou documento de correção).
         </small>
     </div>
     {% endif %}
-    {% if pode_editar %}
+    {% if pode_lancar %}
     <div class="card shadow-sm mb-4 border-primary">
         <div class="card-header bg-primary text-white">
             <h5 class="card-title mb-0"><i class="bi bi-receipt"></i> Registro de Despesas</h5>
@@ -65,7 +66,9 @@
                         <td class="fw-bold">{{ despesa.nota_fiscal }}</td>
                         <td>{{ despesa.estabelecimento }}</td>
                         <td>{{ despesa.detalhamento|truncatechars:40 }}</td>
-                        <td class="text-end pe-3 fw-bold text-danger">R$ {{ despesa.valor|floatformat:2 }}</td>
+                        <td class="text-end pe-3 fw-bold {% if despesa.glosada %}text-decoration-line-through text-muted{% else %}text-danger{% endif %}">R$ {{ despesa.valor|floatformat:2 }}
+                            {% if despesa.glosada %}<div class="badge bg-secondary despesa-glosada" title="{{ despesa.motivo_glosa }}">Glosada: {{ despesa.motivo_glosa|truncatechars:60 }}</div>{% endif %}
+                        </td>
                         <td class="text-center">
                             {% if despesa.arquivo %}
                                 <a href="{% url 'pagamentos:arquivo_seguro_detail' 'suprimento' despesa.id %}" target="_blank" class="btn btn-sm btn-danger py-0" title="Ver Comprovante">
@@ -96,8 +99,9 @@
     </div>
     <div class="card shadow-sm border-0 border-start border-danger border-4 mb-3">
         <div class="card-body">
-            <h6 class="text-muted mb-1">Total de Despesas</h6>
+            <h6 class="text-muted mb-1">Despesas Aceitas</h6>
             <h4 class="text-danger mb-0">R$ {{ suprimento.valor_gasto|floatformat:2 }}</h4>
+            {% if suprimento.valor_glosado %}<small class="text-muted">Glosado na revisão: R$ {{ suprimento.valor_glosado|floatformat:2 }}</small>{% endif %}
         </div>
     </div>
     <div class="card shadow-sm border-0 border-start border-success border-4 mb-3">
@@ -182,7 +186,14 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
                 </div>
                 <div class="modal-body">
-                    {% if suprimento.saldo_remanescente > 0 %}
+                    {% if prestacao.ja_enviada %}
+                    <div class="alert alert-warning small mb-3" id="reenvio-por-acrescimo">
+                        <i class="bi bi-plus-circle"></i>
+                        Reenvio: as despesas não mudam. {% if prestacao.valor_a_comprovar > 0 %}Falta comprovar a
+                        devolução de <strong>R$ {{ prestacao.valor_a_comprovar|floatformat:2 }}</strong> (despesas glosadas):
+                        anexe o comprovante complementar.{% else %}Anexe o documento de correção pedido, se houver.{% endif %}
+                    </div>
+                    {% elif suprimento.saldo_remanescente > 0 %}
                     <div class="alert alert-info small mb-3">
                         <i class="bi bi-info-circle"></i>
                         Há um <strong>saldo remanescente de R$ {{ suprimento.saldo_remanescente|floatformat:2 }}</strong>
@@ -206,10 +217,17 @@
                         <div class="form-text text-muted">{{ form_enviar_prestacao.comprovante_devolucao.help_text }}</div>
                         {% if prestacao.comprovante_devolucao %}
                         <div class="form-text text-success">
-                            <i class="bi bi-paperclip"></i> Já há um comprovante anexado no envio anterior; anexe outro só para substituí-lo.
+                            <i class="bi bi-paperclip"></i> O comprovante do envio anterior continua valendo; um novo arquivo entra como devolução complementar.
                         </div>
                         {% endif %}
                     </div>
+                    {% if prestacao.ja_enviada %}
+                    <div class="mb-3">
+                        <label for="id_documento_correcao" class="form-label fw-semibold">{{ form_enviar_prestacao.documento_correcao.label }}</label>
+                        {{ form_enviar_prestacao.documento_correcao }}
+                        <div class="form-text text-muted">{{ form_enviar_prestacao.documento_correcao.help_text }}</div>
+                    </div>
+                    {% endif %}
 
                     {# Data da devolução #}
                     {% if suprimento.saldo_remanescente > 0 %}

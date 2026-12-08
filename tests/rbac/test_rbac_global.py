@@ -26,6 +26,7 @@ LIVRES_PARA_LOGADO = {
     "verbas_indenizatorias:registrar_comprovante_action",
     "verbas_indenizatorias:encerrar_prestacao_action",
     "verbas_indenizatorias:termo_prestacao_contas_pdf",
+    "verbas_indenizatorias:relatorio_viagem_pdf",  # modelo do relatório: mesmo acesso do termo
     # Solicitação de diária: qualquer funcionário; acesso só às próprias diárias (controle_acesso_contextual.md).
     "verbas_indenizatorias:minhas_diarias_list",
     "verbas_indenizatorias:diaria_create",

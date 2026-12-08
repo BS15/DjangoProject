@@ -526,7 +526,7 @@ class TermoAuditoriaDocument(BasePDFDocument):
                 c.setFont("Helvetica", 9)
                 for cont in contingencias:
                     status_display = cont.get_status_display() if hasattr(cont, 'get_status_display') else cont.status
-                    cont_text = f"• #{cont.pk}: {status_display} - {cont.justificativa[:60]}"
+                    cont_text = f"• #{cont.pk}: {status_display} - {cont.justificativa}"
                     y = _draw_wrapped_text(
                         c, cont_text, margin_left + 10, y, text_width - 10,
                         font_name="Helvetica", font_size=9
@@ -542,7 +542,9 @@ class TermoAuditoriaDocument(BasePDFDocument):
                 y -= 12
                 c.setFont("Helvetica", 9)
                 for dev in devolucoes:
-                    dev_text = f"• {dev.data_devolucao.strftime('%d/%m/%Y')}: R$ {_formatar_moeda(dev.valor_devolvido)} - {dev.motivo[:50]}"
+                    # O texto quebra em linhas: o motivo vai inteiro (antes cortado em 50 caracteres) e o
+                    # valor já vem com "R$" de _formatar_moeda (saía "R$ R$").
+                    dev_text = f"• {dev.data_devolucao.strftime('%d/%m/%Y')}: {_formatar_moeda(dev.valor_devolvido)} - {dev.motivo}"
                     y = _draw_wrapped_text(
                         c, dev_text, margin_left + 10, y, text_width - 10,
                         font_name="Helvetica", font_size=9

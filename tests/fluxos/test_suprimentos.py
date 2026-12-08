@@ -310,6 +310,9 @@ class TestFluxoFelizSuprimento:
         devolucao = DevolucaoProcessual.objects.get(processo=suprimento.processo)
         assert devolucao.valor_devolvido == Decimal("300.00")  # saldo remanescente
         assert resposta.status_code == 302
+        # Contabilidade e Conselho conferem pelo processo: relatório da prestação e cada comprovante.
+        tipos = set(suprimento.processo.documentos.values_list("tipo__tipo_documento", flat=True))
+        assert {"RELATÓRIO DE PRESTAÇÃO DE CONTAS DO SUPRIMENTO", "COMPROVANTE DE DESPESA DO SUPRIMENTO"} <= tipos
         suprimento.processo.transicionar("conferir", operador.user)
         assert status_de(suprimento.processo) == EstadoProcesso.PAGO_A_CONTABILIZAR
 
@@ -623,15 +626,71 @@ class TestDevolucaoParaCorrecao:
         assert "Nota fiscal ilegível" in hub
         assert reverse("suprimentos:enviar_prestacao_suprimento_action", args=[suprimento.pk]) in hub
 
-        _despesa(suprido, suprimento, valor="100.00")  # correção: nova despesa
-        _enviar(suprido, suprimento)  # reenvio sem novo arquivo: vale o comprovante já anexado
+        # Depois do envio o suprido não lança nem altera despesas (regra de 08/12/2026): só acrescenta.
+        assert reverse("suprimentos:adicionar_despesa_create", args=[suprimento.pk]) not in hub
+        _despesa(suprido, suprimento, valor="100.00")
+        assert suprimento.despesas.count() == 1
+        _enviar(suprido, suprimento, documento_correcao=pdf_upload("nf_legivel.pdf"))
         prestacao.refresh_from_db()
         assert prestacao.estado == "enviada"
-        assert suprimento.despesas.count() == 2
+        (anexo,) = prestacao.anexos_correcao.all()
+        assert anexo.tipo == "documento_correcao"
 
         _aprovar(operador, prestacao)
         assert _status_suprimento(suprimento) == "ENCERRADO"
-        assert DevolucaoProcessual.objects.get(processo=suprimento.processo).valor_devolvido == Decimal("200.00")
+        assert DevolucaoProcessual.objects.get(processo=suprimento.processo).valor_devolvido == Decimal("300.00")
+
+    def test_glosa_aumenta_o_valor_a_recolher_e_pede_comprovante_complementar(
+            self, novo_suprimento, suprido, operador):
+        """Correção com devolução de valores: o analista glosa, a aprovação trava até o suprido anexar o
+        comprovante complementar no reenvio, e cada comprovante vira uma devolução no processo."""
+        suprimento, prestacao = self._enviada(novo_suprimento, suprido)
+        despesa = suprimento.despesas.get()
+        url_glosa = reverse("suprimentos:glosar_despesa_action", args=[prestacao.pk, despesa.pk])
+        tela = operador.get(reverse("suprimentos:revisar_prestacao_detail", args=[prestacao.pk])).content.decode()
+        assert url_glosa in tela
+        assert suprido.post(url_glosa, {"motivo_glosa": "x"}).status_code == 403  # o suprido não glosa
+
+        operador.post(url_glosa, {"motivo_glosa": "Bem permanente: vedado no suprimento"})
+        despesa.refresh_from_db()
+        assert despesa.glosada and suprimento.valor_gasto == 0 and suprimento.saldo_remanescente == Decimal("500.00")
+        prestacao.refresh_from_db()
+        assert prestacao.valor_a_comprovar == Decimal("200.00")
+        _aprovar(operador, prestacao)
+        prestacao.refresh_from_db()
+        assert prestacao.estado == "enviada"  # falta comprovar a devolução da glosa
+
+        self._devolver(operador, prestacao, motivo="NF 123 glosada: recolher R$ 200,00 e anexar o comprovante")
+        assert "R$ 200,00" in _hub(suprido, suprimento).content.decode() or "200.00" in _hub(
+            suprido, suprimento).content.decode()
+        _enviar(suprido, suprimento)  # sem o complementar: a guarda recusa
+        prestacao.refresh_from_db()
+        assert prestacao.estado == "aberta"
+        _enviar(suprido, suprimento, comprovante_devolucao=pdf_upload("gru_complementar.pdf"),
+                data_devolucao="2026-02-10")
+        prestacao.refresh_from_db()
+        assert prestacao.estado == "enviada" and prestacao.valor_a_comprovar == 0
+
+        _aprovar(operador, prestacao)
+        assert _status_suprimento(suprimento) == "ENCERRADO"
+        valores = sorted(d.valor_devolvido for d in DevolucaoProcessual.objects.filter(processo=suprimento.processo))
+        assert valores == [Decimal("200.00"), Decimal("300.00")]
+
+    def test_glosa_desfeita_e_so_durante_a_revisao(self, novo_suprimento, suprido, operador):
+        suprimento, prestacao = self._enviada(novo_suprimento, suprido)
+        despesa = suprimento.despesas.get()
+        url_glosa = reverse("suprimentos:glosar_despesa_action", args=[prestacao.pk, despesa.pk])
+        operador.post(url_glosa, {"motivo_glosa": "  "})  # sem motivo
+        despesa.refresh_from_db()
+        assert not despesa.glosada
+        operador.post(url_glosa, {"motivo_glosa": "Fora do período"})
+        operador.post(url_glosa, {"desfazer": "1"})
+        despesa.refresh_from_db()
+        assert not despesa.glosada and despesa.motivo_glosa == ""
+        self._devolver(operador, prestacao)
+        operador.post(url_glosa, {"motivo_glosa": "Fora do período"})  # devolvida: está com o suprido
+        despesa.refresh_from_db()
+        assert not despesa.glosada
 
     def test_devolucao_exige_motivo(self, novo_suprimento, suprido, operador):
         _, prestacao = self._enviada(novo_suprimento, suprido)
@@ -663,3 +722,28 @@ class TestDevolucaoParaCorrecao:
         credor = builder.credor(usuario=operador_suprido.user, tipo="PF")
         _, prestacao = self._enviada(novo_suprimento, operador_suprido, credor=credor)
         assert self._devolver(operador_suprido, prestacao).status_code == 403
+
+
+def test_revisao_avisa_cpf_e_valor_acima_do_limite_sem_bloquear(novo_suprimento, suprido, operador, settings):
+    """Decisão de 08/12/2026 ("analista decide, sistema avisa"): limite por despesa vem da instalação."""
+    settings.SUPRIMENTOS_LIMITE_POR_DESPESA = "150.00"
+    suprimento = novo_suprimento(valor="500.00", taxa="0")
+    _despesa(suprido, suprimento, valor="200.00")
+    despesa = suprimento.despesas.get()
+    despesa.cnpj_cpf = "787.789.328-07"
+    despesa.save()
+    _enviar(suprido, suprimento, comprovante_devolucao=pdf_upload("gru.pdf"), data_devolucao="2026-02-01")
+    prestacao = _prestacao(suprimento)
+
+    tela = operador.get(reverse("suprimentos:revisar_prestacao_detail", args=[prestacao.pk])).content.decode()
+    assert "Estabelecimento identificado por CPF" in tela
+    assert "Valor acima do limite por despesa (R$ 150,00)." in tela
+    _aprovar(operador, prestacao)
+    assert _status_suprimento(suprimento) == "ENCERRADO"
+
+
+def test_sem_limite_configurado_nao_ha_aviso_de_valor(novo_suprimento, suprido, settings):
+    settings.SUPRIMENTOS_LIMITE_POR_DESPESA = ""
+    suprimento = novo_suprimento(valor="5000.00", taxa="0")
+    _despesa(suprido, suprimento, valor="4000.00")
+    assert suprimento.despesas.get().alertas_revisao == []

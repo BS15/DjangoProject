@@ -12,6 +12,9 @@ documentos:
   - arquivo: C08_fatura_energia.pdf
     modelo: Fatura de energia elétrica
     campos:
+      numero: "1234567"            # Nota Fiscal/Conta de Energia Elétrica (modelo 6): é o documento fiscal
+      serie: "U"
+      data_emissao: 2026-12-20
       unidade_consumidora: "4.215.887-0"
       referencia: 12/2026
       emitente: {nome: Energia Litoral Distribuidora S.A. (fictícia), cnpj: 08.246.281/0001-79}
@@ -22,4 +25,4 @@ documentos:
       aviso: "Pagamento após o vencimento: multa de 2% e juros de 1% a.m. cobrados na próxima fatura."
 respostas_do_mundo:
   energia_litoral:
-    se_pedirem_nova_cobranca: {resposta: "Segue fatura reemitida com novo vencimento.", anexo: {arquivo: C08_fatura_reemitida.pdf, modelo: Fatura de energia elétrica, campos: {unidade_consumidora: "4.215.887-0", referencia: 12/2026, emitente: {nome: Energia Litoral Distribuidora S.A. (fictícia), cnpj: 08.246.281/0001-79}, cliente: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}, valor: 4812.37, vencimento: 2027-01-22, aviso: "Segunda via reemitida a pedido do cliente."}}}
+    se_pedirem_nova_cobranca: {resposta: "Segue fatura reemitida com novo vencimento.", anexo: {arquivo: C08_fatura_reemitida.pdf, modelo: Fatura de energia elétrica, campos: {numero: "1234567", serie: "U", data_emissao: 2026-12-20, unidade_consumidora: "4.215.887-0", referencia: 12/2026, emitente: {nome: Energia Litoral Distribuidora S.A. (fictícia), cnpj: 08.246.281/0001-79}, cliente: {nome: CRECI-SC, cnpj: 52.601.815/0001-20}, valor: 4812.37, vencimento: 2027-01-22, aviso: "Segunda via reemitida a pedido do cliente."}}}

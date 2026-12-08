@@ -223,6 +223,9 @@ PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU = os.getenv(
 # Nota sem boleto nem vencimento: o cadastro do processo aplica entrada + N dias corridos (0 = desligado,
 # o vencimento continua obrigatório). Regra da instalação (CRECI-SC: 7 dias, pagamentos semanais).
 PAGAMENTOS_VENCIMENTO_PADRAO_DIAS = int(os.getenv('PAGAMENTOS_VENCIMENTO_PADRAO_DIAS', '0') or 0)
+# Suprimento de fundos: limite por despesa (R$). A revisão da prestação avisa quando uma despesa passa
+# dele; não bloqueia (quem decide é o analista). Vazio = sem limite.
+SUPRIMENTOS_LIMITE_POR_DESPESA = os.getenv('SUPRIMENTOS_LIMITE_POR_DESPESA', '')
 
 # ---------------------------------------------------------------------------
 # Institutional identity settings

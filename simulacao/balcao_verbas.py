@@ -188,6 +188,15 @@ class BalcaoVerbas:
             reverse(f"{VERBAS}:aceitar_prestacao_action", args=[prestacao.pk])))
 
     # --------------------------------------------------------- beneficiário
+    def modelo_relatorio_viagem_disponivel(self, diaria) -> str:
+        """A tela da prestação oferece o modelo do relatório de viagem e ele abre? Vazio = sim; senão, o motivo."""
+        url = reverse(f"{VERBAS}:relatorio_viagem_pdf", args=[diaria.pk])
+        tela = self.sessao.get(reverse(f"{VERBAS}:prestacao_diaria_detail", args=[diaria.pk]), follow=True)
+        if url not in getattr(tela, "_html", ""):
+            return "a tela da prestação não oferece o modelo de relatório de viagem"
+        pdf = self.sessao.get(url)
+        return "" if pdf.status == 200 else f"o modelo de relatório de viagem respondeu HTTP {pdf.status}"
+
     def anexar_comprovantes_prestacao(self, diaria, documentos: list[tuple[str, str, bytes]]):
         """``documentos`` = [(tipo de documento, nome do arquivo, pdf)] pela tela da prestação."""
         prestacao = PrestacaoContasDiaria.objects.filter(diaria=diaria).first()

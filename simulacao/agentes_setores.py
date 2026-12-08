@@ -3,8 +3,8 @@ contador e conselheiro fiscal.
 
 Mesma regra de ``agentes.py``: cada ferramenta só faz o que a tela daquela pessoa oferece, pelas views
 reais (``Balcao``). O contas a pagar com IA também cuida das verbas (cálculo do reembolso, revisão,
-agrupamento) e da análise da prestação de contas da diária. O suprimento de fundos continua com a
-política determinística.
+agrupamento), da análise da prestação de contas da diária e da revisão da prestação de contas do
+suprimento de fundos. A concessão do suprimento continua determinística (vem pronta do protocolo).
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ from apps.pagamentos.domain_models import (
     TiposPagamento,
 )
 from apps.pagamentos.services.revisao_fluxo import obter_tipos_documento_para_processo
+from apps.suprimentos.models import PrestacaoContasSuprimento
 from apps.verbas_indenizatorias.constants import EstadoVerba
 from apps.verbas_indenizatorias.models import (
     Diaria,
@@ -32,7 +33,14 @@ from apps.verbas_indenizatorias.models import (
 )
 from commons.workflow.api import get_workflow
 
-from .agentes import FerramentasDePrestacao, Kit, _rs, _sem_acento, _texto_pdf
+from .agentes import (
+    FerramentasDePrestacao,
+    Kit,
+    _rs,
+    _sem_acento,
+    _texto_pdf,
+    texto_suprimento,
+)
 from .balcao import Resultado, processo_da_ref, ref_processo, reuniao_aberta
 from .balcao_verbas import ref_de
 from .carga import Caso, contatos_atendidos, responder_contato
@@ -69,6 +77,98 @@ class _Recusas:
     def _caixa(self, acao: str) -> list[Processo]:
         return [p for p in Processo.objects.exclude(estado__in=self.balcao._estados_finais()).order_by("pk")
                 if acao in self.balcao.acoes_disponiveis(p)]
+
+
+class FerramentasDeSuprimento:
+    """Revisão da prestação de contas do suprimento (decisão de 08/12/2026: o sistema avisa nota em CPF e valor
+    acima do limite; quem decide aprovar ou devolver é o analista)."""
+
+    def prestacoes_suprimento_pendentes(self) -> list[PrestacaoContasSuprimento]:
+        return [p for p in PrestacaoContasSuprimento.objects.filter(estado="enviada").order_by("pk")
+                if "aprovar" in self.balcao.acoes_disponiveis(p)
+                or "devolver_para_correcao" in self.balcao.acoes_disponiveis(p)]
+
+    def pendencias_de_suprimento(self):
+        # A chave muda a cada reenvio, para a nova versão valer outra análise.
+        return [(f"{ref_de(p)}@{p.estado}#{p.submetido_em:%Y%m%d%H%M%S%f}",
+                 f"{ref_de(p)}: prestação de contas do suprimento de {p.suprimento.suprido}")
+                for p in self.prestacoes_suprimento_pendentes()]
+
+    def ferramentas_de_suprimento(self):
+        return [self.ver_prestacao_suprimento, self.ler_comprovante_despesa, self.glosar_despesa,
+                self.aprovar_prestacao_suprimento, self.devolver_prestacao_suprimento]
+
+    def ver_prestacao_suprimento(self, ref: str) -> str:
+        """Mostra a prestação de contas do suprimento como a tela de revisão: despesas (com os avisos do sistema),
+        saldo a recolher e a tramitação.
+
+        Args:
+            ref: prestacao_suprimento:<número>.
+        """
+        prestacao = self._objeto(ref)
+        if not isinstance(prestacao, PrestacaoContasSuprimento):
+            return f"{ref} não é uma prestação de suprimento."
+        return texto_suprimento(prestacao.suprimento)
+
+    def aprovar_prestacao_suprimento(self, ref: str) -> str:
+        """Aprova a prestação e encerra o suprimento (todas as despesas lançadas ficam aceitas).
+
+        Args:
+            ref: prestacao_suprimento:<número>.
+        """
+        prestacao = self._objeto(ref)
+        return self._acao(self._do_caso(self.balcao.aprovar_prestacao_suprimento(prestacao), prestacao))
+
+    def glosar_despesa(self, ref: str, nota_fiscal: str, motivo: str) -> str:
+        """Glosa uma despesa da prestação em revisão: ela não é aceita e o valor passa ao que o suprido recolhe.
+
+        Args:
+            ref: prestacao_suprimento:<número>.
+            nota_fiscal: Nº da nota ou cupom, como aparece em ver_prestacao_suprimento.
+            motivo: Por que a despesa não é aceita (o suprido e o processo veem este texto).
+        """
+        prestacao = self._objeto(ref)
+        despesa = prestacao.suprimento.despesas.filter(nota_fiscal=str(nota_fiscal).strip()).first()
+        if despesa is None:
+            return f"Nenhuma despesa com a nota {nota_fiscal} nesta prestação."
+        return self._acao(self._do_caso(self.balcao.glosar_despesa(prestacao, despesa, motivo), prestacao),
+                          decide=False)
+
+    def devolver_prestacao_suprimento(self, ref: str, motivo: str) -> str:
+        """Devolve a prestação ao suprido para correção. Ele não altera as despesas enviadas: só acrescenta o
+        comprovante de devolução complementar (quando glosas aumentaram o valor a recolher) ou um documento de
+        correção, e reenvia.
+
+        Args:
+            ref: prestacao_suprimento:<número>.
+            motivo: O que o suprido precisa acrescentar (valor a recolher, documento pedido).
+        """
+        prestacao = self._objeto(ref)
+        return self._acao(self._do_caso(self.balcao.devolver_prestacao_suprimento(prestacao, motivo), prestacao))
+
+    def ler_comprovante_despesa(self, ref: str, nota_fiscal: str) -> str:
+        """Abre o PDF de uma despesa da prestação (o mesmo que a tela de revisão abre), para conferir em nome
+        de quem a nota foi emitida, os itens e a data.
+
+        Args:
+            ref: prestacao_suprimento:<número>.
+            nota_fiscal: Nº da nota ou cupom, como aparece em ver_prestacao_suprimento.
+        """
+        prestacao = self._objeto(ref)
+        despesa = prestacao.suprimento.despesas.filter(nota_fiscal=str(nota_fiscal).strip()).first()
+        if despesa is None:
+            return f"Nenhuma despesa com a nota {nota_fiscal} nesta prestação."
+        if not despesa.arquivo:
+            return f"A despesa da nota {nota_fiscal} não tem arquivo anexado."
+        despesa.arquivo.open("rb")
+        try:
+            return _texto_pdf(despesa.arquivo.read())
+        finally:
+            despesa.arquivo.close()
+
+    def _do_caso(self, resultado, prestacao):
+        resultado.dados["caso"] = self.ctx.caso_da_ref.get(ref_de(prestacao.suprimento), "")
+        return resultado
 
 
 # ============================================================== fiscal
@@ -225,7 +325,7 @@ ETAPAS_SIMPLES = ("avancar_para_pagamento", "enviar_para_autorizacao", "lancar",
                   "conferir", "arquivar")
 
 
-class KitContasAPagar(FerramentasDePrestacao, Kit):
+class KitContasAPagar(FerramentasDeSuprimento, FerramentasDePrestacao, Kit):
     """O operador de contas a pagar: abre o processo a partir do que chega, toca a esteira, trata recusas,
     calcula, revisa e agrupa verbas e analisa a prestação de contas das diárias."""
 
@@ -238,7 +338,8 @@ class KitContasAPagar(FerramentasDePrestacao, Kit):
                 self.registrar_nota_fiscal, self.atestar_nota_sem_fiscal, self.empenhar, self.executar_etapa,
                 self.registrar_comprovante, self.cancelar_processo, self.consultar_distancia,
                 self.consultar_preco_gasolina, self.informar_calculo_reembolso, self.revisar_verba,
-                self.agrupar_verba, *self.ferramentas_de_prestacao(), self.contatar]
+                self.agrupar_verba, *self.ferramentas_de_prestacao(), *self.ferramentas_de_suprimento(),
+                self.contatar]
 
     # -------------------------------------------------------------- apoio
     def _recebidos(self) -> list[Caso]:
@@ -285,6 +386,7 @@ class KitContasAPagar(FerramentasDePrestacao, Kit):
         refs |= {f"diaria:{pk}" for pk in Diaria.objects.values_list("pk", flat=True)}
         refs |= {f"reembolso:{pk}" for pk in ReembolsoCombustivel.objects.values_list("pk", flat=True)}
         refs |= {f"prestacao:{pk}" for pk in PrestacaoContasDiaria.objects.values_list("pk", flat=True)}
+        refs |= {f"prestacao_suprimento:{pk}" for pk in PrestacaoContasSuprimento.objects.values_list("pk", flat=True)}
         return refs
 
     def pendencias(self):
@@ -304,7 +406,7 @@ class KitContasAPagar(FerramentasDePrestacao, Kit):
         itens += [(f"{ref_de(r)}@calculo", f"{ref_de(r)}: informar km e preço do combustível") for r in calcular]
         itens += [(f"{ref_de(v)}@{v.estado}", f"{ref_de(v)}: revisar a verba aprovada") for v in revisar]
         itens += [(f"{ref_de(v)}@agrupar", f"{ref_de(v)}: agrupar em processo de pagamento") for v in agrupar]
-        return itens + self.pendencias_de_prestacao()
+        return itens + self.pendencias_de_prestacao() + self.pendencias_de_suprimento()
 
     def depois_da_conversa(self, chaves):
         for c in chaves:

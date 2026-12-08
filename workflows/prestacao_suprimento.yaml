@@ -75,4 +75,5 @@ transicoes:
       - saldo_suprimento_comprovado: {}
     efeitos:
       - registrar_devolucao_saldo_suprimento: {}
+      - anexar_prestacao_ao_processo: {}
       - encerrar_suprimento: {}

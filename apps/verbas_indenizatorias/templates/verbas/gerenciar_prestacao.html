@@ -54,6 +54,9 @@ Prestação: <span class="badge {% if prestacao.estado == 'aberta' %}bg-warning 
     <i class="bi bi-upload"></i> Salvar Comprovantes
 </button>
 {% endif %}
+<a href="{% url 'verbas_indenizatorias:relatorio_viagem_pdf' diaria.pk %}" target="_blank" class="btn btn-outline-dark" title="Modelo já preenchido com os dados da diária: descreva as atividades de cada dia, assine e anexe como Relatório de viagem">
+    <i class="bi bi-journal-text"></i> Modelo de Relatório de Viagem
+</a>
 <a href="{% url 'verbas_indenizatorias:termo_prestacao_contas_pdf' diaria.pk %}" target="_blank" class="btn btn-outline-dark">
     <i class="bi bi-file-earmark-text"></i> Termo de Prestação de Contas
 </a>

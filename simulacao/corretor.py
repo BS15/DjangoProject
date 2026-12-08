@@ -285,14 +285,15 @@ def corrigir_suprimento(acervo: Acervo, rodada: Rodada, caso, gabarito: dict) ->
         c.situacao = "DIVERGE"
         c.detalhes.append("processo conferido antes da prestação aprovada")
 
-    gasto = sum((d.valor or 0 for d in suprimento.despesas.all()), Decimal(0))
+    gasto = suprimento.valor_gasto  # aceitas: as glosadas na revisão não contam
     valores = gabarito.get("valores", {}) or {}
     faixa = (_decimal(valores.get("aceito_minimo")), _decimal(valores.get("aceito_maximo")))
     c.detalhes.append(f"despesas aceitas R$ {gasto}" + (f" (gabarito: R$ {faixa[0]} a R$ {faixa[1]})"
                                                        if all(faixa) else ""))
-    devolucao = DevolucaoProcessual.objects.filter(processo=processo).first() if processo else None
-    if devolucao is not None:
-        c.detalhes.append(f"saldo devolvido R$ {devolucao.valor_devolvido}")
+    devolvido = sum((d.valor_devolvido for d in DevolucaoProcessual.objects.filter(processo=processo)),
+                    Decimal(0)) if processo else Decimal(0)
+    if devolvido:
+        c.detalhes.append(f"saldo devolvido R$ {devolvido}")
 
     aprovada = prestacao is not None and prestacao.estado == "encerrada"
     for d in gabarito.get("defeitos", []) or []:

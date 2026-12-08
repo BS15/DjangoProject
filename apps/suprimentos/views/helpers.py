@@ -52,6 +52,14 @@ def _prestacao_aberta(suprimento: Any) -> bool:
     return prestacao is None or prestacao.aberta
 
 
+def _prestacao_ja_enviada(suprimento: Any) -> bool:
+    """Depois do 1º envio o suprido não lança nem altera despesas (regra de 08/12/2026), mesmo devolvida."""
+    from apps.suprimentos.models import PrestacaoContasSuprimento
+
+    prestacao = PrestacaoContasSuprimento.objects.filter(suprimento=suprimento).first()
+    return bool(prestacao and prestacao.ja_enviada)
+
+
 def _salvar_despesa_manual(
     suprimento: Any,
     dados_post: Mapping[str, str],

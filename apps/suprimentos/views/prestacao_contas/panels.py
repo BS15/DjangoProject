@@ -30,6 +30,7 @@ from ..helpers import (
     _e_suprido,
     _pode_acessar_suprimento,
     _prestacao_aberta,
+    _prestacao_ja_enviada,
     _suprimento_encerrado,
     _ve_suprimentos_alheios,
 )
@@ -78,13 +79,16 @@ def gerenciar_suprimento_view(request: HttpRequest, pk: int) -> HttpResponse:
         )
 
     prestacao_aberta = not _suprimento_encerrado(suprimento) and prestacao.aberta
-    # Lançar despesa e enviar a prestação: só o suprido (vínculo credor.usuario).
+    # Enviar (e reenviar com acréscimos) a prestação: só o suprido (vínculo credor.usuario). Lançar despesa,
+    # só antes do 1º envio: depois, correção é glosa na revisão ou acréscimo de documentos.
     pode_editar = prestacao_aberta and _pode_acessar_suprimento(user, suprimento)
+    pode_lancar = pode_editar and not prestacao.ja_enviada
 
     context: dict[str, Any] = {
         "suprimento": suprimento,
         "despesas": despesas,
         "pode_editar": pode_editar,
+        "pode_lancar": pode_lancar,
         "prestacao_aberta": prestacao_aberta,
         "prestacao_final": fluxo.estado_final(prestacao),
         "pode_cancelar": (
@@ -123,7 +127,7 @@ def adicionar_despesa_view(request: HttpRequest, pk: int) -> HttpResponse:
     suprimento: Any = get_object_or_404(SuprimentoDeFundos.objects.select_related("suprido"), id=pk)
     if not _pode_acessar_suprimento(request.user, suprimento):
         raise PermissionDenied
-    if _suprimento_encerrado(suprimento) or not _prestacao_aberta(suprimento):
+    if _suprimento_encerrado(suprimento) or not _prestacao_aberta(suprimento) or _prestacao_ja_enviada(suprimento):
         return render(
             request,
             "suprimentos/add_despesa_suprimento.html",
@@ -189,8 +193,14 @@ def revisar_prestacao_suprimento_view(request: HttpRequest, pk: int) -> HttpResp
     )
     suprimento = prestacao.suprimento
     despesas = suprimento.despesas.all().order_by("data", "id")
+    em_revisao = not prestou_as_contas(request.user, prestacao) and (
+        fluxo.usuario_pode(request.user, prestacao, "aprovar")
+        or fluxo.usuario_pode(request.user, prestacao, "devolver_para_correcao")
+    )
 
     context: dict[str, Any] = {
+        "pode_glosar": em_revisao,
+        "anexos_correcao": prestacao.anexos_correcao.all() if prestacao.pk else [],
         "prestacao": prestacao,
         "suprimento": suprimento,
         "despesas": despesas,

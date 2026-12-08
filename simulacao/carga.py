@@ -108,7 +108,15 @@ class Acervo:
         faltando = [i for i in ids if i not in self.casos]
         if faltando:
             raise KeyError(f"Casos inexistentes no acervo: {', '.join(faltando)}")
-        return [self.casos[i] for i in ids]
+        # Um caso pode depender de outro (ex.: C12 só tem diária sobreposta se a do C09 existir): o caso
+        # exigido entra na rodada, antes do que depende dele.
+        escolhidos: list[str] = []
+        for i in ids:
+            for requerido in self.casos[i].dados.get("requer") or []:
+                if requerido not in escolhidos and requerido not in ids:
+                    escolhidos.append(requerido)
+            escolhidos.append(i)
+        return [self.casos[i] for i in dict.fromkeys(escolhidos)]
 
     def credor_por_documento(self, cpf_cnpj: str) -> str | None:
         """Chave do credor (ou pessoa) com este CNPJ/CPF no mundo simulado."""

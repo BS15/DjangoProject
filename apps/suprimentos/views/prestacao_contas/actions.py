@@ -17,11 +17,17 @@ from apps.pagamentos.services.cancelamentos import (
 )
 from apps.suprimentos import fluxo
 from apps.suprimentos.forms import DespesaSuprimentoForm, EnviarPrestacaoSuprimentoForm
-from apps.suprimentos.models import PrestacaoContasSuprimento, SuprimentoDeFundos
+from apps.suprimentos.models import (
+    DespesaSuprimento,
+    PrestacaoContasSuprimento,
+    SuprimentoDeFundos,
+)
 from apps.suprimentos.services.prestacao import (
+    desfazer_glosa,
     devolver_prestacao_suprimento,
     encerrar_prestacao_suprimento,
     enviar_prestacao_suprimento,
+    glosar_despesa,
     obter_ou_criar_prestacao_suprimento,
     prestou_as_contas,
 )
@@ -30,6 +36,7 @@ from ..acesso import acao_de_fluxo
 from ..helpers import (
     _pode_acessar_suprimento,
     _prestacao_aberta,
+    _prestacao_ja_enviada,
     _suprimento_encerrado,
 )
 from .panels import PERMISSOES_CONCESSAO, PERMISSOES_REVISAO
@@ -47,8 +54,9 @@ def adicionar_despesa_action(request: HttpRequest, pk: int) -> HttpResponse:
     if _suprimento_encerrado(suprimento):
         messages.error(request, "Este suprimento já foi encerrado e não pode receber novas despesas.")
         return redirect("suprimentos:suprimento_detail", pk=suprimento.id)
-    if not _prestacao_aberta(suprimento):
-        messages.error(request, "A prestação de contas já foi enviada: não é possível lançar novas despesas.")
+    if not _prestacao_aberta(suprimento) or _prestacao_ja_enviada(suprimento):
+        messages.error(request, "A prestação de contas já foi enviada: as despesas não podem mais ser alteradas "
+                                "pelo suprido. Correções são feitas pela revisão (glosa) ou por acréscimo de documentos.")
         return redirect("suprimentos:suprimento_detail", pk=suprimento.id)
 
     form = DespesaSuprimentoForm(request.POST, request.FILES)
@@ -99,7 +107,8 @@ def enviar_prestacao_suprimento_action(request: HttpRequest, pk: int) -> HttpRes
 
     try:
         with transaction.atomic():
-            enviar_prestacao_suprimento(prestacao, comprovante, data_devolucao, request.user)
+            enviar_prestacao_suprimento(prestacao, comprovante, data_devolucao, request.user,
+                                        documento_correcao=form.cleaned_data.get("documento_correcao"))
     except ValidationError as exc:
         for msg in exc.messages:
             messages.error(request, msg)
@@ -172,6 +181,27 @@ def devolver_prestacao_suprimento_action(request: HttpRequest, pk: int) -> HttpR
 
     messages.warning(request, f"Prestação do suprimento #{prestacao.suprimento_id} devolvida ao suprido para correção.")
     return redirect("suprimentos:revisar_prestacoes_list")
+
+
+@require_POST
+@acao_de_fluxo(fluxo.PRESTACAO_SUPRIMENTO, "aprovar", *PERMISSOES_REVISAO)
+def glosar_despesa_action(request: HttpRequest, pk: int, despesa_pk: int) -> HttpResponse:
+    """Revisor glosa (ou desfaz a glosa de) uma despesa da prestação em revisão."""
+    prestacao: Any = get_object_or_404(PrestacaoContasSuprimento.objects.select_related("suprimento"), pk=pk)
+    despesa = get_object_or_404(DespesaSuprimento, pk=despesa_pk, suprimento=prestacao.suprimento)
+    if prestou_as_contas(request.user, prestacao):
+        raise PermissionDenied("Quem prestou as contas não pode revisar a própria prestação.")
+    try:
+        if request.POST.get("desfazer"):
+            desfazer_glosa(prestacao, despesa, request.user)
+            messages.success(request, f"Glosa desfeita: NF {despesa.nota_fiscal} volta a ser aceita.")
+        else:
+            glosar_despesa(prestacao, despesa, request.user, request.POST.get("motivo_glosa"))
+            messages.success(request, f"Despesa NF {despesa.nota_fiscal} glosada: o valor passa ao saldo a recolher.")
+    except ValidationError as exc:
+        for msg in exc.messages:
+            messages.error(request, msg)
+    return redirect("suprimentos:revisar_prestacao_detail", pk=prestacao.id)
 
 
 @require_POST

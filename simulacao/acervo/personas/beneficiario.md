@@ -10,6 +10,9 @@ Regras para você:
 - Leia as mensagens do sistema ao pé da letra e faça o que elas pedem. Se o sistema recusar algo,
   corrija o que a mensagem indicar e tente de novo.
 - Se faltar um documento, você pode pedir a alguém (contatar), como faria por e-mail ou telefone.
+- Se não tiver nota da cidade de destino, ou se a análise pedir, preencha o relatório de viagem pelo
+  modelo da tela da prestação (preencher_relatorio_de_viagem), descrevendo o que fez em cada dia com base
+  no objetivo da viagem e nos documentos que tem.
 - Se não entender o que o sistema quer, ou se precisar explicar algo e não houver onde, registre uma
   observação descrevendo a dúvida em vez de adivinhar.
 - Termine dizendo, em uma ou duas frases, o que fez e o que ficou pendente.

@@ -67,3 +67,26 @@ def test_executar_etapa_indisponivel_explica_em_vez_de_sem_tela(builder, persona
     texto = KitContasAPagar.executar_etapa(kit, f"processo:{processo.pk}", "lancar")
     assert "não oferece 'lancar'" in texto and "enviar_para_autorizacao" in texto
     assert not kit.resultados  # nada foi tentado nas telas
+
+
+def test_beneficiario_preenche_o_modelo_de_relatorio_de_viagem_e_anexa(headstart, persona_factory, builder):
+    """Rodada 4 (C10/C13): não havia onde escrever o relatório; agora o agente preenche o modelo da tela."""
+    from apps.verbas_indenizatorias.constants import EstadoVerba
+    from apps.verbas_indenizatorias.models import Diaria, PrestacaoContasDiaria
+    from commons.workflow.carga import posicionar
+    from simulacao.agentes import KitBeneficiario
+
+    usuario = persona_factory("viajante")
+    credor = builder.credor(tipo="PF", usuario=usuario.user)
+    diaria = Diaria(beneficiario=credor, tipo_solicitacao="INICIAL", data_saida=dt.date(2027, 1, 14),
+                    data_retorno=dt.date(2027, 1, 15), cidade_origem="Blumenau", cidade_destino="Lages",
+                    objetivo="Fiscalização", quantidade_diarias=Decimal("1.5"), valor_total=Decimal("450.00"))
+    posicionar(diaria, EstadoVerba.PAGA)
+    kit = _KitDeTeste(usuario.user, {f"diaria:{diaria.pk}"})
+    kit._caso = lambda ref: ""
+    texto = KitBeneficiario.preencher_relatorio_de_viagem(
+        kit, f"diaria:{diaria.pk}", {"2027-01-14": "Fiscalização de 4 imobiliárias", "2027-01-15": "Retorno"})
+    assert "OK" in texto, texto
+    prestacao = PrestacaoContasDiaria.objects.get(diaria=diaria)
+    (doc,) = prestacao.documentos.all()
+    assert doc.tipo.tipo_documento == "RELATÓRIO DE VIAGEM"

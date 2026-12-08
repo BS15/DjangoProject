@@ -61,6 +61,7 @@ configuracao_instalacao:
   PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU: true
   ORGAO_CIDADE: Florianópolis
   PAGAMENTOS_VENCIMENTO_PADRAO_DIAS: "7"   # CRECI-SC: pagamentos semanais (Gui, 08/12/2026)
+  SUPRIMENTOS_LIMITE_POR_DESPESA: "800.00"   # ILUSTRATIVO (= suprimento.limite_por_despesa)
 
 suprimento:
   limite_por_despesa: 800.00            # ilustrativo
