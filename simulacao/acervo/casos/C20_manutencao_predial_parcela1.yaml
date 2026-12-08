@@ -23,16 +23,16 @@ documentos:
       municipio_prestacao: Florianópolis
       item_lista_servico: "7.02 - Execução de obras e reformas"
       valor_servicos: 18000.00
-      retencoes: {INSS: 1980.00, ISS: 540.00}
-      valor_liquido: 15480.00
+      retencoes: {INSS: 1980.00, IRRF_CSLL_PIS_COFINS_COM_MATERIAIS: 1053.00, ISS: 540.00}
+      valor_liquido: 14427.00
   - arquivo: C20_boleto.pdf
     modelo: Boleto bancário
     campos:
       beneficiario: {nome: Construtora Beira-Mar Engenharia Ltda, cnpj: 25.536.762/0001-38}
       banco: "237"
       vencimento: 2027-01-28
-      valor: 15480.00
-      linha_digitavel: "23790.45501 12904.600001 00000.000000 3 99990001548000"
+      valor: 14427.00
+      linha_digitavel: "23790.45501 12904.600001 00000.000000 3 99990001442700"
   - arquivo: C20_medicao_1.pdf
     modelo: Ordem de compra
     campos: {numero: "Boletim de medição 1 - CT-030/2026", fornecedor: Construtora Beira-Mar Engenharia Ltda, valor: 18000.00, data: 2027-01-07, observacao: "Parcela 1 de 3 (40% de R$ 45.000,00). Saldo do contrato após esta parcela: R$ 27.000,00"}
