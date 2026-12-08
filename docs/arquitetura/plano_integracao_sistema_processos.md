@@ -365,10 +365,11 @@ permite testar cada um desses casos sem rede.
 O processo "morre" no setor financeiro: depois do pagamento não circula pela instituição. Por isso
 o registro no 1Doc **não espera o Conselho Fiscal** (que pode levar até três meses):
 
-- **Quando:** ao concluir o trabalho financeiro. Proposta: na transição `contabilizar` (entra em
-  `contabilizado_conselho`), que é quando o termo de contabilização já existe e os dados ficam
-  bloqueados (`bloqueio: total`). Se a instituição preferir não esperar a contabilidade, troca-se
-  para `conferir` apenas no `.env`/overlay (pergunta Q3).
+- **Quando:** na transição `contabilizar` (entra em `contabilizado_conselho`), o passo
+  imediatamente anterior ao Conselho Fiscal (**decidido pelo Gui, 2026-12-08**). O termo de
+  contabilização já existe e os dados ficam bloqueados (`bloqueio: total`), e o registro sai processo
+  a processo, sem esperar a reunião trimestral. O ponto continua configurável no YAML/`.env`
+  (`SISTEMA_PROCESSOS_EVENTO_REGISTRO`) para outra instalação.
 - **O quê:** PDF consolidado (o mesmo de `gerar_pdf_consolidado_processo`, com uma capa de
   metadados) + metadados estruturados (5.1). Se a demanda veio do 1Doc, o registro vai **no
   mesmo processo do 1Doc** (juntada + despacho de conclusão); se veio à mão, cria um processo novo
@@ -478,10 +479,11 @@ CRECI-SC no `.env`). Sinais, todos já disponíveis no GeCap ou acrescentados po
 transição. Toda tela que hoje mostra um aviso com "Estou ciente" passa a gravá-lo. Serve ao painel,
 à auditoria e ao manual do setor (avisos recorrentes viram caminho modelado).
 
-**Modo risco**: entram todos os processos com pontuação acima do corte + amostra aleatória de
-`percentual_amostra` dos demais (mínimo configurável). **Modo integral**: entram todos, ordenados
-pelo risco. O padrão da instalação depende do regimento (Q2); enquanto não houver resposta, o
-CRECI-SC usa **integral** (é o que acontece hoje), e o painel já ajuda a priorizar.
+**Modo integral** (CRECI-SC, **decidido pelo Gui, 2026-12-08: o Conselho revisa todos os
+processos**): entram todos os processos do período, e a pontuação só **ordena** e **destaca** o que
+precisa de mais atenção; também equilibra a distribuição entre os relatores. **Modo risco** fica
+disponível no código-base para outras instalações (corte + amostra aleatória de
+`percentual_amostra` dos demais, com semente gravada), desligado no CRECI-SC.
 
 ### 7.5 Dossiê da reunião
 
@@ -505,8 +507,8 @@ planilha com a lista completa. É o que vai ao 1Doc com a minuta do parecer.
 
 1. **Um trimestre em paralelo**: papel como hoje + GeCap (painel, distribuição, dossiê). Compara-se
    o que cada um achou e quanto tempo levou.
-2. Confirmar no regimento do Conselho Fiscal se exige assinatura física e se permite amostragem
-   (Q1, Q2). Se exigir, propor a alteração com o resultado do trimestre paralelo.
+2. Confirmar no regimento do Conselho Fiscal se exige assinatura física (Q1). Se exigir, propor a
+   alteração com o resultado do trimestre paralelo. A revisão continua integral.
 3. Treinar os 3 conselheiros no painel (uma sessão, com dados do trimestre paralelo).
 4. Trimestre seguinte: só digital, parecer assinado no 1Doc.
 
@@ -644,9 +646,8 @@ campo de metadados financeiros no registro; consulta da situação das assinatur
 | API do 1Doc não cobre algo essencial ou demora | Fases A-D não dependem dela; modo manual sempre disponível; 50 PF para lacunas |
 | Duas aprovações para a mesma coisa (GeCap e 1Doc) | Tabela da seção 2; transições automáticas só refletem o ato externo |
 | 1Doc fora do ar trava pagamentos | Fila de saída assíncrona; entrada também funciona à mão |
-| Regimento do CF exige assinatura física ou revisão integral | Modo integral como padrão; trimestre paralelo; proposta de alteração com dados |
+| Regimento do CF exige assinatura física | Trimestre paralelo; proposta de alteração com dados |
 | Conselheiro revisando processo próprio | Impedimento como bloqueio |
-| Amostragem contestada | Semente gravada, critérios e pesos no dossiê, modo integral disponível |
 | LGPD na triagem por IA | Fase separada, desligada por padrão, decisão formal antes |
 | Processo sem correspondente, ou duplicado, entre os sistemas | Número GeCap imutável nos dois lados, unicidade no banco, busca antes de criar, conciliação diária (5.5) |
 | PDF do 1Doc diferente do GeCap | Hash do consolidado e manifesto por documento, conferidos após o registro |
@@ -656,9 +657,9 @@ campo de metadados financeiros no registro; consulta da situação das assinatur
 
 - **Q1.** O regimento do Conselho Fiscal exige assinatura física em cada página? Aceita parecer com
   assinatura digital ICP?
-- **Q2.** O regimento exige revisão de todos os processos, ou permite amostragem por risco?
-- **Q3.** O registro no 1Doc deve sair após a **contabilização** (proposta) ou já após a
-  **conferência**?
+- ~~Q2~~ **Decidido (2026-12-08):** o Conselho revisa todos os processos (modo integral).
+- ~~Q3~~ **Decidido (2026-12-08):** o registro no 1Doc sai na contabilização, passo imediatamente
+  anterior ao Conselho Fiscal.
 - **Q4.** Quais demandas chegam hoje ao setor e por onde (e-mail do setor, protocolo, fiscais de
   contrato)? Diárias e suprimentos continuam sendo pedidos diretamente no GeCap (decisão do piloto
   de diárias) ou também passam pelo 1Doc?
