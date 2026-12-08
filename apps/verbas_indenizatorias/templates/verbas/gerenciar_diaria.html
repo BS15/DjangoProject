@@ -76,8 +76,11 @@
                 <a href="{% url 'verbas_indenizatorias:reembolso_detail' reembolso.id %}">Reembolso #{{ reembolso.id }}</a>
                 {% else %}Reembolso #{{ reembolso.id }}{% endif %}
                 <span class="badge bg-light text-dark border">{{ reembolso.rotulo_estado }}</span>
-                <span class="float-end">{% if reembolso.calculo_informado %}R$ {{ reembolso.valor_total|floatformat:2 }}{% else %}<small class="text-muted">km e valor a informar pelo contas a pagar</small>{% endif %}</span>
+                <span class="float-end">{% if reembolso.estado == "cancelado" %}<small class="text-muted">cancelado, não será pago</small>{% elif reembolso.calculo_informado %}R$ {{ reembolso.valor_total|floatformat:2 }}{% else %}<small class="text-muted">km e valor a informar pelo contas a pagar</small>{% endif %}</span>
             </p>
+            {% if reembolso.cancelamento %}
+            <p class="small text-danger mb-1">Cancelado em {{ reembolso.cancelamento.criado_em|date:"d/m/Y" }}{% if reembolso.cancelamento.usuario %} por {{ reembolso.cancelamento.usuario.get_full_name|default:reembolso.cancelamento.usuario.username }}{% endif %}{% if reembolso.cancelamento.justificativa %}: {{ reembolso.cancelamento.justificativa }}{% endif %}</p>
+            {% endif %}
             <ul class="small mb-1">
                 {% for trecho in reembolso.trechos.all %}
                 <li>{{ trecho.origem }} → {{ trecho.destino }} ({{ trecho.data|date:"d/m/Y" }})</li>
