@@ -90,3 +90,18 @@ def test_beneficiario_preenche_o_modelo_de_relatorio_de_viagem_e_anexa(headstart
     prestacao = PrestacaoContasDiaria.objects.get(diaria=diaria)
     (doc,) = prestacao.documentos.all()
     assert doc.tipo.tipo_documento == "RELATÓRIO DE VIAGEM"
+
+
+def test_corrigir_capa_muda_a_forma_de_pagamento_pela_tela(builder, personas):
+    """Rodada 5 (C21): o agente achava que não havia tela para trocar TED por boleto depois do cadastro."""
+    from apps.pagamentos.domain_models import FormasPagamento
+
+    processo = builder.em_status(EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO)
+    boleto, _ = FormasPagamento.objects.get_or_create(forma_pagamento="GERENCIADOR/BOLETO BANCÁRIO")
+    assert processo.forma_pagamento_id != boleto.pk
+    valor_antes = processo.valor_bruto
+    r = Balcao("teste", personas["operador"].user).corrigir_capa(processo, forma_pagamento=boleto)
+    processo.refresh_from_db()
+    assert r.ok, r.resposta.resumo() if r.resposta else r
+    assert processo.forma_pagamento_id == boleto.pk
+    assert processo.valor_bruto == valor_antes  # o resto da capa segue como estava

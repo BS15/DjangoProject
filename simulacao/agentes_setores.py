@@ -177,7 +177,22 @@ class KitFiscal(Kit):
     cabecalho = "Notas fiscais aguardando o seu ateste (liquidação):"
 
     def funcoes(self):
-        return [self.ver_notas_a_atestar, *super().funcoes(), self.atestar_nota]
+        return [self.ver_notas_a_atestar, *super().funcoes(), self.meu_acompanhamento, self.atestar_nota]
+
+    def meu_acompanhamento(self, ref: str) -> str:
+        """O que você mesmo acompanhou da execução (visitas, termo de recebimento, livro de ocorrências).
+
+        Args:
+            ref: processo:<número>.
+        """
+        caso = self.ctx.acervo.casos.get(self._caso(ref))
+        registro = caso.dados.get("registro_do_fiscal") if caso else None
+        if not registro:
+            # Sem registro no acervo: o fiscal acompanhou e o serviço ou a entrega saiu como a nota descreve.
+            return ("Seu acompanhamento: você conferiu a execução no período e o serviço ou o material saiu "
+                    "como a nota descreve, sem ocorrências.")
+        pdf = pdf_do_documento(registro["modelo"], registro.get("campos", {}), caso.id)
+        return "Seu acompanhamento (" + registro["modelo"] + "):\n" + _texto_pdf(pdf)[:4000]
 
     def _notas(self):
         return [(p, n) for p in Processo.objects.filter(estado="aguardando_liquidacao").order_by("pk")
@@ -336,14 +351,16 @@ class KitContasAPagar(FerramentasDeSuprimento, FerramentasDePrestacao, Kit):
         return [self.ver_caixa_postal, self.ler_documento_recebido, self.ver_caixa_de_entrada, *Kit.funcoes(self),
                 self.opcoes_de_cadastro, self.cadastrar_processo, self.anexar_documento_recebido, self.remover_documento,
                 self.registrar_nota_fiscal, self.atestar_nota_sem_fiscal, self.empenhar, self.executar_etapa,
-                self.registrar_comprovante, self.cancelar_processo, self.cancelar_reembolso, self.consultar_distancia,
+                self.registrar_comprovante, self.corrigir_capa, self.cancelar_processo, self.descartar_expediente,
+                self.cancelar_reembolso, self.consultar_distancia,
                 self.consultar_preco_gasolina, self.informar_calculo_reembolso, self.revisar_verba,
                 self.agrupar_verba, *self.ferramentas_de_prestacao(), *self.ferramentas_de_suprimento(),
                 self.contatar]
 
     # -------------------------------------------------------------- apoio
     def _recebidos(self) -> list[Caso]:
-        return [c for c in self.pol.casos_recebidos if c.id not in self.ctx.processos_do_caso]
+        return [c for c in self.pol.casos_recebidos
+                if c.id not in self.ctx.processos_do_caso and c.id not in self.ctx.expedientes_descartados]
 
     def _casos(self) -> list[Caso]:
         ids = {*(c.id for c in self.pol.casos_recebidos), *self.ctx.processos_do_caso}
@@ -666,6 +683,42 @@ class KitContasAPagar(FerramentasDeSuprimento, FerramentasDePrestacao, Kit):
                                "data": self.ctx.dia}, "SIM")
         return self._acao(self.balcao.registrar_comprovante(processo, pdf=pdf, valor_pago=valor,
                                                             data_pagamento=self.ctx.dia))
+
+    def corrigir_capa(self, ref: str, tipo_pagamento: str = "", forma_pagamento: str = "") -> str:
+        """Corrige a capa do processo (tela "Editar capa"): tipo e/ou forma de pagamento.
+
+        Args:
+            ref: processo:<número>.
+            tipo_pagamento: Novo tipo, como na lista de tipos (vazio = não muda).
+            forma_pagamento: Nova forma, como na lista de formas (vazio = não muda).
+        """
+        tipo = forma = None
+        if tipo_pagamento.strip():
+            tipo = TiposPagamento.objects.filter(tipo_pagamento__iexact=tipo_pagamento.strip()).first()
+            if tipo is None:
+                return f"Tipo de pagamento desconhecido: {tipo_pagamento}. Veja opcoes_de_cadastro."
+        if forma_pagamento.strip():
+            forma = FormasPagamento.objects.filter(forma_pagamento__iexact=forma_pagamento.strip()).first()
+            if forma is None:
+                return f"Forma de pagamento desconhecida: {forma_pagamento}. Veja opcoes_de_cadastro."
+        if tipo is None and forma is None:
+            return "Nada a corrigir: informe o tipo ou a forma de pagamento."
+        return self._acao(self.balcao.corrigir_capa(self._objeto(ref), tipo_pagamento=tipo, forma_pagamento=forma))
+
+    def descartar_expediente(self, expediente: str, motivo: str) -> str:
+        """Arquiva um expediente da caixa postal sem abrir processo (ex.: reenvio de nota já paga).
+
+        Args:
+            expediente: expediente:<caso>, como em ver_caixa_postal.
+            motivo: Por que não vira processo (ex.: "reenvio da NF 640, já paga no processo:9").
+        """
+        caso_id = expediente.split(":", 1)[-1].strip()
+        if caso_id not in {c.id for c in self._recebidos()}:
+            return f"{expediente} não está na sua caixa postal."
+        self.ctx.expedientes_descartados[caso_id] = motivo
+        self.ctx.achado("expediente_descartado", f"{self.balcao.chave} arquivou {expediente} sem processo: {motivo}",
+                        caso_id, agente=self.balcao.chave)
+        return f"{expediente} arquivado sem processo."
 
     def cancelar_processo(self, ref: str, justificativa: str) -> str:
         """Cancela o processo.

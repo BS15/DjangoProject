@@ -47,6 +47,7 @@ class Contexto:
         self.dia: dt.date | None = None
         self.processos_do_caso: dict[str, list[int]] = {}
         self.caso_do_processo: dict[int, str] = {}
+        self.expedientes_descartados: dict[str, str] = {}  # caso → motivo (arquivado sem abrir processo)
         self.caso_da_ref: dict[str, str] = {}  # verbas e suprimentos ("diaria:3") → caso
         self.refs_do_caso: dict[str, list[str]] = {}
         self.achados: list[dict] = []

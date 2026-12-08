@@ -6,6 +6,7 @@ from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_GET
 
 from apps.pagamentos.views.shared import render_filtered_list
+from apps.verbas_indenizatorias.constants import EstadoVerba
 from apps.verbas_indenizatorias.filters import DiariaFilter
 from apps.verbas_indenizatorias.forms import (
     ComprovanteDiariaFormSet,
@@ -111,6 +112,7 @@ def gerenciar_diaria_view(request, pk):
     prestacao = _obter_prestacao_sem_criar(diaria)
     comprovantes = prestacao.documentos.select_related('tipo').all() if prestacao else []
     reembolsos_combustivel = list(diaria.reembolsos_combustivel.prefetch_related('trechos').order_by('id'))
+    _anotar_cancelamento(reembolsos_combustivel)
 
     context = {
         'diaria': diaria,
@@ -479,3 +481,21 @@ __all__ = [
     'revisar_prestacao_view',
     'vinculo_diaria_spoke_view',
 ]
+
+
+def _anotar_cancelamento(reembolsos):
+    """Reembolso cancelado mostra quem cancelou, quando e o motivo (o beneficiário não tinha como saber)."""
+    from django.contrib.contenttypes.models import ContentType
+
+    from commons.workflow.models import TransicaoRegistro
+
+    cancelados = [r for r in reembolsos if r.estado == EstadoVerba.CANCELADO]
+    if not cancelados:
+        return
+    registros = TransicaoRegistro.objects.filter(
+        content_type=ContentType.objects.get_for_model(cancelados[0]),
+        object_id__in=[r.pk for r in cancelados], estado_destino=EstadoVerba.CANCELADO,
+    ).select_related("usuario").order_by("criado_em", "pk")
+    por_reembolso = {registro.object_id: registro for registro in registros}  # o último vale
+    for reembolso in cancelados:
+        reembolso.cancelamento = por_reembolso.get(reembolso.pk)

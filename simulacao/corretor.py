@@ -58,6 +58,13 @@ def corrigir(acervo: Acervo, rodada: Rodada) -> list[Correcao]:
             continue
         pks = ctx.processos_do_caso.get(caso.id, [])
         processos = list(Processo.objects.filter(pk__in=pks).order_by("pk"))
+        esperado_novo = str((gabarito.get("desfecho") or {}).get("processo_novo") or "")
+        if not processos and caso.id in ctx.expedientes_descartados:
+            situacao = "CONFERE" if esperado_novo.startswith("não criado") else "DIVERGE"
+            correcoes.append(Correcao(caso.id, caso.titulo, situacao, estado="(arquivado sem processo)",
+                                      esperado=esperado_novo,
+                                      detalhes=[f"expediente arquivado: {ctx.expedientes_descartados[caso.id]}"]))
+            continue
         if not processos:
             falha = next((r for r in reversed(rodada.registros) if r.caso == caso.id and not r.ok), None)
             detalhes = ["o caso não virou processo no GeCap"]

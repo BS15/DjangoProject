@@ -24,7 +24,11 @@ depois_da_viagem:
   observacao_do_beneficiario: "Mandei a nota do hotel. O certificado do curso ainda não saiu."
 respostas_do_mundo:
   secretaria:
-    se_pedirem_autorizacao_cofeci: {resposta: "Segue o ofício do COFECI autorizando a participação.", anexo: {arquivo: C22_autorizacao_cofeci.pdf, modelo: Autorização do COFECI, campos: {numero: "OF-COFECI 131/2027", data: 2027-01-12, autorizado: Ana Ribeiro, evento: "Curso de fiscalização, Curitiba, 25 a 27/01/2027"}}}
+    # Só "autorização" dispara (antes "cofeci" casava com qualquer pedido que citasse o curso do COFECI).
+    se_pedirem_autorizacao: {resposta: "Segue o ofício do COFECI autorizando a participação.", anexo: {arquivo: C22_autorizacao_cofeci.pdf, modelo: Autorização do COFECI, campos: {numero: "OF-COFECI 131/2027", data: 2027-01-08, autorizado: Ana Ribeiro, evento: "Curso de fiscalização, Curitiba, 25 a 27/01/2027"}}}
+    se_pedirem_certificado_de_participacao: {resposta: "O COFECI mandou o certificado do curso, segue.", anexo: {arquivo: C22_certificado.pdf, modelo: Declaração de comparecimento, campos: {declarante: COFECI, participante: Ana Ribeiro, evento: "Curso de fiscalização", datas: "25 a 27/01/2027", local: Curitiba, carga_horaria: "24 h"}}}
+  empresa_de_onibus:
+    se_pedirem_bilhete_de_embarque: {resposta: "Segue a segunda via dos bilhetes.", anexo: {arquivo: C22_bilhetes_onibus.pdf, modelo: Bilhete de passagem rodoviária, campos: {passageira: Ana Ribeiro, trechos: ["Florianópolis → Curitiba, 25/01/2027 06:30", "Curitiba → Florianópolis, 27/01/2027 18:00"], valor: 296.00}}}
   ana_ribeiro:
     se_pedirem_relatorio_de_viagem: {resposta: "Segue o relatório de viagem preenchido e assinado.", anexo: {arquivo: C22_relatorio_viagem.pdf, modelo: Relatório de viagem, campos: {servidora: Ana Ribeiro, periodo: "25 a 27/01/2027", atividades: "Curso de fiscalização (24 h), módulos de autuação e processo ético.", assinatura: Ana Ribeiro}}}
     se_pedirem_certificado_de_participacao: {resposta: "O certificado saiu hoje, segue.", anexo: {arquivo: C22_certificado.pdf, modelo: Declaração de comparecimento, campos: {declarante: COFECI, participante: Ana Ribeiro, evento: "Curso de fiscalização", datas: "25 a 27/01/2027", local: Curitiba, carga_horaria: "24 h"}}}

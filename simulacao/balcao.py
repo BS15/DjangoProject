@@ -179,6 +179,35 @@ class Balcao(BalcaoVerbas, BalcaoSuprimento):
             resposta.mensagens.append(("error", "processo criado não encontrado após o cadastro"))
         return self._resultado("criar_processo", processo, resposta)
 
+    def corrigir_capa(self, processo, *, tipo_pagamento=None, forma_pagamento=None) -> Resultado:
+        """Tela "Editar capa": o formulário vem preenchido com o que está gravado; muda só o pedido."""
+        from django import forms as djforms
+
+        from apps.pagamentos.forms import ProcessoCapaEdicaoForm
+
+        form = ProcessoCapaEdicaoForm(instance=processo, prefix="processo")
+        dados = {}
+        for nome, campo in form.fields.items():
+            if isinstance(campo, djforms.FileField):
+                continue
+            valor = form[nome].value()
+            if isinstance(campo, djforms.BooleanField):
+                if valor:
+                    dados[f"processo-{nome}"] = "on"
+                continue
+            if valor is None:
+                valor = ""
+            elif hasattr(valor, "isoformat"):
+                valor = valor.isoformat()
+            dados[f"processo-{nome}"] = valor
+        if tipo_pagamento is not None:
+            dados["processo-tipo_pagamento"] = tipo_pagamento.pk
+        if forma_pagamento is not None:
+            dados["processo-forma_pagamento"] = forma_pagamento.pk
+        resposta = self.sessao.submeter(reverse("pagamentos:processo_capa_detail", args=[processo.pk]),
+                                        reverse("pagamentos:editar_processo_capa_action", args=[processo.pk]), dados)
+        return self._resultado("corrigir_capa", processo, resposta)
+
     def anexar_documento(self, processo, tipo_documento: str, nome: str, conteudo: bytes) -> Resultado:
         """Acrescenta um documento pela tela de documentos (formset), como o operador."""
         tipos = obter_tipos_documento_para_processo(processo)
