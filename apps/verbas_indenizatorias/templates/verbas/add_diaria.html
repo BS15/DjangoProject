@@ -102,6 +102,12 @@ Preencha os dados da viagem e indique o proponente. Depois de salvar, confira o 
         <div class="text-danger small">{{ form.meio_de_transporte.errors }}</div>
     </div>
 
+    <div class="col-12 form-check ms-1">
+        {{ form.fora_da_jurisdicao }}
+        <label class="form-check-label" for="{{ form.fora_da_jurisdicao.id_for_label }}">{{ form.fora_da_jurisdicao.label }}</label>
+        <div class="text-danger small">{{ form.fora_da_jurisdicao.errors }}</div>
+    </div>
+
     <div class="col-12">
         <label class="form-label">{{ form.objetivo.label }}</label>
         {{ form.objetivo }}

@@ -44,7 +44,7 @@ from tests.conftest import (
     status_de,
     submeter_formulario,
 )
-from tests.fabricas_verbas import veiculo_proprio
+from tests.fabricas_verbas import dados_trechos, ida_e_volta, veiculo_proprio
 from tests.integridade.rotas import rota_por_view
 
 pytestmark = pytest.mark.django_db
@@ -146,13 +146,24 @@ def test_tramitacao_completa_por_papel(atores, autentique):
     diaria = Diaria.objects.get(beneficiario=credor)
     assert diaria.estado == EstadoVerba.RASCUNHO
     assert diaria.criado_por_id == solicitante.user.pk
-    assert diaria.trechos.count() == 2
     assert diaria.valor_total == Decimal("750.00")  # 2,5 diárias × R$ 300,00
+
+    # 1b. Pedido de reembolso de combustível junto com a diária (veículo próprio): os trechos de carro.
+    url_pedido = reverse("verbas_indenizatorias:solicitar_reembolso_diaria_spoke", args=[diaria.pk])
+    _ok(solicitante.get(url_pedido), "tela do pedido de reembolso")
+    _ok(submeter_formulario(solicitante, url_pedido,
+                            reverse("verbas_indenizatorias:solicitar_reembolso_diaria_action", args=[diaria.pk]),
+                            dados_trechos(ida_e_volta(diaria))), "pedido de reembolso")
+    reembolso = diaria.reembolsos_combustivel.get()
+    assert reembolso.estado == EstadoVerba.RASCUNHO and reembolso.trechos.count() == 2
+    assert not reembolso.calculo_informado  # km e preço ficam com o contas a pagar
 
     # 2. Solicitação de autorização.
     _ok(solicitante.post(reverse("verbas_indenizatorias:solicitar_autorizacao_diaria_action", args=[diaria.pk])),
         "solicitar autorização")
     assert _estado(diaria) == EstadoVerba.SOLICITADA
+    reembolso.refresh_from_db()
+    assert reembolso.estado == EstadoVerba.SOLICITADA  # segue junto com a diária
 
     # 3. Autorização: só o proponente indicado. O solicitante não autoriza (403) e outro membro da
     #    presidência, que autoriza diárias, não autoriza a dos outros.
@@ -168,6 +179,8 @@ def test_tramitacao_completa_por_papel(atores, autentique):
     assert _estado(diaria) == EstadoVerba.APROVADA
     diaria.refresh_from_db()
     assert diaria.autorizada is True
+    reembolso.refresh_from_db()
+    assert reembolso.estado == EstadoVerba.APROVADA  # a autorização do proponente vale para os dois
 
     # 4. Revisão operacional pelo operador de contas a pagar (emite o PCD).
     fila = _ok(operador.get(reverse("verbas_indenizatorias:revisar_solicitacoes_list")), "fila de revisão")
@@ -273,15 +286,17 @@ class TestQuemNaoTemOPapelEBarrado:
             reverse("verbas_indenizatorias:minhas_diarias_list")).context["diarias"]
         assert atores["solicitante"].get(reverse("verbas_indenizatorias:diarias_list")).status_code == 403
 
-    def test_roteiro_do_solicitante_so_em_rascunho(self, atores, diaria):
+    def test_pedido_de_reembolso_do_solicitante_so_em_rascunho(self, atores, diaria):
         from commons.workflow.carga import posicionar
-        url = reverse("verbas_indenizatorias:salvar_trechos_diaria_action", args=[diaria.pk])
+        url = reverse("verbas_indenizatorias:solicitar_reembolso_diaria_action", args=[diaria.pk])
         hub = reverse("verbas_indenizatorias:diaria_detail", args=[diaria.pk])
-        assert "Ajustar trechos" in atores["solicitante"].get(hub).content.decode()
+        assert "Pedir reembolso de combustível" in atores["solicitante"].get(hub).content.decode()
+        assert atores["beneficiario"].post(url, dados_trechos(ida_e_volta(diaria))).status_code == 302
+        diaria.reembolsos_combustivel.get().delete()
         posicionar(diaria, EstadoVerba.SOLICITADA)
-        assert atores["solicitante"].post(url, {}).status_code == 403
-        assert "Ajustar trechos" not in atores["solicitante"].get(hub).content.decode()
-        assert "Ajustar trechos" in atores["operador"].get(hub).content.decode()
+        assert atores["solicitante"].post(url, dados_trechos(ida_e_volta(diaria))).status_code == 403
+        assert "Pedir reembolso de combustível" not in atores["solicitante"].get(hub).content.decode()
+        assert "Pedir reembolso de combustível" in atores["operador"].get(hub).content.decode()
 
     def test_home_leva_funcionario_sem_papel_as_suas_diarias(self, persona_factory):
         resposta = persona_factory("recem_chegado").get(reverse("pagamentos:home_detail"))

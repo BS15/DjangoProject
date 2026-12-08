@@ -84,8 +84,11 @@ transicoes:
     para: solicitada
     papel: solicitante_verbas
     rotulo: Solicitar autorização
+    guardas:
+      - documento_fora_da_jurisdicao: {}
     efeitos:
       - definir_autorizada: {valor: false}
+      - acompanhar_reembolsos_da_diaria: {acao: solicitar, de: rascunho}
   autorizar:
     # Diária: só o proponente autoriza; a tela confere (o motor não recebe o usuário nas guardas).
     de: solicitada
@@ -94,6 +97,7 @@ transicoes:
     rotulo: Autorizar
     efeitos:
       - definir_autorizada: {valor: true}
+      - acompanhar_reembolsos_da_diaria: {acao: autorizar, de: solicitada}
   rejeitar:
     # Previsto no grafo; ainda sem tela.
     de: solicitada
@@ -108,6 +112,7 @@ transicoes:
     rotulo: Aprovar revisão operacional
     guardas:
       - verba_com_valor: {}
+      - documento_fora_da_jurisdicao: {}
   enviar_para_pagamento:
     de: revisada
     para: enviada_pagamento

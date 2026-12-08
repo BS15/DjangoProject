@@ -419,48 +419,55 @@ def cancelar_diaria_action(request, pk):
     return redirect('verbas_indenizatorias:diaria_detail', pk=diaria.id)
 
 
-
 @require_POST
 @login_required
-def salvar_trechos_diaria_action(request, pk):
-    """Grava o roteiro em trechos. Diária com reembolso de combustível ativo mantém um trecho de veículo próprio."""
+def solicitar_reembolso_diaria_action(request, pk):
+    """Cria o pedido de reembolso de combustível da diária (rascunho) com os trechos em veículo próprio.
+
+    O reembolso acompanha a diária: é solicitado e autorizado junto com ela (efeito
+    ``acompanhar_reembolsos_da_diaria``). Preço e km são informados depois pelo contas a pagar.
+    """
     from django.shortcuts import render
 
-    from apps.verbas_indenizatorias.forms import TrechoDiariaFormSet
-    from apps.verbas_indenizatorias.models import ESTADOS_REEMBOLSO_INATIVOS
-    from apps.verbas_indenizatorias.views.diarias.panels import trechos_editaveis
+    from apps.verbas_indenizatorias.forms import formset_novos_trechos
+    from apps.verbas_indenizatorias.models import ReembolsoCombustivel
+    from apps.verbas_indenizatorias.views.diarias.panels import pode_pedir_reembolso
 
     with transaction.atomic():
         diaria = get_object_or_404(Diaria.objects.select_for_update().select_related('beneficiario'), id=pk)
-        if not _pode_editar_solicitacao(request.user, diaria):
-            return HttpResponseForbidden("Fora do backoffice, o roteiro só muda enquanto a diária é rascunho.")
-        if not trechos_editaveis(diaria):
-            messages.error(request, f"A diária está {diaria.rotulo_estado}: o roteiro não pode mais ser alterado.")
-            return redirect("verbas_indenizatorias:diaria_detail", pk=pk)
-
-        formset = TrechoDiariaFormSet(request.POST, instance=diaria, prefix="trechos")
-        if formset.is_valid():
-            reembolso_ativo = diaria.reembolsos_combustivel.exclude(estado__in=ESTADOS_REEMBOLSO_INATIVOS).first()
-            restantes = [
-                f.cleaned_data for f in formset.forms
-                if f.cleaned_data and not f.cleaned_data.get("DELETE", False)
-            ]
-            tem_veiculo_proprio = any(
-                c.get("meio_de_transporte") and c["meio_de_transporte"].gera_reembolso_combustivel for c in restantes
+        if not pode_pedir_reembolso(request.user, diaria):
+            if diaria.usa_veiculo_proprio and _pode_editar_solicitacao(request.user, diaria):
+                messages.error(request, "A diária já tem reembolso de combustível ou não aceita mais o pedido.")
+                return redirect('verbas_indenizatorias:diaria_detail', pk=pk)
+            return HttpResponseForbidden(
+                "Reembolso de combustível: só para diária de veículo próprio, pedido por quem solicita a diária "
+                "(enquanto é rascunho) ou pelo backoffice."
             )
-            if reembolso_ativo and not tem_veiculo_proprio:
-                erro = (
-                    f"A diária tem o reembolso de combustível #{reembolso_ativo.pk}: mantenha ao menos um "
-                    "trecho de veículo próprio ou cancele o reembolso antes."
-                )
-                formset._non_form_errors = formset.error_class([erro])
-            else:
-                formset.save()
-                logger.info("mutation=salvar_trechos_diaria diaria_id=%s user_id=%s", diaria.id, request.user.pk)
-                messages.success(request, "Roteiro da diária atualizado.")
-                return redirect("verbas_indenizatorias:diaria_detail", pk=pk)
+        formset = formset_novos_trechos(diaria, data=request.POST)
+        if formset.is_valid():
+            reembolso = ReembolsoCombustivel(diaria=diaria)
+            try:
+                reembolso.iniciar_fluxo(request.user)
+            except ValidationError as exc:
+                messages.error(request, " ".join(exc.messages))
+                return redirect('verbas_indenizatorias:diaria_detail', pk=pk)
+            formset.instance = reembolso
+            formset.save()
+            # Diária já solicitada (pedido feito pelo backoffice): o reembolso a alcança.
+            if diaria.estado != EstadoVerba.RASCUNHO and reembolso.estado == EstadoVerba.RASCUNHO:
+                messages.info(request, "Solicite a autorização do reembolso no painel do reembolso.")
+            logger.info(
+                "mutation=solicitar_reembolso_diaria diaria_id=%s reembolso_id=%s user_id=%s",
+                diaria.id, reembolso.id, request.user.pk,
+            )
+            messages.success(
+                request,
+                "Reembolso de combustível incluído na solicitação. Ele segue junto com a diária; "
+                "o contas a pagar informa o preço e os km.",
+            )
+            return redirect('verbas_indenizatorias:diaria_detail', pk=pk)
 
-    messages.error(request, "Erro ao salvar o roteiro. Verifique os trechos.")
-    return render(request, "verbas/trechos_diaria_spoke.html", {
+    messages.error(request, "Erro ao salvar o pedido de reembolso. Verifique os trechos.")
+    return render(request, "verbas/solicitar_reembolso_diaria_spoke.html", {
         "diaria": diaria, "formset": formset, "editavel": True,
     }, status=400)

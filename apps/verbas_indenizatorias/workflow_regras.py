@@ -52,3 +52,35 @@ def verba_com_valor(obj):
             "indenizatórias. Cadastre o valor na tabela antes da revisão."
         )]
     return ["A verba está sem valor."]
+
+
+@efeito(
+    "acompanhar_reembolsos_da_diaria",
+    "A diária leva junto o pedido de reembolso de combustível: o reembolso que está em `de` executa a "
+    "mesma ação.",
+)
+def acompanhar_reembolsos_da_diaria(obj, *, contexto, acao, de):
+    """O reembolso é pedido junto com a diária (solicitação extra e opcional) e segue a decisão dela."""
+    if not _e_diaria(obj):
+        return
+    for reembolso in obj.reembolsos_combustivel.filter(estado=de):
+        reembolso.transicionar(acao, contexto.usuario)
+
+
+@guarda(
+    "documento_fora_da_jurisdicao",
+    "Diária fora da jurisdição tem o documento de autorização que a instalação exige "
+    "(setting VERBAS_DOCUMENTO_EXIGIDO_FORA_JURISDICAO; vazio = sem exigência).",
+)
+def documento_fora_da_jurisdicao(obj):
+    """Regra de instalação (ex.: CRECI-SC exige a autorização do COFECI para viagem fora de SC)."""
+    from django.conf import settings
+
+    if not _e_diaria(obj) or not getattr(obj, "fora_da_jurisdicao", False):
+        return []
+    nome = (getattr(settings, "VERBAS_DOCUMENTO_EXIGIDO_FORA_JURISDICAO", "") or "").strip()
+    if not nome:
+        return []
+    if obj.documentos.filter(tipo__tipo_documento__iexact=nome).exists():
+        return []
+    return [f"Diária com destino fora da jurisdição: anexe o documento \"{nome}\" antes de seguir."]

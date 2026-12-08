@@ -37,3 +37,31 @@ def diaria_veiculo_proprio(beneficiario, *, estado=None, processo=None, saida=No
     else:
         diaria.save()
     return diaria
+
+
+def dados_trechos(linhas, *, existentes=0):
+    """POST do formset de trechos do reembolso: ``linhas`` = [dict(origem, destino, data[, id, DELETE])]."""
+    dados = {
+        "trechos-TOTAL_FORMS": str(len(linhas)),
+        "trechos-INITIAL_FORMS": str(existentes),
+        "trechos-MIN_NUM_FORMS": "0",
+        "trechos-MAX_NUM_FORMS": "1000",
+    }
+    for i, linha in enumerate(linhas):
+        dados[f"trechos-{i}-ordem"] = str(linha.get("ordem", i + 1))
+        for chave, valor in linha.items():
+            if chave == "ordem":
+                continue
+            if chave == "DELETE":
+                if valor:
+                    dados[f"trechos-{i}-DELETE"] = "on"
+                continue
+            dados[f"trechos-{i}-{chave}"] = valor.isoformat() if hasattr(valor, "isoformat") else str(valor)
+    return dados
+
+
+def ida_e_volta(diaria):
+    return [
+        {"origem": diaria.cidade_origem, "destino": diaria.cidade_destino, "data": diaria.data_saida},
+        {"origem": diaria.cidade_destino, "destino": diaria.cidade_origem, "data": diaria.data_retorno},
+    ]

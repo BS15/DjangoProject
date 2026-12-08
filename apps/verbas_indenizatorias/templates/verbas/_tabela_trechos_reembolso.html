@@ -1,0 +1,22 @@
+{{ formset.management_form }}
+{% if formset.non_form_errors %}
+<div class="alert alert-danger">{{ formset.non_form_errors }}</div>
+{% endif %}
+<table class="table table-sm align-middle" id="tabela-trechos">
+    <thead>
+        <tr><th>Ordem</th><th>Origem</th><th>Destino</th><th>Data</th><th>Remover</th></tr>
+    </thead>
+    <tbody>
+        {% for form in formset %}
+        <tr>
+            {% for hidden in form.hidden_fields %}{{ hidden }}{% endfor %}
+            <td>{{ form.ordem }}<div class="text-danger small">{{ form.ordem.errors }}</div></td>
+            <td>{{ form.origem }}<div class="text-danger small">{{ form.origem.errors }}</div></td>
+            <td>{{ form.destino }}<div class="text-danger small">{{ form.destino.errors }}</div></td>
+            <td>{{ form.data }}<div class="text-danger small">{{ form.data.errors }}</div></td>
+            <td class="text-center">{{ form.DELETE }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+<p class="small text-muted mb-0">Informe só os trechos feitos em veículo próprio. A linha em branco adiciona um trecho; para mais de um trecho novo, salve e volte.</p>

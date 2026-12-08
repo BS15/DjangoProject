@@ -31,8 +31,10 @@ LIVRES_PARA_LOGADO = {
     "verbas_indenizatorias:diaria_create",
     "verbas_indenizatorias:add_diaria_action",
     "verbas_indenizatorias:diaria_detail",
-    "verbas_indenizatorias:trechos_diaria_spoke",
-    "verbas_indenizatorias:salvar_trechos_diaria_action",
+    "verbas_indenizatorias:solicitar_reembolso_diaria_spoke",  # reembolso pedido junto com a diária
+    "verbas_indenizatorias:solicitar_reembolso_diaria_action",
+    "verbas_indenizatorias:trechos_reembolso_spoke",  # quem vê a diária vê os trechos do reembolso
+    "verbas_indenizatorias:salvar_trechos_reembolso_action",
     "verbas_indenizatorias:solicitar_autorizacao_diaria_action",
     "verbas_indenizatorias:api_valor_unitario_diaria",
     "verbas_indenizatorias:api_diarias_iniciais_por_beneficiario",

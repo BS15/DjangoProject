@@ -1,9 +1,14 @@
-"""Reembolso de combustível — regra CRECI-SC.
+"""Reembolso de combustível.
 
-Diária com meio de transporte veículo próprio dá direito a reembolso de combustível:
-20% × preço médio da gasolina no estado para o período × km rodados. O operador de contas a pagar
-informa o preço e os km; o sistema calcula. O reembolso fica vinculado a uma diária e é pago em
-processo próprio (agrupamento de reembolsos revisados), não no processo da diária.
+Diária com meio de transporte veículo próprio dá direito a pedir reembolso de combustível:
+percentual (CRECI-SC: 20%) × preço médio da gasolina no estado para o período × km rodados.
+A diária segue a SCD (origem, destino(s), um meio de transporte); o reembolso é uma solicitação à
+parte, opcional, pedida junto com a diária, com os trechos feitos em veículo próprio. O contas a pagar
+informa o preço e os km; o sistema calcula. O reembolso é pago em processo próprio (agrupamento de
+reembolsos revisados), não no processo da diária.
+
+Regras que dependem da norma do órgão (CRECI-SC: distância mínima de 50 km, destino não limítrofe,
+autorização do COFECI fora de SC) ficam desligadas no código base e são ligadas por configuração.
 """
 
 from decimal import Decimal
@@ -26,7 +31,11 @@ from apps.verbas_indenizatorias.services.processo_integration import (
 )
 from commons.workflow.carga import posicionar
 from tests.conftest import mensagens
-from tests.fabricas_verbas import diaria_veiculo_proprio, veiculo_proprio
+from tests.fabricas_verbas import (
+    dados_trechos,
+    diaria_veiculo_proprio,
+    ida_e_volta,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -228,15 +237,16 @@ class TestFluxoCompleto:
 class TestTelas:
     def test_diaria_de_veiculo_proprio_mostra_o_reembolso(self, operador, diaria):
         url = reverse("verbas_indenizatorias:diaria_detail", args=[diaria.pk])
+        pedido = reverse("verbas_indenizatorias:solicitar_reembolso_diaria_spoke", args=[diaria.pk])
         html = operador.get(url).content.decode()
         assert "Reembolso de Combustível" in html
-        assert f"?diaria={diaria.pk}" in html
+        assert pedido in html
 
         _cadastrar(operador, diaria)
         reembolso = ReembolsoCombustivel.objects.get()
         html = operador.get(url).content.decode()
         assert reverse("verbas_indenizatorias:reembolso_detail", args=[reembolso.pk]) in html
-        assert f"?diaria={diaria.pk}" not in html
+        assert pedido not in html
 
     def test_detalhe_do_reembolso_mostra_o_calculo(self, operador, diaria):
         _cadastrar(operador, diaria)
@@ -261,133 +271,212 @@ class TestTelas:
         assert admin.get(url).status_code == 200
 
 
-def _post_trechos(persona, diaria, linhas):
-    """Envia o formset de trechos: ``linhas`` = [(trecho_ou_None, campos, apagar)]."""
-    dados = {
-        "trechos-TOTAL_FORMS": str(len(linhas)),
-        "trechos-INITIAL_FORMS": str(sum(1 for t, _, _ in linhas if t)),
-        "trechos-MIN_NUM_FORMS": "0",
-        "trechos-MAX_NUM_FORMS": "1000",
-    }
-    for i, (trecho, campos, apagar) in enumerate(linhas):
-        if trecho:
-            dados[f"trechos-{i}-id"] = str(trecho.pk)
-        dados[f"trechos-{i}-diaria"] = str(diaria.pk)
-        for chave, valor in campos.items():
-            dados[f"trechos-{i}-{chave}"] = valor
-        if apagar:
-            dados[f"trechos-{i}-DELETE"] = "on"
-    return persona.post(reverse("verbas_indenizatorias:salvar_trechos_diaria_action", args=[diaria.pk]), dados)
-
-
-def _campos(trecho):
-    return {
-        "ordem": str(trecho.ordem), "origem": trecho.origem, "destino": trecho.destino,
-        "data": trecho.data.isoformat(), "meio_de_transporte": str(trecho.meio_de_transporte_id),
-    }
-
-
 @pytest.fixture
 def aereo():
     meio, _ = MeiosDeTransporte.objects.get_or_create(meio_de_transporte="AÉREO")
     return meio
 
 
-class TestTrechos:
-    def test_diaria_nasce_com_ida_e_volta_no_meio_informado(self, diaria):
-        trechos = list(diaria.trechos.all())
-        assert [(t.ordem, t.origem, t.destino, t.data) for t in trechos] == [
-            (1, diaria.cidade_origem, diaria.cidade_destino, diaria.data_saida),
-            (2, diaria.cidade_destino, diaria.cidade_origem, diaria.data_retorno),
-        ]
-        assert all(t.meio_de_transporte_id == diaria.meio_de_transporte_id for t in trechos)
-        assert diaria.usa_veiculo_proprio
+@pytest.fixture
+def dono(persona_factory):
+    """Funcionário sem grupo que cadastra a diária (qualquer funcionário solicita)."""
+    return persona_factory("solicitante_diaria")
 
-    def test_volta_de_veiculo_proprio_torna_a_diaria_elegivel(self, operador, builder, aereo):
+
+@pytest.fixture
+def rascunho(builder, dono):
+    return diaria_veiculo_proprio(builder.credor(tipo="PF"), estado=EstadoVerba.RASCUNHO, criado_por=dono.user)
+
+
+def _pedir(persona, diaria, linhas=None):
+    linhas = ida_e_volta(diaria) if linhas is None else linhas
+    return persona.post(reverse("verbas_indenizatorias:solicitar_reembolso_diaria_action", args=[diaria.pk]),
+                        dados_trechos(linhas))
+
+
+def _salvar_trechos(persona, reembolso, linhas):
+    existentes = sum(1 for linha in linhas if "id" in linha)
+    return persona.post(reverse("verbas_indenizatorias:salvar_trechos_reembolso_action", args=[reembolso.pk]),
+                        dados_trechos(linhas, existentes=existentes))
+
+
+def _linha(trecho, **mudancas):
+    return {"id": trecho.pk, "reembolso": trecho.reembolso_id, "ordem": trecho.ordem, "origem": trecho.origem,
+            "destino": trecho.destino, "data": trecho.data, **mudancas}
+
+
+class TestDiariaSegueASCD:
+    """A diária guarda origem, destino(s) e um meio de transporte, como a SCD; sem roteiro."""
+
+    def test_diaria_nao_tem_trechos(self, diaria):
+        assert not hasattr(diaria, "trechos")
+        assert diaria.usa_veiculo_proprio
+        assert diaria.descricao_meios_transporte == "VEICULO PROPRIO"
+
+    def test_diaria_de_aviao_nao_da_reembolso(self, builder, aereo):
         diaria = diaria_veiculo_proprio(builder.credor(tipo="PF"), estado=EstadoVerba.APROVADA, meio=aereo)
         assert not diaria.usa_veiculo_proprio
-        ida, volta = diaria.trechos.all()
-        proprio = veiculo_proprio()
-        resposta = _post_trechos(operador, diaria, [
-            (ida, _campos(ida), False),
-            (volta, {**_campos(volta), "meio_de_transporte": str(proprio.pk)}, False),
-        ])
-        assert resposta.status_code == 302
-        assert diaria.usa_veiculo_proprio
-        assert diaria.descricao_meios_transporte == "AÉREO / VEICULO PROPRIO"
 
-        _cadastrar(operador, diaria, distancia_km="550")
-        reembolso = ReembolsoCombustivel.objects.get()
-        assert reembolso.valor_total == Decimal("698.39")  # 0,20 × 6,349 × 550 = 698,39
-        assert list(reembolso.trechos_veiculo_proprio) == [volta]
+    def test_formularios_da_diaria_e_dos_trechos_nao_pedem_km(self):
+        from apps.verbas_indenizatorias.forms import DiariaForm, TrechoReembolsoForm
 
-    def test_novo_trecho_pela_linha_em_branco(self, operador, diaria, aereo):
-        ida, volta = diaria.trechos.all()
-        resposta = _post_trechos(operador, diaria, [
-            (ida, _campos(ida), False),
-            (volta, {**_campos(volta), "ordem": "3"}, False),
-            (None, {"ordem": "2", "origem": diaria.cidade_destino, "destino": "BRASILIA",
-                    "data": diaria.data_retorno.isoformat(), "meio_de_transporte": str(aereo.pk)}, False),
-        ])
-        assert resposta.status_code == 302
-        assert [t.destino for t in diaria.trechos.all()] == [diaria.cidade_destino, "BRASILIA", diaria.cidade_origem]
-
-    def test_reembolso_ativo_exige_trecho_de_veiculo_proprio(self, operador, diaria, aereo):
-        _cadastrar(operador, diaria)
-        ida, volta = diaria.trechos.all()
-        resposta = _post_trechos(operador, diaria, [
-            (ida, {**_campos(ida), "meio_de_transporte": str(aereo.pk)}, False),
-            (volta, {**_campos(volta), "meio_de_transporte": str(aereo.pk)}, False),
-        ])
-        assert resposta.status_code == 400
-        assert "cancele o reembolso" in resposta.content.decode()
-        assert diaria.usa_veiculo_proprio
-
-    def test_trecho_fora_do_periodo_e_recusado(self, operador, diaria):
-        ida, volta = diaria.trechos.all()
-        resposta = _post_trechos(operador, diaria, [
-            (ida, {**_campos(ida), "data": "2001-01-01"}, False),
-            (volta, _campos(volta), False),
-        ])
-        assert resposta.status_code == 400
-        assert diaria.trechos.get(pk=ida.pk).data == diaria.data_saida
-
-    def test_roteiro_nao_fica_vazio(self, operador, diaria):
-        ida, volta = diaria.trechos.all()
-        resposta = _post_trechos(operador, diaria, [(ida, _campos(ida), True), (volta, _campos(volta), True)])
-        assert resposta.status_code == 400
-        assert diaria.trechos.count() == 2
-
-    def test_diaria_paga_nao_altera_roteiro(self, operador, builder, aereo):
-        diaria = diaria_veiculo_proprio(builder.credor(tipo="PF"), estado=EstadoVerba.PAGA)
-        ida, volta = diaria.trechos.all()
-        _post_trechos(operador, diaria, [
-            (ida, {**_campos(ida), "meio_de_transporte": str(aereo.pk)}, False), (volta, _campos(volta), False),
-        ])
-        assert diaria.trechos.get(pk=ida.pk).meio_de_transporte_id != aereo.pk
-        html = operador.get(reverse("verbas_indenizatorias:trechos_diaria_spoke", args=[diaria.pk])).content.decode()
-        assert "Salvar roteiro" not in html
-
-    def test_tela_da_diaria_mostra_o_roteiro(self, operador, diaria):
-        html = operador.get(reverse("verbas_indenizatorias:diaria_detail", args=[diaria.pk])).content.decode()
-        assert 'id="card-roteiro"' in html
-        assert reverse("verbas_indenizatorias:trechos_diaria_spoke", args=[diaria.pk]) in html
-
-
-class TestQuilometragemPeloOperador:
-    """Pedido do usuário (2026-12-07): a solicitação da diária não pede km; cada trecho só tem cidades,
-    data e meio. Os km do reembolso são informados pelo operador de contas a pagar, consultando um
-    serviço de mapas; o sistema oferece o link da rota dos trechos em veículo próprio."""
-
-    def test_solicitacao_e_trechos_nao_pedem_km(self):
-        from apps.verbas_indenizatorias.forms import DiariaForm, TrechoDiariaForm
-
-        for form in (DiariaForm, TrechoDiariaForm):
+        for form in (DiariaForm, TrechoReembolsoForm):
             assert not [c for c in form.base_fields if "km" in c or "distancia" in c]
         assert "distancia_km" in ReembolsoForm.base_fields
 
-    def test_rota_liga_os_trechos_de_veiculo_proprio(self, diaria):
-        url = diaria.url_rota_veiculo_proprio()
+
+class TestPedidoJuntoComADiaria:
+    def test_solicitante_pede_com_os_trechos_de_carro(self, dono, rascunho):
+        tela = dono.get(reverse("verbas_indenizatorias:solicitar_reembolso_diaria_spoke", args=[rascunho.pk]))
+        assert tela.status_code == 200
+        assert "Incluir pedido de reembolso" in tela.content.decode()
+        resposta = _pedir(dono, rascunho, [ida_e_volta(rascunho)[0]])
+        assert resposta.status_code == 302
+        reembolso = rascunho.reembolsos_combustivel.get()
+        assert reembolso.estado == EstadoVerba.RASCUNHO
+        assert [(t.origem, t.destino) for t in reembolso.trechos.all()] == [(rascunho.cidade_origem, rascunho.cidade_destino)]
+        assert reembolso.beneficiario_id == rascunho.beneficiario_id
+        assert reembolso.valor_total == 0 and not reembolso.calculo_informado
+
+    def test_tela_traz_ida_e_volta_preenchidas(self, dono, rascunho):
+        html = dono.get(reverse("verbas_indenizatorias:solicitar_reembolso_diaria_spoke", args=[rascunho.pk])).content.decode()
+        assert f'value="{rascunho.data_saida.isoformat()}"' in html
+        assert f'value="{rascunho.data_retorno.isoformat()}"' in html
+
+    def test_reembolso_acompanha_solicitacao_e_autorizacao(self, dono, rascunho, persona_factory):
+        _pedir(dono, rascunho)
+        reembolso = rascunho.reembolsos_combustivel.get()
+        rascunho.transicionar("solicitar", dono.user)
+        reembolso.refresh_from_db()
+        assert reembolso.estado == EstadoVerba.SOLICITADA
+        proponente = persona_factory("proponente_reembolso", perms=["verbas_indenizatorias.pode_autorizar_diarias"])
+        rascunho.refresh_from_db()
+        rascunho.transicionar("autorizar", proponente.user)
+        reembolso.refresh_from_db()
+        assert reembolso.estado == EstadoVerba.APROVADA
+
+    def test_diaria_sem_veiculo_proprio_nao_aceita_pedido(self, builder, dono, aereo):
+        diaria = diaria_veiculo_proprio(builder.credor(tipo="PF"), estado=EstadoVerba.RASCUNHO, meio=aereo,
+                                        criado_por=dono.user)
+        assert _pedir(dono, diaria).status_code == 403
+        html = dono.get(reverse("verbas_indenizatorias:diaria_detail", args=[diaria.pk])).content.decode()
+        assert "Pedir reembolso de combustível" not in html
+        assert not ReembolsoCombustivel.objects.exists()
+
+    def test_um_pedido_por_diaria(self, dono, rascunho):
+        _pedir(dono, rascunho)
+        resposta = _pedir(dono, rascunho)
+        assert resposta.status_code == 302
+        assert ReembolsoCombustivel.objects.count() == 1
+
+    def test_colega_sem_vinculo_nao_pede(self, persona_factory, rascunho):
+        assert _pedir(persona_factory("colega_reembolso"), rascunho).status_code == 403
+
+    def test_trecho_fora_do_periodo_e_recusado(self, dono, rascunho):
+        resposta = _pedir(dono, rascunho, [{"origem": "A", "destino": "B", "data": "2001-01-01"}])
+        assert resposta.status_code == 400
+        assert not ReembolsoCombustivel.objects.exists()
+
+    def test_pedido_sem_trecho_e_recusado(self, dono, rascunho):
+        assert _pedir(dono, rascunho, []).status_code == 400
+        assert not ReembolsoCombustivel.objects.exists()
+
+    def test_sem_calculo_a_revisao_barra(self, operador, dono, rascunho):
+        _pedir(dono, rascunho)
+        reembolso = rascunho.reembolsos_combustivel.get()
+        posicionar(reembolso, EstadoVerba.APROVADA)
+        with pytest.raises(ValidationError, match="sem valor"):
+            reembolso.transicionar("revisar", operador.user)
+
+
+class TestTrechosDoReembolso:
+    def test_backoffice_lanca_com_ida_e_volta(self, operador, diaria):
+        _cadastrar(operador, diaria)
+        reembolso = ReembolsoCombustivel.objects.get()
+        assert reembolso.trechos.count() == 2
+
+    def test_operador_ajusta_trechos(self, operador, dono, rascunho):
+        _pedir(dono, rascunho)
+        reembolso = rascunho.reembolsos_combustivel.get()
+        ida, volta = reembolso.trechos.all()
+        resposta = _salvar_trechos(operador, reembolso, [
+            _linha(ida), _linha(volta, ordem=3),
+            {"ordem": 2, "origem": rascunho.cidade_destino, "destino": "LAGES", "data": rascunho.data_retorno},
+        ])
+        assert resposta.status_code == 302
+        assert [t.destino for t in reembolso.trechos.all()] == [rascunho.cidade_destino, "LAGES", rascunho.cidade_origem]
+
+    def test_viagem_com_trecho_em_veiculo_do_orgao(self, operador, dono, rascunho):
+        """Caso real (CI de 08/10/2024): carro próprio até a primeira cidade e veículo do órgão depois."""
+        _pedir(dono, rascunho)
+        reembolso = rascunho.reembolsos_combustivel.get()
+        ida, volta = reembolso.trechos.all()
+        _salvar_trechos(operador, reembolso, [_linha(ida), _linha(volta, DELETE=True)])
+        assert list(reembolso.trechos_veiculo_proprio) == [ida]
+        consulta = parse_qs(urlparse(reembolso.url_rota_veiculo_proprio()).query)
+        assert consulta["origin"] == [rascunho.cidade_origem]
+        assert consulta["destination"] == [rascunho.cidade_destino]
+        assert "waypoints" not in consulta
+
+    def test_reembolso_nao_fica_sem_trecho(self, operador, dono, rascunho):
+        _pedir(dono, rascunho)
+        reembolso = rascunho.reembolsos_combustivel.get()
+        ida, volta = reembolso.trechos.all()
+        resposta = _salvar_trechos(operador, reembolso, [_linha(ida, DELETE=True), _linha(volta, DELETE=True)])
+        assert resposta.status_code == 400
+        assert reembolso.trechos.count() == 2
+
+    def test_dono_ajusta_so_em_rascunho(self, dono, rascunho):
+        _pedir(dono, rascunho)
+        reembolso = rascunho.reembolsos_combustivel.get()
+        ida, volta = reembolso.trechos.all()
+        assert _salvar_trechos(dono, reembolso, [_linha(ida, destino="LAGES"), _linha(volta)]).status_code == 302
+        rascunho.transicionar("solicitar", dono.user)
+        assert _salvar_trechos(dono, reembolso, [_linha(ida), _linha(volta)]).status_code == 403
+        assert reembolso.trechos.get(pk=ida.pk).destino == "LAGES"
+
+    def test_reembolso_revisado_nao_muda(self, operador, diaria):
+        _cadastrar(operador, diaria)
+        reembolso = ReembolsoCombustivel.objects.get()
+        posicionar(reembolso, EstadoVerba.REVISADA)
+        ida, volta = reembolso.trechos.all()
+        assert _salvar_trechos(operador, reembolso, [_linha(ida, destino="X"), _linha(volta)]).status_code == 403
+        html = operador.get(reverse("verbas_indenizatorias:trechos_reembolso_spoke", args=[reembolso.pk])).content.decode()
+        assert "Salvar trechos" not in html
+
+
+class TestCalculoPeloOperador:
+    """Os km do reembolso são informados pelo contas a pagar, consultando um serviço de mapas; o
+    sistema oferece o link da rota dos trechos e o print vai como documento comum."""
+
+    def _informar(self, operador, reembolso, **dados):
+        base = {"preco_combustivel": "6.349", "distancia_km": "550"}
+        base.update(dados)
+        return operador.post(
+            reverse("verbas_indenizatorias:informar_calculo_reembolso_action", args=[reembolso.pk]), base, follow=True,
+        )
+
+    def test_operador_informa_preco_e_km(self, operador, dono, rascunho):
+        _pedir(dono, rascunho)
+        reembolso = rascunho.reembolsos_combustivel.get()
+        html = operador.get(reverse("verbas_indenizatorias:reembolso_detail", args=[reembolso.pk])).content.decode()
+        assert 'id="form-calculo-reembolso"' in html and 'id="calculo-pendente"' in html
+        resposta = self._informar(operador, reembolso)
+        assert "Cálculo registrado: R$ 698.39." in mensagens(resposta)
+        reembolso.refresh_from_db()
+        assert reembolso.valor_total == Decimal("698.39")  # 0,20 × 6,349 × 550
+
+    def test_solicitante_nao_informa_calculo(self, dono, rascunho):
+        _pedir(dono, rascunho)
+        reembolso = rascunho.reembolsos_combustivel.get()
+        resposta = dono.post(reverse("verbas_indenizatorias:informar_calculo_reembolso_action", args=[reembolso.pk]),
+                             {"preco_combustivel": "6", "distancia_km": "100"})
+        assert resposta.status_code == 403
+
+    def test_rota_liga_os_trechos(self, operador, diaria):
+        _cadastrar(operador, diaria)
+        reembolso = ReembolsoCombustivel.objects.get()
+        url = reembolso.url_rota_veiculo_proprio()
         assert url.startswith("https://www.google.com/maps/dir/?api=1&")
         consulta = parse_qs(urlparse(url).query)
         assert consulta["origin"] == [diaria.cidade_origem]
@@ -395,19 +484,10 @@ class TestQuilometragemPeloOperador:
         assert consulta["waypoints"] == [diaria.cidade_destino]
         assert consulta["travelmode"] == ["driving"]
 
-    def test_so_trechos_de_veiculo_proprio_entram_na_rota(self, diaria, aereo):
-        ida = diaria.trechos.order_by("ordem").first()
-        ida.meio_de_transporte = aereo
-        ida.save()
-        consulta = parse_qs(urlparse(diaria.url_rota_veiculo_proprio()).query)
-        assert consulta["origin"] == [diaria.cidade_destino]
-        assert consulta["destination"] == [diaria.cidade_origem]
-        assert "waypoints" not in consulta
-
-    def test_cadastro_mostra_trechos_e_link_da_rota(self, operador, diaria):
+    def test_cadastro_mostra_ida_e_volta_e_link_da_rota(self, operador, diaria):
         resposta = operador.get(reverse("verbas_indenizatorias:reembolso_create") + f"?diaria={diaria.pk}")
         rota = resposta.context["form"].rotas_veiculo_proprio()[str(diaria.pk)]
-        assert rota["url"] == diaria.url_rota_veiculo_proprio()
+        assert rota["url"].startswith("https://www.google.com/maps/dir/?api=1&")
         assert len(rota["trechos"]) == 2
         html = resposta.content.decode()
         assert 'id="rotas-diarias"' in html and "Consultar distância no Google Maps" in html
@@ -419,3 +499,99 @@ class TestQuilometragemPeloOperador:
         html = operador.get(reverse("verbas_indenizatorias:reembolso_detail", args=[reembolso.pk])).content.decode()
         assert "Conferir distância no Google Maps" in html
         assert "https://www.google.com/maps/dir/?api=1&amp;" in html
+        assert "print da rota" in html
+
+
+class TestRegrasDaInstalacao:
+    """Regras CRECI-SC ligadas por configuração. O código base não as impõe (padrão desligado)."""
+
+    def test_codigo_base_nao_impoe_as_regras(self, settings, operador, diaria):
+        assert settings.VERBAS_REEMBOLSO_DISTANCIA_MINIMA_KM is None
+        assert settings.VERBAS_REEMBOLSO_EXIGE_DESTINO_NAO_LIMITROFE is False
+        assert settings.VERBAS_DOCUMENTO_EXIGIDO_FORA_JURISDICAO == ""
+        _cadastrar(operador, diaria, distancia_km="10")
+        assert ReembolsoCombustivel.objects.get().distancia_km == Decimal(10)
+        from apps.verbas_indenizatorias.forms import CalculoReembolsoForm
+        assert "destino_nao_limitrofe" not in CalculoReembolsoForm().fields
+
+    @pytest.mark.parametrize("ida,aceito", [("50", False), ("50.01", True), ("", False)])
+    def test_distancia_minima_vale_para_a_ida(self, settings, operador, diaria, ida, aceito):
+        """CRECI-SC: 50 km só de ida. Ida e volta de 60 km (total 120) não dá reembolso se a ida tem 50."""
+        settings.VERBAS_REEMBOLSO_DISTANCIA_MINIMA_KM = "50"
+        resposta = operador.post(reverse("verbas_indenizatorias:add_reembolso_action"),
+                                 _dados(diaria, distancia_km="120", distancia_ida_km=ida))
+        assert ReembolsoCombustivel.objects.exists() is aceito
+        if not aceito:
+            erros = str(resposta.context["form"].errors["distancia_ida_km"])
+            assert ("acima de 50 km" in erros) if ida else ("distância de ida" in erros)
+        else:
+            assert ReembolsoCombustivel.objects.get().distancia_ida_km == Decimal("50.01")
+
+    def test_campo_de_ida_so_aparece_com_a_regra_ligada(self, settings):
+        from apps.verbas_indenizatorias.forms import CalculoReembolsoForm
+
+        assert "distancia_ida_km" not in CalculoReembolsoForm().fields
+        settings.VERBAS_REEMBOLSO_DISTANCIA_MINIMA_KM = "50"
+        assert "distancia_ida_km" in CalculoReembolsoForm().fields
+
+    def test_pedido_sem_km_nao_esbarra_na_distancia_minima(self, settings, dono, rascunho):
+        settings.VERBAS_REEMBOLSO_DISTANCIA_MINIMA_KM = "50"
+        settings.VERBAS_REEMBOLSO_EXIGE_DESTINO_NAO_LIMITROFE = True
+        assert _pedir(dono, rascunho).status_code == 302
+        assert rascunho.reembolsos_combustivel.exists()
+
+    def test_destino_nao_limitrofe_confirmado_pelo_operador(self, settings, operador, dono, rascunho):
+        settings.VERBAS_REEMBOLSO_EXIGE_DESTINO_NAO_LIMITROFE = True
+        _pedir(dono, rascunho)
+        reembolso = rascunho.reembolsos_combustivel.get()
+        url = reverse("verbas_indenizatorias:informar_calculo_reembolso_action", args=[reembolso.pk])
+        html = operador.get(reverse("verbas_indenizatorias:reembolso_detail", args=[reembolso.pk])).content.decode()
+        assert "destino_nao_limitrofe" in html
+        resposta = operador.post(url, {"preco_combustivel": "6", "distancia_km": "300"}, follow=True)
+        assert any("limítrofe" in m for m in mensagens(resposta))
+        reembolso.refresh_from_db()
+        assert not reembolso.calculo_informado
+        operador.post(url, {"preco_combustivel": "6", "distancia_km": "300", "destino_nao_limitrofe": "on"})
+        reembolso.refresh_from_db()
+        assert reembolso.valor_total == Decimal("360.00") and reembolso.destino_nao_limitrofe
+
+    def _diaria_fora(self, builder, dono, **campos):
+        return diaria_veiculo_proprio(builder.credor(tipo="PF"), estado=EstadoVerba.RASCUNHO, criado_por=dono.user,
+                                      fora_da_jurisdicao=True, **campos)
+
+    def test_fora_da_jurisdicao_sem_exigencia_no_codigo_base(self, builder, dono):
+        diaria = self._diaria_fora(builder, dono)
+        diaria.transicionar("solicitar", dono.user)
+        assert diaria.estado == EstadoVerba.SOLICITADA
+
+    def test_fora_da_jurisdicao_exige_o_documento_configurado(self, settings, builder, dono):
+        from django.core.files.base import ContentFile
+
+        from apps.pagamentos.domain_models import TiposDocumento
+        from apps.verbas_indenizatorias.models import DocumentoDiaria
+
+        settings.VERBAS_DOCUMENTO_EXIGIDO_FORA_JURISDICAO = "AUTORIZAÇÃO DO COFECI"
+        diaria = self._diaria_fora(builder, dono)
+        with pytest.raises(ValidationError, match="AUTORIZAÇÃO DO COFECI"):
+            diaria.transicionar("solicitar", dono.user)
+        tipo = TiposDocumento.objects.create(tipo_documento="AUTORIZAÇÃO DO COFECI")
+        DocumentoDiaria.objects.create(diaria=diaria, tipo=tipo, arquivo=ContentFile(b"%PDF-1.4", name="cofeci.pdf"))
+        diaria.transicionar("solicitar", dono.user)
+        assert diaria.estado == EstadoVerba.SOLICITADA
+
+    def test_diaria_dentro_da_jurisdicao_nao_exige(self, settings, builder, dono):
+        settings.VERBAS_DOCUMENTO_EXIGIDO_FORA_JURISDICAO = "AUTORIZAÇÃO DO COFECI"
+        diaria = diaria_veiculo_proprio(builder.credor(tipo="PF"), estado=EstadoVerba.RASCUNHO, criado_por=dono.user)
+        diaria.transicionar("solicitar", dono.user)
+        assert diaria.estado == EstadoVerba.SOLICITADA
+
+    def test_headstart_semeia_o_documento_da_instalacao(self, settings):
+        from django.core.management import call_command
+
+        from apps.pagamentos.domain_models import TiposDocumento
+
+        settings.VERBAS_DOCUMENTO_EXIGIDO_FORA_JURISDICAO = "Autorização do COFECI"
+        call_command("setup_headstart", verbosity=0)
+        assert TiposDocumento.objects.filter(
+            tipo_documento="AUTORIZAÇÃO DO COFECI", tipo_pagamento__tipo_pagamento="VERBAS INDENIZATÓRIAS"
+        ).exists()

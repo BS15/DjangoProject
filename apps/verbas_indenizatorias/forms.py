@@ -16,7 +16,7 @@ from apps.verbas_indenizatorias.models import (
     PrestacaoContasDiaria,
     ReembolsoCombustivel,
     Tabela_Valores_Unitarios_Verbas_Indenizatorias,
-    TrechoDiaria,
+    TrechoReembolso,
     url_rota_google_maps,
 )
 
@@ -40,8 +40,9 @@ class DiariaForm(forms.ModelForm):
 
     class Meta:
         model = Diaria
-        fields = ['data_solicitacao', 'beneficiario', 'proponente', 'tipo_solicitacao', 'diaria_inicial', 'data_saida', 'data_retorno', 'cidade_origem', 'cidade_destino', 'objetivo', 'meio_de_transporte', 'quantidade_diarias', 'valor_total']
+        fields = ['data_solicitacao', 'beneficiario', 'proponente', 'tipo_solicitacao', 'diaria_inicial', 'data_saida', 'data_retorno', 'cidade_origem', 'cidade_destino', 'fora_da_jurisdicao', 'objetivo', 'meio_de_transporte', 'quantidade_diarias', 'valor_total']
         widgets = {
+            'fora_da_jurisdicao': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'data_solicitacao': forms.DateInput(format='%Y-%m-%d', attrs={'class': 'form-control', 'type': 'date'}),
             'beneficiario': forms.Select(attrs={'class': 'form-select'}),
             'proponente': forms.Select(attrs={'class': 'form-select'}),
@@ -121,7 +122,7 @@ class _DiariaReembolsoChoiceField(forms.ModelChoiceField):
 
 
 def diarias_elegiveis_para_reembolso():
-    """Diárias com algum trecho de veículo próprio, ainda não pagas nem encerradas, sem reembolso ativo."""
+    """Diárias com veículo próprio, ainda não pagas nem encerradas, sem reembolso ativo."""
     from django.db.models import Exists, OuterRef
 
     from apps.verbas_indenizatorias.models import (
@@ -135,54 +136,113 @@ def diarias_elegiveis_para_reembolso():
     return (
         Diaria.objects.select_related("beneficiario")
         .filter(estado__in=_ESTADOS_DIARIA_ACEITAM_REEMBOLSO)
-        .filter(Exists(TrechoDiaria.objects.filter(
-            diaria=OuterRef("pk"), meio_de_transporte__gera_reembolso_combustivel=True
-        )))
+        .filter(meio_de_transporte__gera_reembolso_combustivel=True)
         .exclude(Exists(com_reembolso))
         .order_by("-data_saida", "-id")
     )
 
 
-class TrechoDiariaForm(forms.ModelForm):
+class TrechoReembolsoForm(forms.ModelForm):
     class Meta:
-        model = TrechoDiaria
-        fields = ['ordem', 'origem', 'destino', 'data', 'meio_de_transporte']
+        model = TrechoReembolso
+        fields = ['ordem', 'origem', 'destino', 'data']
         widgets = {
             'ordem': forms.NumberInput(attrs={'class': 'form-control form-control-sm', 'min': 1, 'style': 'width:5em'}),
             'origem': forms.TextInput(attrs={'class': 'form-control form-control-sm'}),
             'destino': forms.TextInput(attrs={'class': 'form-control form-control-sm'}),
             'data': forms.DateInput(format='%Y-%m-%d', attrs={'class': 'form-control form-control-sm', 'type': 'date'}),
-            'meio_de_transporte': forms.Select(attrs={'class': 'form-select form-select-sm'}),
         }
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields['meio_de_transporte'].required = True
 
 
 class _TrechosBaseFormSet(forms.BaseInlineFormSet):
+    """Ao menos um trecho, todos dentro do período da diária (``periodo`` = (saída, retorno))."""
+
+    def __init__(self, *args, periodo=None, **kwargs):
+        self.periodo = periodo
+        super().__init__(*args, **kwargs)
+
     def clean(self):
         super().clean()
         if any(self.errors):
             return
-        diaria = self.instance
         validos = [
             f for f in self.forms
             if f.cleaned_data and not f.cleaned_data.get('DELETE', False)
         ]
         if not validos:
-            raise forms.ValidationError("A diária precisa de ao menos um trecho.")
+            raise forms.ValidationError("Informe ao menos um trecho feito em veículo próprio.")
+        if not self.periodo:
+            return
+        saida, retorno = self.periodo
         for f in validos:
             data = f.cleaned_data.get('data')
-            if data and not (diaria.data_saida <= data <= diaria.data_retorno):
-                f.add_error('data', 'Fora do período da diária '
-                            f'({diaria.data_saida:%d/%m/%Y} a {diaria.data_retorno:%d/%m/%Y}).')
+            if data and not (saida <= data <= retorno):
+                f.add_error('data', f'Fora do período da diária ({saida:%d/%m/%Y} a {retorno:%d/%m/%Y}).')
 
 
-TrechoDiariaFormSet = inlineformset_factory(
-    Diaria, TrechoDiaria, form=TrechoDiariaForm, formset=_TrechosBaseFormSet,
+TrechoReembolsoFormSet = inlineformset_factory(
+    ReembolsoCombustivel, TrechoReembolso, form=TrechoReembolsoForm, formset=_TrechosBaseFormSet,
     extra=1, can_delete=True,
 )
+
+
+def trechos_iniciais_da_diaria(diaria):
+    """Ida e volta da diária, para pré-preencher a solicitação de reembolso."""
+    return [
+        {'ordem': 1, 'origem': diaria.cidade_origem, 'destino': diaria.cidade_destino, 'data': diaria.data_saida},
+        {'ordem': 2, 'origem': diaria.cidade_destino, 'destino': diaria.cidade_origem, 'data': diaria.data_retorno},
+    ]
+
+
+def formset_novos_trechos(diaria, data=None):
+    """Formset da solicitação de reembolso (ainda sem reembolso gravado)."""
+    formset_class = inlineformset_factory(
+        ReembolsoCombustivel, TrechoReembolso, form=TrechoReembolsoForm, formset=_TrechosBaseFormSet,
+        extra=0 if data is not None else 3, can_delete=True,
+    )
+    if data is not None:
+        return formset_class(data, instance=ReembolsoCombustivel(), prefix='trechos',
+                             periodo=(diaria.data_saida, diaria.data_retorno))
+    iniciais = trechos_iniciais_da_diaria(diaria)
+    return formset_class(instance=ReembolsoCombustivel(), prefix='trechos', initial=iniciais,
+                         periodo=(diaria.data_saida, diaria.data_retorno))
+
+
+def _campos_das_regras_da_instalacao(form, settings):
+    """Campos que só existem quando a instalação liga a regra correspondente (ex.: CRECI-SC)."""
+    if getattr(settings, 'VERBAS_REEMBOLSO_DISTANCIA_MINIMA_KM', None) in (None, ''):
+        del form.fields['distancia_ida_km']
+    if not getattr(settings, 'VERBAS_REEMBOLSO_EXIGE_DESTINO_NAO_LIMITROFE', False):
+        del form.fields['destino_nao_limitrofe']
+
+
+class CalculoReembolsoForm(forms.ModelForm):
+    """Preço médio e km, informados pelo contas a pagar; o sistema calcula o valor."""
+
+    class Meta:
+        model = ReembolsoCombustivel
+        fields = ['preco_combustivel', 'distancia_km', 'distancia_ida_km', 'destino_nao_limitrofe']
+        widgets = {
+            'distancia_km': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'min': '0.1'}),
+            'distancia_ida_km': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'min': '0.1'}),
+            'preco_combustivel': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.001', 'min': '0.001'}),
+            'destino_nao_limitrofe': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+        }
+        help_texts = {
+            'distancia_km': (
+                'Total de km rodados em veículo próprio (ida e volta), conforme consulta a serviço de '
+                'mapas (ex.: Google Maps) com as cidades dos trechos do reembolso. Anexe o print da rota '
+                'como documento.'
+            ),
+        }
+
+    def __init__(self, *args, **kwargs):
+        from django.conf import settings
+
+        super().__init__(*args, **kwargs)
+        self.fields['preco_combustivel'].required = True
+        self.fields['distancia_km'].required = True
+        _campos_das_regras_da_instalacao(self, settings)
 
 
 class ReembolsoForm(forms.ModelForm):
@@ -194,39 +254,48 @@ class ReembolsoForm(forms.ModelForm):
 
     diaria = _DiariaReembolsoChoiceField(
         queryset=Diaria.objects.none(),
-        label="Diária (com trecho de veículo próprio)",
+        label="Diária (com veículo próprio)",
         widget=forms.Select(attrs={'class': 'form-select'}),
         help_text="Beneficiário, período e cidades são os da diária.",
     )
 
     class Meta:
         model = ReembolsoCombustivel
-        fields = ['diaria', 'numero_sequencial', 'preco_combustivel', 'distancia_km', 'objetivo']
+        fields = ['diaria', 'numero_sequencial', 'preco_combustivel', 'distancia_km', 'distancia_ida_km',
+                  'destino_nao_limitrofe', 'objetivo']
         widgets = {
             'numero_sequencial': forms.TextInput(attrs={'class': 'form-control'}),
             'distancia_km': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'min': '0.1'}),
+            'distancia_ida_km': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'min': '0.1'}),
             'preco_combustivel': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.001', 'min': '0.001'}),
             'objetivo': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Em branco: o objetivo da diária'}),
+            'destino_nao_limitrofe': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
         help_texts = {
             'distancia_km': (
                 'Total de km rodados em veículo próprio (ida e volta), conforme consulta a serviço de '
-                'mapas (ex.: Google Maps) com as cidades dos trechos da diária.'
+                'mapas (ex.: Google Maps). Pode ficar em branco e ser informado depois, no reembolso. '
+                'Os trechos começam como ida e volta da diária e podem ser ajustados no reembolso.'
             ),
         }
 
     def __init__(self, *args, **kwargs):
+        from django.conf import settings
+
         super().__init__(*args, **kwargs)
+        _campos_das_regras_da_instalacao(self, settings)
         queryset = diarias_elegiveis_para_reembolso()
         if self.instance.pk and self.instance.diaria_id:
             queryset = queryset | Diaria.objects.filter(pk=self.instance.diaria_id)
         self.fields['diaria'].queryset = queryset
 
     def rotas_veiculo_proprio(self):
-        """Por diária elegível: trechos em veículo próprio e link de rota, para o operador consultar os km."""
+        """Por diária elegível: ida e volta previstas e link de rota, para o operador consultar os km."""
+        from types import SimpleNamespace
+
         rotas = {}
-        for diaria in self.fields['diaria'].queryset.prefetch_related('trechos__meio_de_transporte'):
-            trechos = [t for t in diaria.trechos.all() if t.meio_de_transporte and t.meio_de_transporte.gera_reembolso_combustivel]
+        for diaria in self.fields['diaria'].queryset:
+            trechos = [SimpleNamespace(**t) for t in trechos_iniciais_da_diaria(diaria)]
             rotas[str(diaria.pk)] = {
                 'trechos': [f"{t.origem} → {t.destino} ({t.data:%d/%m/%Y})" for t in trechos],
                 'url': url_rota_google_maps(trechos),

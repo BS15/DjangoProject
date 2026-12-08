@@ -10,8 +10,8 @@ from apps.verbas_indenizatorias.forms import (
     ComprovanteDiariaFormSet,
     DiariaComSolicitacaoAssinadaForm,
     DiariaForm,
-    TrechoDiariaFormSet,
     diarias_elegiveis_para_reembolso,
+    formset_novos_trechos,
 )
 from apps.verbas_indenizatorias.models import Diaria, PrestacaoContasDiaria
 from apps.verbas_indenizatorias.services.autorizacao_diarias import (
@@ -109,11 +109,7 @@ def gerenciar_diaria_view(request, pk):
         return HttpResponseForbidden("Acesso negado a esta diária.")
     prestacao = _obter_prestacao_sem_criar(diaria)
     comprovantes = prestacao.documentos.select_related('tipo').all() if prestacao else []
-    reembolsos_combustivel = list(diaria.reembolsos_combustivel.order_by('id'))
-    pode_lancar_reembolso = (
-        request.user.has_perm('verbas_indenizatorias.pode_gerenciar_reembolsos')
-        and diarias_elegiveis_para_reembolso().filter(pk=diaria.pk).exists()
-    )
+    reembolsos_combustivel = list(diaria.reembolsos_combustivel.prefetch_related('trechos').order_by('id'))
 
     context = {
         'diaria': diaria,
@@ -122,39 +118,32 @@ def gerenciar_diaria_view(request, pk):
         'tipos_documento': _get_tipos_documento_verbas(),
         'pode_gerenciar_vinculo_diaria': _pode_gerenciar_vinculo_diaria(request.user),
         'reembolsos_combustivel': reembolsos_combustivel,
-        'pode_lancar_reembolso': pode_lancar_reembolso,
-        'trechos': list(diaria.trechos.select_related('meio_de_transporte')),
-        'pode_editar_trechos': pode_editar_trechos(request.user, diaria),
+        'pode_pedir_reembolso': pode_pedir_reembolso(request.user, diaria),
         'pode_solicitar': _pode_editar_solicitacao(request.user, diaria) and diaria.estado == 'rascunho',
         'backoffice_diarias': _e_backoffice_de_diarias(request.user),
     }
     return render(request, 'verbas/gerenciar_diaria.html', context)
 
 
-def trechos_editaveis(diaria):
-    """Roteiro ajustável até o pagamento (e fora de processo selado)."""
-    from apps.verbas_indenizatorias.models import _ESTADOS_DIARIA_ACEITAM_REEMBOLSO
-    from commons.shared.processo_guards import is_processo_selado
-
-    return diaria.estado in _ESTADOS_DIARIA_ACEITAM_REEMBOLSO and not is_processo_selado(diaria.processo)
-
-
-def pode_editar_trechos(user, diaria):
-    """Backoffice ajusta até o pagamento; o solicitante, só enquanto a diária é rascunho."""
-    return trechos_editaveis(diaria) and _pode_editar_solicitacao(user, diaria)
+def pode_pedir_reembolso(user, diaria):
+    """Reembolso de combustível é pedido junto com a diária: por quem a solicita (enquanto é rascunho),
+    pelo backoffice de diárias ou pela gestão de reembolsos; só para diária de veículo próprio, sem
+    outro reembolso ativo."""
+    pode = _pode_editar_solicitacao(user, diaria) or user.has_perm('verbas_indenizatorias.pode_gerenciar_reembolsos')
+    return pode and diarias_elegiveis_para_reembolso().filter(pk=diaria.pk).exists()
 
 
 @require_GET
 @login_required
-def trechos_diaria_spoke_view(request, pk):
-    """Roteiro da diária em trechos: um trecho por mudança de meio de transporte."""
-    diaria = get_object_or_404(Diaria.objects.select_related('beneficiario'), id=pk)
+def solicitar_reembolso_diaria_spoke_view(request, pk):
+    """Pedido de reembolso de combustível da diária: os trechos feitos em veículo próprio."""
+    diaria = get_object_or_404(Diaria.objects.select_related('beneficiario', 'meio_de_transporte'), id=pk)
     if not _pode_ver_diaria(request.user, diaria):
         return HttpResponseForbidden("Acesso negado a esta diária.")
-    return render(request, 'verbas/trechos_diaria_spoke.html', {
+    return render(request, 'verbas/solicitar_reembolso_diaria_spoke.html', {
         'diaria': diaria,
-        'formset': TrechoDiariaFormSet(instance=diaria, prefix='trechos'),
-        'editavel': pode_editar_trechos(request.user, diaria),
+        'formset': formset_novos_trechos(diaria),
+        'editavel': pode_pedir_reembolso(request.user, diaria),
     })
 
 
