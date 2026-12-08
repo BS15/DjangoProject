@@ -14,7 +14,12 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.pagamentos.domain_models import EstadoProcesso, Processo, SubtiposDePagamento
+from apps.pagamentos.domain_models import (
+    EstadoProcesso,
+    Processo,
+    SubtiposDePagamento,
+    TiposDePagamento,
+)
 from apps.retencoes.models import (
     CodigosImposto,
     DocumentoPagamentoImposto,
@@ -361,8 +366,9 @@ def test_painel_reinf_esta_no_menu():
 # Subtipo do processo de recolhimento (ISS por prefeitura, INSS de terceiros, tributos federais)
 # ---------------------------------------------------------------------------
 def test_recolhimento_recebe_subtipo_configurado_no_codigo(nova_retencao):
-    def subtipo(nome):
-        return SubtiposDePagamento.objects.get(tipo_pagamento__tipo_pagamento="IMPOSTOS", subtipo_pagamento=nome)
+    def subtipo(nome):  # subtipos de ISS vêm da configuração da instalação (IMPOSTOS_MUNICIPIOS_ISS)
+        impostos = TiposDePagamento.objects.get(tipo_pagamento="IMPOSTOS")
+        return SubtiposDePagamento.objects.get_or_create(tipo_pagamento=impostos, subtipo_pagamento=nome)[0]
 
     floripa, blumenau = nova_retencao(codigo="ISS-FLN"), nova_retencao(codigo="ISS-BNU")
     CodigosImposto.objects.filter(codigo="ISS-FLN").update(subtipo_pagamento=subtipo("ISS - FLORIANÓPOLIS"))

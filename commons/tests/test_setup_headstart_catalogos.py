@@ -102,3 +102,17 @@ def test_idempotente():
     assert TiposDePagamento.objects.count() == tipos
     assert SubtiposPagamento.objects.count() == subtipos
     assert TiposDeDocumento.objects.count() == docs
+
+
+def test_subtipos_de_iss_vem_da_configuracao_da_instalacao(settings):
+    """O código base não semeia municípios: cada "ISS - <município>" vem de IMPOSTOS_MUNICIPIOS_ISS."""
+    settings.IMPOSTOS_MUNICIPIOS_ISS = []
+    _rodar()
+    iss = SubtiposPagamento.objects.filter(tipo_pagamento__tipo_pagamento="IMPOSTOS",
+                                           subtipo_pagamento__startswith="ISS - ")
+    assert not iss.exists()
+
+    settings.IMPOSTOS_MUNICIPIOS_ISS = ["Florianópolis", "São José"]
+    _rodar()
+    assert set(iss.values_list("subtipo_pagamento", flat=True)) == {"ISS - FLORIANÓPOLIS", "ISS - SÃO JOSÉ"}
+

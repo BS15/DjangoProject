@@ -129,18 +129,11 @@ SUBTIPOS_PAGAMENTO_CANONICOS = {
     # O processo de recolhimento recebe o subtipo configurado no código de imposto
     # (CodigosImposto.subtipo_pagamento). Sem ele, códigos da EFD-Reinf seguem a série:
     # S2000 → INSS DE TERCEIROS, S4000 → TRIBUTOS FEDERAIS. Cada prefeitura tem a sua guia de
-    # ISS, então tem o seu subtipo.
+    # ISS, então tem o seu subtipo "ISS - <município>": os municípios são da instalação
+    # (settings.IMPOSTOS_MUNICIPIOS_ISS), ver subtipos_pagamento().
     "IMPOSTOS": {
         "TRIBUTOS FEDERAIS": [],
         "INSS DE TERCEIROS": [],
-        "ISS - BALNEÁRIO CAMBORIÚ": [],
-        "ISS - BLUMENAU": [],
-        "ISS - CHAPECÓ": [],
-        "ISS - CRICIÚMA": [],
-        "ISS - FLORIANÓPOLIS": [],
-        "ISS - LAGES": [],
-        "ISS - PALHOÇA": [],
-        "ISS - SÃO JOSÉ": [],
     },
     "ENCARGOS DA FOLHA": {
         "FGTS": [],
@@ -178,6 +171,16 @@ SUBTIPOS_PAGAMENTO_CANONICOS = {
         "TARIFAS BANCÁRIAS": ["EXTRATO BANCÁRIO", "DEMONSTRATIVO DE TARIFAS"],
     },
 }
+
+def subtipos_pagamento():
+    """Subtipos canônicos mais um "ISS - <município>" de IMPOSTOS por município configurado na instalação."""
+    from django.conf import settings
+
+    subtipos = {tipo: dict(itens) for tipo, itens in SUBTIPOS_PAGAMENTO_CANONICOS.items()}
+    for municipio in getattr(settings, "IMPOSTOS_MUNICIPIOS_ISS", []) or []:
+        subtipos["IMPOSTOS"][f"ISS - {municipio.strip().upper()}"] = []
+    return subtipos
+
 
 GRUPOS_PERMISSOES = {
     "FUNCIONARIO(A) CONTAS A PAGAR": [
@@ -375,9 +378,10 @@ class Command(BaseCommand):
             tipo_pagamento__in=TIPOS_PAGAMENTO_CANONICOS
         )}
 
+        subtipos_por_tipo = subtipos_pagamento()
         subtipos_existentes = list(SubtiposDePagamento.objects.all())
         subtipos_por_chave = {}
-        for nome_tipo, subtipos in SUBTIPOS_PAGAMENTO_CANONICOS.items():
+        for nome_tipo, subtipos in subtipos_por_tipo.items():
             tipo = tipos_por_nome[nome_tipo]
             for nome_subtipo in subtipos:
                 subtipo = next(
@@ -412,7 +416,7 @@ class Command(BaseCommand):
             for nome_doc in _documentos_da_instalacao_para_verbas()
         ] + [
             (tipos_por_nome[nome_tipo], subtipos_por_chave[(nome_tipo, nome_subtipo)], nome_doc)
-            for nome_tipo, subtipos in SUBTIPOS_PAGAMENTO_CANONICOS.items()
+            for nome_tipo, subtipos in subtipos_por_tipo.items()
             for nome_subtipo, documentos in subtipos.items()
             for nome_doc in documentos
         ]
