@@ -269,12 +269,17 @@ class ProcessoBuilder:
 
     # -- lastro documental -------------------------------------------------
     def anexar(self, processo, tipo_nome: str, *, ordem=None, conteudo=None):
-        return DocumentoProcesso.objects.create(
+        documento = DocumentoProcesso.objects.create(
             processo=processo,
             tipo=self.tipo_documento(tipo_nome, processo.tipo_pagamento),
             ordem=ordem or processo.documentos.count() + 1,
-            arquivo=ContentFile(conteudo if conteudo is not None else pdf_bytes(), name=f"{uuid.uuid4().hex[:6]}.pdf"),
+            arquivo=ContentFile(pdf_bytes(), name=f"{uuid.uuid4().hex[:6]}.pdf"),
         )
+        if conteudo is not None:
+            # Arquivo vazio/corrompido no storage (o upload recusa; os turnpikes precisam recusar também).
+            with documento.arquivo.storage.open(documento.arquivo.name, "wb") as destino:
+                destino.write(conteudo)
+        return documento
 
     def documento_orcamentario(self, processo, numero="2026NE000123"):
         self.anexar(processo, "DOCUMENTOS ORÇAMENTÁRIOS")
