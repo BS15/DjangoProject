@@ -157,9 +157,9 @@ def cerebro():
     return CerebroRoteirizado()
 
 
-def _ia(cerebro, papeis, limite=5.0):
+def _ia(cerebro, papeis, limite=5.0, ao_esgotar="parar"):
     cliente = anthropic.Anthropic(api_key="teste", http_client=httpx.Client(transport=httpx.MockTransport(cerebro)))
-    return ConfigIA.montar(papeis, ambiente={}, cliente=cliente, limite_usd=limite)
+    return ConfigIA.montar(papeis, ambiente={}, cliente=cliente, limite_usd=limite, ao_esgotar=ao_esgotar)
 
 
 def test_chave_alternativa_quando_anthropic_api_key_falta(monkeypatch):

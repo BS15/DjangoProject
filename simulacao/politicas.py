@@ -145,6 +145,7 @@ class ContasAPagar(TrabalhoDeVerbas, TrabalhoDeSuprimento, Politica):
     def trabalhar(self) -> list[Resultado]:
         if self._ia("contas_a_pagar"):
             return self._trabalhar_com_ia()
+        self._retomar_do_agente()
         resultados = []
         while self.caixa_postal:
             caso = self.caixa_postal.pop(0)
@@ -183,6 +184,16 @@ class ContasAPagar(TrabalhoDeVerbas, TrabalhoDeSuprimento, Politica):
                 self.ctx.achado("nao_coberto", f"Fluxo '{caso.fluxo}' não é tratado pelo contas a pagar", caso.id,
                                 agente=self.balcao.chave)
         return resultados + trabalho_por_kit(self, KitContasAPagar)
+
+    def _retomar_do_agente(self) -> None:
+        """Teto de IA atingido no meio da rodada: os expedientes que o agente recebeu e não cadastrou voltam para a
+        caixa postal da política determinística (senão ficariam parados sem ninguém)."""
+        if not self.casos_recebidos:
+            return
+        pendentes = [c for c in self.casos_recebidos if c.id not in self.ctx.processos_do_caso
+                     and c.id not in self.ctx.expedientes_descartados]
+        self.casos_recebidos.clear()
+        self.caixa_postal[:0] = pendentes
 
     def _tratar_eventos(self) -> list[Resultado]:
         """O credor avisa que cancelou a nota: o setor cancela o processo que ainda não foi pago."""

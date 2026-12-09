@@ -45,6 +45,10 @@ class RotinasDeServidor(RotinasDoSuprido):
             novos = [c for c in self.caixa_postal if c.fluxo == "verbas"]
             self.caixa_postal[:] = [c for c in self.caixa_postal if c.fluxo != "verbas"]
             return trabalho_do_beneficiario(self, novos) + self.rotinas_do_suprido()
+        # Teto de IA atingido: os pedidos que o agente recebeu e não cadastrou voltam para a política.
+        pendentes = [c for c in self.casos_de_verbas if c.id not in self.ctx.refs_do_caso]
+        self.casos_de_verbas.clear()
+        self.caixa_postal[:0] = pendentes
         resultados = []
         restantes = []
         for caso in self.caixa_postal:

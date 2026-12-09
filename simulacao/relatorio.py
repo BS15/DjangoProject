@@ -85,6 +85,7 @@ def escrever(rodada: Rodada, correcoes: list[Correcao], saida: Path, *, banco_ma
         "correcoes": [c.__dict__ for c in correcoes], "recolhimentos": recolhimentos, "reinf": reinf,
         "desvio_guia_sem_comprovante": desvio, "achados": achados, "diagnosticos": rodada.diagnosticos,
         "agentes": ({"modelos": ia.modelos, "esforcos": ia.esforcos, "conversas": len(ia.conversas),
+                     "ao_esgotar": ia.ao_esgotar, "teto_atingido_em": ia.esgotado_em,
                      "expedientes_pulados": len(ia.puladas), "usd": round(ia.usd, 4),
                      "uso_por_papel": {p: u.__dict__ for p, u in ia.uso_por_papel().items()}} if ia else None),
     }
@@ -109,6 +110,10 @@ def escrever(rodada: Rodada, correcoes: list[Correcao], saida: Path, *, banco_ma
         L.append(f"- **Custo de API (estimado pela tabela de preços):** US$ {ia.usd:.2f} em {len(ia.conversas)} "
                  f"conversa(s) (limite US$ {ia.limite_usd:.2f}); {len(ia.puladas)} expediente(s) sem chamar o "
                  "agente porque nada tinha mudado na fila dele\n")
+        if ia.esgotado_em:
+            L.append(f"- **Teto de custo atingido em {ia.esgotado_em}:** dali em diante os papéis seguiram as políticas "
+                     "determinísticas até o fim da rodada (`--ao-esgotar deterministico`). Decisões depois dessa data "
+                     "não são dos agentes.\n")
         L.append("> Fase 1: os papéis listados no título decidem com IA, pelas mesmas telas; os demais seguem as "
                  "políticas determinísticas. Um defeito que \"passou\" aqui passou também pelo julgamento do agente.\n")
     else:
