@@ -294,6 +294,26 @@ def analise_conselho_registrada(obj, *, situacoes: list, ligada_por: str = ""):
     return []
 
 
+@guarda("destino_igual_ao_autorizado", "Destino do pagamento (PIX, conta, código de barras, credor) igual ao autorizado.")
+def destino_igual_ao_autorizado(obj):
+    from apps.pagamentos.services.destino_pagamento import divergencias_do_destino
+
+    mudou = divergencias_do_destino(obj)
+    if not mudou:
+        return []
+    return [(
+        f"O destino do pagamento mudou depois da autorização ({', '.join(mudou)}). "
+        "Para pagar ao novo destino, revogue o envio e submeta o processo a nova autorização."
+    )]
+
+
+@efeito("congelar_destino_pagamento", "Grava o destino do pagamento (PIX, conta, código de barras) autorizado.")
+def congelar_destino_pagamento(obj, *, contexto):
+    from apps.pagamentos.services.destino_pagamento import congelar_destino
+
+    congelar_destino(obj)
+
+
 @efeito("gerar_termo_processo", "Gera o PDF do termo e o anexa ao processo (sem duplicar).")
 def gerar_termo_processo(obj, *, contexto, modelo: str, arquivo: str, tipo_documento: str):
     processo = obj

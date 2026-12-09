@@ -216,6 +216,10 @@ class Processo(ObjetoComWorkflow):
         default=False,
         help_text="Indica que existe uma Contingência ativa para este processo. Nenhuma operação financeira pode ser realizada enquanto este flag estiver ativo.",
     )
+    # Destino do pagamento autorizado pelo ordenador (services/destino_pagamento.py): gravado na
+    # autorização; o lançamento é recusado se o cadastro mudar depois.
+    destino_autorizado = models.JSONField("Destino autorizado", null=True, blank=True, editable=False)
+    destino_autorizado_em = models.DateTimeField("Destino congelado em", null=True, blank=True, editable=False)
     reuniao_conselho = models.ForeignKey(
         "pagamentos.ReuniaoConselhoFiscal",
         on_delete=models.SET_NULL,
@@ -240,6 +244,8 @@ class Processo(ObjetoComWorkflow):
         "conta_id",
         "tag_id",
         "n_pagamento_siscac",
+        "destino_autorizado",
+        "destino_autorizado_em",
     }
     _CAMPOS_LIBERADOS_SYNC_SISCAC = {"n_pagamento_siscac"}
 

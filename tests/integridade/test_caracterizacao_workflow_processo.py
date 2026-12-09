@@ -225,5 +225,13 @@ def test_toda_transicao_nomeada_no_codigo_existe_e_toda_transicao_tem_acao():
     todas = {t for nome in repositorio().vigentes for t in get_workflow(nome).definicao.transicoes}
     definidas = set(get_workflow(Processo).definicao.transicoes)
     usadas = {nome for item in _grafo_acoes() for nome in item["transicoes"]}
+    # Transições sem tela especializada são acionadas pela tela genérica (views/fluxo_generico.py).
+    from apps.pagamentos import fluxo
+
+    genericas = {
+        c for c, t in get_workflow(Processo).definicao.transicoes.items()
+        if t.acao not in fluxo.ACOES_USADAS and not t.automatica
+    }
     assert usadas - todas == set(), f"código aciona transições inexistentes: {sorted(usadas - todas)}"
-    assert definidas - usadas == set(), f"transições sem ação que as acione: {sorted(definidas - usadas)}"
+    sem_acao = definidas - usadas - genericas
+    assert sem_acao == set(), f"transições sem ação que as acione: {sorted(sem_acao)}"
