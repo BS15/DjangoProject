@@ -32,6 +32,7 @@ from apps.verbas_indenizatorias.models import (
 )
 from commons.shared.access_utils import user_is_entity_owner
 from commons.shared.file_validators import tipo_conteudo_por_nome
+from commons.shared.rede import ip_do_cliente
 
 # Arquivos do valor a receber: tipo de documento → campo do modelo.
 TIPOS_VALOR_A_RECEBER = {
@@ -215,7 +216,7 @@ def download_arquivo_seguro(request, tipo_documento, documento_id):
     RegistroAcessoArquivoProcessual.objects.create(
         usuario=request.user,
         nome_arquivo=nome_arquivo,
-        ip_address=request.META.get("REMOTE_ADDR"),
+        ip_address=ip_do_cliente(request),
     )
 
     return resposta_x_accel(arquivo.name, nome_arquivo)

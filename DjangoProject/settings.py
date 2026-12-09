@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 import json
 import os
 import sys
+from datetime import timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -26,22 +27,35 @@ load_dotenv(BASE_DIR / '.env')
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
+# SECURITY WARNING: don't run with debug turned on in production!
+DEBUG = os.getenv('DEBUG', 'False').lower() in ('true', '1', 'yes')
+
+# Execução da suíte de testes (pytest ou manage.py test).
+TESTANDO = 'pytest' in sys.modules or (len(sys.argv) > 1 and sys.argv[1] == 'test')
+
 # SECURITY WARNING: keep the secret key used in production secret!
-# Must be set via the SECRET_KEY environment variable in production.
-_secret_key = os.getenv('SECRET_KEY')
-if not _secret_key:
-    # Allow development without a .env file, but make the insecure fallback obvious.
+# Fora de DEBUG/testes, SECRET_KEY é obrigatória e não pode ser a chave de reserva
+# (pública no repositório) nem o valor de exemplo do .env.example.
+_CHAVE_RESERVA = 'django-insecure-fallback-key-for-local-dev-only-do-not-use-in-production'
+_CHAVES_DE_EXEMPLO = {'', 'replace-with-a-real-secret-key', _CHAVE_RESERVA}
+_secret_key = (os.getenv('SECRET_KEY') or '').strip()
+if _secret_key in _CHAVES_DE_EXEMPLO or _secret_key.startswith('django-insecure'):
+    if not (DEBUG or TESTANDO):
+        from django.core.exceptions import ImproperlyConfigured
+
+        raise ImproperlyConfigured(
+            'SECRET_KEY ausente ou insegura com DEBUG=False. Defina uma chave aleatória no .env '
+            '(python -c "from django.core.management.utils import get_random_secret_key; '
+            'print(get_random_secret_key())").'
+        )
     import warnings
     warnings.warn(
         "SECRET_KEY is not set via the environment. "
         "Using an insecure fallback – DO NOT use in production.",
         stacklevel=2,
     )
-    _secret_key = 'django-insecure-fallback-key-for-local-dev-only-do-not-use-in-production'
+    _secret_key = _CHAVE_RESERVA
 SECRET_KEY = _secret_key
-
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv('DEBUG', 'False').lower() in ('true', '1', 'yes')
 
 # EFD-Reinf: ambiente de envio (1 = produção, 2 = produção restrita/homologação).
 REINF_TP_AMB = os.getenv('REINF_TP_AMB', '2')
@@ -56,13 +70,13 @@ ALLOWED_HOSTS = [h.strip() for h in _allowed_hosts_env.split(',') if h.strip()]
 INSTALLED_APPS = [
     'django_filters',
     'simple_history',
+    'axes',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'debug_toolbar',
     'commons.apps.CommonsConfig',
     'commons.workflow.apps.WorkflowConfig',
     'commons.integracoes.apps.IntegracoesConfig',
@@ -76,7 +90,6 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
-    'debug_toolbar.middleware.DebugToolbarMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -86,7 +99,39 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'simple_history.middleware.HistoryRequestMiddleware',
+    # Por último: intercepta o bloqueio sinalizado pelo backend do axes.
+    'axes.middleware.AxesMiddleware',
 ]
+
+# Barra de depuração só em desenvolvimento (DEBUG=True).
+if DEBUG:
+    INSTALLED_APPS.append('debug_toolbar')
+    MIDDLEWARE.insert(0, 'debug_toolbar.middleware.DebugToolbarMiddleware')
+
+# ---------------------------------------------------------------------------
+# Autenticação: limite de tentativas de login (django-axes) e expiração da sessão
+# ---------------------------------------------------------------------------
+AUTHENTICATION_BACKENDS = [
+    'axes.backends.AxesStandaloneBackend',
+    'django.contrib.auth.backends.ModelBackend',
+]
+# Bloqueio por par usuário + IP: um atacante não tranca a conta de outra pessoa a partir de outro IP.
+AXES_LOCKOUT_PARAMETERS = [['username', 'ip_address']]
+AXES_FAILURE_LIMIT = int(os.getenv('LOGIN_LIMITE_TENTATIVAS', '5'))
+AXES_COOLOFF_TIME = timedelta(minutes=int(os.getenv('LOGIN_BLOQUEIO_MINUTOS', '15')))
+AXES_RESET_ON_SUCCESS = True
+AXES_LOCKOUT_TEMPLATE = 'registration/bloqueado.html'
+AXES_CLIENT_IP_CALLABLE = 'commons.shared.rede.ip_do_cliente'
+# Suíte de testes autentica por force_login; os testes do bloqueio religam o axes.
+AXES_ENABLED = not TESTANDO
+
+# Sessão expira após inatividade (renovada a cada requisição) e ao fechar o navegador.
+SESSION_COOKIE_AGE = int(os.getenv('SESSAO_INATIVIDADE_MINUTOS', '120')) * 60
+SESSION_SAVE_EVERY_REQUEST = True
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+
+# Histórico (django-simple-history) é trilha de auditoria: o admin não oferece "reverter" para versão antiga.
+SIMPLE_HISTORY_REVERT_DISABLED = True
 
 ROOT_URLCONF = 'DjangoProject.urls'
 
@@ -324,10 +369,15 @@ _default_csrf_origins = [
     'https://127.0.0.1:8000',
     'https://*.app.github.dev',
 ]
+# As origens locais/Codespaces padrão só valem em desenvolvimento; em produção, apenas as do ambiente.
 CSRF_TRUSTED_ORIGINS = list(dict.fromkeys(
-    _default_csrf_origins
+    (_default_csrf_origins if DEBUG else [])
     + [o.strip() for o in _csrf_trusted.split(',') if o.strip()]
 ))
+
+# Proxies reversos confiáveis (IPs ou redes CIDR, separados por vírgula). Só de conexões vindas deles
+# o X-Forwarded-For é lido para registrar o IP real do cliente. Docker Compose: 172.16.0.0/12.
+PROXIES_CONFIAVEIS = [p.strip() for p in os.getenv('PROXIES_CONFIAVEIS', '').split(',') if p.strip()]
 
 # Trust the X-Forwarded-Proto header set by Nginx so Django knows the original
 # request was HTTPS even though Gunicorn itself only sees HTTP.

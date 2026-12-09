@@ -162,12 +162,14 @@ def planilha(itens: list[Divergencia]) -> bytes:
 
     from openpyxl import Workbook
 
+    from commons.shared.planilha import linha_segura
+
     wb = Workbook()
     ws = wb.active
     ws.title = "Conciliação"
     ws.append(["Categoria", "Referência", "Descrição", "Ação sugerida"])
     for item in itens:
-        ws.append([item.titulo, item.referencia, item.descricao, item.acao])
+        ws.append(linha_segura([item.titulo, item.referencia, item.descricao, item.acao]))
     buffer = io.BytesIO()
     wb.save(buffer)
     return buffer.getvalue()

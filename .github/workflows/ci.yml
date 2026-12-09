@@ -6,6 +6,14 @@ on:
   pull_request:
     branches: [ main ]
 
+# Token do GITHUB_TOKEN só com leitura do código.
+permissions:
+  contents: read
+
+env:
+  # Chave descartável só para a CI (settings recusa chave ausente/insegura com DEBUG=False).
+  SECRET_KEY: ci-somente-teste-${{ github.run_id }}-${{ github.sha }}
+
 jobs:
   audit_and_test:
     name: Codebase Consistency & Security Check
@@ -34,6 +42,11 @@ jobs:
 
       - name: 1. Static Analysis (Ruff)
         run: ruff check .
+
+      - name: 1b. Dependency Vulnerability Audit (pip-audit)
+        run: |
+          pip install pip-audit
+          pip-audit -r requirements.txt
 
       - name: 2. Migration Drift Check
         env:
