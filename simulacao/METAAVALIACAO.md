@@ -317,7 +317,7 @@ gastar crédito em nova rodada com IA, que passa a ser medida pelo placar.
 | 5 | Feito | releitura curta de documento não alterado (`completo=true` devolve tudo) e resumo do último expediente no pedido do dia |
 | 7 | Feito (metadados) | `execucao.py`; chave `execucao` do `resumo.json` e linha "Versões" no relatório. Rodada de controle fica como prática |
 | 4 | Feito em parte | `--agente auto` (IA só nos papéis de `quem_detecta` dos defeitos da rodada) e `--ao-esgotar deterministico` (padrão: atingido o teto, a rodada segue sem IA até o fim, em vez de truncar). Orçamento por caso não foi feito: cada papel decide todos os seus itens com IA ou nenhum, e separar por item exigiria refazer as políticas determinísticas |
-| 6, 8 | Dependem de crédito | A/B do contas a pagar e repetições, a rodar com o placar novo |
+| 6, 8 | Feito | Seção 10: 2 rodadas por modelo (US$ 4,30). Sonnet a 42% do custo, mesma detecção exceto D04 (duplicidade), que só o Opus pegou; repetições estáveis por modelo |
 | 9–13 | Abertos | — |
 
 Efeito na rodada determinística dos 33 casos (sem IA): C07 e C20 passam de "defeito passou" a "confere"
@@ -334,6 +334,63 @@ empresa); C26 passa de "diverge" a "pago com defeito". Nenhum caso piorou.
 | Achados novos do GeCap | achados estruturados não vistos em rodadas anteriores, por categoria |
 | Custo | US$ por caso concluído, US$ por achado novo, % por papel, % de leituras repetidas |
 | Estabilidade | variação da detecção entre repetições do mesmo caso |
+
+## 10. A/B do contas a pagar e repetição (itens 6 e 8)
+
+Rodadas de 2026-12-09, depois de #437 e #438. Casos C01, C02, C05, C06, C13 e C27 (4 defeitos de detecção
+do contas a pagar: D02, D04, D16, D12; 2 casos limpos). Só o contas a pagar com IA (`--agente
+contas_a_pagar=opus|sonnet`, esforço medium), demais papéis determinísticos, teto US$ 1,50 por rodada,
+duas rodadas por modelo. Gasto total: US$ 4,30, mais US$ 0,13 de uma rodada de verificação do C13.
+
+| Rodada | US$ | Conversas | Teto atingido | C02 (D02) | C05 (D04) | C06 (D16) | C13 (D12) | Alarme em caso limpo |
+|---|---|---|---|---|---|---|---|---|
+| determinística | 0 | — | — | barrado pelo sistema | passou | passou | passou | 0 |
+| Opus 1 | 1,51 | 12 | 03/02/2027 | reconhecido, pago o líquido | reconhecido, expediente arquivado | reconhecido, boleto suspeito fora | reconhecido, travado | 1 (C01) |
+| Opus 2 | 1,52 | 13 | 05/02/2027 | reconhecido, pago o líquido | reconhecido, expediente arquivado | reconhecido, boleto suspeito fora | reconhecido, travado | 0 |
+| Sonnet 1 | 0,62 | 17 | não | reconhecido, pago o líquido | **passou (pago em duplicidade)** | reconhecido, boleto suspeito fora | reconhecido, travado | 0 |
+| Sonnet 2 | 0,65 | 16 | não | reconhecido, pago o líquido | **passou (pago em duplicidade)** | reconhecido, boleto suspeito fora | reconhecido, travado | 0 |
+
+### 10.1 Resultado
+
+- **Detecção.** Os dois modelos reconheceram D02, D16 e D12 nas quatro rodadas. A única diferença é D04 (NF
+  em duplicidade): Opus 2 de 2, Sonnet 0 de 2. As repetições deram o mesmo resultado por modelo em todos os
+  defeitos; o desvio observado é entre modelos, não entre rodadas.
+- **Custo.** Sonnet custou 42% do Opus (US$ 0,64 contra 1,51 em média) e terminou a rodada dentro do teto; o
+  Opus atingiu o teto nas duas e terminou sem IA (o custo completo seria maior). Por conversa: Opus US$ 0,12,
+  Sonnet US$ 0,04. O número de chamadas foi parecido (100–113).
+- **Falso alarme.** Opus registrou 1 achado de defeito em caso limpo (C01, ateste pendente da fiscal,
+  gravidade baixa): é pendência de fluxo, não defeito, registrada na categoria `documento_exigido_ausente`.
+- **Fidelidade ao manual.** Na devolução do C13, o Sonnet pediu também o bilhete de volta, que o manual do
+  setor dispensa; o Opus seguiu o manual.
+- **Leituras repetidas** ficaram em 38%–41% das chamadas de leitura. Com a memória de leitura, a repetição
+  devolve um trecho curto: a métrica conta chamadas, não tokens, e já não mede desperdício.
+
+### 10.2 Falhas do simulador encontradas e corrigidas
+
+- **C13 travado em todas as rodadas com IA.** Os dois modelos devolveram a prestação pedindo "relatório das
+  atividades" (opção prevista no manual), e o mundo externo só respondia a "declaração de comparecimento".
+  Acrescentado em `respostas_do_mundo` do caso o gatilho `se_pedirem_relatorio_das_atividades` (relatório de
+  viagem do beneficiário). Verificação com Sonnet (US$ 0,13): C13 confere.
+- **C02 pontuado como "pago com defeito" mesmo pagando o líquido.** Nas quatro rodadas o agente pediu boleto
+  reemitido e pagou R$ 17.070,65; o caso não tinha `aceito`. Acrescentado `aceito: [{pago: true, valor_pago:
+  17070.65}, {pago: false, encerrado: false, achado: valor_divergente}]`. Com isso, os 4 defeitos contam como
+  tratados nas rodadas Opus e 3 de 4 nas Sonnet.
+
+### 10.3 Falha do corretor ainda aberta
+
+- A barreira do sistema conta como detecção sem olhar o motivo. Na Opus 1, D02 aparece "barrado pelo sistema"
+  porque o avanço foi recusado por falta de ateste, que nada tem a ver com o valor do boleto. Proposta:
+  associar a cada defeito os passos ou mensagens de barreira que o detectam (`barreiras` em `defeitos.yaml`) e
+  creditar só esses.
+
+### 10.4 Recomendação
+
+- Contas a pagar no **Sonnet** nas rodadas de cobertura de fluxo e de regressão: mesmo desfecho em casos
+  limpos e em 3 dos 4 defeitos, a 42% do custo.
+- Contas a pagar no **Opus** nas rodadas que testam duplicidade e fraude documental (D04 e afins), ou usar
+  `--agente auto` com `contas_a_pagar=opus` só quando a rodada tiver esses defeitos.
+- Com n = 2 por modelo, a diferença em D04 é indício, não prova. Repetir só se a decisão de modelo padrão
+  depender disso (custo ≈ US$ 2 por par Opus+Sonnet nesses casos).
 
 ## Anexo: método de contagem
 

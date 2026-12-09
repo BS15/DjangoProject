@@ -272,8 +272,11 @@ tirar conclusões de custo. O gasto real está no Console.
    o teto atingido, a rodada segue sem IA até o fim (`--ao-esgotar deterministico`).
 4. **IA só onde o defeito deveria ser visto:** `--agente auto` em vez de `todos` quando o objetivo é medir
    detecção. Ex.: o C04 (sem contrato) liga fiscal, contas a pagar e ordenador.
-5. **Só os casos afetados**: ids, `--fluxo` ou `--repetir-de` da rodada anterior.
-6. **Achado da IA vira teste determinístico.** Um bug que o agente encontrou ganha teste em `tests/` (GeCap) ou
+5. **Contas a pagar no Sonnet para cobertura de fluxo** (`--agente contas_a_pagar=sonnet`): mesma detecção do
+   Opus a 42% do custo, exceto NF em duplicidade (D04), que só o Opus pegou (METAAVALIACAO.md, seção 10). Opus
+   quando a rodada testa duplicidade ou fraude documental.
+6. **Só os casos afetados**: ids, `--fluxo` ou `--repetir-de` da rodada anterior.
+7. **Achado da IA vira teste determinístico.** Um bug que o agente encontrou ganha teste em `tests/` (GeCap) ou
    ajuste na política/caso (simulador), para não precisar da IA de novo para pegá-lo.
 
 ## 7. Ler o resultado
