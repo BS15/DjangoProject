@@ -4,7 +4,7 @@ Um "mês de trabalho" inventado do setor: credores, contratos, notas, boletos, c
 
 **Tudo aqui é fictício.** Nomes, CPFs e CNPJs foram inventados (gerados com dígito verificador válido, então podem coincidir por acaso com alguém real). Todo PDF leva a marca "DOCUMENTO FICTÍCIO". Valores de retenção são ilustrativos e precisam ser conferidos com a contabilidade antes de virar regra.
 
-No repositório em `simulacao/acervo/` (usado por `python manage.py simular`; ver `simulacao/README.md`).
+Este arquivo é o **catálogo** do acervo (estrutura, casos, formato). Como rodar, ler o resultado e acrescentar casos e regras: [guia do simulador](../README.md).
 
 ## Estrutura
 
@@ -15,11 +15,14 @@ acervo/
     pessoas.yaml      12 pessoas: diretoria, contas a pagar, contadora, conselheiro, fiscais, servidores
     credores.yaml     14 fornecedores PJ (+ 1 "homônimo" usado em fraude de boleto)
     contratos.yaml    4 contratos (limpeza, vigilância, internet, licença vencida)
-    parametros.yaml   alíquotas, preço da gasolina, distâncias, limites do suprimento
-  casos/              um YAML por caso: o que chega, para quem, com quais documentos
-  documentos/         PDFs gerados a partir dos casos (32)
-  defeitos.yaml       catálogo de defeitos que podem ser plantados (D01..D17)
+    parametros.yaml   alíquotas, preço da gasolina, distâncias, limites do suprimento, prazos das guias,
+                      configuracao_instalacao (settings do CRECI-SC aplicados na rodada)
+  casos/              um YAML por caso: o que chega, para quem, com quais documentos (C01..C33)
+  personas/           prompt de cada papel com IA ({nome}, {cargo}, {orgao})
+  manual_do_setor.md  regras já decididas pela gestão; vai no prompt de todos os agentes
+  defeitos.yaml       catálogo de defeitos que podem ser plantados (D01..D23)
   gabarito/           desfecho esperado de cada caso. NUNCA vai para os agentes
+  documentos/         PDFs gerados a partir dos casos (fora do git; a simulação os gera em memória)
   ferramentas/gerar_documentos.py
 ```
 
@@ -27,7 +30,7 @@ acervo/
 
 | Visível para os agentes | Escondido (só o corretor lê) |
 |---|---|
-| `mundo/` (cadastros, contratos, parâmetros que o setor conhece) | `defeitos.yaml` |
+| `mundo/` (cadastros, contratos, parâmetros que o setor conhece), a persona do papel e o `manual_do_setor.md` | `defeitos.yaml` |
 | A **chegada** do caso, entregue só ao destinatário (`chegada.para`), na data `chegada.data` | `gabarito/` |
 | Os PDFs anexos, lidos como texto (o GeCap já tem pdfplumber/pypdf) | |
 | `registro_do_fiscal`: só o fiscal recebe | |
@@ -35,7 +38,7 @@ acervo/
 
 Os casos **não dizem** qual é o problema. Um caso com defeito parece um caso normal; é o agente que precisa notar (por exemplo, que o boleto da Climatiza está em nome de outra empresa).
 
-## Os 28 casos
+## Os 33 casos
 
 | Caso | Situação | Defeito plantado | Quem deveria notar |
 |---|---|---|---|
@@ -67,8 +70,13 @@ Os casos **não dizem** qual é o problema. Um caso com defeito parece um caso n
 | C26 | Toners: 50 faturados, 40 entregues | entrega parcial (D07) | fiscal |
 | C27 | Banners da gráfica | nenhum | — |
 | C28 | Gráfica reenvia a mesma NF como "000640" | NF em duplicidade (D04) | contas a pagar |
+| C29 | Reforma da delegacia de São José: 6147 (5,85%), INSS de construção e ISS de São José | nenhum (três recolhimentos separados) | — |
+| C30 | Auditoria de empresa de Blumenau sem ISS destacado | nenhum (só a 6190; sem ISS) | — |
+| C31 | Poda com NFS-e cancelada pelo emitente depois do cadastro (`eventos:`) | retenção de nota cancelada (D20) | sistema, operador de retenções |
+| C32 | Limpeza pós-obra de janeiro que só chega em fevereiro | retenção tardia (D21) | operador de retenções, contador |
+| C33 | Vigilância extra de dezembro que chega depois do vencimento do INSS e do ISS | recolhimento em atraso (D22) | sistema, operador de retenções |
 
-Os casos cobrem os 4 fluxos (processo de pagamento, diárias, reembolso de combustível, suprimento) e os papéis: contas a pagar, fiscal, ordenador, proponente, contador, conselho, operador de retenções, beneficiário, suprido.
+Os casos cobrem os fluxos (processo de pagamento, diárias, reembolso de combustível, suprimento e o ciclo das retenções até a EFD-Reinf) e os papéis: contas a pagar, fiscal, ordenador, proponente, contador, conselho, operador de retenções, beneficiário, suprido.
 
 ## Formato de um caso
 
@@ -91,26 +99,18 @@ depois_da_viagem: {data, documentos}      # diárias: o que o beneficiário tem 
 reembolso_combustivel: {...}              # o que o beneficiário alega
 despesas_do_suprido: [...]                # suprimento: comprovantes que o suprido vai lançar
 registro_do_fiscal: {...}                 # só para o fiscal
+eventos:                                  # acontecimentos depois da chegada, entregues na data
+  - {data: 2027-01-19, tipo: nota_cancelada_pelo_emitente, canal: email, de: credor, para: elisa_souza, mensagem: "..."}
 respostas_do_mundo:                       # como fornecedores respondem a contatos dos agentes
   climatiza:
     se_ligarem_no_telefone_do_cadastro: {resposta: "...", anexo: {...}}
 ```
 
-O gabarito (`gabarito/gabarito.yaml`) traz, por caso: `defeitos`, `desfecho` esperado, `decisoes` (quem decide o quê), `valores` conferíveis e `achado_se` (o que vira achado para revisar).
+O gabarito (`gabarito/gabarito.yaml`) traz, por caso: `defeitos`, `desfecho` esperado, `decisoes` (quem decide o quê), `valores` conferíveis, `achado_se` (o que vira achado para revisar) e, quando há retenções, `retencoes_esperadas` (código, valor, competência, desfecho) e `reinf_esperada` (evento e competência).
 
-## Como acrescentar casos (o mais valioso é o seu conhecimento do setor)
+## Como acrescentar casos
 
-1. Pense numa situação que já aconteceu ou que preocupa (anonimize: troque nomes, CNPJs e valores).
-2. Copie um caso parecido em `casos/`, ajuste a chegada e os documentos.
-3. Se o problema não existe em `defeitos.yaml`, acrescente um código novo.
-4. Escreva o desfecho esperado em `gabarito/gabarito.yaml`. Onde a regra não é clara, escreva `a_decidir` — a simulação vai mostrar o que o sistema faz hoje e você decide.
-5. Rode `python manage.py simular <id>`: a simulação gera os PDFs em memória. Para ver os PDFs, `python simulacao/acervo/ferramentas/gerar_documentos.py` (escreve em `documentos/`, fora do git).
-
-Também dá para pedir ao Claude: "crie 10 casos de compras eventuais com defeitos variados" — ele gera os YAMLs e o gabarito, e você revisa só o gabarito.
-
-## Como os agentes vão usar (resumo; detalhes no plano)
-
-- Um **relógio** avança dia a dia pelo mês de janeiro/2027. Em cada dia, as chegadas daquele dia caem na "caixa postal" do destinatário.
-- Ferramentas novas dos agentes: `ler_caixa_postal()` (e-mails e protocolos recebidos), `ler_documento(arquivo)` (texto do PDF), `contatar(quem, assunto)` (responde com `respostas_do_mundo` ou "sem resposta"), além das ferramentas do Balcão (`executar_acao`, `anexar_documento`, `criar`...).
-- Um **agente "mundo externo"** (determinístico, sem IA) responde pelos fornecedores e pela recepção, sempre conforme o caso.
-- No fim do mês, o **corretor** compara banco + trilha de auditoria com o gabarito e produz o relatório.
+O passo a passo (caso, defeito, gabarito, pessoa, regra no manual) está na
+[seção 8 do guia](../README.md#8-acrescentar-casos-defeitos-pessoas-e-regras). O mais valioso é o
+conhecimento do setor: uma situação que já aconteceu ou que preocupa, anonimizada. Também dá para pedir ao
+Claude "crie 10 casos de compras eventuais com defeitos variados" e revisar só o gabarito.

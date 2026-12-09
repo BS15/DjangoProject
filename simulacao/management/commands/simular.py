@@ -1,5 +1,7 @@
 """python manage.py simular [C01 C03 ...] [--fluxo verbas] [--repetir-de PASTA] [--manter-banco] [--saida DIR]
-[--agente todos] [--esforco papel=nivel] [-v 0-3]
+[--agente todos] [--esforco papel=nivel] [--limite-usd N] [-v 0-3]
+
+Guia completo: simulacao/README.md.
 
 Roda os casos do acervo com os setores simulados e escreve o relatório da rodada.
 Por padrão tudo acontece numa transação desfeita no fim: o banco não muda.
@@ -145,9 +147,11 @@ class Command(BaseCommand):
                             help="Roda mesmo com processos ou diárias já no banco (os agentes vão vê-los nas filas).")
         parser.add_argument("--max-dias", type=int, default=60)
         parser.add_argument("--agente", action="append", default=[], metavar="PAPEL[=MODELO]",
-                            help="Papel decidido por agente Claude: ordenador, beneficiario, analista_prestacao "
-                                 "(modelo padrão claude-opus-5-5; aceita opus, sonnet, haiku). Repita para vários. "
-                                 "Também por SIMULACAO_MODELO_<PAPEL>. Gasta créditos da API.")
+                            help="Papel decidido por agente Claude: contas_a_pagar, fiscal, ordenador, contador, conselheiro, "
+                                 "proponente, beneficiario, operador_retencoes, analista_prestacao, ou todos. Sem "
+                                 "modelo, usa o padrão do papel (simulacao/ia.py MODELOS_POR_PAPEL); aceita opus, "
+                                 "sonnet, haiku, o id completo ou deterministico. Repita para vários. Também por "
+                                 "SIMULACAO_MODELO_<PAPEL>. Gasta créditos da API.")
         parser.add_argument("--esforco", action="append", default=[], metavar="PAPEL=NIVEL",
                             help="Esforço do agente (low, medium, high, xhigh, max) por papel ou todos=nivel. "
                                  "Padrão: medium (proponente: low). Também por SIMULACAO_ESFORCO_<PAPEL>.")
