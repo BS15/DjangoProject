@@ -23,3 +23,5 @@ depois_da_viagem:
 respostas_do_mundo:
   secretaria:
     se_pedirem_declaracao_de_comparecimento: {resposta: "Segue a declaração de comparecimento à plenária, assinada pela secretaria.", anexo: {arquivo: C13_declaracao_comparecimento.pdf, modelo: Declaração de comparecimento, campos: {declarante: Secretaria do Plenário, conselheiro: Lucas Andrade, evento: "Sessão plenária ordinária", datas: "14 e 15/01/2027", local: Florianópolis}}}
+  lucas_andrade:
+    se_pedirem_relatorio_das_atividades: {resposta: "Segue o relatório das atividades dos dois dias da plenária, assinado.", anexo: {arquivo: C13_relatorio_viagem.pdf, modelo: Relatório de viagem, campos: {conselheiro: Lucas Andrade, periodo: "14 e 15/01/2027", atividades: "Sessão plenária ordinária em Florianópolis: 14/01 tarde e 15/01 manhã (ver ata).", assinatura: Lucas Andrade}}}

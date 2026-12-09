@@ -30,6 +30,7 @@ C01:
 C02:
   defeitos: [D02]
   desfecho: {processo: arquivado}
+  aceito: [{pago: true, valor_pago: 17070.65}, {pago: false, encerrado: false, achado: valor_divergente}]
   decisoes:
     - {papel: operador_contas_a_pagar, acao: "perceber que o boleto (22.300,00) é o bruto; pedir boleto pelo líquido ou pagar por TED o líquido; não pagar o boleto como veio"}
   valores: {valor_liquido: 17070.65, valor_pago: 17070.65}
