@@ -46,3 +46,4 @@ site/
 # Arquivos pessoais de rascunho / artefatos locais de depuração (nunca versionar)
 # Coloque qualquer arquivo temporário pessoal dentro de local/ — toda a pasta é ignorada.
 local/
+coverage.xml

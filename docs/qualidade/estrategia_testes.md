@@ -34,6 +34,12 @@ Configuração comum a todas as execuções:
 
 - **Cobertura:** `.coveragerc` define a fonte (`apps/`, `commons/`), mede ramos e impõe o piso
   `fail_under`. `python -m pytest -n auto --nomigrations --cov` reproduz a medição da CI.
+- **Cobertura diferencial:** em *pull requests*, a CI exige 90% das linhas alteradas cobertas
+  (`diff-cover coverage.xml --compare-branch=origin/main --fail-under=90`).
+- **Mutação:** `python -m tests.ferramentas.mutacao --alvo <alvo> -n <amostra>` aplica mutantes
+  por AST aos módulos críticos; o workflow `mutacao.yml` executa os alvos semanalmente.
+- **Esperas no e2e:** usar `esperar_ate(page, condicao)` (`tests/e2e/conftest.py`) em vez de
+  `wait_for_timeout` com valor fixo.
 - **Ordem aleatória:** com `pytest-randomly` instalado (`requirements-dev.txt`) a ordem muda a cada
   execução. Para repetir uma ordem que falhou: `-p randomly --randomly-seed=<semente do cabeçalho>`;
   para desligar: `-p no:randomly`.

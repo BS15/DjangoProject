@@ -55,6 +55,16 @@ def _aplicar_contingencia_diaria(contingencia):
     if not hasattr(diaria, campo):
         return False, f"A diária não possui o atributo '{campo}'."
 
+    if campo.endswith("_id"):
+        # Chave estrangeira: o valor proposto precisa apontar para um registro existente.
+        relacionado = diaria._meta.get_field(campo[:-3]).related_model
+        try:
+            valor = int(str(valor).strip())
+        except (TypeError, ValueError):
+            return False, f"Valor proposto inválido para '{campo}': informe o código numérico do registro."
+        if not relacionado._default_manager.filter(pk=valor).exists():
+            return False, f"Valor proposto inválido para '{campo}': registro #{valor} não encontrado."
+
     with transaction.atomic():
         setattr(diaria, campo, valor)
         diaria._bypass_domain_seal = True
