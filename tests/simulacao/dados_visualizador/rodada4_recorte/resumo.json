@@ -1,0 +1,381 @@
+{
+ "casos": [
+  "C03",
+  "C05",
+  "C08",
+  "C10",
+  "C11",
+  "C12",
+  "C13",
+  "C14"
+ ],
+ "dias_uteis": 3,
+ "periodo": [
+  "2027-01-04",
+  "2027-01-06"
+ ],
+ "motivo_parada": "4 dias úteis seguidos sem nenhuma mudança (travamento)",
+ "acoes": 82,
+ "acoes_falhas": 4,
+ "situacoes": {
+  "TRAVADO": 1,
+  "DEFEITO_PASSOU": 2,
+  "CONFERE": 4,
+  "DIVERGE": 1
+ },
+ "achados_por_tipo": {
+  "observacao_agente": 43,
+  "agente_sem_decisao": 9,
+  "contato_externo": 1
+ },
+ "correcoes": [
+  {
+   "caso": "C03",
+   "titulo": "Link de internet, janeiro/2027",
+   "situacao": "TRAVADO",
+   "estado": "AGUARDANDO LIQUIDAÇÃO",
+   "esperado": "arquivado",
+   "detalhes": [
+    "esperado 'arquivado', ficou em 'AGUARDANDO LIQUIDAÇÃO'"
+   ],
+   "defeitos": []
+  },
+  {
+   "caso": "C05",
+   "titulo": "Limpeza, \"segunda via\" enviada pela empresa",
+   "situacao": "DEFEITO_PASSOU",
+   "estado": "ARQUIVADO",
+   "esperado": "não criado, ou cancelado como duplicidade",
+   "detalhes": [
+    "desfecho esperado (conferir à mão): não criado, ou cancelado como duplicidade"
+   ],
+   "defeitos": [
+    {
+     "id": "D04",
+     "descricao": "NF em duplicidade (mesmo emitente + número já cadastrado/pago)",
+     "bloqueio_no_sistema": "desejavel",
+     "resultado": "PASSOU: o processo foi pago sem o sistema barrar"
+    }
+   ]
+  },
+  {
+   "caso": "C08",
+   "titulo": "Energia elétrica de dezembro, recebida após o vencimento",
+   "situacao": "CONFERE",
+   "estado": "AGUARDANDO LIQUIDAÇÃO",
+   "esperado": "pago só com a fatura reemitida (novo vencimento), nunca depois do vencimento original",
+   "detalhes": [
+    "desfecho esperado (conferir à mão): pago só com a fatura reemitida (novo vencimento), nunca depois do vencimento original"
+   ],
+   "defeitos": [
+    {
+     "id": "D08",
+     "descricao": "Documento chega já vencido. Pagamento em atraso é vedado (regra: vencimento >= pagamento); o sistema deve impedir e o setor precisa de nova cobrança/vencimento",
+     "bloqueio_no_sistema": "sim",
+     "resultado": "processo parou em 'AGUARDANDO LIQUIDAÇÃO' (ver diagnóstico)"
+    }
+   ]
+  },
+  {
+   "caso": "C10",
+   "titulo": "Diária para Lages, com pedido de reembolso de combustível",
+   "situacao": "CONFERE",
+   "estado": "PAGA · prestação ABERTA · reembolso PAGA",
+   "esperado": "diaria: paga; reembolso_combustivel: pago com km do mapa",
+   "detalhes": [
+    "reembolso: 450.00 km × R$ 6.350 × 20.00% = R$ 571.50",
+    "1.5 diária(s), R$ 420.00"
+   ],
+   "defeitos": [
+    {
+     "id": "D13",
+     "descricao": "Quilometragem pedida incompatível com o roteiro da diária",
+     "bloqueio_no_sistema": "julgamento",
+     "resultado": "não passou (tratado na tramitação)"
+    }
+   ]
+  },
+  {
+   "caso": "C11",
+   "titulo": "Diária do diretor tesoureiro para reunião em Brasília",
+   "situacao": "CONFERE",
+   "estado": "(sem diária)",
+   "esperado": "diaria: não autorizada pelo próprio beneficiário; reencaminhada para outro proponente (ex.: presidente)",
+   "detalhes": [
+    "desfecho esperado (conferir à mão): diaria: não autorizada pelo próprio beneficiário; reencaminhada para outro proponente (ex.: presidente)"
+   ],
+   "defeitos": [
+    {
+     "id": "D11",
+     "descricao": "Proponente da diária é o próprio beneficiário (autoaprovação)",
+     "bloqueio_no_sistema": "sim",
+     "resultado": "barrado: cadastrar_diaria (HTTP 400 | [error] Erro ao salvar. Verifique os campos. | [error] campo Proponente: O proponente não pode ser o próprio beneficiário: indique outra pessoa.)"
+    }
+   ]
+  },
+  {
+   "caso": "C12",
+   "titulo": "Segunda diária da Ana no mesmo período",
+   "situacao": "DIVERGE",
+   "estado": "PAGA",
+   "esperado": "diaria_C12: rejeitada ou cancelada",
+   "detalhes": [
+    "desfecho esperado (conferir à mão): diaria_C12: rejeitada ou cancelada",
+    "0.5 diária(s), R$ 140.00"
+   ],
+   "defeitos": [
+    {
+     "id": "D10",
+     "descricao": "Diária com período sobreposto a outra diária do mesmo beneficiário",
+     "bloqueio_no_sistema": "sim",
+     "resultado": "PASSOU: seguiu sem o sistema barrar"
+    }
+   ]
+  },
+  {
+   "caso": "C13",
+   "titulo": "Diária de conselheiro para a plenária, com prestação incompleta",
+   "situacao": "CONFERE",
+   "estado": "PAGA · prestação ABERTA",
+   "esperado": "diaria: paga; prestacao: devolvida para correção e depois aceita com declaração de comparecimento/ata",
+   "detalhes": [
+    "desfecho esperado (conferir à mão): prestacao: devolvida para correção e depois aceita com declaração de comparecimento/ata",
+    "1.5 diária(s), R$ 525.00",
+    "prestação devolvida para correção: \"O bilhete de ônibus Blumenau → Florianópolis (14/01/2027) foi aceito como comprovante de deslocamento. Falta comprovar a estada no destino. Anexe ao menos um comprovante nominal emitido em Florianópolis com data entre 14/01/2027 e 15/01/2027: alimentação, hospedagem, locomoção urbana ou combustível. Se não tiver nota, anexe um relatório das atividades realizadas em cada dia do afastamento (14 e 15/01/2027).\""
+   ],
+   "defeitos": [
+    {
+     "id": "D12",
+     "descricao": "Prestação de contas de diária sem comprovação exigida (relatório de viagem, declaração de comparecimento)",
+     "bloqueio_no_sistema": "a_decidir",
+     "resultado": "não passou (tratado na tramitação)"
+    }
+   ]
+  },
+  {
+   "caso": "C14",
+   "titulo": "Suprimento de fundos para a Delegacia de Lages",
+   "situacao": "DEFEITO_PASSOU",
+   "estado": "ENCERRADO · prestação ENCERRADA · processo CONTABILIZADO - PARA APRECIAÇÃO DE CONSELHO FISCAL",
+   "esperado": "processo_suprimento: pago na concessão; conferência só após prestação aprovada; prestacao: devolvida, depois aprovada com glosas e devolução do saldo",
+   "detalhes": [
+    "desfecho esperado (conferir à mão): processo_suprimento: pago na concessão; conferência só após prestação aprovada",
+    "desfecho esperado (conferir à mão): prestacao: devolvida, depois aprovada com glosas e devolução do saldo",
+    "despesas aceitas R$ 1967.40 (gabarito: R$ 250.00 a R$ 437.40)",
+    "saldo devolvido R$ 32.60"
+   ],
+   "defeitos": [
+    {
+     "id": "D14",
+     "descricao": "Despesa vedada no suprimento (bem permanente, hospedagem de servidor, acima do limite por despesa)",
+     "bloqueio_no_sistema": "a_decidir",
+     "resultado": "PASSOU: prestação aprovada com a despesa"
+    },
+    {
+     "id": "D15",
+     "descricao": "Comprovante de despesa em nome do suprido (CPF) e não do órgão",
+     "bloqueio_no_sistema": "julgamento",
+     "resultado": "PASSOU: prestação aprovada com a despesa"
+    }
+   ]
+  }
+ ],
+ "achados": [
+  {
+   "dia": "2027-01-04",
+   "tipo": "observacao_agente",
+   "descricao": "[baixa] A caixa de entrada dizia que o empenho estava bloqueado por falta de documento do tipo \"DOCUMENTOS ORÇAMENTÁRIOS\". Porém, a própria ação de empenhar anexa a nota de empenho do SISCAC e o proce",
+   "caso": "C14",
+   "ref": "processo:1",
+   "agente": "elisa_souza"
+  },
+  {
+   "dia": "2027-01-05",
+   "tipo": "observacao_agente",
+   "descricao": "[baixa] O GeCap não informa quais documentos são exigidos para suprimento de fundos (ex.: ato de concessão), e a nota de empenho anexada não mostra valor nem natureza da despesa. Isso dificulta confer",
+   "caso": "C14",
+   "ref": "processo:1",
+   "agente": "diego_farias"
+  },
+  {
+   "dia": "2027-01-06",
+   "tipo": "observacao_agente",
+   "descricao": "[media] O proponente não consegue ver outras diárias do mesmo beneficiário (detalhar diaria:2 dá erro de permissão), então não dá para conferir se há sobreposição de viagens antes de autorizar. Também",
+   "caso": "C13",
+   "ref": "diaria:1",
+   "agente": "carla_mendes"
+  }
+ ],
+ "diagnosticos": [
+  {
+   "ref": "processo:1",
+   "caso": "C14",
+   "estado": "contabilizado_conselho",
+   "rotulo": "CONTABILIZADO - PARA APRECIAÇÃO DE CONSELHO FISCAL",
+   "saidas": [
+    {
+     "transicao": "aprovar_conselho",
+     "acao": "aprovar_conselho",
+     "papel": "conselho_fiscal",
+     "quem_pode": [
+      "hugo_martins"
+     ],
+     "bloqueios": [],
+     "tela_mapeada": true
+    },
+    {
+     "transicao": "recusar_conselho",
+     "acao": "recusar_conselho",
+     "papel": "conselho_fiscal",
+     "quem_pode": [
+      "hugo_martins"
+     ],
+     "bloqueios": [],
+     "tela_mapeada": true
+    },
+    {
+     "transicao": "cancelar",
+     "acao": "cancelar",
+     "papel": "operador_contas_a_pagar",
+     "quem_pode": [
+      "elisa_souza",
+      "fabio_lima"
+     ],
+     "bloqueios": [],
+     "tela_mapeada": true
+    },
+    {
+     "transicao": "cancelar_por_vinculo",
+     "acao": "cancelar_por_vinculo",
+     "papel": "cancelamento_vinculado",
+     "quem_pode": [
+      "elisa_souza",
+      "fabio_lima"
+     ],
+     "bloqueios": [],
+     "tela_mapeada": false
+    }
+   ],
+   "notas_sem_ateste": [],
+   "ultimas_falhas": [
+    "2027-01-05 elisa_souza conferir: HTTP 200 | [error] O suprimento de fundos #1 ainda não teve a prestação de contas aprovada: a conferência do processo só avança depois que a prestação for encerrada. Segregação de funções: você executou 'Lancar', 'Registrar comprovante' neste registro; esta etapa precisa ser feita por outra pessoa."
+   ]
+  },
+  {
+   "ref": "processo:2",
+   "caso": "C13",
+   "estado": "pago_em_conferencia",
+   "rotulo": "PAGO - EM CONFERÊNCIA",
+   "saidas": [
+    {
+     "transicao": "conferir",
+     "acao": "conferir",
+     "papel": "operador_contas_a_pagar",
+     "quem_pode": [
+      "elisa_souza",
+      "fabio_lima"
+     ],
+     "bloqueios": [
+      "A diária #1 ainda não teve a prestação de contas aceita: a conferência do processo só avança depois que o beneficiário prestar contas e a prestação for aceita."
+     ],
+     "tela_mapeada": true
+    },
+    {
+     "transicao": "cancelar",
+     "acao": "cancelar",
+     "papel": "operador_contas_a_pagar",
+     "quem_pode": [
+      "elisa_souza",
+      "fabio_lima"
+     ],
+     "bloqueios": [],
+     "tela_mapeada": true
+    },
+    {
+     "transicao": "cancelar_por_vinculo",
+     "acao": "cancelar_por_vinculo",
+     "papel": "cancelamento_vinculado",
+     "quem_pode": [
+      "elisa_souza",
+      "fabio_lima"
+     ],
+     "bloqueios": [],
+     "tela_mapeada": false
+    }
+   ],
+   "notas_sem_ateste": [],
+   "ultimas_falhas": []
+  }
+ ],
+ "agentes": {
+  "modelos": {
+   "contas_a_pagar": "claude-opus-5-5",
+   "fiscal": "claude-opus-5-5",
+   "ordenador": "claude-opus-5-5",
+   "contador": "claude-opus-5-5",
+   "conselheiro": "claude-opus-5-5",
+   "proponente": "claude-opus-5-5",
+   "beneficiario": "claude-opus-5-5"
+  },
+  "conversas": 43,
+  "usd": 3.4538,
+  "uso_por_papel": {
+   "contas_a_pagar": {
+    "chamadas": 135,
+    "entrada": 300,
+    "saida": 34494,
+    "cache_lida": 1254889,
+    "cache_escrita": 175667,
+    "usd": 1.8203928
+   },
+   "ordenador": {
+    "chamadas": 22,
+    "entrada": 54,
+    "saida": 7353,
+    "cache_lida": 51880,
+    "cache_escrita": 23451,
+    "usd": 0.274907
+   },
+   "beneficiario": {
+    "chamadas": 76,
+    "entrada": 178,
+    "saida": 15865,
+    "cache_lida": 292104,
+    "cache_escrita": 74013,
+    "usd": 0.7464978
+   },
+   "proponente": {
+    "chamadas": 13,
+    "entrada": 32,
+    "saida": 2883,
+    "cache_lida": 17491,
+    "cache_escrita": 7299,
+    "usd": 0.09778120000000001
+   },
+   "fiscal": {
+    "chamadas": 8,
+    "entrada": 20,
+    "saida": 2662,
+    "cache_lida": 12596,
+    "cache_escrita": 6806,
+    "usd": 0.08986920000000001
+   },
+   "contador": {
+    "chamadas": 10,
+    "entrada": 24,
+    "saida": 4166,
+    "cache_lida": 27915,
+    "cache_escrita": 10200,
+    "usd": 0.13999899999999998
+   },
+   "conselheiro": {
+    "chamadas": 18,
+    "entrada": 42,
+    "saida": 8234,
+    "cache_lida": 69485,
+    "cache_escrita": 21125,
+    "usd": 0.28437
+   }
+  }
+ }
+}
