@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 import json
 import os
 import sys
+from datetime import timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -69,6 +70,7 @@ ALLOWED_HOSTS = [h.strip() for h in _allowed_hosts_env.split(',') if h.strip()]
 INSTALLED_APPS = [
     'django_filters',
     'simple_history',
+    'axes',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -97,12 +99,36 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'simple_history.middleware.HistoryRequestMiddleware',
+    # Por último: intercepta o bloqueio sinalizado pelo backend do axes.
+    'axes.middleware.AxesMiddleware',
 ]
 
 # Barra de depuração só em desenvolvimento (DEBUG=True).
 if DEBUG:
     INSTALLED_APPS.append('debug_toolbar')
     MIDDLEWARE.insert(0, 'debug_toolbar.middleware.DebugToolbarMiddleware')
+
+# ---------------------------------------------------------------------------
+# Autenticação: limite de tentativas de login (django-axes) e expiração da sessão
+# ---------------------------------------------------------------------------
+AUTHENTICATION_BACKENDS = [
+    'axes.backends.AxesStandaloneBackend',
+    'django.contrib.auth.backends.ModelBackend',
+]
+# Bloqueio por par usuário + IP: um atacante não tranca a conta de outra pessoa a partir de outro IP.
+AXES_LOCKOUT_PARAMETERS = [['username', 'ip_address']]
+AXES_FAILURE_LIMIT = int(os.getenv('LOGIN_LIMITE_TENTATIVAS', '5'))
+AXES_COOLOFF_TIME = timedelta(minutes=int(os.getenv('LOGIN_BLOQUEIO_MINUTOS', '15')))
+AXES_RESET_ON_SUCCESS = True
+AXES_LOCKOUT_TEMPLATE = 'registration/bloqueado.html'
+AXES_CLIENT_IP_CALLABLE = 'commons.shared.rede.ip_do_cliente'
+# Suíte de testes autentica por force_login; os testes do bloqueio religam o axes.
+AXES_ENABLED = not TESTANDO
+
+# Sessão expira após inatividade (renovada a cada requisição) e ao fechar o navegador.
+SESSION_COOKIE_AGE = int(os.getenv('SESSAO_INATIVIDADE_MINUTOS', '120')) * 60
+SESSION_SAVE_EVERY_REQUEST = True
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 
 # Histórico (django-simple-history) é trilha de auditoria: o admin não oferece "reverter" para versão antiga.
 SIMPLE_HISTORY_REVERT_DISABLED = True
