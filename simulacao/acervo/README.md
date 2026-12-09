@@ -111,6 +111,6 @@ O gabarito (`gabarito/gabarito.yaml`) traz, por caso: `defeitos`, `desfecho` esp
 ## Como acrescentar casos
 
 O passo a passo (caso, defeito, gabarito, pessoa, regra no manual) está na
-[seção 8 do guia](../README.md#8-acrescentar-casos-defeitos-pessoas-e-regras). O mais valioso é o
-conhecimento do setor: uma situação que já aconteceu ou que preocupa, anonimizada. Também dá para pedir ao
-Claude "crie 10 casos de compras eventuais com defeitos variados" e revisar só o gabarito.
+[seção 8 do guia](../README.md#8-acrescentar-casos-defeitos-pessoas-e-regras). Os casos mais úteis
+vêm de situações reais do setor, anonimizadas. Casos também podem ser gerados pelo Claude (ex.: "crie 10 casos
+de compras eventuais com defeitos variados"), com revisão do gabarito.

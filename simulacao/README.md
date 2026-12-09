@@ -1,7 +1,7 @@
 # Guia do simulador dos setores
 
-Este é o guia único do simulador: para que serve, como funciona, como rodar (com e sem IA), quanto custa,
-como ler o resultado, como acrescentar casos e regras e como as branches se organizam. O catálogo de casos e
+Guia do simulador: finalidade, funcionamento, execução (com e sem IA), custo, leitura do resultado,
+inclusão de casos e regras e organização das branches. O catálogo de casos e
 defeitos fica em [`acervo/README.md`](acervo/README.md).
 
 > O simulador é ferramenta de desenvolvimento. Ele vive **só na branch `simulacao`** e nunca vai para o `main`
@@ -36,14 +36,14 @@ O que a simulação encontra:
   ninguém que possa agir, guarda que deveria barrar e não barra.
 - **Defeitos plantados que passaram**: boleto de terceiro, NF duplicada, km inflado, despesa vedada no
   suprimento... O relatório diz se o sistema barrou, se um agente percebeu ou se passou.
-- **Lacunas de regra**: situações em que nem o agente nem o servidor de verdade saberiam o que fazer. Viram
+- **Lacunas de regra**: situações em que nem o agente nem o servidor real saberiam o que fazer. Viram
   "perguntas de regra" para a gestão decidir.
 
-Duas formas de rodar:
+Modos de execução:
 
 | | Determinística (Fase 0) | Com agentes Claude (Fases 1 e 2) |
 |---|---|---|
-| Quem decide | Políticas fixas em Python: cada setor faz o óbvio, sem procurar problema | Claude, com a persona do papel e o manual do setor, pelas ferramentas do Balcão |
+| Quem decide | Políticas fixas em Python: cada setor executa o caminho padrão, sem procurar problema | Claude, com a persona do papel e o manual do setor, pelas ferramentas do Balcão |
 | Custo | Zero | Créditos da API (seção 6) |
 | Tempo | ~50 s para os 33 casos | Minutos a dezenas de minutos |
 | Mostra | Se o fluxo anda de ponta a ponta e o que o GeCap barra sozinho | Se uma pessoa com julgamento percebe os defeitos e onde a tela confunde |
@@ -103,7 +103,7 @@ relatorio.py ── relatorio.md, resumo.json, trace.jsonl, agentes.jsonl
 - **Relógio** (`relogio.py`): durante cada dia simulado o GeCap enxerga aquele dia como "hoje"
   (`timezone.now`), então a tramitação fica registrada na data simulada e as guardas de prazo usam essa data.
 - **Políticas determinísticas** (`politicas.py`, `politicas_verbas.py`, `politicas_suprimento.py`,
-  `politicas_retencoes.py`): cada grupo do GeCap tem a sua (`POLITICA_POR_GRUPO`). Fazem o óbvio, sem
+  `politicas_retencoes.py`): cada grupo do GeCap tem a sua (`POLITICA_POR_GRUPO`). Executam o caminho padrão, sem
   julgamento. Uma pessoa pode ter `politica:` própria no `pessoas.yaml` (ex.: a presidente só é proponente;
   o supervisor é `conferente`).
 - **Agentes Claude** (`ia.py`, `agentes.py`, `agentes_setores.py`, `agentes_retencoes.py`): para cada papel
@@ -155,7 +155,7 @@ O código procura a chave nesta ordem (`ia.chave_api()`):
 
 | Onde | Como |
 |---|---|
-| **GitHub Codespace** (o que o Gui usa) | O devcontainer já instala `requirements-simulacao.txt`. Cadastre o segredo do Codespaces `ANTHROPIC_API_KEY` (ou `SIMULACAO_ANTHROPIC_API_KEY`), ou no terminal: `export ANTHROPIC_API_KEY=sk-ant-...` |
+| **GitHub Codespace** | O devcontainer já instala `requirements-simulacao.txt`. Cadastre o segredo do Codespaces `ANTHROPIC_API_KEY` (ou `SIMULACAO_ANTHROPIC_API_KEY`), ou no terminal: `export ANTHROPIC_API_KEY=sk-ant-...` |
 | **Sessão do Claude Code na nuvem** | O ambiente remove as variáveis `ANTHROPIC_*`. A chave fica no ambiente "Default" com o nome `SIMULACAO_ANTHROPIC_API_KEY`, que o simulador lê sozinho. Só sessões criadas depois de salvar a variável a enxergam |
 | **Máquina local** | `export ANTHROPIC_API_KEY=...` ou `ant auth login` |
 
@@ -190,7 +190,7 @@ o resto = processo.
 | `--limite-usd N` | Teto de gasto da rodada. Padrão US$ 5. Ao atingir, para e escreve o relatório parcial |
 | `--chamar-sem-novidade` | Chama o agente todo dia em que há item na fila, mesmo que nada tenha mudado desde a última conversa (padrão: pula esses expedientes, que só repetiam a mesma análise) |
 
-Precedência do modelo: argumento com modelo > `SIMULACAO_MODELO_<PAPEL>` > padrão do papel. Dá para combinar,
+Precedência do modelo: argumento com modelo > `SIMULACAO_MODELO_<PAPEL>` > padrão do papel. As opções se combinam
 em qualquer ordem: `--agente todos --agente fiscal=haiku` liga todos e põe o fiscal no Haiku.
 
 Exemplos:
@@ -228,7 +228,7 @@ Com `--manter-banco`, entre no GeCap como qualquer pessoa do acervo: usuário = 
 
 ## 6. Custo e estratégia das rodadas
 
-**Quanto custa.** Nas rodadas reais de 08/12/2026 o custo ficou entre **US$ 0,25 e US$ 0,65 por caso**
+**Custo observado.** Nas rodadas com IA já executadas, o custo ficou entre **US$ 0,25 e US$ 0,65 por caso**
 (média perto de US$ 0,45). Contas a pagar responde por cerca de metade do gasto. Caso que trava custa todo dia
 em que o agente é chamado de novo, então os mais caros são os que param no meio.
 
@@ -244,7 +244,7 @@ em que o agente é chamado de novo, então os mais caros são os que param no me
 Os números do relatório são estimativas pela tabela `PRECOS` de `ia.py`; confira os preços vigentes antes de
 tirar conclusões de custo. O gasto real está no Console.
 
-**O que já reduz o custo** (não precisa fazer nada):
+**Reduções de custo já embutidas:**
 
 - Modelo por papel: Opus só para quem decide.
 - Cache: ferramentas e persona (fixas por papel) têm ponto de cache explícito, lido de uma conversa para a
@@ -255,7 +255,7 @@ tirar conclusões de custo. O gasto real está no Console.
   na rodada (vira achado `agente_sem_decisao`).
 - Cada conversa tem no máximo 25 iterações e 8.000 tokens de saída por resposta.
 
-**Estratégia combinada com o Gui:**
+**Estratégia das rodadas:**
 
 1. **Determinística primeiro, sempre.** Depois de qualquer mudança, rode todos os casos sem IA (custo zero).
    Só passe para a IA quando a determinística estiver sem regressão.
@@ -303,19 +303,19 @@ No fim, o terminal lista cada caso com a situação e o estado final, o motivo d
    | Situação | Significa | O que fazer |
    |---|---|---|
    | ✅ confere | Terminou como o gabarito espera | Nada |
-   | ⚠️ pago com defeito | Chegou ao fim, mas um defeito plantado passou | Normal na determinística (ninguém procura problema). Com IA, ver se o defeito é `sim` (o GeCap deveria barrar) ou `julgamento` |
+   | ⚠️ pago com defeito | Chegou ao fim, mas um defeito plantado passou | Esperado na determinística (nenhuma política procura problema). Com IA, ver se o defeito é `sim` (o GeCap deveria barrar) ou `julgamento` |
    | ⛔ travado | Parou num estado não final | Ver a seção 4 do relatório: bug, falta de tela ou agente indeciso |
    | ❌ diverge | Terminou diferente do gabarito (valor, estado, retenção) | Bug do GeCap, gabarito errado ou regra ainda não decidida |
    | ➖ não coberto | O fluxo do caso não é simulado | — |
 
 2. **Defeitos plantados: o sistema barrou?** Para cada defeito, a expectativa (`sim` = o GeCap deveria barrar;
    `desejavel` = aviso útil; `julgamento` = cabe a uma pessoa; `a_decidir` = regra em aberto) e o resultado.
-   Um `sim` que passou é o achado mais forte.
+   Um `sim` que passou indica guarda ausente no GeCap.
    **2b. Recolhimentos e EFD-Reinf** (quando há retenções): cada recolhimento com guia, comprovante, data e
    prazo, e cada lote da Reinf.
-3. **Achados**, agrupados por tipo. Os mais importantes: *Erro de servidor (500)*, *Ação fora do alcance da
+3. **Achados**, agrupados por tipo. Tipos principais: *Erro de servidor (500)*, *Ação fora do alcance da
    interface*, *Ação recusada sem mensagem*, *Transição disponível sem tela mapeada*, *Pergunta de regra para a
-   gestão* (o agente seguiu um padrão e continuou: decisão para o Gui), *Observação de agente Claude*
+   gestão* (o agente seguiu um padrão e continuou: decisão pendente da gestão), *Observação de agente Claude*
    (usabilidade, regra duvidosa), *Agente deixou item sem decisão*, *Contato com o mundo externo*.
 4. **Onde parou (diagnóstico).** Para cada item não terminado: as transições que saem do estado, o papel, quem
    no cenário poderia agir, o que bloqueia e as últimas tentativas que falharam.
@@ -326,15 +326,15 @@ No fim, o terminal lista cada caso com a situação e o estado final, o motivo d
 
 ### 7.4 Do relatório à correção
 
-Para cada achado, decida de quem é a culpa:
+Cada achado é classificado pela origem:
 
-- **O GeCap** (uma pessoa de verdade esbarraria nisso): correção no `main` (seção 9).
+- **O GeCap** (o problema ocorreria no uso real): correção no `main` (seção 9).
 - **O simulador** (política, Balcão, persona, corretor, caso ou gabarito errado): correção na `simulacao`.
-- **Regra não decidida**: pergunta para o Gui. A resposta vai para o manual do setor (regra de comportamento),
+- **Regra não decidida**: pergunta para a gestão. A decisão vai para o manual do setor (regra de comportamento),
   para `configuracao_instalacao` (regra do CRECI-SC que o GeCap já parametriza) ou vira lacuna de
   parametrização (o GeCap não tem como saber).
 
-Em cada rodada que vale guardar, escreve-se à mão um `avaliacao.md` (como foi feita, custo, resultado, achados
+Cada rodada arquivada recebe um `avaliacao.md` escrito à mão (como foi feita, custo, resultado, achados
 separados em GeCap / simulador / regra, PRs). Ele e os arquivos da rodada ficam na pasta do projeto,
 `simulacao/rodadas/<data>_<nome>/`, fora do repositório.
 
@@ -368,8 +368,8 @@ simulador nem do GeCap.
 2. O caso **não diz** qual é o problema: um caso com defeito parece normal.
 3. Escreva o desfecho em `acervo/gabarito/gabarito.yaml`: `defeitos`, `desfecho`, `decisoes`, `valores`,
    `achado_se` e, com retenções, `retencoes_esperadas` e `reinf_esperada`. Onde a regra não é clara, use
-   `a_decidir`: a simulação mostra o que o sistema faz hoje e o Gui decide.
-4. Rode só ele, sem IA: `python manage.py simular Cnn`. Ajuste até o resultado fazer sentido.
+   `a_decidir`: a simulação mostra o comportamento atual do sistema e a gestão define a regra.
+4. Rode só ele, sem IA: `python manage.py simular Cnn`. Ajuste caso e gabarito até o resultado ser coerente.
 5. Para ver os PDFs: `python simulacao/acervo/ferramentas/gerar_documentos.py` (escreve em
    `acervo/documentos/`, ignorada pelo git).
 6. Atualize a tabela de casos em `acervo/README.md`.
@@ -392,7 +392,7 @@ política) e, se precisar, `politica` (uma de `POLITICAS` em `politicas.py`), `c
 recebe diária). Toda pessoa faz as rotinas de qualquer servidor (pedir a própria diária, prestar contas,
 lançar despesas do suprimento); quem não tem grupo nem política só faz isso.
 
-### 8.4 Uma regra decidida pelo Gui
+### 8.4 Uma regra decidida pela gestão
 
 | A regra é... | Onde vai |
 |---|---|
@@ -403,8 +403,8 @@ lançar despesas do suprimento); quem não tem grupo nem política só faz isso.
 | Algo que o GeCap deveria saber e não sabe | Lacuna de parametrização: PR no `main` (seção 9) |
 
 O manual começa com "Como agir quando a regra não estiver aqui": seguir a prática comum, registrar a
-pergunta (`registrar_pergunta_de_regra`) e continuar; recusar só por falha concreta. Mantenha isso: é o que
-impede os agentes de travarem por falta de regra.
+pergunta (`registrar_pergunta_de_regra`) e continuar; recusar só por falha concreta. Essa seção deve ser
+mantida: impede que os agentes travem por falta de regra.
 
 ### 8.5 Persona e papel com IA
 
@@ -421,7 +421,7 @@ do grupo e testes em `tests/simulacao/`.
 
 | O achado é... | Exemplos | PR |
 |---|---|---|
-| Bug ou lacuna do GeCap | `apps/`, `commons/`, `workflows/`, templates, settings, migrações | Branch criada a partir do `main`, **PR pequeno para o `main`**, com teste de regressão em `tests/` que **não importa `simulacao`**. O Gui faz o merge |
+| Bug ou lacuna do GeCap | `apps/`, `commons/`, `workflows/`, templates, settings, migrações | Branch criada a partir do `main`, **PR pequeno para o `main`**, com teste de regressão em `tests/` que **não importa `simulacao`**. Merge feito pelo responsável pelo repositório |
 | Bug ou ajuste do simulador | agentes, políticas, Balcão, corretor, personas, manual, casos, gabarito | Branch criada a partir da `simulacao`, **PR para a `simulacao`** |
 
 Regras:
@@ -461,7 +461,7 @@ achado pela simulação ganha teste em `tests/` fora de `tests/simulacao`.
 
 ## 12. Histórico e documentos de referência
 
-Fases (plano original): **0** simulador determinístico ✔ · **1** primeiros agentes Claude ✔ · **2** todos os
+Fases do plano: **0** simulador determinístico ✔ · **1** primeiros agentes Claude ✔ · **2** todos os
 papéis e casos com desvios ✔ · **3** modo tela (Playwright) para usuários leigos, não iniciada · **4** rodada
 noturna e agente adversário, não iniciada.
 

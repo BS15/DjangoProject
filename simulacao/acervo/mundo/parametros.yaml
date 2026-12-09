@@ -6,12 +6,12 @@ mes_de_chegada: 2027-01
 retencoes:
   inss_cessao_mao_de_obra: {aliquota: 0.11, base: valor_bruto, aplica_a: [limpeza, vigilancia]}
   federais_servicos_limpeza_vigilancia: {codigo: "6190", aliquota: 0.0945, aplica_a: [limpeza, vigilancia]}
-  # O CRECI-SC aplica a IN RFB 1.234/2012 nos pagamentos a PJ não optante do Simples (confirmado pelo Gui, 08/12/2026).
+  # O CRECI-SC aplica a IN RFB 1.234/2012 nos pagamentos a PJ não optante do Simples (regra da instalação).
   # Alíquotas e códigos do Anexo I da IN (conferir o enquadramento de cada serviço com a contabilidade).
   federais_servicos_em_geral: {codigo: "6190", aliquota: 0.0945, aplica_a: [manutencao, manutencao_elevadores, jardinagem]}
   federais_obras_com_materiais: {codigo: "6147", aliquota: 0.0585, aplica_a: [manutencao_predial]}
   inss_construcao_civil: {aliquota: 0.11, base: valor_bruto, aplica_a: [manutencao_predial]}   # ilustrativo
-  # Regra do CRECI-SC para o ISS (Gui, 08/12/2026, prática do setor): retém o ISS só quando a nota o destaca e o
+  # Regra do CRECI-SC para o ISS (prática do setor): retém o ISS só quando a nota o destaca e o
   # desconta do valor bruto; nota sem ISS destacado = sem retenção de ISS. O setor não recalcula a alíquota.
   regra_iss_do_orgao: reter_somente_o_destacado_na_nota
   # ISS não tem alíquota única: cada prefeitura fixa a sua por item da lista de serviços (LC 116/2003),
@@ -90,8 +90,8 @@ configuracao_instalacao:
   PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU: true
   ORGAO_CIDADE: Florianópolis
   IMPOSTOS_MUNICIPIOS_ISS: [Balneário Camboriú, Blumenau, Chapecó, Criciúma, Florianópolis, Lages, Palhoça, São José]   # subtipos "ISS - <município>" (PR #402)
-  PAGAMENTOS_VENCIMENTO_PADRAO_DIAS: "7"   # CRECI-SC: pagamentos semanais (Gui, 08/12/2026)
-  # Manual de Procedimentos de Suprimento de Fundos do CRECI-SC (enviado pelo Gui em 08/12/2026):
+  PAGAMENTOS_VENCIMENTO_PADRAO_DIAS: "7"   # CRECI-SC: pagamentos semanais
+  # Manual de Procedimentos de Suprimento de Fundos do CRECI-SC:
   SUPRIMENTOS_LIMITE_POR_DESPESA: "1250.00"   # por nota, compras/serviços (obras: 2.500,00)
   SUPRIMENTOS_LIMITE_POR_CONCESSAO: "12500.00"
   SUPRIMENTOS_MAXIMO_ABERTOS_POR_SUPRIDO: "2"
@@ -100,7 +100,7 @@ configuracao_instalacao:
 
 suprimento:
   limite_por_despesa: 1250.00           # manual do CRECI-SC (compras/serviços; obras 2.500,00)
-  # Hospedagem do próprio servidor em viagem é despesa de diária: irregular no suprimento (Gui, 08/12/2026).
+  # Hospedagem do próprio servidor em viagem é despesa de diária: irregular no suprimento (regra do setor).
   vedado: [material permanente, hospedagem de servidor (é diária), despesa pessoal, despesa fora do período de aplicação, obras e reformas]
   nota_entre: recebimento do numerário e fim do período de aplicação
   cada_despesa_com: justificativa do gasto
