@@ -124,7 +124,7 @@ relatorio.py ── relatorio.md (abre com o placar, placar.py), resumo.json (co
   temporário. O banco não muda. A assinatura eletrônica (Autentique) é substituída por um registro local;
   nada sai para a rede além da API do Claude.
 - **Configuração da instalação**: os settings que no `.env` ligam as regras do CRECI-SC (distância mínima do
-  reembolso, COFECI fora de SC, segregação na conferência, prazo padrão de 7 dias, limites do suprimento...)
+  reembolso, COFECI fora de SC, prazo padrão de 7 dias, limites do suprimento...)
   vêm de `acervo/mundo/parametros.yaml`, chave `configuracao_instalacao`, aplicados com `override_settings`
   durante a rodada.
 
@@ -143,7 +143,7 @@ relatorio.py ── relatorio.md (abre com o placar, placar.py), resumo.json (co
 | `proponente` | Autoriza as diárias em que foi indicado | Haiku 5.5 | `low` |
 
 `--agente todos` liga os oito primeiros, exceto `analista_prestacao` (o contas a pagar já analisa a
-prestação). O **conferente** (supervisor, segregação de funções) e o **suprido** seguem sempre determinísticos.
+prestação). O **conferente** (supervisor; a conferência é dele por distribuição de tarefas do setor) e o **suprido** seguem sempre determinísticos.
 
 ## 4. Onde rodar e a chave da API
 

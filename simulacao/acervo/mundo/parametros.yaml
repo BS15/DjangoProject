@@ -87,7 +87,7 @@ configuracao_instalacao:
   VERBAS_REEMBOLSO_DISTANCIA_MINIMA_KM: "50"
   VERBAS_REEMBOLSO_EXIGE_DESTINO_NAO_LIMITROFE: true
   VERBAS_DOCUMENTO_EXIGIDO_FORA_JURISDICAO: "AUTORIZAÇÃO DO COFECI"
-  PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU: true
+  PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU: false   # quem confere: distribuição de tarefas do setor
   ORGAO_CIDADE: Florianópolis
   IMPOSTOS_MUNICIPIOS_ISS: [Balneário Camboriú, Blumenau, Chapecó, Criciúma, Florianópolis, Lages, Palhoça, São José]   # subtipos "ISS - <município>" (PR #402)
   PAGAMENTOS_VENCIMENTO_PADRAO_DIAS: "7"   # CRECI-SC: pagamentos semanais

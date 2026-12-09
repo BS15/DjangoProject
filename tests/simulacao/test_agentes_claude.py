@@ -504,8 +504,7 @@ def test_todos_os_setores_com_agentes_processo_e_diaria_de_ponta_a_ponta(tmp_pat
     assert ("gabriela_rocha", "contabilizar") in feitas
     assert ("hugo_martins", "aprovar_conselho") in feitas
     assert ("ana_ribeiro", "cadastrar_diaria") in feitas
-    # Segregação de funções (ligada na configuração do CRECI-SC): quem lançou e pagou não confere; o
-    # supervisor (determinístico) confere. Fora isso, nenhuma ação desses casos foi determinística.
+    # Distribuição de tarefas do setor: o supervisor (determinístico) confere; o contas a pagar não. Fora isso, nenhuma ação desses casos foi determinística.
     assert ("fabio_lima", "conferir") in {(r.agente, r.acao) for r in rodada.registros if r.ok}
     assert ("elisa_souza", "conferir") not in {(r.agente, r.acao) for r in rodada.registros}
     assert all(r.dados.get("agente_ia") for r in rodada.registros

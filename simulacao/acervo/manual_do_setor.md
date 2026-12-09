@@ -21,7 +21,8 @@ ilustrativos são da simulação.
 - Nota sem boleto e sem vencimento: o GeCap aplica o prazo padrão do órgão (7 dias corridos da entrada).
   Não invente a data.
 - Paga-se sempre o valor líquido apurado, na conta ou boleto do próprio credor (nunca de terceiro).
-- Segregação de funções: quem lançou ou registrou o pagamento não confere o mesmo processo.
+- Conferência do processo pago: tarefa do supervisor de contas a pagar, por distribuição interna do setor.
+  O GeCap não impõe que quem lançou ou registrou o comprovante deixe de conferir.
 - Parcela de contrato é paga como COMPRAS EVENTUAIS. A classificação do tipo de pagamento, sozinha, não é
   motivo de recusa: se achar que o tipo está errado, registre uma observação.
 

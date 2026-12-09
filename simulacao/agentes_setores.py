@@ -12,6 +12,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import re
+from dataclasses import replace
 from decimal import Decimal, InvalidOperation
 
 from django.db.models import Q
@@ -338,7 +339,10 @@ class KitConselheiro(_Recusas, Kit):
 
 # ========================================================= contas a pagar
 ETAPAS_SIMPLES = ("avancar_para_pagamento", "enviar_para_autorizacao", "lancar", "desfazer_lancamento",
-                  "conferir", "arquivar")
+                  "arquivar")
+# Distribuição de tarefas do setor (não é regra do sistema): a conferência do processo pago fica com o
+# supervisor de contas a pagar. Ver acervo/manual_do_setor.md.
+ETAPAS_DE_OUTRO_SERVIDOR = ("conferir",)
 
 
 class KitContasAPagar(FerramentasDeSuprimento, FerramentasDePrestacao, Kit):
@@ -386,6 +390,10 @@ class KitContasAPagar(FerramentasDeSuprimento, FerramentasDePrestacao, Kit):
     def _itens_com_bloqueios(self):
         saida = []
         for item in self.balcao.caixa_de_entrada():
+            minhas = [a for a in item.acoes if a not in ETAPAS_DE_OUTRO_SERVIDOR]
+            if item.acoes and not minhas:
+                continue  # só resta etapa que o setor distribui a outra pessoa (conferir)
+            item = replace(item, acoes=minhas)
             bloqueadas = {a: self.balcao.bloqueios(item.ref, a) for a in item.acoes}
             saida.append((item, [a for a, b in bloqueadas.items() if not b], {a: b for a, b in bloqueadas.items() if b}))
         return saida
@@ -659,8 +667,10 @@ class KitContasAPagar(FerramentasDeSuprimento, FerramentasDePrestacao, Kit):
 
         Args:
             ref: processo:<número>.
-            etapa: avancar_para_pagamento, enviar_para_autorizacao, lancar, desfazer_lancamento, conferir ou arquivar.
+            etapa: avancar_para_pagamento, enviar_para_autorizacao, lancar, desfazer_lancamento ou arquivar.
         """
+        if etapa in ETAPAS_DE_OUTRO_SERVIDOR:
+            return "No setor, a conferência do processo pago é feita pelo supervisor de contas a pagar."
         if etapa not in ETAPAS_SIMPLES:
             return f"Etapa desconhecida: {etapa}. Use uma de: {', '.join(ETAPAS_SIMPLES)}."
         processo = self._objeto(ref)

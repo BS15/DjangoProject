@@ -356,9 +356,8 @@ class ContasAPagar(TrabalhoDeVerbas, TrabalhoDeSuprimento, Politica):
                              ("conferir", self.balcao.conferir),
                              ("arquivar", self.balcao.arquivar)):
             if acao in acoes:
-                if acao == "conferir" and any("Segregação de funções" in b for b in
-                                              self.balcao.bloqueios(f"processo:{processo.pk}", acao)):
-                    continue  # quem lançou ou pagou não confere: fica para o supervisor
+                if acao == "conferir":
+                    continue  # distribuição de tarefas do setor: a conferência fica com o supervisor
                 # Já tentou e a tela recusou: só tenta de novo quando o motivo sair (não repete o erro todo dia).
                 if (processo.pk, acao) in self.recusados and self.balcao.bloqueios(f"processo:{processo.pk}", acao):
                     return None
@@ -499,8 +498,8 @@ class Ordenador(Politica):
 
 
 class Conferente(Politica):
-    """Supervisor de contas a pagar: confere o processo pago que a própria pessoa não lançou nem pagou
-    (segregação de funções, quando a instalação a liga)."""
+    """Supervisor de contas a pagar: confere os processos pagos (distribuição de tarefas do setor; a guarda
+    de segregação PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU fica desligada no CRECI-SC)."""
 
     nome = "conferente"
 
