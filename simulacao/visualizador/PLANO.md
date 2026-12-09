@@ -495,7 +495,9 @@ Cada entrega é um PR pequeno para a `simulacao`, partindo da ponta atual (sem e
 | **5** | **Animação completa** | `animacoes.js`: as 8 categorias, pastas andando entre mesas e para o Arquivo, NPCs no Mundo Externo, telefone, banco, balão "…" das conversas de IA, cadeado/Zzz no travamento, placar final, modo reduzido | Revisão visual numa rodada real; teste de fumaça opcional com o Playwright já instalado (carregar, dar play, sem erro no console) |
 
 Situação: entregas 1 (normalizador, categorias, planta e CLI), 2 (`cena.json` gravado pela rodada) e 3
-(servidor e player em texto) feitas, com testes em `tests/simulacao/test_visualizador_*.py`. Próxima: entrega 4.
+(servidor e player em texto) e 4 (escritório em Canvas) feitas, com testes em
+`tests/simulacao/test_visualizador_*.py`. Próxima: entrega 5. Os sprites ficam em `static/sprites/sprites.json`
+(dados, testáveis em Python) e não dentro do `sprites.js`.
 No upload, o corpo é JSON com o texto de cada arquivo (não multipart): mais simples e sem o módulo `cgi`,
 removido no Python 3.13.
 

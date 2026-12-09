@@ -6,9 +6,11 @@ Playback, no navegador, de uma rodada da simulação já concluída: escritório
 
 ## Situação
 
-Entregas 1 a 3 de 5: normalizador, `cena.json` em cada rodada, servidor local e player em texto (mesas por
-zona, caixa de diálogo, linha do tempo lateral, controles). O escritório em pixel-art (Canvas) vem nas
-entregas 4 e 5. Rodadas sem `cena.json` (anteriores) abrem com as chegadas tiradas do YAML dos casos.
+Entregas 1 a 4 de 5: normalizador, `cena.json` em cada rodada, servidor local, player em texto e escritório em
+pixel-art (Canvas) com as pessoas nas mesas, destaque de quem age e de quem recebe a pasta e balão com o ícone
+da categoria. Clicar numa mesa leva à próxima ação daquela pessoa. A animação completa (pastas andando,
+telefone, moedas, travamento) vem na entrega 5. Rodadas sem `cena.json` (anteriores) abrem com as chegadas
+tiradas do YAML dos casos.
 
 ## Como abrir (Codespaces ou local)
 
@@ -41,17 +43,21 @@ Não importa Django: lê os arquivos da rodada e o YAML do acervo.
 | `categorias.py` | Ação → uma das 8 categorias de animação; tabela explícita e reserva por prefixo |
 | `normalizar.py` | Junta os artefatos numa lista de batidas ordenada, com chegadas, conversas, achados, entregas entre mesas e o fim da rodada |
 | `servidor.py` | Servidor stdlib: página, `/api/rodadas`, `/api/rodadas/<id>`, `POST /api/normalizar`; CSP e caminhos restritos |
-| `static/` | `index.html`, `estilo.css` e `js/` (`dados.js`, `reprodutor.js`, `hud.js`, `principal.js`); texto sempre por `textContent` |
+| `static/` | `index.html`, `estilo.css` e `js/` (`dados.js`, `reprodutor.js`, `hud.js`, `principal.js`, `palco.js`, `mapa.js`, `sprites.js`); texto sempre por `textContent` ou `fillText` |
+| `static/sprites/sprites.json` | Pixel-art em texto: paleta e sprites de 16 × 16 (pessoa, mesa, objetos). Letras de `variaveis` mudam por pessoa |
 | `planta.json` | Zonas, mesas, objetos, mesa de cada pessoa e zona por grupo do GeCap |
 
 ## Acrescentar uma pessoa ou mesa
 
 Pessoa nova no `pessoas.yaml` não exige mudança: recebe a primeira mesa livre da zona do seu grupo
 (`zona_por_grupo`), ou um hot desk se não tiver grupo, ou uma mesa avulsa. Para fixar a mesa, inclua a pessoa
-em `planta.json` → `pessoas`. Mesa nova: `planta.json` → `mesas`, com zona e posição em blocos.
+em `planta.json` → `pessoas`. Mesa nova: `planta.json` → `mesas`, com zona e posição em blocos. Aparência do avatar:
+`planta.json` → `pessoas.<chave>.aparencia` (`cabelo`, `pele`, `roupa`, `calca`, `acessorio`, `oculos`); sem
+ela, a cor sai do nome. Paredes são o contorno de cada zona; `portas` abre trechos delas (`[x, y, largura, 0]`
+na horizontal, `[x, y, 0, altura]` na vertical).
 
 ## Testes
 
 ```bash
-pytest tests/simulacao/test_visualizador_normalizar.py tests/simulacao/test_visualizador_servidor.py
+pytest tests/simulacao/test_visualizador_normalizar.py tests/simulacao/test_visualizador_servidor.py tests/simulacao/test_visualizador_planta.py
 ```

@@ -1,4 +1,4 @@
-// HUD: mesas (em texto, até o palco em Canvas), caixa de diálogo e linha do tempo lateral.
+// HUD: caixa de diálogo, relógio e linha do tempo lateral (o escritório fica em palco.js).
 // Todo texto vindo dos artefatos entra por textContent (função el); nada de HTML montado a partir dos dados.
 
 export const ICONES = {
@@ -41,9 +41,8 @@ function texto(valor) {
 }
 
 export class Hud {
-  constructor({ palco, quem, corpo, linha, dia, posicao }) {
-    Object.assign(this, { palco, quem, corpo, lista: linha, dia, posicao });
-    this.mesas = new Map();
+  constructor({ quem, corpo, linha, dia, posicao }) {
+    Object.assign(this, { quem, corpo, lista: linha, dia, posicao });
     this.itens = new Map();
     this.linhaDoTempo = null;
     this.suave = true;
@@ -56,34 +55,9 @@ export class Hud {
     return pessoa ? pessoa.nome : chave;
   }
 
-  montar(linhaDoTempo, planta, aoClicar) {
+  montar(linhaDoTempo, aoClicar) {
     this.linhaDoTempo = linhaDoTempo;
-    this._montarPalco(linhaDoTempo, planta);
     this._montarLinha(linhaDoTempo.batidas || [], aoClicar);
-  }
-
-  _montarPalco(linhaDoTempo, planta) {
-    this.palco.replaceChildren();
-    this.mesas.clear();
-    const zonas = Object.entries(planta.zonas || {});
-    zonas.push(["avulsa", { nome: "Mesas avulsas" }]);
-    for (const [chave, zona] of zonas) {
-      const caixa = el("div", { classe: "zona" }, el("h3", { texto: zona.nome }));
-      const pessoas = (linhaDoTempo.elenco || []).filter((p) => p.zona === chave);
-      const lugares = chave === "mundo_externo" ? ["mundo"] : chave === "contas_a_pagar" ? ["arquivo"] : [];
-      if (!pessoas.length && !lugares.length) continue;
-      for (const pessoa of pessoas) caixa.append(this._mesa(pessoa.chave, pessoa.nome, pessoa.cargo));
-      for (const lugar of lugares) caixa.append(this._mesa(lugar, LUGARES[lugar].nome, LUGARES[lugar].cargo));
-      this.palco.append(caixa);
-    }
-  }
-
-  _mesa(chave, nome, cargo) {
-    const icone = el("span", { classe: "icone" });
-    const mesa = el("div", { classe: "mesa" }, icone, el("div", { classe: "nome", texto: nome }),
-      el("div", { classe: "cargo", texto: cargo }));
-    this.mesas.set(chave, { mesa, icone });
-    return mesa;
   }
 
   _montarLinha(batidas, aoClicar) {
@@ -117,10 +91,6 @@ export class Hud {
   }
 
   mostrar(batida, posicao, total) {
-    for (const { mesa, icone } of this.mesas.values()) {
-      mesa.classList.remove("ativa", "recebe");
-      icone.textContent = "";
-    }
     for (const item of this.lista.querySelectorAll(".atual")) item.classList.remove("atual");
     if (!batida) {
       this.dia.textContent = "—";
@@ -129,15 +99,6 @@ export class Hud {
     }
     this.dia.textContent = formatarDia(batida.dia);
     this.posicao.textContent = `${posicao + 1}/${total}`;
-
-    const ator = this.mesas.get(batida.ator);
-    if (ator) {
-      ator.mesa.classList.add("ativa");
-      ator.icone.textContent = iconeDe(batida);
-    }
-    const destino = batida.entrega ? batida.entrega.para : batida.para;
-    const recebe = this.mesas.get(destino);
-    if (recebe && destino !== batida.ator) recebe.mesa.classList.add("recebe");
 
     const item = this.itens.get(batida.i);
     if (item) {

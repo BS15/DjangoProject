@@ -1,13 +1,15 @@
 // Início do visualizador: lista de rodadas, upload, ligação entre reprodutor e HUD, atalhos de teclado.
 import { carregarPlanta, carregarRodada, enviarArquivos, listarRodadas } from "./dados.js";
 import { Hud } from "./hud.js";
+import { Palco } from "./palco.js";
 import { Reprodutor } from "./reprodutor.js";
 
 const $ = (id) => document.getElementById(id);
 const reprodutor = new Reprodutor();
-const hud = new Hud({ palco: $("palco"), quem: $("dialogo-quem"), corpo: $("dialogo-corpo"), linha: $("linha"),
+const hud = new Hud({ quem: $("dialogo-quem"), corpo: $("dialogo-corpo"), linha: $("linha"),
   dia: $("dia"), posicao: $("posicao") });
 let planta = {};
+let palco = null;
 
 function avisar(mensagens) {
   const aviso = $("aviso");
@@ -27,10 +29,11 @@ function abrir(linha) {
   $("caso").replaceChildren(opcao("", "todos"), ...casos.map(([id, c]) => opcao(id, `${id} ${c.titulo || ""}`)));
   const pedido = new URLSearchParams(location.search).get("caso") || "";
   $("caso").value = linha.casos && linha.casos[pedido] ? pedido : "";
-  hud.montar(linha, planta, (i) => {
+  hud.montar(linha, (i) => {
     reprodutor.pausar();
     reprodutor.irParaBatida(i);
   });
+  if (palco) palco.montar(linha);
   const r = linha.rodada || {};
   avisar([
     r.chegadas_aproximadas ? "Rodada sem cena.json: chegadas aproximadas pelo YAML dos casos" : "",
@@ -64,7 +67,10 @@ async function enviar(arquivos) {
 
 reprodutor.addEventListener("mudou", (evento) => {
   if (evento.detail === "filtro") hud.filtrar(reprodutor.visiveis);
-  if (evento.detail !== "estado") hud.mostrar(reprodutor.atual, reprodutor.pos, reprodutor.visiveis.length);
+  if (evento.detail !== "estado") {
+    hud.mostrar(reprodutor.atual, reprodutor.pos, reprodutor.visiveis.length);
+    if (palco) palco.mostrar(reprodutor.atual);
+  }
   $("tocar").textContent = reprodutor.tocando ? "⏸" : "▶";
 });
 
@@ -87,7 +93,19 @@ $("caso").addEventListener("change", (e) => {
 const movimentoReduzido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 $("reduzir").checked = movimentoReduzido;
 hud.suave = !movimentoReduzido;
-$("reduzir").addEventListener("change", (e) => { hud.suave = !e.target.checked; });
+$("reduzir").addEventListener("change", (e) => {
+  hud.suave = !e.target.checked;
+  if (palco) palco.reduzido = e.target.checked;
+});
+
+// Clique numa mesa: vai para a próxima ação daquela pessoa.
+function proximaDe(chave) {
+  const indice = reprodutor.visiveis.findIndex((b, k) => k > reprodutor.pos && b.ator === chave);
+  if (indice >= 0) {
+    reprodutor.pausar();
+    reprodutor.irPara(indice);
+  }
+}
 
 document.addEventListener("keydown", (e) => {
   if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
@@ -120,6 +138,13 @@ document.addEventListener("drop", (e) => {
 async function iniciar() {
   try {
     planta = await carregarPlanta();
+    try {
+      palco = await Palco.criar($("palco"), planta);
+      palco.reduzido = movimentoReduzido;
+      palco.aoClicar = proximaDe;
+    } catch (erro) {
+      avisar([`Escritório indisponível (${erro.message}); seguindo só com o texto.`]);
+    }
     const rodadas = await listarRodadas();
     const seletor = $("rodada");
     seletor.replaceChildren(opcao("", rodadas.length ? "(escolha)" : "(nenhuma em simulacao/saidas)"),
