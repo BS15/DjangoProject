@@ -138,6 +138,7 @@ def test_rodada_sem_ia_vira_linha_do_tempo_com_entregas_entre_mesas(tmp_path):
     linha = normalizar(de_pasta(tmp_path), acervo=carregar_acervo())
 
     assert linha["rodada"]["com_ia"] is False
+    assert linha["rodada"]["chegadas_aproximadas"] is False  # vieram do cena.json
     assert linha["casos"]["C02"]["situacao"] == "CONFERE"
     dias = linha["rodada"]["dias_uteis"]
     assert dias == sorted(dias) and dias[0] == linha["rodada"]["periodo"][0]
@@ -163,3 +164,40 @@ def test_cli_imprime_a_linha_do_tempo(capsys):
     saida = json.loads(capsys.readouterr().out)
     assert saida["por_tipo"]["acao"] == 12
     assert saida["rodada"]["com_ia"] is True
+
+
+# ------------------------------------------------------------------ cena.json
+@pytest.mark.django_db(transaction=False)
+def test_rodada_grava_cena_json_sem_mudar_os_outros_artefatos(tmp_path):
+    from simulacao.management.commands.simular import rodar
+
+    rodada, _, _ = rodar(["C01", "C31"], saida=tmp_path)
+    cena = json.loads((tmp_path / "cena.json").read_text(encoding="utf-8"))
+
+    assert cena["versao"] == 1
+    assert cena["elenco"]["elisa_souza"]["politica"] == "contas_a_pagar"
+    assert cena["elenco"]["ana_ribeiro"]["politica"] == "ociosa"
+    assert cena["casos"]["C01"]["fluxo"] == "processo"
+    chegadas = {e["caso"]: e for e in cena["entregas"] if e["tipo"] == "chegada"}
+    assert chegadas["C01"]["para"] == "elisa_souza" and chegadas["C01"]["canal"]
+    (evento,) = [e for e in cena["entregas"] if e["tipo"] == "evento"]
+    assert evento["caso"] == "C31" and evento["evento"] == "nota_cancelada_pelo_emitente"
+    assert [e["ordem"] for e in cena["entregas"]] == list(range(len(cena["entregas"])))
+
+    # trace.jsonl e resumo.json seguem o contrato anterior: só ações no trace, mesmas chaves no resumo.
+    trace = [json.loads(x) for x in (tmp_path / "trace.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert len(trace) == len(rodada.registros)
+    assert {tuple(sorted(t)) for t in trace} == {tuple(sorted(
+        ["dia", "agente", "papel", "acao", "ref", "caso", "ok", "estado_antes", "estado_depois", "resposta",
+         "mensagens", "erro_servidor", "sem_tela", "observacao", "dados"]))}
+    resumo = json.loads((tmp_path / "resumo.json").read_text(encoding="utf-8"))
+    assert resumo["acoes"] == len(trace)
+    assert set(resumo) == {"casos", "dias_uteis", "periodo", "motivo_parada", "acoes", "acoes_falhas", "situacoes",
+                           "achados_por_tipo", "correcoes", "recolhimentos", "reinf", "desvio_guia_sem_comprovante",
+                           "achados", "diagnosticos", "agentes"}
+
+    linha = normalizar(de_pasta(tmp_path), acervo=None)  # sem acervo: elenco e títulos vêm do cena.json
+    assert linha["rodada"]["chegadas_aproximadas"] is False
+    assert [p["chave"] for p in linha["elenco"]][:3] == ["carla_mendes", "diego_farias", "elisa_souza"]
+    assert linha["casos"]["C01"]["titulo"]
+    assert any(b["tipo"] == "evento" and b["caso"] == "C31" for b in linha["batidas"])

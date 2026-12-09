@@ -7,7 +7,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from .corretor import Correcao, resumo_dos_recolhimentos
-from .mesa import Rodada, gravar_conversas, gravar_trace
+from .mesa import Rodada, gravar_cena, gravar_conversas, gravar_trace
 
 ROTULO_SITUACAO = {"CONFERE": "✅ confere", "DEFEITO_PASSOU": "⚠️ pago com defeito (julgamento humano)", "DIVERGE": "❌ diverge", "TRAVADO": "⛔ travado",
                    "NAO_COBERTO": "➖ não coberto"}
@@ -59,6 +59,7 @@ def escrever(rodada: Rodada, correcoes: list[Correcao], saida: Path, *, banco_ma
     saida.mkdir(parents=True, exist_ok=True)
     gravar_trace(rodada, saida / "trace.jsonl")
     gravar_conversas(rodada, saida / "agentes.jsonl")
+    gravar_cena(rodada, saida / "cena.json")
     ia = rodada.contexto.ia if rodada.contexto else None
     achados = achados_da_rodada(rodada)
     situacoes = Counter(c.situacao for c in correcoes)

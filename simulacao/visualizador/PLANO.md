@@ -494,8 +494,8 @@ Cada entrega é um PR pequeno para a `simulacao`, partindo da ponta atual (sem e
 | **4** | **Escritório estático** | `sprites.js`, `mapa.js`, `palco.js`: tiles, zonas com placa, mesas e avatares parados com nome; destaque na mesa de quem age em cada batida; ícone da categoria em balão | Abre a rodada nova (33 casos) e a rodada 4 com IA, todo mundo na mesa certa; pessoa fora da planta senta no hot desk |
 | **5** | **Animação completa** | `animacoes.js`: as 8 categorias, pastas andando entre mesas e para o Arquivo, NPCs no Mundo Externo, telefone, banco, balão "…" das conversas de IA, cadeado/Zzz no travamento, placar final, modo reduzido | Revisão visual numa rodada real; teste de fumaça opcional com o Playwright já instalado (carregar, dar play, sem erro no console) |
 
-Situação: entrega 1 feita (normalizador, categorias, planta e CLI, com testes em
-`tests/simulacao/test_visualizador_normalizar.py`); `cena.json` aprovado, próxima entrega.
+Situação: entregas 1 (normalizador, categorias, planta e CLI) e 2 (`cena.json` gravado pela rodada) feitas,
+com testes em `tests/simulacao/test_visualizador_normalizar.py`. Próxima: entrega 3.
 
 As entregas 1 e 2 são independentes e podem ir em qualquer ordem; o resto é sequencial. Do 1 ao 3 já dá uma
 ferramenta útil (reprodutor textual com filtro), mesmo antes do mapa.
