@@ -16,7 +16,7 @@ from apps.pagamentos.tests.test_editar_processo_documentos_actions import (
     _create_tipo_documento,
     _pdf_bytes,
 )
-from tests.e2e.conftest import abrir_pagina
+from tests.e2e.conftest import abrir_pagina, esperar_ate
 
 pytestmark = pytest.mark.django_db
 
@@ -125,7 +125,7 @@ def test_submit_com_alteracoes_pede_confirmacao_e_so_envia_apos_confirmar(editor
     page.click("#mainForm button[type=submit]:not([formaction])")
     page.wait_for_selector("#doc-confirm-modal-documento.show")
     page.click("#doc-confirm-modal-documento [data-role=confirmar]")
-    page.wait_for_timeout(500)
+    esperar_ate(page, lambda: editor.envios)
     assert len(editor.envios) == 1
     assert "-ordem" in editor.envios[0]
 
@@ -133,7 +133,7 @@ def test_submit_com_alteracoes_pede_confirmacao_e_so_envia_apos_confirmar(editor
 def test_submit_sem_alteracoes_envia_direto(editor):
     page = editor.page
     page.click("#mainForm button[type=submit]:not([formaction])")
-    page.wait_for_timeout(500)
+    esperar_ate(page, lambda: editor.envios)
     assert page.locator("#doc-confirm-modal-documento.show").count() == 0
     assert len(editor.envios) == 1
 

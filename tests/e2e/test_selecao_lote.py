@@ -1,6 +1,6 @@
 """``commons/static/js/ui/selecao_lote.js``: marcar todos, contador, botão e confirmação."""
 
-from tests.e2e.conftest import abrir_pagina
+from tests.e2e.conftest import abrir_pagina, esperar_ate
 
 HTML = """<!DOCTYPE html><html><body>
 <form id="f" method="post" action="/agrupar/">
@@ -30,7 +30,7 @@ def test_selecao_em_lote():
         assert page.inner_text("[data-lote-contador]") == "2"
 
         page.click("[data-lote-acao]")
-        page.wait_for_timeout(300)
+        esperar_ate(page, lambda: envios)
         assert estado.alertas == []  # confirm() é aceito pelo fixture, não é alert
         assert envios and "ids=1" in envios[0] and "ids=2" in envios[0]
         assert estado.erros_js == []
