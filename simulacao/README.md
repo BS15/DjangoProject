@@ -294,6 +294,7 @@ No fim, o terminal lista cada caso com a situação e o estado final, o motivo d
 | `resumo.json` | Para comparar rodadas: `situacoes`, `correcoes` (por caso), `achados`, `achados_por_tipo`, `diagnosticos`, `recolhimentos`, `reinf`, `motivo_parada` e, com IA, `agentes` (modelos, esforços, conversas, expedientes pulados, US$, uso por papel) |
 | `trace.jsonl` | Uma linha por ação: `dia`, `agente`, `papel`, `acao`, `ref`, `caso`, `ok`, `estado_antes`, `estado_depois`, `resposta` da tela, `mensagens`, `erro_servidor` (traceback), `sem_tela`, `observacao` |
 | `agentes.jsonl` | Só com IA. Uma linha por conversa: `dia`, `papel`, `agente`, `modelo`, `pedido`, `chamadas` (ferramenta, entrada e saída), `resposta`, `parada`, `uso` (tokens e US$) |
+| `cena.json` | Para o visualizador (`visualizador/`): elenco, casos e cada entrega da mesa (chegadas e eventos do mundo, com dia, canal e quem recebeu) |
 | `progresso.log` | O mesmo progresso do terminal |
 
 ### 7.3 O `relatorio.md`, seção por seção

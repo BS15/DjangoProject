@@ -6,7 +6,9 @@ Playback, no navegador, de uma rodada da simulação já concluída: escritório
 
 ## Situação
 
-Entrega 1 de 5: normalizador da linha do tempo, sem interface gráfica ainda.
+Entregas 1 e 2 de 5: normalizador da linha do tempo e `cena.json` gravado em cada rodada (elenco, casos,
+chegadas e eventos do mundo). Sem interface gráfica ainda. Rodadas sem `cena.json` (anteriores) abrem com as
+chegadas tiradas do YAML dos casos (`chegadas_aproximadas`).
 
 ```bash
 python manage.py simular C01 C02                                    # gera uma rodada, sem IA

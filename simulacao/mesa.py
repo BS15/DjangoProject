@@ -79,6 +79,8 @@ class Rodada:
     motivo_parada: str = ""
     diagnosticos: list[dict] = field(default_factory=list)
     contexto: Contexto | None = None
+    # Chegadas e eventos do mundo como a mesa os entregou (vão para cena.json, lido pelo visualizador).
+    entregas: list[dict] = field(default_factory=list)
 
 
 def _dias_uteis(inicio: dt.date):
@@ -101,6 +103,7 @@ class Mesa:
         self.ctx = Contexto(acervo, mundo)
         self.ctx.ia = ia
         self._entregues: set[str] = set()
+        self.entregas: list[dict] = []
         self.agentes = []
         for chave, pessoa in acervo.pessoas.items():
             classe = POLITICAS[politica_para(pessoa)]
@@ -119,6 +122,9 @@ class Mesa:
                     agente = self._agente(evento.get("para")) or next(
                         a for a in self.agentes if a.nome == "contas_a_pagar")
                     agente.eventos.append((caso, evento))
+                    self._anotar_entrega(dia, "evento", caso, agente.balcao.chave, de=evento.get("de", ""),
+                                         evento=evento.get("tipo", ""),
+                                         mensagem=evento.get("mensagem") or evento.get("descricao") or "")
                     self.progresso.aviso(f"{caso.id}: {evento.get('tipo')} ({evento.get('de', '')}) → "
                                          f"{agente.balcao.chave}")
 
@@ -134,6 +140,7 @@ class Mesa:
                     if agente is not None:
                         agente.caixa_postal.append(caso)
                         self.progresso.chegada(caso, agente.balcao.chave)
+                        self._anotar_chegada(dia, caso, agente.balcao.chave)
                         continue
                 agente = self._agente(caso.destinatario)
                 if agente is None or agente.nome == "ociosa" and caso.fluxo == "processo":
@@ -141,6 +148,16 @@ class Mesa:
                     agente = next(a for a in self.agentes if a.nome == "contas_a_pagar")
                 agente.caixa_postal.append(caso)
                 self.progresso.chegada(caso, agente.balcao.chave)
+                self._anotar_chegada(dia, caso, agente.balcao.chave)
+
+    def _anotar_chegada(self, dia, caso: Caso, para: str):
+        self._anotar_entrega(dia, "chegada", caso, para, canal=caso.chegada.get("canal", ""),
+                             de=caso.chegada.get("de", ""), mensagem=caso.chegada.get("mensagem", ""))
+
+    def _anotar_entrega(self, dia, tipo: str, caso: Caso, para: str, **extra):
+        """Registra a entrega como aconteceu: ``para`` é quem de fato recebeu (depois dos redirecionamentos)."""
+        self.entregas.append({"ordem": len(self.entregas), "dia": str(dia), "tipo": tipo, "caso": caso.id,
+                              "para": para, **{k: str(v) for k, v in extra.items() if v}})
 
     def _registrar(self, rodada: Rodada, dia, agente, resultado: Resultado):
         resposta = resultado.resposta
@@ -221,7 +238,7 @@ class Mesa:
         return retencao.estado_def.final or (processo.estado_def.final and not processo.estado_def.selado)
 
     def executar(self) -> Rodada:
-        rodada = Rodada(casos=self.casos, contexto=self.ctx)
+        rodada = Rodada(casos=self.casos, contexto=self.ctx, entregas=self.entregas)
         inicio = min(c.data_chegada for c in self.casos)
         # Último acontecimento agendado nos casos (chegada, volta da viagem, despesa, fim do período):
         # antes dele, dias parados são espera, não travamento.
@@ -342,6 +359,21 @@ class Mesa:
 def gravar_trace(rodada: Rodada, caminho):
     with open(caminho, "w", encoding="utf-8") as f:
         f.writelines(json.dumps(r.__dict__, ensure_ascii=False, default=str) + "\n" for r in rodada.registros)
+
+
+def gravar_cena(rodada: Rodada, caminho):
+    """cena.json: elenco, casos e entregas da rodada, para o visualizador (simulacao/visualizador/PLANO.md).
+
+    Arquivo aditivo: nenhum outro artefato muda e o corretor não o lê."""
+    if rodada.contexto is None:
+        return
+    acervo = rodada.contexto.acervo
+    elenco = {chave: {"nome": p.get("nome", chave), "cargo": p.get("cargo", ""), "grupos": list(p.get("grupos") or []),
+                      "politica": politica_para(p)} for chave, p in acervo.pessoas.items()}
+    casos = {c.id: {"titulo": c.titulo, "fluxo": c.fluxo, "tipo_pagamento": c.tipo_pagamento} for c in rodada.casos}
+    cena = {"versao": 1, "elenco": elenco, "casos": casos, "entregas": rodada.entregas}
+    with open(caminho, "w", encoding="utf-8") as f:
+        json.dump(cena, f, ensure_ascii=False, indent=1, default=str)
 
 
 def gravar_conversas(rodada: Rodada, caminho):
