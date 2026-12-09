@@ -1,0 +1,58 @@
+# Overlay da instalação CRECI-SC (WORKFLOW_OVERLAY_DIR=workflows/instalacoes/creci_sc).
+#
+# Autorização conjunta: o pagamento é autorizado por dois ordenadores de despesa distintos
+# (Presidente e Diretor(a) Tesoureiro(a), em qualquer ordem). "autorizar" (tela de autorização) é a
+# primeira assinatura e leva o processo a "aguardando 2ª assinatura"; a segunda, por outra pessoa,
+# conclui a autorização e gera o termo de novo, com as duas assinaturas.
+base: processo_pagamento@1
+versao: 1
+
+adicionar_estados:
+  a_pagar_aguardando_segunda_assinatura:
+    rotulo: A PAGAR - AGUARDANDO 2ª ASSINATURA
+    bloqueio: somente_documentos
+    cor: info
+
+alterar_transicoes:
+  autorizar:
+    para: a_pagar_aguardando_segunda_assinatura
+  cancelar:
+    de: [a_empenhar, aguardando_liquidacao, a_pagar_pendente_autorizacao, a_pagar_enviado_autorizacao,
+         a_pagar_aguardando_segunda_assinatura, a_pagar_autorizado, lancado_aguardando_comprovante,
+         pago_em_conferencia, pago_a_contabilizar, contabilizado_conselho, aprovado_pendente_arquivamento]
+
+adicionar_transicoes:
+  segunda_assinatura:
+    rotulo: Autorizar (2ª assinatura)
+    de: a_pagar_aguardando_segunda_assinatura
+    para: a_pagar_autorizado
+    papel: ordenador_despesa
+    em_lote: true
+    guardas:
+      # A segunda assinatura é de outra pessoa.
+      - executor_diferente: {etapas: [autorizar]}
+    efeitos:
+      - gerar_termo_processo:
+          modelo: autorizacao
+          arquivo: "Termo_Autorizacao_Proc_{id}.pdf"
+          tipo_documento: TERMO DE AUTORIZAÇÃO DE PAGAMENTO
+          substituir: true
+  recusar_segunda_assinatura:
+    rotulo: Recusar autorização
+    de: a_pagar_aguardando_segunda_assinatura
+    para: a_pagar_pendente_autorizacao
+    papel: ordenador_despesa
+    exige_justificativa: true
+
+adicionar_paineis:
+  segunda_assinatura:
+    titulo: Autorização - 2ª Assinatura
+    estados: [a_pagar_aguardando_segunda_assinatura]
+    papel: ordenador_despesa
+    icone: bi-pen
+    secao: pagamento
+
+alterar_paineis:
+  contas_a_pagar:
+    estados: [a_pagar_pendente_autorizacao, a_pagar_enviado_autorizacao, a_pagar_aguardando_segunda_assinatura,
+              a_pagar_autorizado, lancado_aguardando_comprovante]
