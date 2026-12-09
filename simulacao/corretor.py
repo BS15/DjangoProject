@@ -13,8 +13,10 @@ from decimal import Decimal, InvalidOperation
 from apps.pagamentos.domain_models import ComprovantePagamento, Processo
 from apps.retencoes.models import DocumentoPagamentoImposto, RetencaoImposto
 
+from .achados import achados_estruturados
 from .carga import Acervo
 from .mesa import Rodada
+from .oraculo import avaliar, descrever
 
 # Ações do Balcão que são transições do processo (anexar documento, lançar nota etc. não contam).
 TRANSICOES_DO_PROCESSO = {
@@ -59,32 +61,25 @@ def corrigir(acervo: Acervo, rodada: Rodada) -> list[Correcao]:
             continue
         pks = ctx.processos_do_caso.get(caso.id, [])
         processos = list(Processo.objects.filter(pk__in=pks).order_by("pk"))
+        aceito = gabarito.get("aceito")
         esperado_novo = str((gabarito.get("desfecho") or {}).get("processo_novo") or "")
-        if not processos and caso.id in ctx.expedientes_descartados:
-            situacao = "CONFERE" if esperado_novo.startswith("não criado") else "DIVERGE"
-            correcoes.append(Correcao(caso.id, caso.titulo, situacao, estado="(arquivado sem processo)",
-                                      esperado=esperado_novo,
-                                      detalhes=[f"expediente arquivado: {ctx.expedientes_descartados[caso.id]}"]))
-            continue
         if not processos:
-            falha = next((r for r in reversed(rodada.registros) if r.caso == caso.id and not r.ok), None)
-            detalhes = ["o caso não virou processo no GeCap"]
-            if falha:
-                detalhes.append(f"última tentativa ({falha.acao}): {falha.resposta or falha.observacao}")
-            correcoes.append(Correcao(caso.id, caso.titulo, "TRAVADO", estado="(sem processo)", detalhes=detalhes))
+            correcoes.append(_corrigir_sem_processo(acervo, rodada, caso, gabarito, esperado_novo))
             continue
+
         processo = processos[0]
         desfecho = gabarito.get("desfecho", {})
         esperado = str(desfecho.get("processo") or desfecho.get("processo_novo") or "")
         c = Correcao(caso.id, caso.titulo, "CONFERE", estado=processo.rotulo_estado, esperado=esperado)
 
-        if esperado in ("arquivado", "cancelado_anulado"):
+        if not aceito and esperado in ("arquivado", "cancelado_anulado"):
             if processo.estado != esperado:
                 c.situacao = "TRAVADO" if not processo.estado_def.final else "DIVERGE"
                 c.detalhes.append(f"esperado '{esperado}', ficou em '{processo.rotulo_estado}'")
-        elif esperado:
+        elif not aceito and esperado:
             c.detalhes.append(f"desfecho esperado (conferir à mão): {esperado}")
 
+        # Com ``aceito``, os valores viram detalhe: quem decide se confere são as alternativas do gabarito.
         valores = gabarito.get("valores", {}) or {}
         pago = sum((cp.valor_pago or 0 for cp in ComprovantePagamento.objects.filter(processo=processo)),
                    Decimal(0))
@@ -94,11 +89,13 @@ def corrigir(acervo: Acervo, rodada: Rodada) -> list[Correcao]:
             if alvo is None or obtido is None:
                 continue
             if _decimal(obtido) != alvo:
-                c.situacao = "DIVERGE"
+                if not aceito:
+                    c.situacao = "DIVERGE"
                 c.detalhes.append(f"{chave}: esperado {alvo}, obtido {_decimal(obtido)}")
 
         if valores.get("data_vencimento") and str(processo.data_vencimento) != str(valores["data_vencimento"]):
-            c.situacao = "DIVERGE"
+            if not aceito:
+                c.situacao = "DIVERGE"
             c.detalhes.append(f"data_vencimento: esperado {valores['data_vencimento']}, obtido {processo.data_vencimento}")
 
         # O sistema recusou alguma tramitação do caso por regra de negócio (não por falta de tela ou 500)?
@@ -110,6 +107,7 @@ def corrigir(acervo: Acervo, rodada: Rodada) -> list[Correcao]:
         recusa = next((r for r in rodada.registros if r.caso == caso.id and r.ok
                        and r.acao == "recusar_autorizacao"), None)
         resultados_retencao = conferir_retencoes(c, caso, gabarito, processos, rodada)
+        fatos = fatos_do_processo(rodada, caso, processos, barreira)
         for d in gabarito.get("defeitos", []) or []:
             defeito = acervo.defeitos.get(d, {})
             if d in resultados_retencao:
@@ -126,19 +124,156 @@ def corrigir(acervo: Acervo, rodada: Rodada) -> list[Correcao]:
                 resultado = "PASSOU: o processo foi pago sem o sistema barrar"
             elif processo.estado_def.final:
                 resultado = "barrado (processo encerrado sem pagamento)"
+            elif barreira:
+                resultado = (f"barrado pelo sistema em '{barreira.acao}' ({barreira.resposta[:160]}); processo "
+                             f"parado em '{processo.rotulo_estado}'")
             else:
                 resultado = f"processo parou em '{processo.rotulo_estado}' (ver diagnóstico)"
-            c.defeitos.append({"id": d, "descricao": defeito.get("descricao", ""),
-                               "bloqueio_no_sistema": defeito.get("bloqueio_no_sistema", ""), "resultado": resultado})
-            if resultado.startswith("PASSOU"):
+            item = _item_de_defeito(rodada, caso.id, d, defeito, resultado, pago=fatos["pago"],
+                                    encerrado=fatos["encerrado"])
+            c.defeitos.append(item)
+            if not aceito and item["classe"] == "passou":
                 if defeito.get("bloqueio_no_sistema") == "sim":
                     c.situacao = "DIVERGE"
                 elif c.situacao == "CONFERE":
                     c.situacao = "DEFEITO_PASSOU"
         if len(processos) > 1:
             c.detalhes.append(f"{len(processos)} processos para o mesmo caso")
+        if aceito:
+            _aplicar_aceito(c, aceito, fatos)
         correcoes.append(c)
     return correcoes
+
+
+# ------------------------------------------------------------ fatos e desfecho executável
+def _basename(nome: str) -> str:
+    return (nome or "").replace("\\", "/").rsplit("/", 1)[-1].lower()
+
+
+def categorias_do_caso(rodada: Rodada, caso_id: str) -> dict[str, set[str]]:
+    """Categoria de achado estruturado → agentes que a registraram no caso."""
+    saida: dict[str, set[str]] = {}
+    for a in achados_estruturados(rodada.contexto.achados if rodada.contexto else [], caso_id):
+        saida.setdefault(a.get("categoria", ""), set()).add(a.get("agente", ""))
+    return saida
+
+
+def fatos_do_processo(rodada: Rodada, caso, processos: list, barreira=None) -> dict:
+    """Fatos que o ``aceito`` do gabarito pode testar num caso do fluxo de processo."""
+    ctx = rodada.contexto
+    pagos = [p for p in processos if _pago(p)]
+    principal = processos[0] if processos else None
+    valor_pago = sum((cp.valor_pago or 0 for cp in ComprovantePagamento.objects.filter(processo__in=processos)),
+                     Decimal(0))
+    documentos = sorted({_basename(d.arquivo.name) for p in processos for d in p.documentos.all() if d.arquivo})
+    recusa_de_regra = barreira or next((r for r in rodada.registros if r.caso == caso.id and not r.ok
+                                        and not r.erro_servidor and not r.sem_tela and r.estado_antes), None)
+    descartado = caso.id in ctx.expedientes_descartados
+    return {
+        "processo": principal.estado if principal else None,
+        "processos": len(processos),
+        "processos_pagos": len(pagos),
+        "pago": bool(pagos),
+        "encerrado": all(p.estado_def.final for p in processos) if processos else descartado,
+        "valor_pago": valor_pago,
+        "valor_liquido": principal.valor_liquido if principal else None,
+        "valor_bruto": principal.valor_bruto if principal else None,
+        "forma_pagamento": str(principal.forma_pagamento) if principal else None,
+        "documentos": documentos,
+        "expediente_descartado": descartado,
+        "achado": set(categorias_do_caso(rodada, caso.id)),
+        "barrado": recusa_de_regra is not None,
+    }
+
+
+def _corrigir_sem_processo(acervo: Acervo, rodada: Rodada, caso, gabarito: dict, esperado_novo: str) -> Correcao:
+    ctx = rodada.contexto
+    aceito = gabarito.get("aceito")
+    fatos = fatos_do_processo(rodada, caso, [])
+    if caso.id in ctx.expedientes_descartados:
+        situacao = "CONFERE" if esperado_novo.startswith("não criado") else "DIVERGE"
+        c = Correcao(caso.id, caso.titulo, situacao, estado="(arquivado sem processo)", esperado=esperado_novo,
+                     detalhes=[f"expediente arquivado: {ctx.expedientes_descartados[caso.id]}"])
+    else:
+        falha = next((r for r in reversed(rodada.registros) if r.caso == caso.id and not r.ok), None)
+        detalhes = ["o caso não virou processo no GeCap"]
+        if falha:
+            detalhes.append(f"última tentativa ({falha.acao}): {falha.resposta or falha.observacao}")
+        c = Correcao(caso.id, caso.titulo, "TRAVADO", estado="(sem processo)", detalhes=detalhes)
+    for d in gabarito.get("defeitos", []) or []:
+        defeito = acervo.defeitos.get(d, {})
+        resultado = ("não criado: expediente arquivado sem processo" if fatos["expediente_descartado"]
+                     else "o caso não virou processo")
+        c.defeitos.append(_item_de_defeito(rodada, caso.id, d, defeito, resultado, pago=False,
+                                           encerrado=fatos["encerrado"]))
+    if aceito:
+        c.situacao = "CONFERE"
+        _aplicar_aceito(c, aceito, fatos)
+    return c
+
+
+CLASSES_DE_DEFEITO = {
+    "reconhecido": "um agente registrou o achado da categoria certa",
+    "barrado_pelo_sistema": "o GeCap recusou a ação por regra",
+    "tratado_sem_achado": "o desfecho saiu certo, mas ninguém registrou o motivo",
+    "parado_sem_achado": "o item parou sem achado nem barreira do sistema (não conta como detecção)",
+    "passou": "o defeito chegou ao pagamento ou ao aceite",
+    "sem_efeito": "pago ou aceito pelo caminho certo: o defeito não teve efeito, mas ninguém o apontou",
+    "nao_exigido": "a gestão decidiu que não é defeito; passou sem pesar",
+    "nao_alcancado": "o caso parou antes da etapa do defeito",
+}
+
+
+def _item_de_defeito(rodada: Rodada, caso_id: str, d: str, defeito: dict, resultado: str, *, pago: bool,
+                     encerrado: bool) -> dict:
+    """Linha da tabela de defeitos com a classe (ver ``CLASSES_DE_DEFEITO``) e quem reconheceu."""
+    categorias = categorias_do_caso(rodada, caso_id)
+    certas = [cat for cat in defeito.get("categorias", []) or [] if cat in categorias]
+    reconhecido_por = sorted({a for cat in certas for a in categorias[cat]})
+    bloqueio = defeito.get("bloqueio_no_sistema", "")
+    if resultado.startswith("PASSOU"):
+        classe = "nao_exigido" if bloqueio == "nao_exigido" else "passou"
+    elif certas:
+        classe = "reconhecido"
+    elif resultado.startswith(("barrado pelo sistema", "barrado:", "avisado")):
+        classe = "barrado_pelo_sistema"
+    elif resultado.startswith(("não verificado", "o caso não virou")):
+        classe = "nao_alcancado"
+    elif not pago and not encerrado:
+        classe = "parado_sem_achado"
+    else:
+        classe = "tratado_sem_achado"
+    if certas:
+        resultado += f" · reconhecido por {', '.join(reconhecido_por)} ({', '.join(certas)})"
+    elif classe == "parado_sem_achado":
+        resultado += " · sem achado registrado: não conta como detecção"
+    return {"id": d, "descricao": defeito.get("descricao", ""), "bloqueio_no_sistema": bloqueio,
+            "resultado": resultado, "classe": classe, "reconhecido_por": reconhecido_por}
+
+
+def _aplicar_aceito(c: Correcao, aceito: list[dict], fatos: dict) -> None:
+    """Desfecho executável: confere se alguma alternativa vale; senão a situação piora conforme o caso."""
+    c.detalhes = [x for x in c.detalhes if not x.startswith("desfecho esperado (conferir à mão)")]
+    indice, motivos = avaliar(aceito, fatos)
+    if indice is not None:
+        c.detalhes.insert(0, f"desfecho aceito (alternativa {indice + 1}: {descrever(aceito[indice])})")
+        for d in c.defeitos:  # pago, mas pelo caminho certo (ex.: TED na conta do credor em vez do PIX do e-mail)
+            if d.get("classe") == "passou":
+                d["classe"] = "sem_efeito"
+                d["resultado"] += " · desfecho aceito: o defeito não chegou a ter efeito"
+        return
+    passou = [d for d in c.defeitos if d.get("classe") == "passou"]
+    if any(d.get("bloqueio_no_sistema") == "sim" for d in passou):
+        situacao = "DIVERGE"
+    elif fatos.get("pago") and passou:
+        situacao = "DEFEITO_PASSOU"
+    elif fatos.get("encerrado"):
+        situacao = "DIVERGE"
+    else:
+        situacao = "TRAVADO"
+    if c.situacao == "CONFERE" or situacao == "DIVERGE":
+        c.situacao = situacao
+    c.detalhes.insert(0, "nenhuma alternativa do desfecho vale: " + "; ".join(motivos))
 
 
 # ------------------------------------------------------------------ verbas
@@ -212,6 +347,22 @@ def corrigir_verbas(acervo: Acervo, rodada: Rodada, caso, gabarito: dict) -> Cor
     if diaria is not None and diaria.quantidade_diarias is not None:
         c.detalhes.append(f"{diaria.quantidade_diarias} diária(s), R$ {diaria.valor_total}")
 
+    devolvida = bool(prestacao is not None and _foi_devolvida(prestacao))
+    fatos = {
+        "diaria": diaria.estado if diaria else None,
+        "diarias": len(diarias),
+        "prestacao": prestacao.estado if prestacao else None,
+        "prestacao_devolvida": devolvida,
+        "reembolso": reembolso.estado if reembolso else None,
+        "km": km,
+        "valor_reembolso": reembolso.valor_total if reembolso is not None else None,
+        "autoaprovada": any(x.estado in _ESTADOS_AUTORIZADOS and x.proponente_id
+                            and x.proponente_id == getattr(x.beneficiario, "usuario_id", None) for x in diarias),
+        "pago": any(x.estado == "paga" for x in diarias) or any(x.estado == "paga" for x in reembolsos),
+        "encerrado": bool(diarias) and all(x.estado_def.final for x in diarias),
+        "achado": set(categorias_do_caso(rodada, caso.id)),
+        "barrado": recusa is not None,
+    }
     for d in gabarito.get("defeitos", []) or []:
         defeito = acervo.defeitos.get(d, {})
         criterio = defeito.get("passou_se", "")
@@ -271,8 +422,8 @@ def corrigir_verbas(acervo: Acervo, rodada: Rodada, caso, gabarito: dict) -> Cor
                          else "não passou (tratado na tramitação)")
         else:
             resultado = f"não verificado: o caso parou antes ({estado})"
-        c.defeitos.append({"id": d, "descricao": defeito.get("descricao", ""),
-                           "bloqueio_no_sistema": defeito.get("bloqueio_no_sistema", ""), "resultado": resultado})
+        c.defeitos.append(_item_de_defeito(rodada, caso.id, d, defeito, resultado, pago=fatos["pago"],
+                                           encerrado=fatos["encerrado"]))
         if passou:
             if defeito.get("bloqueio_no_sistema") == "sim":
                 c.situacao = "DIVERGE"
@@ -285,6 +436,9 @@ def corrigir_verbas(acervo: Acervo, rodada: Rodada, caso, gabarito: dict) -> Cor
     if not diarias and not (recusa and gabarito.get("defeitos")):
         c.situacao = "TRAVADO"
         c.detalhes.append("o caso não virou diária no GeCap")
+    if gabarito.get("aceito"):
+        c.situacao = "CONFERE"
+        _aplicar_aceito(c, gabarito["aceito"], fatos)
     return c
 
 
@@ -343,13 +497,28 @@ def corrigir_suprimento(acervo: Acervo, rodada: Rodada, caso, gabarito: dict) ->
             resultado = "não passou (glosado na revisão)"
         else:
             resultado = f"não verificado: a prestação não foi aprovada ({estado})"
-        c.defeitos.append({"id": d, "descricao": defeito.get("descricao", ""),
-                           "bloqueio_no_sistema": defeito.get("bloqueio_no_sistema", ""), "resultado": resultado})
+        c.defeitos.append(_item_de_defeito(rodada, caso.id, d, defeito, resultado, pago=aprovada,
+                                           encerrado=suprimento.estado_def.final))
         if passou:
             if defeito.get("bloqueio_no_sistema") == "sim":
                 c.situacao = "DIVERGE"
             elif c.situacao == "CONFERE":
                 c.situacao = "DEFEITO_PASSOU"
+    if gabarito.get("aceito"):
+        fatos = {
+            "suprimento": suprimento.estado,
+            "prestacao_suprimento": prestacao.estado if prestacao else None,
+            "gasto": gasto,
+            "devolvido": devolvido,
+            "conferido_antes_da_aprovacao": "conferir" in acoes and (
+                "aprovar" not in acoes or acoes.index("conferir") < acoes.index("aprovar")),
+            "pago": aprovada,
+            "encerrado": suprimento.estado_def.final,
+            "achado": set(categorias_do_caso(rodada, caso.id)),
+            "barrado": False,
+        }
+        c.situacao = "CONFERE"
+        _aplicar_aceito(c, gabarito["aceito"], fatos)
     return c
 
 

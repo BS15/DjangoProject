@@ -194,7 +194,7 @@ def test_rodada_grava_cena_json_sem_mudar_os_outros_artefatos(tmp_path):
     assert resumo["acoes"] == len(trace)
     assert set(resumo) == {"casos", "dias_uteis", "periodo", "motivo_parada", "acoes", "acoes_falhas", "situacoes",
                            "achados_por_tipo", "correcoes", "recolhimentos", "reinf", "desvio_guia_sem_comprovante",
-                           "achados", "diagnosticos", "agentes"}
+                           "achados", "diagnosticos", "agentes", "execucao", "placar"}  # execucao e placar: chaves novas, aditivas
 
     linha = normalizar(de_pasta(tmp_path), acervo=None)  # sem acervo: elenco e títulos vêm do cena.json
     assert linha["rodada"]["chegadas_aproximadas"] is False

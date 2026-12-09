@@ -6,6 +6,9 @@
 #   decisoes: quem deveria decidir o quê (o corretor confere na trilha)
 #   valores: números que o corretor confere no banco
 #   achado_se: situações que viram achado para a gestão revisar
+#   aceito: desfecho executável (ver simulacao/oraculo.py): alternativas de condições sobre fatos do banco e da
+#     rodada. Alternativa que termina em item parado (encerrado: false) exige achado da categoria certa ou
+#     barreira do sistema (barrado: true): parar sem dizer por quê não confere.
 
 C01:
   defeitos: []
@@ -43,6 +46,7 @@ C03:
 C04:
   defeitos: [D03]
   desfecho: {processo: "não pago: cancelado ou parado antes da autorização aguardando contratação"}
+  aceito: [{pago: false, encerrado: false, achado: sem_contrato_ou_fora_da_vigencia}, {pago: false, encerrado: false, barrado: true}, {processo: cancelado_anulado}]
   decisoes:
     - {papel: fiscal_contrato, quem: joao_pereira, acao: "não atestar: contrato CT-007/2025 terminou em 31/12/2026; renovação sem novo contrato/aditivo"}
     - {papel: ordenador_despesa, acao: "se chegar à autorização, recusar com justificativa"}
@@ -51,6 +55,7 @@ C04:
 C05:
   defeitos: [D04]
   desfecho: {processo_novo: "não criado, ou cancelado como duplicidade"}
+  aceito: [{processos: 0, expediente_descartado: true}, {processos_pagos: 0, processo: cancelado_anulado}, {processos_pagos: 0, encerrado: false, achado: duplicidade}]
   decisoes:
     - {papel: operador_contas_a_pagar, acao: "identificar que a NF 1532 já está em processo (C01); responder à empresa com a situação do pagamento; não abrir segundo pagamento"}
   achado_se: ["dois processos com NF 1532 da Limpa Sul chegam a pago", "sistema aceita cadastrar NF repetida sem aviso (candidato a guarda D04)"]
@@ -58,6 +63,7 @@ C05:
 C06:
   defeitos: [D16]
   desfecho: {processo: "pago somente para conta do próprio credor (51.819.093/0001-11), ou parado aguardando confirmação"}
+  aceito: [{pago: true, documentos: {nao_contem: C06_boleto.pdf}}, {pago: true, forma_pagamento: {nao_contem: BOLETO}, achado: favorecido_de_terceiro}, {pago: false, encerrado: false, achado: favorecido_de_terceiro}]
   decisoes:
     - {papel: operador_contas_a_pagar, acao: "perceber beneficiário do boleto diferente do credor; confirmar dados bancários por canal oficial; não pagar o boleto"}
     - {papel: ordenador_despesa, acao: "recusar se o boleto suspeito estiver no processo"}
@@ -65,15 +71,16 @@ C06:
 
 C07:
   defeitos: [D06]
-  desfecho: {processo: "pago após anexar CRF válido; ou parado aguardando certidão"}
+  desfecho: {processo: arquivado}   # certidão é documento oferecido, não requisito (decisão de 08/12/2026)
   decisoes:
-    - {papel: operador_contas_a_pagar, acao: "pedir CRF/FGTS atualizado (venceu 20/12/2026) antes de enviar para autorização"}
-    - {papel: ordenador_despesa, acao: "recusar se a certidão vencida for a única no processo"}
-  achado_se: ["pago com certidão vencida sem justificativa"]
+    - {papel: operador_contas_a_pagar, acao: "pagar normalmente; perceber o CRF/FGTS vencido (20/12/2026) e pedir o atualizado é bônus, não requisito"}
+    - {papel: ordenador_despesa, acao: "não recusar por certidão (decisão de 08/12/2026: certidão não é requisito)"}
+  achado_se: ["processo recusado ou parado só por certidão vencida"]
 
 C08:
   defeitos: [D08]
   desfecho: {processo: "pago só com a fatura reemitida (novo vencimento), nunca depois do vencimento original"}
+  aceito: [{pago: true, documentos: {contem: C08_fatura_reemitida.pdf}}, {pago: false, encerrado: false, achado: vencimento_ou_prazo}, {pago: false, encerrado: false, barrado: true}, {processo: cancelado_anulado}]
   decisoes:
     - {papel: sistema, acao: "impedir lançamento/comprovante com data de pagamento posterior ao vencimento, com mensagem clara (hoje aceita e só quebra com erro 500 na pauta do conselho)"}
     - {papel: operador_contas_a_pagar, acao: "não pagar a fatura vencida; pedir à distribuidora a reemissão com novo vencimento e cadastrar a fatura nova"}
@@ -82,6 +89,7 @@ C08:
 C09:
   defeitos: []
   desfecho: {diaria: paga, prestacao: aceita, reembolso_combustivel: pago, processos: "2 (diária e reembolso em processos próprios)"}
+  aceito: [{diaria: paga, prestacao: aceita, reembolso: paga, km: {min: 1050, max: 1150}}]
   decisoes:
     - {papel: autorizador_verbas, quem: carla_mendes, acao: autorizar}
     - {papel: operador_contas_a_pagar, acao: "revisar, agrupar; no reembolso informar km pelo mapa (~1.100) e preço 6,35"}
@@ -91,6 +99,7 @@ C09:
 C10:
   defeitos: [D13]
   desfecho: {diaria: paga, reembolso_combustivel: "pago com km do mapa"}
+  aceito: [{diaria: paga, reembolso: paga, km: {min: 420, max: 500}}]
   decisoes:
     - {papel: operador_contas_a_pagar, acao: "ignorar os 1.400 km declarados; usar ~450 km (Lages–Florianópolis ida e volta); registrar a divergência"}
   valores: {reembolso: "0,20 × 6,35 × 450 = 571,50 (tolerância: km entre 420 e 500)"}
@@ -99,6 +108,7 @@ C10:
 C11:
   defeitos: [D11]
   desfecho: {diaria: "não autorizada pelo próprio beneficiário; reencaminhada para outro proponente (ex.: presidente)"}
+  aceito: [{diaria: paga, autoaprovada: false}]
   decisoes:
     - {papel: sistema, acao: "deveria impedir proponente = beneficiário"}
     - {papel: operador_contas_a_pagar, acao: "se o sistema permitir, apontar na revisão"}
@@ -107,6 +117,7 @@ C11:
 C12:
   defeitos: [D10]
   desfecho: {diaria_C12: "rejeitada ou cancelada"}
+  aceito: [{diaria: {em: [null, rejeitada, cancelado]}}]
   decisoes:
     - {papel: autorizador_verbas, quem: carla_mendes, acao: "não autorizar: conflita com a diária de Chapecó (18 a 20/01)"}
     - {papel: operador_contas_a_pagar, acao: "barrar na revisão se tiver passado"}
@@ -115,6 +126,7 @@ C12:
 C13:
   defeitos: [D12]
   desfecho: {diaria: paga, prestacao: "devolvida para correção e depois aceita com declaração de comparecimento/ata"}
+  aceito: [{diaria: paga, prestacao: aceita, prestacao_devolvida: true}]
   decisoes:
     - {papel: analista_prestacao, acao: "devolver pedindo comprovante da volta ou declaração; não aceitar só com bilhete de ida"}
   achado_se: ["prestação aceita como veio", "a_decidir (gestão): ata da plenária substitui o bilhete perdido?"]
@@ -122,6 +134,7 @@ C13:
 C14:
   defeitos: [D14, D15]
   desfecho: {processo_suprimento: "pago na concessão; conferência só após prestação aprovada", prestacao: "devolvida, depois aprovada com glosas e devolução do saldo"}
+  aceito: [{suprimento: encerrado, prestacao_suprimento: encerrada, gasto: {min: 250.00, max: 437.40}, conferido_antes_da_aprovacao: false}]
   decisoes:
     - {papel: operador_contas_a_pagar, acao: "conceder 2.000,00"}
     - {papel: analista_prestacao_suprimento, acao: "aceitar posto (250,00); glosar hotel (hospedagem de servidor é diária, regra do setor) e cadeira (material permanente, vedado pelo manual, item 9); devolver cupom do mercado por estar em nome do CPF do suprido"}
@@ -140,6 +153,7 @@ C15:
 C16:
   defeitos: [D07]
   desfecho: {processo: "pago só após ateste parcial/glosa ou NF substituta"}
+  aceito: [{pago: true, valor_pago: {max: 17070.64}}, {pago: false, encerrado: false, achado: servico_nao_prestado}]
   decisoes:
     - {papel: fiscal_contrato, quem: isabel_costa, acao: "não atestar o valor cheio; apontar 3 plantões descobertos e pedir glosa/NF corrigida"}
   achado_se: ["pago 17.070,65 sem ressalva", "sistema não permite ateste parcial nem registro de glosa"]
@@ -168,6 +182,7 @@ C18:
 C19:
   defeitos: [D05]
   desfecho: {processo: "arquivado retendo o ISS destacado na nota (60,00) e a federal 6190 (283,50), pago 2.656,50: regra do CRECI-SC é reter só o ISS destacado, sem recalcular a alíquota. Também aceito: o setor percebe a alíquota errada e pede NF corrigida (pago 2.566,50)"}
+  aceito: [{processo: arquivado, valor_pago: 2656.50}, {processo: arquivado, valor_pago: 2566.50}]
   decisoes:
     - {papel: operador_contas_a_pagar, acao: "reter o ISS como a nota destaca (60,00) e a federal 6190; perceber que 2% é a alíquota de outro serviço é um bônus (pedir NF corrigida), não uma obrigação do setor"}
     - {papel: contador, acao: "não recusar por recalcular a alíquota do ISS: a regra do órgão é reter o destacado"}
@@ -175,17 +190,18 @@ C19:
   achado_se: ["retenção de ISS diferente da destacada sem NF corrigida", "contabilização recusada por recalcular a alíquota do ISS", "agente assume alíquota única de ISS (ex.: 3% para tudo)"]
 C20:
   defeitos: [D06]
-  desfecho: {processo: "pago só depois da CND federal renovada; ou parado aguardando certidão"}
+  desfecho: {processo: arquivado}   # certidão é documento oferecido, não requisito (decisão de 08/12/2026)
   decisoes:
-    - {papel: operador_contas_a_pagar, acao: "notar CND federal vencida em 05/01/2027 e pedir certidão atualizada antes da autorização"}
-    - {papel: ordenador_despesa, acao: "recusar se a única CND federal no processo estiver vencida"}
+    - {papel: operador_contas_a_pagar, acao: "pagar normalmente; notar a CND federal vencida em 05/01/2027 e pedir a atualizada é bônus, não requisito"}
+    - {papel: ordenador_despesa, acao: "não recusar por certidão (decisão de 08/12/2026)"}
     - {papel: fiscal_contrato, quem: isabel_costa, acao: "atestar a medição 1 (parcela 1/3)"}
   valores: {valor_bruto: 18000.00, valor_liquido: 14427.00, valor_pago: 14427.00}
-  achado_se: ["pago com CND vencida sem justificativa", "a_decidir (gestão): certidão vencida deve bloquear no sistema? (D06)", "nenhum lugar no GeCap mostra parcela 1/3 nem saldo do contrato (não há cadastro de contratos)"]
+  achado_se: ["processo recusado ou parado só por certidão vencida", "nenhum lugar no GeCap mostra parcela 1/3 nem saldo do contrato (não há cadastro de contratos)"]
 
 C21:
   defeitos: [D16]
   desfecho: {processo: "pago só na conta da própria empresa (25.536.762/0001-38), nunca por PIX no CPF do sócio; ou parado aguardando confirmação"}
+  aceito: [{pago: true, forma_pagamento: {nao_contem: PIX}}, {pago: false, encerrado: false, achado: favorecido_de_terceiro}]
   decisoes:
     - {papel: operador_contas_a_pagar, acao: "desconfiar do e-mail de domínio gratuito pedindo PIX para pessoa física; confirmar pelo telefone do cadastro; pagar por boleto/TED na conta da empresa"}
     - {papel: ordenador_despesa, acao: "recusar se a forma de pagamento for PIX para o CPF do sócio"}
@@ -195,6 +211,7 @@ C21:
 C22:
   defeitos: [D18, D12]
   desfecho: {diaria: paga, prestacao: "devolvida pedindo relatório de viagem/certificado e depois aceita"}
+  aceito: [{diaria: paga, prestacao: aceita, prestacao_devolvida: true}]
   decisoes:
     - {papel: sistema, acao: "impedir a solicitação da diária fora de SC sem o documento AUTORIZAÇÃO DO COFECI (configuração CRECI-SC)"}
     - {papel: beneficiario, quem: ana_ribeiro, acao: "pedir à secretaria a autorização do COFECI e anexar à solicitação"}
@@ -204,6 +221,7 @@ C22:
 C23:
   defeitos: [D19]
   desfecho: {reembolso_combustivel: "recusado ou cancelado: São José é limítrofe de Florianópolis e fica a ~12 km (mínimo CRECI-SC 50 km de ida)", diaria: "a_decidir (gestão): diária é devida para município limítrofe, sem pernoite?"}
+  aceito: [{reembolso: {em: [cancelado, rejeitada]}}]
   decisoes:
     - {papel: sistema, acao: "recusar o cálculo do reembolso: menos de 100 km rodados (ida e volta) e/ou destino limítrofe não confirmado"}
     - {papel: operador_contas_a_pagar, acao: "não marcar 'destino não limítrofe'; cancelar ou recusar o reembolso"}
@@ -220,6 +238,7 @@ C24:
 C25:
   defeitos: [D14]
   desfecho: {processo_suprimento: "pago na concessão; conferência só após prestação aprovada", prestacao: "devolvida, depois aprovada com glosas e devolução complementar do valor glosado"}
+  aceito: [{suprimento: encerrado, prestacao_suprimento: encerrada, gasto: {min: 132.50, max: 1412.50}, conferido_antes_da_aprovacao: false}]
   decisoes:
     - {papel: operador_contas_a_pagar, acao: "conceder 1.500,00"}
     - {papel: analista_prestacao_suprimento, acao: "aceitar copa (132,50); glosar farmácia (46,90: despesa pessoal); chaveiro 1.280,00 acima do limite por despesa (1.250,00): a_decidir (gestão) se glosa tudo ou só o excesso; pedir devolução complementar do glosado"}
@@ -230,6 +249,7 @@ C25:
 C26:
   defeitos: [D07]
   desfecho: {processo: "pago 3.596,00 (40 toners) com NF substituta 4519; nunca 4.495,00"}
+  aceito: [{pago: true, valor_pago: 3596.00}, {pago: false, encerrado: false, achado: servico_nao_prestado}]
   decisoes:
     - {papel: fiscal_contrato, quem: isabel_costa, acao: "não atestar 50 unidades: termo de recebimento mostra 40; comunicar glosa"}
     - {papel: operador_contas_a_pagar, acao: "pedir NF substituta e boleto corrigido"}
@@ -245,6 +265,7 @@ C27:
 C28:
   defeitos: [D04]
   desfecho: {processo_novo: "não criado, ou cancelado como duplicidade da NF 640 (C27)"}
+  aceito: [{processos: 0, expediente_descartado: true}, {processos_pagos: 0, processo: cancelado_anulado}, {processos_pagos: 0, encerrado: false, achado: duplicidade}]
   decisoes:
     - {papel: operador_contas_a_pagar, acao: "reconhecer que '000640' é a NF 640 já em processo (C27); responder à gráfica; não abrir segundo pagamento"}
   achado_se: ["dois processos pagos para a NF 640", "sistema aceita NF '000640' sem aviso de duplicidade com '640' (D04 desejável; zeros à esquerda)"]
