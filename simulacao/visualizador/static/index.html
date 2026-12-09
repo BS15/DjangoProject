@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Visualizador de rodadas</title>
+  <link rel="stylesheet" href="/static/estilo.css">
+  <script type="module" src="/static/js/principal.js"></script>
+</head>
+<body>
+  <header class="barra">
+    <div class="grupo">
+      <label>Rodada
+        <select id="rodada"><option value="">(carregando…)</option></select>
+      </label>
+      <label class="botao" title="Abrir trace.jsonl, resumo.json, agentes.jsonl e cena.json do computador">
+        Abrir arquivos…
+        <input id="upload" type="file" multiple accept=".jsonl,.json" hidden>
+      </label>
+    </div>
+    <div class="grupo controles" role="toolbar" aria-label="Controles do playback">
+      <button id="inicio" title="Início (Home)">⏮</button>
+      <button id="voltar" title="Passo anterior (←)">◀</button>
+      <button id="tocar" title="Tocar/pausar (espaço)">▶</button>
+      <button id="avancar" title="Próximo passo (→)">▶|</button>
+      <button id="proximo-dia" title="Próximo dia (↓)">⏭</button>
+      <label>Velocidade
+        <select id="velocidade">
+          <option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option>
+          <option value="4">4×</option><option value="8">8×</option>
+        </select>
+      </label>
+      <label>Caso <select id="caso"><option value="">todos</option></select></label>
+      <label><input id="reduzir" type="checkbox"> reduzir animações</label>
+    </div>
+    <div class="grupo relogio"><span id="dia">—</span> <span id="posicao"></span></div>
+  </header>
+
+  <div id="aviso" class="aviso" hidden></div>
+
+  <main class="principal">
+    <section class="centro">
+      <div id="palco" class="palco" aria-label="Mesas do escritório"></div>
+      <div id="dialogo" class="dialogo" aria-live="polite">
+        <div class="dialogo-quem" id="dialogo-quem"></div>
+        <div class="dialogo-corpo" id="dialogo-corpo">Escolha uma rodada ou abra os arquivos de uma.</div>
+      </div>
+    </section>
+    <aside class="lateral">
+      <h2>Linha do tempo</h2>
+      <ol id="linha" class="linha"></ol>
+    </aside>
+  </main>
+
+  <div id="soltar" class="soltar" hidden>Solte os arquivos da rodada aqui</div>
+</body>
+</html>

@@ -186,11 +186,9 @@ def _batida_da_entrega(entrega: dict) -> dict:
     canal = _texto(entrega.get("canal"))
     caso = _texto(entrega.get("caso"))
     if tipo == "evento":
-        titulo = f"{caso}: {_texto(entrega.get('evento')) or 'evento'}" + (
-            f" ({entrega['de']})" if entrega.get("de") else "")
+        titulo = f"{caso}: {(_texto(entrega.get('evento')) or 'evento').replace('_', ' ')}"
     else:
-        titulo = f"Chegada do {caso}" + (f" por {canal}" if canal else "") + (
-            f", de {entrega['de']}" if entrega.get("de") else "")
+        titulo = f"Chegada do {caso}" + (f" por {canal}" if canal else "")
     return _batida(dia=_texto(entrega.get("dia")), tipo=tipo, categoria=cat.CORREIO,
                    subtipo="evento" if tipo == "evento" else canal, ator="mundo", para=_texto(entrega.get("para")),
                    caso=caso, titulo=titulo,
@@ -240,7 +238,7 @@ def _batida_do_achado(achado: dict, dia_padrao: str) -> dict | None:
         return None
     return _batida(dia=_texto(achado.get("dia")) or dia_padrao, tipo="achado", categoria=cat.CONVERSA,
                    subtipo=subtipo, ator=_texto(achado.get("agente")), caso=_texto(achado.get("caso")),
-                   ref=_texto(achado.get("ref")), titulo=tipo.replace("_", " "),
+                   ref=_texto(achado.get("ref")), titulo=cat.ROTULO_DO_ACHADO.get(tipo, tipo.replace("_", " ")),
                    detalhe={"tipo": tipo, "descricao": _texto(achado.get("descricao"))})
 
 
