@@ -322,3 +322,26 @@ def integrar_dominios_vinculados(obj, *, contexto):
     destino = contexto.destino.rotulo.upper()
     gerar_documentos_relacionados_por_transicao(processo, origem, destino)
     sincronizar_relacoes_apos_transicao(processo, origem, destino, usuario=contexto.usuario)
+
+
+@efeito("registrar_no_sistema_processos",
+        "Enfileira o registro do processo no sistema de processos (ou o complemento, se já registrado).")
+def registrar_no_sistema_processos(obj, *, contexto, cancelado: bool = False):
+    from apps.pagamentos.integracao_sistema_processos import registrar_processo
+
+    registrar_processo(obj, usuario=contexto.usuario, cancelado=cancelado, justificativa=contexto.justificativa)
+
+
+@guarda("registro_externo_confirmado", "Processo registrado e confirmado no sistema de processos.")
+def registro_externo_confirmado(obj, *, ligada_por: str = ""):
+    from django.conf import settings
+
+    from apps.pagamentos.integracao_sistema_processos import referencia_principal
+
+    if ligada_por and not getattr(settings, ligada_por, False):
+        return []
+    ref = referencia_principal(obj)
+    if ref is None or ref.confirmada_em is None:
+        return [(f"O processo {obj.numero_gecap} ainda não tem registro confirmado no sistema de processos "
+                 "(veja Integrações).")]
+    return []

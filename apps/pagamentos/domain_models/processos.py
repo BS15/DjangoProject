@@ -3,6 +3,7 @@
 Este módulo define modelos para processos, reuniões de conselho e gerenciadores relacionados ao ciclo de vida dos processos financeiros.
 """
 
+import uuid as uuid_lib
 from datetime import datetime
 
 from django.core.exceptions import ValidationError
@@ -11,6 +12,7 @@ from django.db import models
 from django.db.models import Sum
 from django.db.models.signals import post_delete, pre_save
 from django.dispatch import receiver
+from django.utils import timezone
 from simple_history.models import HistoricalRecords
 
 from commons.shared.file_validators import validar_arquivo_seguro
@@ -200,6 +202,15 @@ class Processo(ObjetoComWorkflow):
         blank=True,
         validators=[validar_arquivo_seguro],
     )
+    # Correspondência unívoca com o sistema de processos (plano de integração, seção 5.5): número legível
+    # e imutável (GECAP-AAAA/NNNNNN), UUID técnico, hash do PDF consolidado registrado e manifesto
+    # (SHA-256 de cada documento, na ordem).
+    numero_gecap = models.CharField("Número GeCap", max_length=20, unique=True, null=True, blank=True,
+                                    editable=False)
+    uuid = models.UUIDField(default=uuid_lib.uuid4, unique=True, editable=False)
+    arquivo_final_hash = models.CharField("SHA-256 do consolidado registrado", max_length=64, blank=True,
+                                          default="")
+    manifesto_documentos = models.JSONField("Manifesto dos documentos registrados", default=list, blank=True)
     em_contingencia = models.BooleanField(
         "Em Contingência",
         default=False,
@@ -367,8 +378,20 @@ class Processo(ObjetoComWorkflow):
     def save(self, *args, **kwargs):
         """Aplica regras de selo de domínio e persiste documentos orçamentários pendentes."""
         self._enforce_domain_seal(update_fields=kwargs.get("update_fields"))
+        self._exigir_numero_gecap_imutavel()
+        novo = self.pk is None
         super().save(*args, **kwargs)
+        if novo and not self.numero_gecap:
+            self.numero_gecap = f"GECAP-{timezone.localdate().year}/{self.pk:06d}"
+            type(self).objects.filter(pk=self.pk).update(numero_gecap=self.numero_gecap)
         self._persist_pending_documento_orcamentario()
+
+    def _exigir_numero_gecap_imutavel(self):
+        if not self.pk:
+            return
+        atual = type(self).objects.filter(pk=self.pk).values_list("numero_gecap", flat=True).first()
+        if atual and self.numero_gecap != atual:
+            raise ValidationError({"numero_gecap": "O número GeCap é imutável."})
 
     def _enforce_domain_seal(self, update_fields=None):
         """Bloqueia mutação direta de campos sensíveis após pagamento.

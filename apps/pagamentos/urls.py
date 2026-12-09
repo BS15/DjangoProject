@@ -198,6 +198,7 @@ urlpatterns = [
     path('processos/conselho/reunioes/<int:reuniao_id>/distribuir/action/', post_payment_conselho_colegiado.distribuir_pauta_action, name='distribuir_pauta_action'),
     path('processos/conselho/reunioes/<int:reuniao_id>/concluir/action/', post_payment_conselho_colegiado.concluir_reuniao_action, name='concluir_reuniao_action'),
     path('processos/conselho/reunioes/<int:reuniao_id>/risco/action/', post_payment_conselho_colegiado.recalcular_risco_reuniao_action, name='recalcular_risco_reuniao_action'),
+    path('processos/conselho/reunioes/<int:reuniao_id>/parecer/enviar/action/', post_payment_conselho_colegiado.enviar_parecer_reuniao_action, name='enviar_parecer_reuniao_action'),
     path('processos/conselho/reunioes/<int:reuniao_id>/parecer/action/', post_payment_conselho_colegiado.registrar_parecer_reuniao_action, name='registrar_parecer_reuniao_action'),
     path('processos/conselho/reunioes/<int:reuniao_id>/dossie.pdf', post_payment_conselho_colegiado.dossie_reuniao_pdf_view, name='dossie_reuniao_pdf_detail'),
     path('processos/conselho/reunioes/<int:reuniao_id>/dossie.xlsx', post_payment_conselho_colegiado.dossie_reuniao_planilha_view, name='dossie_reuniao_planilha_detail'),

@@ -337,6 +337,11 @@ def aplicar_aprovacao_contingencia(contingencia):
     try:
         with transaction.atomic():
             _aplicar_dados_contingencia(contingencia)
+            # Processo já registrado no sistema de processos: a contingência vira documento complementar.
+            from apps.pagamentos.integracao_sistema_processos import achado_posterior
+
+            achado_posterior(contingencia.processo, titulo="Contingência aprovada",
+                             texto=f"Contingência #{contingencia.pk}: {contingencia.justificativa}")
     except _FalhaAplicacaoContingencia as falha:
         _descartar_alteracoes_em_memoria(contingencia)
         return False, falha.mensagem

@@ -65,6 +65,7 @@ INSTALLED_APPS = [
     'debug_toolbar',
     'commons.apps.CommonsConfig',
     'commons.workflow.apps.WorkflowConfig',
+    'commons.integracoes.apps.IntegracoesConfig',
     'apps.cadastros.apps.CadastrosConfig',
     'apps.pagamentos.apps.PagamentosConfig',
     'apps.suprimentos.apps.SuprimentosConfig',
@@ -249,6 +250,28 @@ CONSELHO_FISCAL_VALOR_ALTO = os.getenv('CONSELHO_FISCAL_VALOR_ALTO', '0') or '0'
 CONSELHO_FISCAL_MODO = (os.getenv('CONSELHO_FISCAL_MODO', 'integral') or 'integral').strip().lower()
 CONSELHO_FISCAL_RISCO_CORTE = int(os.getenv('CONSELHO_FISCAL_RISCO_CORTE', '5') or 0)
 CONSELHO_FISCAL_PERCENTUAL_AMOSTRA = int(os.getenv('CONSELHO_FISCAL_PERCENTUAL_AMOSTRA', '20') or 0)
+# Sistema de processos da instituição (plano de integração, seção 5). Padrão: nenhum (nada sai do GeCap).
+# Desenvolvimento/testes: commons.integracoes.sistema_processos.falso.SistemaProcessosFalso.
+# CRECI-SC (quando a Softplan entregar a API): commons.integracoes.sistema_processos.umdoc.UmDoc.
+SISTEMA_PROCESSOS_BACKEND = os.getenv(
+    'SISTEMA_PROCESSOS_BACKEND', 'commons.integracoes.sistema_processos.sem.SemSistemaProcessos'
+)
+SISTEMA_PROCESSOS_URL = os.getenv('SISTEMA_PROCESSOS_URL', '')
+# Aviso do sistema de processos: autenticado pela assinatura HMAC, não por sessão.
+LOGIN_ISENTAS = ['/integracoes/sistema-processos/aviso/']
+SISTEMA_PROCESSOS_TOKEN = os.getenv('SISTEMA_PROCESSOS_TOKEN', '')
+SISTEMA_PROCESSOS_ASSUNTO_REGISTRO = os.getenv('SISTEMA_PROCESSOS_ASSUNTO_REGISTRO', 'PAGAMENTO')
+# Segredo do aviso (webhook) assinado com HMAC-SHA256. Vazio = aviso recusado (só a busca periódica).
+SISTEMA_PROCESSOS_WEBHOOK_SEGREDO = os.getenv('SISTEMA_PROCESSOS_WEBHOOK_SEGREDO', '')
+# Endereço público do GeCap usado nos links enviados (ex.: https://gecap.exemplo.org.br).
+SISTEMA_PROCESSOS_URL_GECAP = os.getenv('SISTEMA_PROCESSOS_URL_GECAP', '')
+SISTEMA_PROCESSOS_MAX_TENTATIVAS = int(os.getenv('SISTEMA_PROCESSOS_MAX_TENTATIVAS', '8') or 8)
+# Conciliação: devolução sem resposta e envio com erro há mais de N dias viram divergência.
+SISTEMA_PROCESSOS_ALERTA_DIAS = int(os.getenv('SISTEMA_PROCESSOS_ALERTA_DIAS', '7') or 7)
+# Arquivar exige o registro do processo confirmado no sistema de processos. CRECI-SC: True quando o 1Doc entrar.
+SISTEMA_PROCESSOS_EXIGE_REGISTRO_PARA_ARQUIVAR = os.getenv(
+    'SISTEMA_PROCESSOS_EXIGE_REGISTRO_PARA_ARQUIVAR', 'False'
+).lower() in ('true', '1', 'yes')
 # Caixa de entrada de demandas: avisa na triagem quando o vencimento informado cai em até N dias (não bloqueia).
 DEMANDAS_ALERTA_VENCIMENTO_DIAS = int(os.getenv('DEMANDAS_ALERTA_VENCIMENTO_DIAS', '5') or 0)
 # Nota sem boleto nem vencimento: o cadastro do processo aplica entrada + N dias corridos (0 = desligado,

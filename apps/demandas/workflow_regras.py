@@ -7,7 +7,7 @@ Carregado por ``autodiscover_modules``. Quais blocos valem em cada transição e
 from __future__ import annotations
 
 from apps.demandas.fluxo import ACOES_DEMANDA, DEMANDA_ENTRADA, ROTA_CAIXA
-from commons.workflow.registro import guarda, registrar_uso
+from commons.workflow.registro import efeito, guarda, registrar_uso
 
 registrar_uso(DEMANDA_ENTRADA, acoes=ACOES_DEMANDA, rotas={ROTA_CAIXA})
 
@@ -17,3 +17,13 @@ def demanda_com_processo(obj):
     if obj.processo_id:
         return []
     return ["Crie o processo a partir da demanda ou escolha o processo existente ao qual ela será juntada."]
+
+
+@efeito("avisar_origem", "Demanda do sistema de processos: enfileira o aviso de aceite, apenso ou devolução.")
+def avisar_origem(obj, *, contexto):
+    from apps.demandas.integracao_sistema_processos import (
+        avisar_origem as enfileirar_aviso,
+    )
+
+    enfileirar_aviso(obj, contexto.transicao.acao or contexto.transicao.nome, justificativa=contexto.justificativa,
+                     usuario=contexto.usuario)

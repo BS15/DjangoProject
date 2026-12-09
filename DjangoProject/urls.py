@@ -10,6 +10,7 @@ urlpatterns = [
     path('retencoes/', include('apps.retencoes.urls')),
     path('valores-a-receber/', include('apps.valores_receber.urls')),
     path('demandas/', include('apps.demandas.urls')),
+    path('integracoes/', include('commons.integracoes.urls')),
     path('verbas/', include('apps.verbas_indenizatorias.urls')),
     path('suprimentos/', include('apps.suprimentos.urls')),
     path('cadastros/', include('apps.cadastros.urls')),

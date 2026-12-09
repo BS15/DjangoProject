@@ -73,6 +73,11 @@ def criar_valor_a_receber(*, processo, motivo, valor, descricao, usuario=None, n
     estado = None if natureza == ValorAReceber.IRREGULARIDADE else fluxo.estado_de_entrada_cobranca()
     with transaction.atomic():
         obj.iniciar_fluxo(usuario, estado=estado)
+        # Processo já registrado no sistema de processos: o achado vira documento complementar lá.
+        from apps.pagamentos.integracao_sistema_processos import achado_posterior
+
+        achado_posterior(processo, titulo=f"Valor a receber: {obj.get_motivo_display()}",
+                         texto=f"R$ {obj.valor} — {obj.descricao}", usuario=usuario)
     logger.info("mutation=criar_valor_a_receber id=%s processo_id=%s motivo=%s natureza=%s valor=%s user_id=%s",
                 obj.pk, processo.pk, motivo, natureza, valor, getattr(usuario, "pk", None))
     return obj

@@ -93,6 +93,7 @@ nav:
       - Módulo Fiscal: modulos/modulo_fiscal.md
   - Fluxos Operacionais:
       - Caixa de Entrada de Demandas: fluxos/caixa_entrada.md
+      - Integração com o Sistema de Processos: fluxos/integracao_sistema_processos.md
       - Pagamentos: fluxos/pagamentos.md
       - Conselho Fiscal: fluxos/conselho_fiscal.md
       - Pagamentos (Operador Contas a Pagar): fluxos/pagamentos_operador_contas_pagar.md

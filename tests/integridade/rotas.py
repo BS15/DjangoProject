@@ -11,7 +11,9 @@ from django.urls import URLPattern, URLResolver, get_resolver
 
 RAIZ = Path(settings.BASE_DIR)
 PASTAS_FONTE = ("apps", "commons", "DjangoProject")
-PREFIXOS_IGNORADOS = ("admin/", "__debug__/", "accounts/")
+# Rotas máquina-a-máquina (aviso assinado do sistema de processos): sem sessão nem permissão, autenticadas por
+# HMAC; testadas em tests/fluxos/test_integracao_sistema_processos.py::TestEntrada.
+PREFIXOS_IGNORADOS = ("admin/", "__debug__/", "accounts/", "integracoes/sistema-processos/aviso/")
 
 
 @dataclass(frozen=True)

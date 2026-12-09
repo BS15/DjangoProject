@@ -17,6 +17,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.utils import timezone
 
 from apps.pagamentos.domain_models import Processo, ReuniaoConselhoFiscal
+from commons.integracoes.models import ReferenciaExterna
 from commons.workflow.models import AvisoReconhecido
 
 
@@ -36,8 +37,12 @@ def linhas(reuniao: ReuniaoConselhoFiscal) -> list[dict]:
     processos = reuniao.processos_em_pauta.select_related("credor", "tipo_pagamento").order_by("pk")
     for p in processos:
         a = analises.get(p.pk)
+        ref = ReferenciaExterna.do_objeto(p, tipo=ReferenciaExterna.PRINCIPAL).first()
         resultado.append({
             "processo": p.pk,
+            "numero_gecap": p.numero_gecap or "",
+            "protocolo": ref.protocolo if ref else "",
+            "hash": p.arquivo_final_hash or (ref.hash_registrado if ref else ""),
             "credor": getattr(p.credor, "nome", ""),
             "tipo": str(p.tipo_pagamento or ""),
             "valor": p.valor_liquido or Decimal(0),
@@ -158,6 +163,14 @@ def gerar_pdf(reuniao: ReuniaoConselhoFiscal) -> bytes:
         [1.3 * cm, 4.2 * cm, 2.6 * cm, 2.4 * cm, 1.8 * cm, 3 * cm, 2.4 * cm, 2.4 * cm, 1.1 * cm, 5.5 * cm],
     ))
 
+    registrados = [linha for linha in dados if linha["protocolo"] or linha["hash"]]
+    if registrados:
+        historia.append(p("Registro no sistema de processos (conteúdo apreciado)", estilos["Heading2"]))
+        historia.append(tabela(["Proc.", "Número GeCap", "Protocolo", "SHA-256 do PDF registrado"],
+                               [[f"#{linha['processo']}", linha["numero_gecap"], linha["protocolo"],
+                                 p(linha["hash"], pequeno)] for linha in registrados],
+                               [1.5 * cm, 4 * cm, 4 * cm, 16.5 * cm]))
+
     itens = excecoes(reuniao)
     if itens:
         historia.append(p("Exceções registradas", estilos["Heading2"]))
@@ -182,18 +195,19 @@ def gerar_planilha(reuniao: ReuniaoConselhoFiscal) -> bytes:
     wb = Workbook()
     ws = wb.active
     ws.title = "Pauta"
-    cabecalho = ["Processo", "Credor", "Tipo", "Valor líquido", "Data de pagamento", "Estado", "Relator",
+    cabecalho = ["Processo", "Número GeCap", "Protocolo externo", "SHA-256 registrado", "Credor", "Tipo", "Valor líquido", "Data de pagamento", "Estado", "Relator",
                  "Situação", "Seleção", "Pontuação de risco", "Motivos", "Observação", "Analisado em"]
     ws.append(cabecalho)
     for celula in ws[1]:
         celula.font = Font(bold=True)
     for linha in linhas(reuniao):
-        ws.append([linha["processo"], linha["credor"], linha["tipo"], float(linha["valor"]), linha["data_pagamento"],
-                   linha["estado"], linha["relator"], linha["situacao"], linha["selecao"], linha["risco"],
+        ws.append([linha["processo"], linha["numero_gecap"], linha["protocolo"], linha["hash"], linha["credor"],
+                   linha["tipo"], float(linha["valor"]), linha["data_pagamento"], linha["estado"], linha["relator"], linha["situacao"], linha["selecao"], linha["risco"],
                    linha["motivos"], linha["observacao"],
                    timezone.localtime(linha["analisado_em"]).replace(tzinfo=None) if linha["analisado_em"] else None])
     ws.freeze_panes = "A2"
-    for coluna, largura in zip("ABCDEFGHIJKLM", (10, 40, 22, 14, 14, 26, 28, 20, 22, 10, 60, 60, 18), strict=True):
+    for coluna, largura in zip("ABCDEFGHIJKLMNOP", (10, 20, 18, 66, 40, 22, 14, 14, 26, 28, 20, 22, 10, 60, 60, 18),
+                               strict=True):
         ws.column_dimensions[coluna].width = largura
     excecoes_ws = wb.create_sheet("Exceções")
     excecoes_ws.append(["Processo", "Tipo", "Descrição"])

@@ -242,6 +242,18 @@ def registrar_parecer_reuniao_action(request: HttpRequest, reuniao_id: int) -> H
     )
 
 
+@require_POST
+@_exige(servico.pode_presidir, (PERM_PRESIDIR,))
+def enviar_parecer_reuniao_action(request: HttpRequest, reuniao_id: int) -> HttpResponse:
+    """Envia minuta + dossiê ao sistema de processos para assinatura (ICP); o retorno aprova em lote."""
+    from apps.pagamentos.integracao_sistema_processos import enviar_parecer
+
+    reuniao = _reuniao(reuniao_id)
+    return _executar(request, lambda: enviar_parecer(reuniao, usuario=request.user),
+                     "Minuta e dossiê enviados para assinatura no sistema de processos. Quando o parecer assinado "
+                     "voltar, os processos serão aprovados e a reunião concluída.", _analise_reuniao(reuniao))
+
+
 # ---------------------------------------------------------------------------------------------- dossiê
 @require_GET
 @_exige(_do_conselho, (PERM_CONSELHO, PERM_PRESIDIR))
@@ -275,6 +287,7 @@ __all__ = [
     "distribuir_pauta_action",
     "dossie_reuniao_pdf_view",
     "dossie_reuniao_planilha_view",
+    "enviar_parecer_reuniao_action",
     "membros_conselho_view",
     "minha_parte_conselho_view",
     "montar_pauta_periodo_action",
