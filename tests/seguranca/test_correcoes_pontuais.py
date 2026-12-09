@@ -144,3 +144,50 @@ class TestFormularioDiaria:
 
         pj = builder.credor(tipo="PJ", cpf_cnpj="12345678000199")
         assert not DiariaForm().fields["beneficiario"].queryset.filter(pk=pj.pk).exists()
+
+
+class TestCoberturaDasBordas:
+    def test_usuario_sem_pk_nao_e_dono(self):
+        assert not user_is_entity_owner(SimpleNamespace(pk=None), SimpleNamespace(credor=object()))
+
+    def test_ip_invalido_e_redes_invalidas(self, settings):
+        settings.PROXIES_CONFIAVEIS = ["nao-e-rede", "172.16.0.0/12"]
+        # Cadeia com entrada inválida: volta ao IP da conexão.
+        req = RequestFactory().get("/", REMOTE_ADDR="172.18.0.5", HTTP_X_FORWARDED_FOR="lixo")
+        assert ip_do_cliente(req) == "172.18.0.5"
+        # Cadeia só de proxies confiáveis: volta ao IP da conexão.
+        req = RequestFactory().get("/", REMOTE_ADDR="172.18.0.5", HTTP_X_FORWARDED_FOR="172.18.0.9")
+        assert ip_do_cliente(req) == "172.18.0.5"
+
+    def test_csv_de_relatorio_neutraliza_formula(self):
+        from apps.pagamentos.views.helpers.reports import gerar_csv_relatorio
+
+        processo = SimpleNamespace(
+            id=1, n_nota_empenho="=1+1", credor=SimpleNamespace(nome="@SOMA(A1)"), valor_bruto=10,
+            valor_liquido=10, rotulo_estado="PAGO", data_pagamento=None,
+        )
+        conteudo = gerar_csv_relatorio([processo], "processos").content.decode("utf-8-sig")
+        assert "'=1+1" in conteudo and "'@SOMA(A1)" in conteudo
+
+
+@pytest.mark.django_db
+class TestApiDiariasIniciais:
+    def test_fora_do_backoffice_so_ve_as_proprias(self, builder, persona_factory):
+        from datetime import date
+
+        from django.urls import reverse
+
+        from apps.verbas_indenizatorias.models import Diaria
+
+        beneficiario = builder.credor()
+        diaria = Diaria.objects.create(
+            beneficiario=beneficiario, tipo_solicitacao="INICIAL", data_saida=date(2026, 5, 4),
+            data_retorno=date(2026, 5, 5), cidade_origem="FLORIANOPOLIS", cidade_destino="CHAPECO",
+            objetivo="Fiscalização",
+        )
+        url = reverse("verbas_indenizatorias:api_diarias_iniciais_por_beneficiario", args=[beneficiario.pk])
+        estranho = persona_factory("estranho")
+        assert estranho.client.get(url).json()["diarias"] == []
+        beneficiario.usuario = estranho.user
+        beneficiario.save()
+        assert [d["id"] for d in estranho.client.get(url).json()["diarias"]] == [diaria.pk]
