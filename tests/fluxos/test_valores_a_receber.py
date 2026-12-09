@@ -159,6 +159,9 @@ def test_cobrar_sem_contraditorio_com_justificativa_e_ciencia(operador, processo
 
     registro = TransicaoRegistro.do_objeto(valor).get(transicao="dispensar_contraditorio")
     assert "reconheceu" in registro.justificativa and registro.usuario == operador.user
+    from commons.workflow.models import AvisoReconhecido
+
+    assert AvisoReconhecido.do_objeto(processo_pago).filter(codigo="contraditorio_dispensado").exists()
 
 
 def test_instalacao_pode_tornar_o_contraditorio_obrigatorio(operador, processo_pago, settings):

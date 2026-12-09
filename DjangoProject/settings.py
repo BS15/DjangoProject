@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -237,6 +238,17 @@ VALORES_RECEBER_CONTRADITORIO_OBRIGATORIO = os.getenv(
 CONSELHO_FISCAL_ANALISE_POR_RELATOR = os.getenv(
     'CONSELHO_FISCAL_ANALISE_POR_RELATOR', 'False'
 ).lower() in ('true', '1', 'yes')
+# Painel por risco do Conselho Fiscal: peso de cada sinal na pontuação do processo (JSON; sinais omitidos
+# usam o padrão de apps/pagamentos/services/risco_conselho.py; peso 0 desliga o sinal).
+CONSELHO_FISCAL_PESOS_RISCO = json.loads(os.getenv('CONSELHO_FISCAL_PESOS_RISCO', '') or '{}')
+# Valor (R$) a partir do qual o processo pontua como "valor alto" (0 = sinal desligado).
+CONSELHO_FISCAL_VALOR_ALTO = os.getenv('CONSELHO_FISCAL_VALOR_ALTO', '0') or '0'
+# Modo de revisão: "integral" = o Conselho analisa todos os processos da pauta e o risco só ordena e
+# destaca (CRECI-SC); "risco" = analisa os de pontuação >= corte + amostra aleatória (com semente gravada)
+# do percentual informado dos demais.
+CONSELHO_FISCAL_MODO = (os.getenv('CONSELHO_FISCAL_MODO', 'integral') or 'integral').strip().lower()
+CONSELHO_FISCAL_RISCO_CORTE = int(os.getenv('CONSELHO_FISCAL_RISCO_CORTE', '5') or 0)
+CONSELHO_FISCAL_PERCENTUAL_AMOSTRA = int(os.getenv('CONSELHO_FISCAL_PERCENTUAL_AMOSTRA', '20') or 0)
 # Caixa de entrada de demandas: avisa na triagem quando o vencimento informado cai em até N dias (não bloqueia).
 DEMANDAS_ALERTA_VENCIMENTO_DIAS = int(os.getenv('DEMANDAS_ALERTA_VENCIMENTO_DIAS', '5') or 0)
 # Nota sem boleto nem vencimento: o cadastro do processo aplica entrada + N dias corridos (0 = desligado,

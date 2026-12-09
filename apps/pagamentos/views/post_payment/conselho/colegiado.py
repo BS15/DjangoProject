@@ -114,7 +114,7 @@ def minha_parte_conselho_view(request):
     if membro:
         analises = (AnaliseConselho.objects.filter(relator=membro, reuniao__status__in=servico.REUNIAO_ATIVA)
                     .select_related("reuniao", "processo__credor", "processo__tipo_pagamento")
-                    .order_by("reuniao__numero", "situacao", "processo__data_pagamento"))
+                    .order_by("reuniao__numero", "situacao", "-pontuacao_risco", "processo__data_pagamento"))
     return render(request, "pagamentos/conselho_minha_parte.html", {
         "membro": membro, "analises": analises,
         "pendentes": [a for a in analises if not a.concluida],
@@ -213,14 +213,73 @@ def concluir_reuniao_action(request: HttpRequest, reuniao_id: int) -> HttpRespon
                      _analise_reuniao(reuniao))
 
 
+@require_POST
+@_exige(servico.pode_presidir, (PERM_PRESIDIR,))
+def recalcular_risco_reuniao_action(request: HttpRequest, reuniao_id: int) -> HttpResponse:
+    reuniao = _reuniao(reuniao_id)
+
+    def recalcular():
+        servico._exigir_ativa(reuniao)
+        return servico.preparar_pauta(reuniao)
+
+    def mensagem(r):
+        if r["modo"] == "risco":
+            return f"Risco recalculado. {r['selecionadas']} processo(s) para análise (semente {r['semente']})."
+        return "Risco recalculado. Revisão integral: todos os processos da pauta são analisados."
+    return _executar(request, recalcular, mensagem, _analise_reuniao(reuniao))
+
+
+@require_POST
+@_exige(servico.pode_presidir, (PERM_PRESIDIR,))
+def registrar_parecer_reuniao_action(request: HttpRequest, reuniao_id: int) -> HttpResponse:
+    reuniao = _reuniao(reuniao_id)
+    return _executar(
+        request,
+        lambda: servico.registrar_parecer(reuniao, numero=request.POST.get("parecer_numero", ""),
+                                          arquivo=request.FILES.get("parecer_assinado"), usuario=request.user),
+        lambda n: f"Parecer registrado: {n} processo(s) aprovado(s) e {reuniao} concluída.",
+        _analise_reuniao(reuniao),
+    )
+
+
+# ---------------------------------------------------------------------------------------------- dossiê
+@require_GET
+@_exige(_do_conselho, (PERM_CONSELHO, PERM_PRESIDIR))
+def dossie_reuniao_pdf_view(request, reuniao_id):
+    from apps.pagamentos.services import dossie_conselho
+
+    reuniao = _reuniao(reuniao_id)
+    resposta = HttpResponse(dossie_conselho.gerar_pdf(reuniao), content_type="application/pdf")
+    resposta["Content-Disposition"] = f'inline; filename="dossie_reuniao_{reuniao.numero}.pdf"'
+    return resposta
+
+
+@require_GET
+@_exige(_do_conselho, (PERM_CONSELHO, PERM_PRESIDIR))
+def dossie_reuniao_planilha_view(request, reuniao_id):
+    from apps.pagamentos.services import dossie_conselho
+
+    reuniao = _reuniao(reuniao_id)
+    resposta = HttpResponse(
+        dossie_conselho.gerar_planilha(reuniao),
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    )
+    resposta["Content-Disposition"] = f'attachment; filename="dossie_reuniao_{reuniao.numero}.xlsx"'
+    return resposta
+
+
 __all__ = [
     "atribuir_relator_action",
     "concluir_reuniao_action",
     "definir_periodo_reuniao_action",
     "distribuir_pauta_action",
+    "dossie_reuniao_pdf_view",
+    "dossie_reuniao_planilha_view",
     "membros_conselho_view",
     "minha_parte_conselho_view",
     "montar_pauta_periodo_action",
+    "recalcular_risco_reuniao_action",
     "registrar_analise_conselho_action",
+    "registrar_parecer_reuniao_action",
     "salvar_membro_conselho_action",
 ]

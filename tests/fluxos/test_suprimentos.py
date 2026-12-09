@@ -639,6 +639,12 @@ def test_teto_e_prazo_avisam_e_so_concede_com_confirmacao(creci_sc, operador, su
     resposta = _conceder(operador, suprido, valor_liquido="13000.00", fim_periodo="2026-02-15", confirmar_avisos="1")
     assert resposta.status_code == 302
     assert SuprimentoDeFundos.objects.count() == 1
+    # "Estou ciente" fica gravado no suprimento e no processo (painel de risco do Conselho Fiscal).
+    from commons.workflow.models import AvisoReconhecido
+
+    suprimento = SuprimentoDeFundos.objects.get()
+    assert AvisoReconhecido.do_objeto(suprimento).count() == 2
+    assert AvisoReconhecido.do_objeto(suprimento.processo).filter(codigo="suprimento_concessao").count() == 2
 
 
 def test_dentro_das_regras_nao_pergunta(creci_sc, operador, suprido):

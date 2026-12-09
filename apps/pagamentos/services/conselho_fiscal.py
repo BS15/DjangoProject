@@ -32,6 +32,7 @@ from apps.pagamentos.domain_models import (
     ReuniaoConselhoFiscal,
     StatusReuniaoConselho,
 )
+from apps.pagamentos.services import risco_conselho
 
 logger = logging.getLogger(__name__)
 
@@ -94,6 +95,12 @@ def garantir_analises(reuniao: ReuniaoConselhoFiscal) -> int:
     return len(novos)
 
 
+def preparar_pauta(reuniao: ReuniaoConselhoFiscal) -> dict:
+    """Cria as análises que faltam, pontua o risco e aplica o modo de revisão (integral ou amostra)."""
+    garantir_analises(reuniao)
+    return risco_conselho.selecionar(reuniao)
+
+
 def processos_do_periodo(reuniao: ReuniaoConselhoFiscal):
     """Processos aguardando o Conselho, pagos no período da reunião, ainda sem reunião."""
     if not (reuniao.periodo_inicio and reuniao.periodo_fim):
@@ -112,7 +119,7 @@ def montar_pauta_do_periodo(reuniao: ReuniaoConselhoFiscal, usuario) -> int:
     with transaction.atomic():
         ids = list(processos_do_periodo(reuniao).select_for_update().values_list("pk", flat=True))
         Processo.objects.filter(pk__in=ids).update(reuniao_conselho=reuniao)
-        garantir_analises(reuniao)
+        preparar_pauta(reuniao)
     logger.info("mutation=montar_pauta_periodo reuniao_id=%s incluidos=%s user_id=%s", reuniao.pk, len(ids),
                 getattr(usuario, "pk", None))
     return len(ids)
@@ -133,27 +140,38 @@ def membros_da_distribuicao(reuniao: ReuniaoConselhoFiscal):
 
 
 def distribuir(reuniao: ReuniaoConselhoFiscal, usuario, *, redistribuir: bool = False) -> dict:
-    """Distribui as análises sem relator (ou todas as pendentes, com ``redistribuir``) em partes iguais.
+    """Distribui as análises selecionadas sem relator (ou todas as pendentes, com ``redistribuir``).
 
-    Ordena os processos do maior para o menor valor e entrega cada um ao membro desimpedido com menos
-    processos (desempate: menor valor acumulado). Retorna ``{"distribuidos": n, "sem_relator": [ids]}``.
+    Igual: do maior para o menor valor, cada processo vai ao membro desimpedido com menos processos
+    (desempate: menor valor acumulado). Por risco: do maior para o menor risco, ao membro com menor risco
+    acumulado, para cada relator ter parte parecida da carga difícil. Retorna
+    ``{"distribuidos": n, "sem_relator": [ids]}``.
     """
     _exigir_ativa(reuniao)
     membros = membros_da_distribuicao(reuniao)
     if not membros:
         raise ValidationError("Nenhum membro do Conselho Fiscal com mandato vigente para receber processos.")
-    garantir_analises(reuniao)
+    preparar_pauta(reuniao)
+    por_risco = reuniao.criterio_distribuicao == ReuniaoConselhoFiscal.CRITERIO_RISCO
     with transaction.atomic():
-        analises = reuniao.analises.select_for_update().select_related("processo__credor")
+        analises = reuniao.analises.select_for_update().select_related("processo__credor").filter(selecionada=True)
         if redistribuir:
             alvo = analises.filter(situacao=AnaliseConselho.PENDENTE)
             alvo.update(relator=None)
-        alvo = list(analises.filter(relator__isnull=True).order_by("-processo__valor_liquido", "processo_id"))
-        carga = {m.pk: [0, Decimal(0)] for m in membros}
-        for a in reuniao.analises.filter(relator__isnull=False).select_related("processo"):
+        ordem = ("-pontuacao_risco",) if por_risco else ()
+        alvo = list(analises.filter(relator__isnull=True).order_by(*ordem, "-processo__valor_liquido", "processo_id"))
+        # carga: [risco acumulado, quantidade, valor]; "igual" ignora o risco, "risco" o equilibra primeiro.
+        carga = {m.pk: [0, 0, Decimal(0)] for m in membros}
+        for a in analises.filter(relator__isnull=False).select_related("processo"):
             if a.relator_id in carga:
-                carga[a.relator_id][0] += 1
-                carga[a.relator_id][1] += a.processo.valor_liquido or 0
+                carga[a.relator_id][0] += a.pontuacao_risco
+                carga[a.relator_id][1] += 1
+                carga[a.relator_id][2] += a.processo.valor_liquido or 0
+
+        def chave(m):
+            risco, quantidade, valor = carga[m.pk]
+            return (risco, quantidade, valor, m.pk) if por_risco else (quantidade, valor, m.pk)
+
         sem_relator = []
         for analise in alvo:
             beneficiarios = usuarios_beneficiarios(analise.processo)
@@ -161,11 +179,12 @@ def distribuir(reuniao: ReuniaoConselhoFiscal, usuario, *, redistribuir: bool = 
             if not candidatos:
                 sem_relator.append(analise.processo_id)
                 continue
-            escolhido = min(candidatos, key=lambda m: (carga[m.pk][0], carga[m.pk][1], m.pk))
+            escolhido = min(candidatos, key=chave)
             analise.relator = escolhido
             analise.save(update_fields=["relator"])
-            carga[escolhido.pk][0] += 1
-            carga[escolhido.pk][1] += analise.processo.valor_liquido or 0
+            carga[escolhido.pk][0] += analise.pontuacao_risco
+            carga[escolhido.pk][1] += 1
+            carga[escolhido.pk][2] += analise.processo.valor_liquido or 0
     logger.info("mutation=distribuir_pauta reuniao_id=%s distribuidos=%s sem_relator=%s user_id=%s", reuniao.pk,
                 len(alvo) - len(sem_relator), sem_relator, getattr(usuario, "pk", None))
     return {"distribuidos": len(alvo) - len(sem_relator), "sem_relator": sem_relator}
@@ -176,6 +195,8 @@ def atribuir_relator(analise: AnaliseConselho, membro: MembroConselhoFiscal, usu
     _exigir_ativa(analise.reuniao)
     if analise.concluida:
         raise ValidationError("Análise já registrada: o relator não pode ser trocado.")
+    if not analise.selecionada:
+        raise ValidationError(f"O processo #{analise.processo_id} está fora da amostra e não recebe relator.")
     if not membro.vigente_em(analise.reuniao.data_reuniao or timezone.localdate()):
         raise ValidationError(f"{membro} não tem mandato vigente.")
     if impedido(membro, analise.processo):
@@ -188,7 +209,7 @@ def atribuir_relator(analise: AnaliseConselho, membro: MembroConselhoFiscal, usu
 def carga_por_relator(reuniao: ReuniaoConselhoFiscal) -> list[dict]:
     """Quantidade, valor e progresso de cada relator na reunião (inclui "sem relator")."""
     linhas = {}
-    for a in reuniao.analises.select_related("relator__usuario", "processo"):
+    for a in reuniao.analises.filter(selecionada=True).select_related("relator__usuario", "processo"):
         chave = a.relator_id or 0
         linha = linhas.setdefault(chave, {"relator": a.relator, "total": 0, "valor": Decimal(0), "concluidas": 0,
                                           "diligencias": 0})
@@ -249,11 +270,11 @@ def pendencias_para_concluir(reuniao: ReuniaoConselhoFiscal) -> list[str]:
     """O que impede concluir a reunião (vazio = pode concluir)."""
     garantir_analises(reuniao)
     erros = []
-    faltam = reuniao.analises.exclude(situacao__in=AnaliseConselho.SITUACOES_CONCLUSIVAS)
+    faltam = reuniao.analises.filter(selecionada=True).exclude(situacao__in=AnaliseConselho.SITUACOES_CONCLUSIVAS)
     if faltam.exists():
         ids = ", ".join(f"#{pk}" for pk in faltam.values_list("processo_id", flat=True)[:20])
         erros.append(f"{faltam.count()} processo(s) sem análise conclusiva (pendente ou em diligência): {ids}.")
-    sem_relator = reuniao.analises.filter(relator__isnull=True)
+    sem_relator = reuniao.analises.filter(selecionada=True, relator__isnull=True)
     if sem_relator.exists():
         erros.append(f"{sem_relator.count()} processo(s) sem relator.")
     aguardando = reuniao.processos_em_pauta.filter(estado__in=fluxo.origens("aprovar_conselho"))
@@ -275,6 +296,58 @@ def concluir_reuniao(reuniao: ReuniaoConselhoFiscal, usuario) -> ReuniaoConselho
     reuniao.concluida_por = usuario
     reuniao.save(update_fields=["status", "concluida_em", "concluida_por"])
     return reuniao
+
+
+def registrar_parecer(reuniao: ReuniaoConselhoFiscal, *, numero: str, arquivo, usuario) -> int:
+    """Parecer assinado (ICP) do Conselho: anexa à reunião, aprova em lote e conclui a reunião.
+
+    Exige 100% da pauta analisada (só a deliberação pode faltar: é o que o parecer faz). Cada processo
+    aguardando o Conselho recebe ``aprovar_conselho`` pelo motor, com o número do parecer na trilha; com
+    ressalva, segue apreciado com a ressalva registrada na análise. Tudo numa transação: se um processo
+    falhar, nada é aprovado. Retorna quantos processos foram aprovados.
+    """
+    from commons.workflow.excecoes import TransicaoBloqueada
+    from commons.workflow.models import TransicaoRegistro
+
+    _exigir_ativa(reuniao)
+    numero = (numero or "").strip()
+    if not numero:
+        raise ValidationError("Informe o número do parecer.")
+    if not arquivo:
+        raise ValidationError("Anexe o PDF do parecer assinado.")
+    if not str(getattr(arquivo, "name", "")).lower().endswith(".pdf"):
+        raise ValidationError("O parecer assinado deve ser um PDF.")
+    garantir_analises(reuniao)
+    bloqueios = [e for e in pendencias_para_concluir(reuniao) if "aguardam a deliberação" not in e]
+    if bloqueios:
+        raise ValidationError(bloqueios)
+    diligencias = reuniao.analises.filter(situacao=AnaliseConselho.DILIGENCIA)
+    if diligencias.exists():
+        raise ValidationError("Há processos em diligência: resolva antes de registrar o parecer.")
+
+    aprovados = 0
+    with transaction.atomic():
+        processos = reuniao.processos_em_pauta.select_for_update().filter(
+            estado__in=fluxo.origens("aprovar_conselho")).order_by("pk")
+        for processo in processos:
+            try:
+                processo.transicionar("aprovar_conselho", usuario)
+            except TransicaoBloqueada as exc:
+                raise ValidationError([f"Processo #{processo.pk}: {e}" for e in exc.erros]) from exc
+            registro = TransicaoRegistro.do_objeto(processo).order_by("-criado_em", "-id").first()
+            registro.dados = {**(registro.dados or {}), "parecer_conselho": numero, "reuniao": reuniao.pk}
+            registro.save(update_fields=["dados"])
+            aprovados += 1
+        reuniao.parecer_numero = numero
+        reuniao.parecer_assinado = arquivo
+        reuniao.parecer_registrado_em = timezone.now()
+        reuniao.parecer_registrado_por = usuario
+        reuniao.save(update_fields=["parecer_numero", "parecer_assinado", "parecer_registrado_em",
+                                    "parecer_registrado_por"])
+        concluir_reuniao(reuniao, usuario)
+    logger.info("mutation=registrar_parecer_conselho reuniao_id=%s parecer=%s aprovados=%s user_id=%s",
+                reuniao.pk, numero, aprovados, usuario.pk)
+    return aprovados
 
 
 def totais(reuniao: ReuniaoConselhoFiscal) -> dict:

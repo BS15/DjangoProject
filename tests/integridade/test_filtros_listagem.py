@@ -20,9 +20,11 @@ from django.urls import reverse
 
 # Importa os módulos para registrar as subclasses de BaseStyledFilterSet.
 import apps.cadastros.filters
+import apps.demandas.filters
 import apps.pagamentos.filters
 import apps.retencoes.filters
 import apps.suprimentos.filters
+import apps.valores_receber.filters
 import apps.verbas_indenizatorias.filters  # noqa: F401
 from commons.shared.filters import BaseStyledFilterSet
 
@@ -73,7 +75,8 @@ def _casos_por_filtro():
 
 def test_descoberta_encontra_os_filtros_de_todos_os_apps():
     apps_com_filtro = {fs.__module__.split(".")[1] for fs in FILTERSETS}
-    assert apps_com_filtro == {"cadastros", "pagamentos", "retencoes", "suprimentos", "verbas_indenizatorias"}
+    assert apps_com_filtro == {"cadastros", "demandas", "pagamentos", "retencoes", "suprimentos", "valores_receber",
+                               "verbas_indenizatorias"}
 
 
 @pytest.mark.django_db

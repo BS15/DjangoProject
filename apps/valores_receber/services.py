@@ -18,6 +18,7 @@ from django.utils import timezone
 
 from apps.valores_receber import fluxo
 from apps.valores_receber.models import ValorAReceber
+from commons.workflow.avisos import registrar_avisos
 from commons.workflow.excecoes import TransicaoBloqueada
 
 logger = logging.getLogger(__name__)
@@ -164,6 +165,11 @@ def dispensar_contraditorio(valor: ValorAReceber, *, justificativa: str, ciente:
     if not justificativa:
         raise ValidationError("Justifique a cobrança sem contraditório.")
     valor = _transicionar(valor, fluxo.ACAO_DISPENSAR_CONTRADITORIO, usuario, justificativa=justificativa)
+    aviso = {"codigo": "contraditorio_dispensado",
+             "mensagem": f"Cobrança sem notificação e defesa. Justificativa: {justificativa}"}
+    registrar_avisos(valor, [aviso], usuario, contexto="dispensar contraditório")
+    if valor.processo_origem_id:
+        registrar_avisos(valor.processo_origem, [aviso], usuario, contexto=f"valor a receber #{valor.pk}")
     logger.info("mutation=dispensar_contraditorio valor_a_receber_id=%s user_id=%s", valor.pk, usuario.pk)
     return valor
 

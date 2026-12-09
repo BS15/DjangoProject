@@ -160,6 +160,11 @@ def test_vencimento_passado_exige_ciencia_e_fica_registrado(operador, builder, c
     assert _estado(demanda) == "aceita"
     aceite = TransicaoRegistro.do_objeto(demanda).get(transicao="aceitar")
     assert aceite.dados["ciente"] is True and aceite.dados["avisos"][0]["codigo"] == "vencida"
+    from commons.workflow.models import AvisoReconhecido
+
+    demanda.refresh_from_db()
+    reconhecido = AvisoReconhecido.do_objeto(demanda.processo).get()
+    assert reconhecido.codigo == "vencida" and reconhecido.usuario == operador.user
 
 
 def test_avisos_de_duplicidade(operador, builder, credor):
