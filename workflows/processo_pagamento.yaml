@@ -306,11 +306,21 @@ transicoes:
     de: contabilizado_conselho
     para: aprovado_pendente_arquivamento
     papel: conselho_fiscal
+    guardas:
+      # Conselho com vários membros: só se aprova o que o relator analisou (sem ou com ressalva).
+      # Ligada por CONSELHO_FISCAL_ANALISE_POR_RELATOR (CRECI-SC: ligada).
+      - analise_conselho_registrada:
+          situacoes: [sem_ressalvas, com_ressalva]
+          ligada_por: CONSELHO_FISCAL_ANALISE_POR_RELATOR
   recusar_conselho:
     de: contabilizado_conselho
     para: pago_a_contabilizar
     papel: conselho_fiscal
     exige_justificativa: true
+    guardas:
+      - analise_conselho_registrada:
+          situacoes: [com_ressalva, diligencia]
+          ligada_por: CONSELHO_FISCAL_ANALISE_POR_RELATOR
     efeitos:
       - integrar_dominios_vinculados: {}
       - pagar_verbas_vinculadas: {}

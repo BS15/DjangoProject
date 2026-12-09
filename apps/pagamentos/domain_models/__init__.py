@@ -13,6 +13,7 @@ from .catalogos import (
     TiposPagamento,
     TiposPendencia,
 )
+from .conselho import AnaliseConselho, MembroConselhoFiscal
 from .contas_fixas import ContaFixa, FaturaMensal, gerar_faturas_do_mes
 from .documentos import (
     BoletoBancario,
@@ -68,6 +69,7 @@ __all__ = [
     "ESTADOS_PROCESSO_PAGOS_E_POSTERIORES",
     "ESTADOS_PROCESSO_PRE_AUTORIZACAO",
     "STATUS_CONTINGENCIA",
+    "AnaliseConselho",
     "AssinaturaAutentique",
     "AssinaturaEletronica",
     "BoletoBancario",
@@ -89,6 +91,7 @@ __all__ = [
     "FormasDePagamento",
     "FormasPagamento",
     "GerenciadorProcesso",
+    "MembroConselhoFiscal",
     "OpcoesEtiqueta",
     "Pendencia",
     "PendenciaProcessual",

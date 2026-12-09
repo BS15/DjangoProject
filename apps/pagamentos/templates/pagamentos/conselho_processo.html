@@ -47,6 +47,31 @@
 	</div>
 </div>
 
+{% if analise %}
+<div class="card shadow-sm border-0 mb-3" id="card-analise-relator">
+	<div class="card-header bg-white border-bottom py-3 d-flex justify-content-between">
+		<h6 class="mb-0 fw-bold text-secondary"><i class="bi bi-person-check"></i> Análise do relator</h6>
+		<span class="badge {% if analise.situacao == 'pendente' %}bg-secondary{% elif analise.situacao == 'diligencia' %}bg-warning text-dark{% elif analise.situacao == 'com_ressalva' %}bg-info{% else %}bg-success{% endif %}">{{ analise.get_situacao_display }}</span>
+	</div>
+	<div class="card-body">
+		<div class="small text-muted mb-2">Relator: {{ analise.relator|default:"a definir" }}{% if analise.analisado_em %} · registrada em {{ analise.analisado_em|date:"d/m/Y H:i" }}{% endif %}</div>
+		{% if analise.observacao %}<div class="mb-2">{{ analise.observacao|linebreaksbr }}</div>{% endif %}
+		{% if pode_registrar_analise %}
+		<form method="post" action="{% url 'pagamentos:registrar_analise_conselho_action' analise.pk %}" id="form-analise">
+			{% csrf_token %}<input type="hidden" name="voltar" value="processo">
+			<div class="d-flex flex-wrap gap-3 mb-2">
+				{% for v, r in situacoes_analise %}
+				<div class="form-check"><input class="form-check-input" type="radio" name="situacao" id="sit-{{ v }}" value="{{ v }}" {% if analise.situacao == v %}checked{% endif %}><label class="form-check-label" for="sit-{{ v }}">{{ r }}</label></div>
+				{% endfor %}
+			</div>
+			<textarea name="observacao" class="form-control mb-2" rows="2" placeholder="Ressalva ou esclarecimento pedido (obrigatório se não for 'sem ressalvas')">{{ analise.observacao }}</textarea>
+			<button class="btn btn-sm btn-primary">Registrar análise</button>
+		</form>
+		{% endif %}
+	</div>
+</div>
+{% endif %}
+
 {% include "pagamentos/partials/_processo_review_verification.html" %}
 {% endblock %}
 
