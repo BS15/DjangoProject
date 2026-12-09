@@ -303,7 +303,7 @@ def destino_igual_ao_autorizado(obj):
         return []
     return [(
         f"O destino do pagamento mudou depois da autorização ({', '.join(mudou)}). "
-        "Para pagar ao novo destino, o ordenador revoga a autorização e autoriza de novo."
+        "Para pagar ao novo destino, revogue o envio e submeta o processo a nova autorização."
     )]
 
 

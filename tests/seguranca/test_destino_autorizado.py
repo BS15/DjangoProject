@@ -44,7 +44,7 @@ def test_nova_autorizacao_aceita_o_novo_destino(builder, personas):
     processo = _autorizado(builder, personas)
     processo.credor.chave_pix = "outra-chave@exemplo.org"
     processo.credor.save()
-    processo.transicionar("revogar_autorizacao", personas["ordenador"].user, justificativa="nova chave")
+    processo.transicionar("revogar_autorizacao", personas["operador"].user, justificativa="nova chave")
     processo.transicionar("enviar_para_autorizacao", personas["operador"].user)
     processo.transicionar("autorizar", personas["ordenador"].user)
     processo.refresh_from_db()
@@ -68,12 +68,12 @@ def test_api_de_lancamento_sinaliza_destino_divergente(builder, personas, client
     assert item["destino_autorizado"] == "pix-original@exemplo.org"
 
 
-def test_revogar_autorizacao_aparece_para_o_ordenador(builder, personas):
+def test_revogar_envio_aparece_para_o_contas_a_pagar(builder, personas):
     from apps.pagamentos.views.fluxo_generico import acoes_do_usuario
 
     processo = _autorizado(builder, personas)
-    assert "revogar_autorizacao" in {t.codigo for t in acoes_do_usuario(processo, personas["ordenador"].user)}
-    assert "revogar_autorizacao" not in {t.codigo for t in acoes_do_usuario(processo, personas["operador"].user)}
+    assert "revogar_autorizacao" in {t.codigo for t in acoes_do_usuario(processo, personas["operador"].user)}
+    assert "revogar_autorizacao" not in {t.codigo for t in acoes_do_usuario(processo, personas["contador"].user)}
 
 
 def test_termo_de_autorizacao_lista_todos_os_codigos_de_barras(builder, personas):

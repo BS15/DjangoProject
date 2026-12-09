@@ -230,11 +230,12 @@ transicoes:
     papel: ordenador_despesa
     exige_justificativa: true
   revogar_autorizacao:
-    # Destino do pagamento mudou depois da autorização (ou outra razão): volta para nova autorização.
-    rotulo: Revogar autorização
+    # Autorizar não obriga a pagar: o contas a pagar retira o processo da fila (ex.: destino do pagamento
+    # mudou depois da autorização) e ele volta para nova autorização.
+    rotulo: Revogar envio (nova autorização)
     de: a_pagar_autorizado
     para: a_pagar_pendente_autorizacao
-    papel: ordenador_despesa
+    papel: operador_contas_a_pagar
     exige_justificativa: true
   lancar:
     de: a_pagar_autorizado
