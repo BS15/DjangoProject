@@ -93,6 +93,20 @@ def _servir_estatico(route, url):
     return False
 
 
+def esperar_ate(page, condicao, timeout_ms=3000, passo_ms=20):
+    """Espera ``condicao()`` ficar verdadeira (eventos do navegador são processados entre as checagens).
+
+    Substitui esperas fixas (``wait_for_timeout``): termina assim que a condição vale e só gasta o
+    tempo todo quando ela nunca vale. Retorna o último valor de ``condicao()``.
+    """
+    for _ in range(max(1, timeout_ms // passo_ms)):
+        resultado = condicao()
+        if resultado:
+            return resultado
+        page.wait_for_timeout(passo_ms)
+    return condicao()
+
+
 @contextmanager
 def abrir_pagina(html, respostas_json, estaticos=False, respostas_arquivo=None):
     """Abre ``html`` no Chromium; ``respostas_json`` mapeia trecho de URL → dict de resposta.

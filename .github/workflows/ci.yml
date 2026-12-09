@@ -22,6 +22,8 @@ jobs:
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # diff-cover compara com origin/main
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
@@ -36,7 +38,7 @@ jobs:
           pip install ruff==0.16.9 coverage pytest-django
 
       - name: Install Test Runners (xdist + cov + ordem aleatória)
-        run: pip install pytest-xdist pytest-cov pytest-randomly
+        run: pip install pytest-xdist pytest-cov pytest-randomly diff-cover
 
       - name: 1. Static Analysis (Ruff)
         run: ruff check .
@@ -75,7 +77,13 @@ jobs:
           # --nomigrations: o banco de teste nasce dos modelos (as migrações são aplicadas no passo 2b).
           # Cobertura configurada em .coveragerc (fonte, ramos e piso fail_under).
           # pytest-randomly embaralha a ordem a cada execução; a semente aparece no cabeçalho do pytest.
-          pytest -n auto --nomigrations --cov
+          pytest -n auto --nomigrations --cov --cov-report=term --cov-report=xml
+
+      - name: 5. Diff Coverage (linhas alteradas no PR)
+        if: github.event_name == 'pull_request'
+        run: |
+          # Código novo ou alterado precisa de teste: >= 90% das linhas e ramos alterados cobertos.
+          diff-cover coverage.xml --compare-branch=origin/${{ github.base_ref }} --fail-under=90
           
   e2e:
     name: Browser Tests (Playwright)
