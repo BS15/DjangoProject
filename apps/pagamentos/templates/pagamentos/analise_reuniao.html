@@ -28,6 +28,66 @@
 {% block detail_body %}
 	{% include "layouts/_messages.html" %}
 
+	<div class="row g-3 mb-3">
+		<div class="col-lg-7">
+			<div class="card shadow-sm border-0 h-100" id="card-presidencia">
+				<div class="card-header bg-white fw-bold"><i class="bi bi-diagram-3"></i> Pauta e distribuição</div>
+				<div class="card-body">
+					<div class="small text-muted mb-2">
+						Período: {% if reuniao.periodo_inicio %}pagamentos de {{ reuniao.periodo_inicio|date:"d/m/Y" }} a {{ reuniao.periodo_fim|date:"d/m/Y" }}{% else %}não definido{% endif %}
+						· {{ reuniao.get_criterio_distribuicao_display }}
+						{% if fora_da_pauta %}<span class="badge bg-danger ms-1" id="fora-da-pauta">{{ fora_da_pauta }} processo(s) do período fora da pauta</span>{% endif %}
+					</div>
+					{% if pode_presidir %}
+					<form method="post" action="{% url 'pagamentos:definir_periodo_reuniao_action' reuniao.id %}" class="row g-2 align-items-end mb-2" id="form-periodo">
+						{% csrf_token %}
+						<div class="col-md-3"><label class="small fw-bold">Pagamentos de</label><input type="date" name="periodo_inicio" value="{{ reuniao.periodo_inicio|date:'Y-m-d' }}" class="form-control form-control-sm"></div>
+						<div class="col-md-3"><label class="small fw-bold">até</label><input type="date" name="periodo_fim" value="{{ reuniao.periodo_fim|date:'Y-m-d' }}" class="form-control form-control-sm"></div>
+						<div class="col-md-4"><label class="small fw-bold">Distribuição</label>
+							<select name="criterio_distribuicao" class="form-select form-select-sm">{% for v, r in criterios %}<option value="{{ v }}" {% if reuniao.criterio_distribuicao == v %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+						<div class="col-md-2"><button class="btn btn-sm btn-outline-primary w-100">Salvar</button></div>
+					</form>
+					<div class="d-flex flex-wrap gap-2">
+						<form method="post" action="{% url 'pagamentos:montar_pauta_periodo_action' reuniao.id %}" id="form-pauta-periodo">{% csrf_token %}
+							<button class="btn btn-sm btn-primary" {% if not reuniao.periodo_inicio %}disabled{% endif %}><i class="bi bi-list-check"></i> Incluir todos os processos do período</button></form>
+						<form method="post" action="{% url 'pagamentos:distribuir_pauta_action' reuniao.id %}" id="form-distribuir">{% csrf_token %}
+							<button class="btn btn-sm btn-outline-primary" {% if not membros_distribuicao %}disabled title="Cadastre os membros do Conselho"{% endif %}><i class="bi bi-shuffle"></i> Distribuir entre os conselheiros</button>
+							<label class="small ms-1"><input type="checkbox" name="redistribuir" class="form-check-input"> refazer as pendentes</label></form>
+					</div>
+					{% endif %}
+				</div>
+			</div>
+		</div>
+		<div class="col-lg-5">
+			<div class="card shadow-sm border-0 h-100" id="card-carga">
+				<div class="card-header bg-white fw-bold"><i class="bi bi-people"></i> Relatores</div>
+				<div class="card-body p-0">
+					<table class="table table-sm mb-0">
+						<thead class="table-light"><tr><th class="ps-3">Relator</th><th class="text-end">Processos</th><th class="text-end">Valor</th><th class="text-end">Analisados</th></tr></thead>
+						<tbody>
+						{% for linha in carga %}
+						<tr><td class="ps-3">{% if linha.relator %}{{ linha.relator }}{% else %}<span class="text-danger">sem relator</span>{% endif %}</td>
+							<td class="text-end">{{ linha.total }}</td><td class="text-end">{{ linha.valor|br_currency }}</td>
+							<td class="text-end">{{ linha.concluidas }}/{{ linha.total }}{% if linha.diligencias %} <span class="badge bg-warning text-dark">{{ linha.diligencias }} dilig.</span>{% endif %}</td></tr>
+						{% empty %}
+						<tr><td colspan="4" class="text-center text-muted py-3 small">Pauta ainda não distribuída.</td></tr>
+						{% endfor %}
+						</tbody>
+					</table>
+				</div>
+				{% if pode_presidir %}
+				<div class="card-footer bg-white">
+					{% if pendencias_conclusao %}
+					<ul class="small text-muted mb-2" id="pendencias-conclusao">{% for p in pendencias_conclusao %}<li>{{ p }}</li>{% endfor %}</ul>
+					{% endif %}
+					<form method="post" action="{% url 'pagamentos:concluir_reuniao_action' reuniao.id %}" id="form-concluir">{% csrf_token %}
+						<button class="btn btn-sm btn-success w-100" {% if pendencias_conclusao %}disabled{% endif %}><i class="bi bi-check2-all"></i> Concluir reunião</button></form>
+				</div>
+				{% endif %}
+			</div>
+		</div>
+	</div>
+
 	<!-- Selection action bar -->
 	<div id="start-conselho-bar" class="alert alert-info d-flex align-items-center gap-3 mb-3 shadow-sm">
 		<i class="bi bi-check2-square fs-5"></i>
@@ -62,6 +122,7 @@
 						<th>N° SISCAC</th>
 						<th>Data Pag.</th>
 						<th class="text-end pe-4">Valor</th>
+						<th>Relator / análise</th>
 						<th class="text-center">Ações</th>
 					</tr>
 				</thead>
@@ -80,6 +141,20 @@
 						<td>{{ processo.n_pagamento_siscac|default:"-" }}</td>
 						<td>{{ processo.data_pagamento|br_date }}</td>
 						<td class="text-end pe-4 fw-bold text-dark">{{ processo.valor_liquido|br_currency }}</td>
+						<td class="small">
+							{% with a=processo.analise_conselho %}
+							{% if a %}
+								{% if pode_presidir and a.situacao != "sem_ressalvas" and a.situacao != "com_ressalva" %}
+								<form method="post" action="{% url 'pagamentos:atribuir_relator_action' a.pk %}" class="d-flex gap-1">{% csrf_token %}
+									<select name="relator" class="form-select form-select-sm" onchange="this.form.submit()">
+										<option value="">— sem relator —</option>
+										{% for m in membros_distribuicao %}<option value="{{ m.pk }}" {% if a.relator_id == m.pk %}selected{% endif %}>{{ m.usuario.get_full_name|default:m.usuario.username }}</option>{% endfor %}
+									</select></form>
+								{% else %}{{ a.relator|default:"—" }}{% endif %}
+								<span class="badge {% if a.situacao == 'pendente' %}bg-secondary{% elif a.situacao == 'diligencia' %}bg-warning text-dark{% elif a.situacao == 'com_ressalva' %}bg-info{% else %}bg-success{% endif %}">{{ a.get_situacao_display }}</span>
+							{% else %}<span class="text-muted">—</span>{% endif %}
+							{% endwith %}
+						</td>
 						<td class="text-center d-flex justify-content-center gap-1">
 							<a href="{% url 'pagamentos:conselho_processo_detail' pk=processo.id %}"
 							   class="btn btn-sm btn-info text-white fw-bold shadow-sm"
@@ -95,7 +170,7 @@
 					</tr>
 					{% empty %}
 					<tr>
-						<td colspan="9" class="text-center py-5 text-muted">
+						<td colspan="10" class="text-center py-5 text-muted">
 							<i class="bi bi-inbox fs-2 d-block mb-2 text-secondary"></i>
 							Nenhum processo nesta pauta.
 						</td>

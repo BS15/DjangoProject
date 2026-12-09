@@ -91,6 +91,23 @@ class ReuniaoConselhoFiscal(models.Model):
         choices=StatusReuniaoConselho.choices,
         default=StatusReuniaoConselho.AGENDADA,
     )
+    # Período apreciado: a pauta automática traz todos os processos pagos nele (nenhum fica de fora).
+    periodo_inicio = models.DateField("Pagamentos de", null=True, blank=True)
+    periodo_fim = models.DateField("Pagamentos até", null=True, blank=True)
+    CRITERIO_IGUAL = "igual"
+    CRITERIO_MANUAL = "manual"
+    CRITERIO_CHOICES = [
+        (CRITERIO_IGUAL, "Divisão igual (quantidade e valor equilibrados)"),
+        (CRITERIO_MANUAL, "Manual"),
+    ]
+    criterio_distribuicao = models.CharField(
+        "Distribuição", max_length=20, choices=CRITERIO_CHOICES, default=CRITERIO_IGUAL,
+    )
+    concluida_em = models.DateTimeField(null=True, blank=True)
+    concluida_por = models.ForeignKey(
+        "auth.User", on_delete=models.PROTECT, null=True, blank=True, related_name="reunioes_conselho_concluidas",
+    )
+
     class Meta:
         verbose_name = "Reunião do Conselho"
         verbose_name_plural = "Reuniões do Conselho"
@@ -213,6 +230,7 @@ class Processo(ObjetoComWorkflow):
             ("pode_autorizar_pagamento", "Pode autorizar pagamentos (Ordenador)"),
             ("pode_contabilizar", "Pode registrar a contabilização (Contador)"),
             ("pode_auditar_conselho", "Pode aprovar no Conselho Fiscal"),
+            ("pode_presidir_conselho", "Pode cadastrar membros, montar e distribuir a pauta e concluir reuniões do Conselho Fiscal"),
             ("pode_arquivar", "Pode realizar o arquivamento definitivo de processos"),
         ]
 

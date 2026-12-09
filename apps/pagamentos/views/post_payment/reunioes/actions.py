@@ -15,6 +15,7 @@ from apps.pagamentos.domain_models import (
     ReuniaoConselho,
     ReuniaoConselhoStatus,
 )
+from apps.pagamentos.services.conselho_fiscal import garantir_analises
 from apps.pagamentos.views.acesso_fluxo import tela_de_painel
 
 logger = logging.getLogger(__name__)
@@ -85,6 +86,7 @@ def montar_pauta_reuniao_action(request: HttpRequest, reuniao_id: int) -> HttpRe
                 continue
             processo.save(update_fields=["reuniao_conselho"])
             updated += 1
+        garantir_analises(reuniao)
 
     for invalido in invalidos:
         messages.error(request, f"Processo {invalido} Não foi incluído na pauta.")

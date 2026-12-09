@@ -232,6 +232,11 @@ PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU = os.getenv(
 VALORES_RECEBER_CONTRADITORIO_OBRIGATORIO = os.getenv(
     'VALORES_RECEBER_CONTRADITORIO_OBRIGATORIO', 'False'
 ).lower() in ('true', '1', 'yes')
+# Conselho Fiscal com vários membros: aprovar/recusar um processo exige a análise registrada pelo relator
+# (membro com mandato vigente). False = conselho de um membro só, como antes. CRECI-SC: True.
+CONSELHO_FISCAL_ANALISE_POR_RELATOR = os.getenv(
+    'CONSELHO_FISCAL_ANALISE_POR_RELATOR', 'False'
+).lower() in ('true', '1', 'yes')
 # Caixa de entrada de demandas: avisa na triagem quando o vencimento informado cai em até N dias (não bloqueia).
 DEMANDAS_ALERTA_VENCIMENTO_DIAS = int(os.getenv('DEMANDAS_ALERTA_VENCIMENTO_DIAS', '5') or 0)
 # Nota sem boleto nem vencimento: o cadastro do processo aplica entrada + N dias corridos (0 = desligado,

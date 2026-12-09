@@ -272,6 +272,26 @@ def empenho_ate_o_pagamento(obj, *, data: str = "hoje", mensagem: str = ""):
 
 
 # ---------------------------------------------------------------------------- efeitos
+@guarda(
+    "analise_conselho_registrada",
+    "O relator registrou a análise do processo na reunião (ligada por configuração).",
+)
+def analise_conselho_registrada(obj, *, situacoes: list, ligada_por: str = ""):
+    from django.conf import settings
+
+    from apps.pagamentos.domain_models import AnaliseConselho
+
+    if ligada_por and not getattr(settings, ligada_por, False):
+        return []
+    analise = AnaliseConselho.objects.filter(reuniao_id=obj.reuniao_conselho_id, processo=obj).first()
+    if analise is None or analise.situacao not in situacoes:
+        rotulos = dict(AnaliseConselho.SITUACAO_CHOICES)
+        exigidas = " ou ".join(rotulos[s].lower() for s in situacoes)
+        atual = rotulos[analise.situacao].lower() if analise else "sem análise"
+        return [f"O processo #{obj.pk} precisa da análise do relator ({exigidas}); situação atual: {atual}."]
+    return []
+
+
 @efeito("gerar_termo_processo", "Gera o PDF do termo e o anexa ao processo (sem duplicar).")
 def gerar_termo_processo(obj, *, contexto, modelo: str, arquivo: str, tipo_documento: str):
     processo = obj

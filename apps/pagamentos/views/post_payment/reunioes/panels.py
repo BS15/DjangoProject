@@ -7,6 +7,7 @@ from django.views.decorators.http import require_GET
 from apps.pagamentos import fluxo
 from apps.pagamentos.domain_models import Processo, ReuniaoConselho
 from apps.pagamentos.forms import PendenciaForm
+from apps.pagamentos.services import conselho_fiscal
 from apps.pagamentos.views.acesso_fluxo import pode_operar_tela, tela_de_painel
 from commons.shared.query_tools import resolver_parametros_ordenacao
 
@@ -62,12 +63,22 @@ def montar_pauta_reuniao_view(request, reuniao_id):
 def analise_reuniao_view(request, reuniao_id):
     """Exibe painel de analise dos processos da pauta da reuniao."""
     reuniao = get_object_or_404(ReuniaoConselho, id=reuniao_id)
-    processos_na_pauta = reuniao.processos_em_pauta.all().order_by("data_pagamento")
+    processos_na_pauta = list(reuniao.processos_em_pauta.all().order_by("data_pagamento"))
+    analises = {a.processo_id: a for a in reuniao.analises.select_related("relator__usuario")}
+    for processo in processos_na_pauta:
+        processo.analise_conselho = analises.get(processo.pk)
+    ativa = reuniao.status in conselho_fiscal.REUNIAO_ATIVA
     context = {
         "reuniao": reuniao,
         "processos": processos_na_pauta,
         "pendencia_form": PendenciaForm(),
         "pode_interagir": True,
+        "pode_presidir": conselho_fiscal.pode_presidir(request.user) and ativa,
+        "carga": conselho_fiscal.carga_por_relator(reuniao) if analises else [],
+        "membros_distribuicao": conselho_fiscal.membros_da_distribuicao(reuniao),
+        "fora_da_pauta": conselho_fiscal.fora_da_pauta(reuniao).count(),
+        "pendencias_conclusao": conselho_fiscal.pendencias_para_concluir(reuniao) if ativa else [],
+        "criterios": ReuniaoConselho.CRITERIO_CHOICES,
     }
     return render(request, "pagamentos/analise_reuniao.html", context)
 

@@ -94,6 +94,7 @@ nav:
   - Fluxos Operacionais:
       - Caixa de Entrada de Demandas: fluxos/caixa_entrada.md
       - Pagamentos: fluxos/pagamentos.md
+      - Conselho Fiscal: fluxos/conselho_fiscal.md
       - Pagamentos (Operador Contas a Pagar): fluxos/pagamentos_operador_contas_pagar.md
       - Retenções: fluxos/retencoes.md
       - Diárias: fluxos/diarias.md
