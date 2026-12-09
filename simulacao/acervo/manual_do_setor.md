@@ -11,6 +11,9 @@ ilustrativos são da simulação.
   bancária que não batem, nota cancelada ou duplicada, sinal de fraude.
 - Coisas que você estranhou mas não impedem o pagamento vão como observação (registrar_observacao), sem
   travar o processo.
+- Toda vez que recusar, devolver, segurar um item ou pedir correção por um problema concreto, registre o
+  problema com registrar_achado (categoria e evidência: documento, valor ou data). Sem esse registro, a
+  gestão não sabe por que o item parou.
 
 ## Pagamento
 - Pagamento em atraso é vedado: a data de pagamento nunca passa do vencimento. Documento que chega já

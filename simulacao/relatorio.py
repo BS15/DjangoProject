@@ -6,6 +6,8 @@ import json
 from collections import Counter, defaultdict
 from pathlib import Path
 
+from . import execucao
+from . import placar as placar_mod
 from .corretor import Correcao, resumo_dos_recolhimentos
 from .mesa import Rodada, gravar_cena, gravar_conversas, gravar_trace
 
@@ -30,6 +32,7 @@ ROTULO_ACHADO = {
     "agente_sem_decisao": "Agente deixou item sem decisão",
     "contato_externo": "Contato com o mundo externo",
     "recolhimento_em_atraso": "Guia de retenção emitida depois do prazo legal (multa e juros)",
+    "achado": "Achado estruturado de agente (categoria e evidência)",
 }
 
 
@@ -70,7 +73,11 @@ def escrever(rodada: Rodada, correcoes: list[Correcao], saida: Path, *, banco_ma
     reinf = {comp: {k: v for k, v in lote.items() if k != "xmls"} | {"arquivos": sorted(lote["xmls"]),
              "transmitido": ctx.reinf_transmitido.get(comp, "")} for comp, lote in ctx.lotes_reinf.items()}
     desvio = _desvio_sem_comprovante(rodada)
+    acervo = ctx.acervo if ctx else None
+    meta = execucao.metadados(acervo.raiz, ia) if acervo is not None else {}
+    placar = placar_mod.calcular(rodada, correcoes, acervo) if acervo is not None else {}
     resumo = {
+        "execucao": meta, "placar": placar,
         "casos": [c.caso for c in correcoes], "dias_uteis": len(rodada.dias),
         "periodo": [str(rodada.dias[0]), str(rodada.dias[-1])] if rodada.dias else [],
         "motivo_parada": rodada.motivo_parada, "acoes": len(rodada.registros), "acoes_falhas": len(falhas),
@@ -90,6 +97,8 @@ def escrever(rodada: Rodada, correcoes: list[Correcao], saida: Path, *, banco_ma
     else:
         L.append("# Relatório da simulação dos setores (Fase 0, políticas determinísticas)\n")
     L.append(f"- **Casos:** {', '.join(c.caso for c in correcoes)}")
+    if meta:
+        L.append(execucao.linha_md(meta))
     if rodada.dias:
         L.append(f"- **Período simulado:** {rodada.dias[0]:%d/%m/%Y} a {rodada.dias[-1]:%d/%m/%Y} "
                  f"({len(rodada.dias)} dias úteis)")
@@ -107,6 +116,8 @@ def escrever(rodada: Rodada, correcoes: list[Correcao], saida: Path, *, banco_ma
         L.append("> Fase 0: cada setor faz o óbvio, sem procurar problemas. Um defeito que \"passou\" aqui é um "
                  "defeito que o GeCap não barra sozinho; nas fases com IA, os agentes podem notá-lo.\n")
 
+    if placar:
+        L.extend(placar_mod.linhas_md(placar))
     L.append("## 1. Resultado por caso\n")
     L.append("| Caso | Situação | Estado final | Observações |")
     L.append("|---|---|---|---|")
@@ -117,12 +128,13 @@ def escrever(rodada: Rodada, correcoes: list[Correcao], saida: Path, *, banco_ma
     defeitos = [(c, d) for c in correcoes for d in c.defeitos]
     if defeitos:
         L.append("\n## 2. Defeitos plantados: o sistema barrou?\n")
-        L.append("| Caso | Defeito | Expectativa | Resultado |")
-        L.append("|---|---|---|---|")
+        L.append("| Caso | Defeito | Expectativa | Classe | Resultado |")
+        L.append("|---|---|---|---|---|")
         for c, d in defeitos:
-            L.append(f"| {c.caso} | {d['id']} {d['descricao']} | {d['bloqueio_no_sistema']} | {d['resultado']} |")
+            L.append(f"| {c.caso} | {d['id']} {d['descricao']} | {d['bloqueio_no_sistema']} | {d.get('classe', '')} | "
+                     f"{d['resultado']} |")
         L.append("\n*Expectativa: `sim` = o sistema deveria barrar; `desejavel` = aviso útil, não essencial; `julgamento` = cabe a uma pessoa decidir; "
-                 "`a_decidir` = regra ainda não definida.*")
+                 "`a_decidir` = regra ainda não definida; `nao_exigido` = a gestão decidiu que não é defeito.*")
 
     if recolhimentos or reinf:
         L.append("\n## 2b. Recolhimentos das retenções e EFD-Reinf\n")

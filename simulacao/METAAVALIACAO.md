@@ -307,6 +307,23 @@ faltando, e isso é um resultado útil.
 Ordem sugerida: 3 → 1 → 2 (oráculo confiável primeiro), depois 7 e 5 (baratos), depois 4 e 6. Só então
 gastar crédito em nova rodada com IA, que passa a ser medida pelo placar.
 
+### 8.1 Estado das melhorias
+
+| # | Estado | Onde |
+|---|---|---|
+| 1 | Feito | `achados.py` (categorias), ferramenta `registrar_achado` em todos os agentes, `defeitos.yaml` com `categorias`, corretor com classe por defeito (`reconhecido`, `parado_sem_achado` etc.) |
+| 2 | Feito | `placar.py`; seção 0 do relatório e chave `placar` do `resumo.json` |
+| 3 | Feito | `oraculo.py`; `aceito` executável nos 18 casos de desfecho em texto livre; D06 como `nao_exigido` e C07/C20 alinhados à decisão sobre certidões; D01 e D17 marcados `sem_caso`, D23 `desvio` |
+| 5 | Feito | releitura curta de documento não alterado (`completo=true` devolve tudo) e resumo do último expediente no pedido do dia |
+| 7 | Feito (metadados) | `execucao.py`; chave `execucao` do `resumo.json` e linha "Versões" no relatório. Rodada de controle fica como prática |
+| 4 | Próximo | modo híbrido por etapa e orçamento por caso |
+| 6, 8 | Dependem de crédito | A/B do contas a pagar e repetições, a rodar com o placar novo |
+| 9–13 | Abertos | — |
+
+Efeito na rodada determinística dos 33 casos (sem IA): C07 e C20 passam de "defeito passou" a "confere"
+(certidão não é requisito); C19 e C21 conferem pelo desfecho executável (ISS destacado; TED na conta da
+empresa); C26 passa de "diverge" a "pago com defeito". Nenhum caso piorou.
+
 ## 9. Placar proposto por rodada
 
 | Métrica | Definição |

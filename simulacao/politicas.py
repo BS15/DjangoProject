@@ -85,9 +85,9 @@ class Contexto:
         self.caso_do_processo.setdefault(
             processo_id, f"RET {retencao.codigo.codigo} {rotulo_competencia(retencao.competencia)}")
 
-    def achado(self, tipo: str, descricao: str, caso: str = "", ref: str = "", agente: str = ""):
+    def achado(self, tipo: str, descricao: str, caso: str = "", ref: str = "", agente: str = "", **extra):
         self.achados.append({"dia": str(self.dia), "tipo": tipo, "descricao": descricao, "caso": caso,
-                             "ref": ref, "agente": agente})
+                             "ref": ref, "agente": agente, **extra})
 
 
 class Politica(RotinasDeServidor):

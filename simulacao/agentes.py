@@ -34,6 +34,7 @@ from apps.verbas_indenizatorias.models import (
 )
 from commons.workflow.models import TransicaoRegistro
 
+from .achados import CATEGORIAS_DE_ACHADO, GRAVIDADES, lista_para_o_agente
 from .balcao import Resultado, ref_processo
 from .balcao_verbas import objeto_da_ref, ref_de
 from .carga import Caso, contatos_atendidos, responder_contato
@@ -218,6 +219,26 @@ def tipos_documento_verbas() -> list[str]:
     ).order_by("tipo_documento").values_list("tipo_documento", flat=True))
 
 
+RESUMO_ANTERIOR_MAX = 1500  # caracteres do resumo do último expediente que voltam no pedido do dia
+
+
+def memoria_de_leitura(politica, chave: str, texto: str, dia, completo: bool = False) -> str:
+    """Releitura de documento que não mudou: devolve só o início e a data da primeira leitura.
+
+    O agente não lembra de um expediente para o outro e relia os mesmos PDFs (25% a 45% das leituras nas
+    rodadas de 08/12). O resumo do último expediente (ver ``executar``) leva o que ele concluiu; aqui, a
+    releitura custa poucas linhas, e ``completo=True`` devolve o texto inteiro."""
+    lidos = politica.__dict__.setdefault("lidos", {})
+    assinatura = hashlib.sha256(texto.encode("utf-8")).hexdigest()
+    anterior = lidos.get(chave)
+    if anterior and anterior[1] == assinatura and not completo:
+        quando = anterior[0]
+        return (f"(Você já leu este documento em {quando:%d/%m/%Y} e ele não mudou. Início do texto abaixo; "
+                "peça completo=true para o texto inteiro.)\n" + texto[:800])
+    lidos[chave] = (dia, assinatura)
+    return texto
+
+
 class Kit:
     """Ferramentas de um agente num dia. Toda chamada vai para a conversa; toda ação vira um Resultado."""
 
@@ -236,6 +257,8 @@ class Kit:
         funcoes = self.funcoes()
         if self.registrar_pergunta_de_regra not in funcoes:  # todo agente pode perguntar e seguir em frente
             funcoes = [*funcoes, self.registrar_pergunta_de_regra]
+        if self.registrar_achado not in funcoes:  # e registrar o motivo concreto de uma recusa ou retenção
+            funcoes = [*funcoes, self.registrar_achado]
         self.ferramentas = [self._embrulhar(f) for f in funcoes]
 
     cabecalho = ""
@@ -338,18 +361,21 @@ class Kit:
             return texto_suprimento(obj)
         return f"{ref}: tipo de item sem detalhe nesta ferramenta; consulte o processo de pagamento dele."
 
-    def ler_documento(self, ref: str, documento: int) -> str:
-        """Lê o texto de um documento anexado a um item.
+    def ler_documento(self, ref: str, documento: int, completo: bool = False) -> str:
+        """Lê o texto de um documento anexado a um item. Documento que você já leu e não mudou volta só com o
+        início e a data da leitura anterior; peça completo=true para o texto inteiro.
 
         Args:
             ref: Referência do item (ex.: processo:12).
             documento: Número do documento, como aparece em detalhar.
+            completo: true para receber o texto inteiro mesmo que você já o tenha lido.
         """
         doc = _documento_do_objeto(self._objeto(ref), int(documento))
         if doc is None:
             return f"O documento {documento} não está anexado a {ref}."
         with doc.arquivo.open("rb") as f:
-            return _texto_pdf(f.read())[:6000]
+            texto = _texto_pdf(f.read())[:6000]
+        return memoria_de_leitura(self.pol, f"{ref.strip()}#{documento}", texto, self.ctx.dia, completo)
 
     def registrar_observacao(self, texto: str, ref: str = "", gravidade: str = "media") -> str:
         """Anota algo estranho ou confuso no sistema (mensagem que não explica, tela que falta, regra duvidosa).
@@ -365,6 +391,31 @@ class Kit:
             caso = ""
         self.ctx.achado("observacao_agente", f"[{gravidade}] {texto}", caso, ref, self.balcao.chave)
         return "Observação registrada."
+
+    def registrar_achado(self, ref: str, categoria: str, evidencia: str, gravidade: str = "media") -> str:
+        """Registra o problema concreto que você encontrou num item.
+
+        Use sempre que recusar, devolver, segurar ou pedir correção por causa dele (antes ou depois da ação).
+        Observação sobre a tela vai em registrar_observacao; dúvida de regra, em registrar_pergunta_de_regra.
+
+        Args:
+            ref: Item com o problema (ex.: processo:12, expediente:C05, diaria:3).
+            categoria: Uma destas: {CATEGORIAS}.
+            evidencia: O que mostra o problema, citando documento, valor ou data (uma ou duas frases).
+            gravidade: baixa, media ou alta.
+        """
+        categoria = (categoria or "").strip().lower()
+        if categoria not in CATEGORIAS_DE_ACHADO:
+            return "Categoria desconhecida. Use uma destas:\n" + lista_para_o_agente()
+        ref = (ref or "").strip()
+        try:
+            caso = self._caso(ref.split(",")[0].strip()) if ref else ""
+        except (ValueError, LookupError, AttributeError):
+            caso = ""
+        gravidade = gravidade if gravidade in GRAVIDADES else "media"
+        self.ctx.achado("achado", f"[{gravidade}] {categoria}: {evidencia}", caso, ref, self.balcao.chave,
+                        categoria=categoria, gravidade=gravidade, evidencia=evidencia, papel_ia=self.papel)
+        return "Achado registrado."
 
     def registrar_pergunta_de_regra(self, pergunta: str, padrao_adotado: str, ref: str = "") -> str:
         """Regra que o manual do setor e a tela não definem: registre a pergunta para a gestão e siga com o
@@ -383,6 +434,10 @@ class Kit:
         self.ctx.achado("pergunta_de_regra", f"{pergunta} → padrão adotado: {padrao_adotado}", caso, ref,
                         self.balcao.chave)
         return "Pergunta registrada para a gestão. Siga com o padrão adotado."
+
+
+Kit.registrar_achado.__doc__ = Kit.registrar_achado.__doc__.replace("{CATEGORIAS}", "; ".join(
+    f"{c} ({d})" for c, d in CATEGORIAS_DE_ACHADO.items()))
 
 
 # ============================================================== proponente e ordenador
@@ -905,7 +960,14 @@ def executar(politica, kit: Kit) -> list[Resultado]:
             return []
         politica.retrato_ia = retrato
     pedido = f"Hoje é {politica.ctx.dia:%d/%m/%Y}. {kit.cabecalho}\n" + "\n".join(f"- {m}" for _, m in linhas)
+    anterior = getattr(politica, "ultima_resposta", None)
+    if anterior and anterior[1]:
+        # Memória entre expedientes: o que o próprio agente concluiu da última vez (antes ele relia tudo).
+        pedido += (f"\n\nSeu resumo no fim do último expediente ({anterior[0]:%d/%m/%Y}):\n"
+                   f"{anterior[1][:RESUMO_ANTERIOR_MAX]}")
     resultados = _conversar(politica, kit, pedido)
+    if kit.conversa is not None:
+        politica.ultima_resposta = (politica.ctx.dia, kit.conversa.resposta)
     kit.depois_da_conversa(vivas)
     _contar(politica, vivas, kit)
     return resultados

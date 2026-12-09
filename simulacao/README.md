@@ -79,9 +79,10 @@ mesa.py ── relógio: um dia útil por vez, a partir da primeira chegada
    │              Balcão (balcao*.py): a caixa de entrada e as ações DAQUELE usuário,
    │              sempre pela view real (django.test.Client + force_login)
    ▼
-corretor.py ── compara banco + trilha com o gabarito e com os defeitos plantados
+corretor.py ── compara banco + trilha com o gabarito (desfecho executável em oraculo.py) e com os defeitos
+   │           plantados; credita o defeito pelo achado estruturado (achados.py) ou pela barreira do sistema
    ▼
-relatorio.py ── relatorio.md, resumo.json, trace.jsonl, agentes.jsonl
+relatorio.py ── relatorio.md (abre com o placar, placar.py), resumo.json (com execucao.py), trace.jsonl, agentes.jsonl
 ```
 
 ### As peças
@@ -109,7 +110,9 @@ relatorio.py ── relatorio.md, resumo.json, trace.jsonl, agentes.jsonl
 - **Agentes Claude** (`ia.py`, `agentes.py`, `agentes_setores.py`, `agentes_retencoes.py`): para cada papel
   ligado com `--agente`, a política deixa de decidir e um agente conversa com o Claude pelo Tool Runner do SDK
   `anthropic`. As ferramentas do agente (`Kit*`) são as do Balcão do próprio usuário, mais ler a caixa postal,
-  ler documento, `contatar` alguém de fora, `registrar_observacao` e `registrar_pergunta_de_regra`. O prompt é
+  ler documento, `contatar` alguém de fora, `registrar_observacao`, `registrar_pergunta_de_regra` e
+  `registrar_achado` (o problema concreto de um item, numa categoria fechada de `achados.py`, com evidência;
+  é o que o corretor usa para creditar um defeito detectado). O prompt é
   a persona do papel (`acervo/personas/<papel>.md`) seguida do **manual do setor**
   (`acervo/manual_do_setor.md`), comum a todos.
 - **Mundo externo** (`carga.responder_contato`): quando um agente usa `contatar`, responde o contato citado,
@@ -254,6 +257,9 @@ tirar conclusões de custo. O gasto real está no Console.
 - Item que o agente deixa sem decisão em 2 expedientes, ou que trata 4 vezes na mesma etapa, sai da fila dele
   na rodada (vira achado `agente_sem_decisao`).
 - Cada conversa tem no máximo 25 iterações e 8.000 tokens de saída por resposta.
+- Memória entre expedientes: o pedido do dia traz o resumo que o próprio agente escreveu no fim do último
+  expediente, e documento já lido que não mudou volta só com o início (`completo=true` devolve o texto inteiro).
+  Antes, 25% a 45% das leituras repetiam o que o mesmo agente já tinha lido.
 
 **Estratégia das rodadas:**
 
@@ -291,7 +297,7 @@ No fim, o terminal lista cada caso com a situação e o estado final, o motivo d
 | Arquivo | Para quê |
 |---|---|
 | `relatorio.md` | Para ler (estrutura abaixo) |
-| `resumo.json` | Para comparar rodadas: `situacoes`, `correcoes` (por caso), `achados`, `achados_por_tipo`, `diagnosticos`, `recolhimentos`, `reinf`, `motivo_parada` e, com IA, `agentes` (modelos, esforços, conversas, expedientes pulados, US$, uso por papel) |
+| `resumo.json` | Para comparar rodadas: `execucao` (commit, hashes do acervo, das personas e do gabarito, comando, modelos), `placar` (seção 0 do relatório), `situacoes`, `correcoes` (por caso), `achados`, `achados_por_tipo`, `diagnosticos`, `recolhimentos`, `reinf`, `motivo_parada` e, com IA, `agentes` (modelos, esforços, conversas, expedientes pulados, US$, uso por papel) |
 | `trace.jsonl` | Uma linha por ação: `dia`, `agente`, `papel`, `acao`, `ref`, `caso`, `ok`, `estado_antes`, `estado_depois`, `resposta` da tela, `mensagens`, `erro_servidor` (traceback), `sem_tela`, `observacao` |
 | `agentes.jsonl` | Só com IA. Uma linha por conversa: `dia`, `papel`, `agente`, `modelo`, `pedido`, `chamadas` (ferramenta, entrada e saída), `resposta`, `parada`, `uso` (tokens e US$) |
 | `cena.json` | Para o visualizador (`visualizador/`): elenco, casos e cada entrega da mesa (chegadas e eventos do mundo, com dia, canal e quem recebeu) |
@@ -299,6 +305,11 @@ No fim, o terminal lista cada caso com a situação e o estado final, o motivo d
 
 ### 7.3 O `relatorio.md`, seção por seção
 
+0. **Placar.** Primeira coisa a ler e a comparar entre rodadas: situação dos casos; defeitos plantados
+   alcançados e **detectados** (achado da categoria certa registrado por um agente, ou barreira do próprio
+   sistema); casos limpos que conferem e **alarmes** neles (achados de defeito e recusas em caso sem defeito:
+   falso alarme ou regra ainda não escrita); com IA, custo por caso que confere e por defeito detectado, papel
+   mais caro e leituras repetidas; e uma tabela por agente (achados certos, em caso limpo, outros, neutros).
 1. **Resultado por caso.** A situação de cada caso:
 
    | Situação | Significa | O que fazer |
@@ -310,8 +321,11 @@ No fim, o terminal lista cada caso com a situação e o estado final, o motivo d
    | ➖ não coberto | O fluxo do caso não é simulado | — |
 
 2. **Defeitos plantados: o sistema barrou?** Para cada defeito, a expectativa (`sim` = o GeCap deveria barrar;
-   `desejavel` = aviso útil; `julgamento` = cabe a uma pessoa; `a_decidir` = regra em aberto) e o resultado.
-   Um `sim` que passou indica guarda ausente no GeCap.
+   `desejavel` = aviso útil; `julgamento` = cabe a uma pessoa; `a_decidir` = regra em aberto; `nao_exigido` = a
+   gestão decidiu que não é defeito), a classe e o resultado. Um `sim` que passou indica guarda ausente no GeCap.
+   Classes: `reconhecido` (achado da categoria certa), `barrado_pelo_sistema`, `tratado_sem_achado` e
+   `sem_efeito` (desfecho certo, sem motivo registrado), `parado_sem_achado` (parou sem dizer por quê: **não
+   conta como detecção**), `passou`, `nao_exigido`, `nao_alcancado`.
    **2b. Recolhimentos e EFD-Reinf** (quando há retenções): cada recolhimento com guia, comprovante, data e
    prazo, e cada lote da Reinf.
 3. **Achados**, agrupados por tipo. Tipos principais: *Erro de servidor (500)*, *Ação fora do alcance da
@@ -370,6 +384,11 @@ simulador nem do GeCap.
 3. Escreva o desfecho em `acervo/gabarito/gabarito.yaml`: `defeitos`, `desfecho`, `decisoes`, `valores`,
    `achado_se` e, com retenções, `retencoes_esperadas` e `reinf_esperada`. Onde a regra não é clara, use
    `a_decidir`: a simulação mostra o comportamento atual do sistema e a gestão define a regra.
+   Desfecho que não é um estado simples (`arquivado`, `paga`...) precisa de `aceito`: alternativas de
+   condições sobre fatos do banco (formato em `oraculo.py`; fatos em `corretor.fatos_do_processo` e vizinhas).
+   Alternativa que termina com o item parado (`encerrado: false`) exige `achado: <categoria>` ou
+   `barrado: true`. Cada defeito novo em `defeitos.yaml` leva `categorias` (de `achados.py`) que o reconhecem.
+   `tests/simulacao/test_oraculo_placar.py` confere essas regras.
 4. Rode só ele, sem IA: `python manage.py simular Cnn`. Ajuste caso e gabarito até o resultado ser coerente.
 5. Para ver os PDFs: `python simulacao/acervo/ferramentas/gerar_documentos.py` (escreve em
    `acervo/documentos/`, ignorada pelo git).

@@ -39,6 +39,7 @@ from .agentes import (
     _rs,
     _sem_acento,
     _texto_pdf,
+    memoria_de_leitura,
     texto_suprimento,
 )
 from .balcao import Resultado, processo_da_ref, ref_processo, reuniao_aberta
@@ -457,13 +458,16 @@ class KitContasAPagar(FerramentasDeSuprimento, FerramentasDePrestacao, Kit):
             linhas.append(f"[resposta recebida] {msg}")
         return "\n".join(linhas) or "Nada novo na caixa postal."
 
-    def ler_documento_recebido(self, arquivo: str) -> str:
-        """Lê o texto de um arquivo recebido (antes de anexar ao processo).
+    def ler_documento_recebido(self, arquivo: str, completo: bool = False) -> str:
+        """Lê o texto de um arquivo recebido (antes de anexar ao processo). Arquivo já lido volta só com o
+        início; peça completo=true para o texto inteiro.
 
         Args:
             arquivo: Nome do arquivo, como em ver_caixa_postal.
+            completo: true para receber o texto inteiro mesmo que você já o tenha lido.
         """
-        return _texto_pdf(self._pdf(arquivo)[0])[:6000]
+        texto = _texto_pdf(self._pdf(arquivo)[0])[:6000]
+        return memoria_de_leitura(self.pol, f"recebido:{arquivo.strip()}", texto, self.ctx.dia, completo)
 
     def ver_caixa_de_entrada(self) -> str:
         """Lista o que está com você no sistema: processos com ação pendente (e o que bloqueia cada ação), verbas a
