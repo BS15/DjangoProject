@@ -4,6 +4,8 @@ from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
 
+from commons.csp import relatorio_csp
+
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('', include('apps.pagamentos.urls')),
@@ -15,6 +17,7 @@ urlpatterns = [
     path('suprimentos/', include('apps.suprimentos.urls')),
     path('cadastros/', include('apps.cadastros.urls')),
     path('accounts/', include('django.contrib.auth.urls')),
+    path('csp-relatorio/', relatorio_csp, name='csp_relatorio'),
 ]
 
 if settings.DEBUG:

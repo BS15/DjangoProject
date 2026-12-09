@@ -98,6 +98,7 @@ MIDDLEWARE = [
     'commons.middleware.GlobalLoginRequiredMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'django.middleware.csp.ContentSecurityPolicyMiddleware',
     'simple_history.middleware.HistoryRequestMiddleware',
     # Por último: intercepta o bloqueio sinalizado pelo backend do axes.
     'axes.middleware.AxesMiddleware',
@@ -129,6 +130,57 @@ AXES_ENABLED = not TESTANDO
 SESSION_COOKIE_AGE = int(os.getenv('SESSAO_INATIVIDADE_MINUTOS', '120')) * 60
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+
+# ---------------------------------------------------------------------------
+# Content-Security-Policy em modo report-only: nada é bloqueado; o navegador relata as violações em
+# /csp-relatorio/ (registradas no log como csp_violacao). Os scripts inline ainda existentes aparecem
+# como violação de script-src: o inventário serve para migrá-los antes de ativar o modo bloqueante.
+# ---------------------------------------------------------------------------
+from django.utils.csp import CSP
+
+_CDNS = ['https://cdn.jsdelivr.net', 'https://code.jquery.com', 'https://cdnjs.cloudflare.com']
+SECURE_CSP_REPORT_ONLY = {
+    'default-src': [CSP.SELF],
+    'script-src': [CSP.SELF, *_CDNS],
+    'style-src': [CSP.SELF, CSP.UNSAFE_INLINE, *_CDNS],
+    'font-src': [CSP.SELF, *_CDNS],
+    'img-src': [CSP.SELF, 'data:', 'blob:'],
+    'connect-src': [CSP.SELF],
+    'frame-src': [CSP.SELF, 'blob:'],
+    'frame-ancestors': [CSP.SELF],
+    'object-src': [CSP.NONE],
+    'base-uri': [CSP.SELF],
+    'form-action': [CSP.SELF],
+    'report-uri': '/csp-relatorio/',
+}
+
+# ---------------------------------------------------------------------------
+# Logging: saída padrão (coletada pelo Docker/gunicorn). Eventos de segurança: django.security
+# (host inválido, CSRF), django.request (403/4xx como WARNING, 5xx como ERROR), axes (falhas de
+# login e bloqueios) e os loggers da aplicação (apps.*, commons.*), incluindo recusas de webhook.
+# ---------------------------------------------------------------------------
+LOG_LEVEL = os.getenv('LOG_LEVEL', 'INFO').upper()
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'padrao': {'format': '%(asctime)s %(levelname)s %(name)s %(message)s'},
+    },
+    'handlers': {
+        'console': {'class': 'logging.StreamHandler', 'formatter': 'padrao'},
+    },
+    'root': {'handlers': ['console'], 'level': 'WARNING'},
+    'loggers': {
+        # Só o nível: os registros sobem até o handler do root (e até o caplog nos testes).
+        # 'django' sem handlers próprios evita a saída dupla do console padrão do Django com DEBUG.
+        'django': {'handlers': [], 'level': 'INFO'},
+        'django.security': {'level': 'WARNING'},
+        'django.request': {'level': 'WARNING'},
+        'axes': {'level': 'INFO'},
+        'apps': {'level': LOG_LEVEL},
+        'commons': {'level': LOG_LEVEL},
+    },
+}
 
 # Histórico (django-simple-history) é trilha de auditoria: o admin não oferece "reverter" para versão antiga.
 SIMPLE_HISTORY_REVERT_DISABLED = True
@@ -311,7 +363,8 @@ SISTEMA_PROCESSOS_BACKEND = os.getenv(
 )
 SISTEMA_PROCESSOS_URL = os.getenv('SISTEMA_PROCESSOS_URL', '')
 # Aviso do sistema de processos: autenticado pela assinatura HMAC, não por sessão.
-LOGIN_ISENTAS = ['/integracoes/sistema-processos/aviso/']
+# /csp-relatorio/: relatórios de violação da CSP enviados pelo navegador (sem dado sensível).
+LOGIN_ISENTAS = ['/integracoes/sistema-processos/aviso/', '/csp-relatorio/']
 SISTEMA_PROCESSOS_TOKEN = os.getenv('SISTEMA_PROCESSOS_TOKEN', '')
 SISTEMA_PROCESSOS_ASSUNTO_REGISTRO = os.getenv('SISTEMA_PROCESSOS_ASSUNTO_REGISTRO', 'PAGAMENTO')
 # Segredo do aviso (webhook) assinado com HMAC-SHA256. Vazio = aviso recusado (só a busca periódica).

@@ -69,3 +69,19 @@ class TestEntrega:
 
     def test_mapa_de_tipos(self):
         assert tipo_conteudo_por_nome("x.html") is None
+
+
+@pytest.mark.django_db
+class TestRespostaUniformeNoDownload:
+    """Registro inexistente e acesso negado devolvem o mesmo status (403)."""
+
+    def test_inexistente_e_proibido_sao_iguais(self, builder, persona_factory):
+        from django.urls import reverse
+
+        processo = builder.em_status(EstadoProcesso.A_EMPENHAR)
+        documento = builder.anexar(processo, "OUTROS")
+        estranho = persona_factory("estranho")
+        existente = reverse("pagamentos:arquivo_seguro_detail", args=["processo", documento.pk])
+        inexistente = reverse("pagamentos:arquivo_seguro_detail", args=["processo", documento.pk + 10_000])
+        assert estranho.client.get(existente).status_code == 403
+        assert estranho.client.get(inexistente).status_code == 403

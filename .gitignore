@@ -47,3 +47,6 @@ site/
 # Coloque qualquer arquivo temporário pessoal dentro de local/ — toda a pasta é ignorada.
 local/
 coverage.xml
+
+# Certificados TLS do nginx (docker-compose.tls.yml)
+nginx/certs/

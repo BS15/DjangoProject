@@ -34,10 +34,10 @@ Ambiente de desenvolvimento, sem produção. A seção "Situação das correçõ
 | SEG-12 | Baixa | Redirecionamento aberto em `next` | `apps/pagamentos/views/fluxo_generico.py` | Corrigido (#434) |
 | SEG-13 | Baixa | Injeção de fórmula em XLSX/CSV exportados | `apps/pagamentos/services/dossie_conselho.py`, `commons/integracoes/conciliacao.py`, `apps/pagamentos/views/helpers/reports.py` | Corrigido (#443) |
 | SEG-14 | Baixa | Registro de acesso a arquivo grava o IP do nginx | `apps/pagamentos/views/security/__init__.py` | Corrigido (#443) |
-| SEG-15 | Baixa | Vazamentos menores de informação a qualquer usuário logado | `apps/verbas_indenizatorias/views/diarias/apis.py`, `forms.py` | Parcial (#443) |
+| SEG-15 | Baixa | Vazamentos menores de informação a qualquer usuário logado | `apps/verbas_indenizatorias/views/diarias/apis.py`, `forms.py` | Corrigido |
 | SEG-16 | Baixa | Valor da diária digitado pelo solicitante prevalece sem tabela | `apps/verbas_indenizatorias/models.py` | Corrigido (#443) |
-| SEG-17 | Baixa | Endurecimento de infraestrutura | `Dockerfile`, `docker-compose.yml`, `nginx/nginx.conf`, `settings.py` | Parcial (#443) |
-| SEG-18 | Baixa | Repositório público, `main` sem proteção, CI sem auditoria de dependências | GitHub, `.github/workflows/ci.yml` | Parcial (#443) |
+| SEG-17 | Baixa | Endurecimento de infraestrutura | `Dockerfile`, `docker-compose.yml`, `nginx/nginx.conf`, `settings.py` | Corrigido; TLS opcional |
+| SEG-18 | Baixa | Repositório público, `main` sem proteção, CI sem auditoria de dependências | GitHub, `.github/workflows/ci.yml` | Parcial: proteção de `main` pendente |
 
 ## Situação das correções
 
@@ -59,10 +59,10 @@ Atualizado em 2026-12-09.
 | SEG-12 | #434 | `next` validado com `url_has_allowed_host_and_scheme`. |
 | SEG-13 | #443 | `commons/shared/planilha.py` neutraliza fórmulas no dossiê, conciliação e CSV. |
 | SEG-14 | #443 | `commons/shared/rede.ip_do_cliente` com `PROXIES_CONFIAVEIS`. |
-| SEG-15 | #443 | API de diárias iniciais limitada ao que o usuário pode ver; beneficiário só pessoa física. Pendente: download devolve 404 antes de checar acesso. |
+| SEG-15 | #443, #446 | API de diárias iniciais limitada ao que o usuário pode ver; beneficiário só pessoa física. Download devolve 403 tanto para registro inexistente quanto para acesso negado. |
 | SEG-16 | #443 | Valor da diária sem entrada manual em nenhum formulário; vale sempre a tabela de valores unitários. |
-| SEG-17 | #443 | Usuário sem privilégio no `Dockerfile`; `debug_toolbar` só com `DEBUG=True`. Pendentes: TLS no Compose, CSP, `LOGGING`. |
-| SEG-18 | #443 | `permissions: contents: read` e `pip-audit` na CI. Pendentes: proteção de `main`, actions por SHA. |
+| SEG-17 | #443, #446 | Usuário sem privilégio no `Dockerfile`; `debug_toolbar` só com `DEBUG=True`; `LOGGING` na saída padrão; CSP em modo report-only com relatórios em `/csp-relatorio/`; TLS no nginx por `docker-compose.tls.yml` (ver docs/operacoes/deploy.md). Próximo passo: migrar os scripts inline e ativar a CSP bloqueante. |
+| SEG-18 | #443, #446 | `permissions: contents: read` nos workflows, `pip-audit` na CI, actions fixadas por SHA. Pendente: proteção de `main` (configuração do GitHub). |
 
 ---
 

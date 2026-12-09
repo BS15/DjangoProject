@@ -12,8 +12,9 @@ from django.urls import URLPattern, URLResolver, get_resolver
 RAIZ = Path(settings.BASE_DIR)
 PASTAS_FONTE = ("apps", "commons", "DjangoProject")
 # Rotas máquina-a-máquina (aviso assinado do sistema de processos): sem sessão nem permissão, autenticadas por
-# HMAC; testadas em tests/fluxos/test_integracao_sistema_processos.py::TestEntrada.
-PREFIXOS_IGNORADOS = ("admin/", "__debug__/", "accounts/", "integracoes/sistema-processos/aviso/")
+# HMAC; testadas em tests/fluxos/test_integracao_sistema_processos.py::TestEntrada. Relatório de CSP enviado pelo
+# navegador, sem sessão: testado em tests/seguranca/test_csp_e_log.py.
+PREFIXOS_IGNORADOS = ("admin/", "__debug__/", "accounts/", "integracoes/sistema-processos/aviso/", "csp-relatorio/")
 
 
 @dataclass(frozen=True)
