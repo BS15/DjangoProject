@@ -90,5 +90,19 @@ admin.site.register(StatusOpcoesPendencia)
 admin.site.register(TiposPendencia)
 admin.site.register(DevolucaoProcessual, SimpleHistoryAdmin)
 admin.site.register(AssinaturaEletronica, SimpleHistoryAdmin)
-admin.site.register(RegistroAcessoArquivoProcessual, SimpleHistoryAdmin)
+
+
+@admin.register(RegistroAcessoArquivoProcessual)
+class RegistroAcessoArquivoProcessualAdmin(admin.ModelAdmin):
+    """Registro de auditoria: só leitura no admin (sem inclusão, edição ou exclusão)."""
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
 admin.site.register(ContingenciaProcessual)

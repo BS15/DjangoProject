@@ -35,7 +35,14 @@ def usuarios_proponentes():
 
 
 class DiariaForm(forms.ModelForm):
-    """Formulário de diárias com valor total calculável no servidor."""
+    """Formulário de diárias com valor total calculável no servidor.
+
+    O valor total vem da tabela de valores unitários (``Diaria.save``). Valor digitado só é aceito
+    quando ``valor_manual_permitido`` (entrada do backoffice); na solicitação aberta a qualquer
+    funcionário o campo é ignorado.
+    """
+
+    valor_manual_permitido = False
 
     class Meta:
         model = Diaria
@@ -57,8 +64,12 @@ class DiariaForm(forms.ModelForm):
             'valor_total': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'readonly': 'readonly', 'id': 'id_valor_total'}),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, valor_manual_permitido=None, **kwargs):
         super().__init__(*args, **kwargs)
+        if valor_manual_permitido is not None:
+            self.valor_manual_permitido = valor_manual_permitido
+        # Diária é paga a pessoa física: pessoas jurídicas não aparecem como beneficiário.
+        self.fields['beneficiario'].queryset = self.fields['beneficiario'].queryset.filter(tipo='PF')
         self.fields['diaria_inicial'].required = False
         self.fields['diaria_inicial'].queryset = Diaria.objects.none()
         self.fields['diaria_inicial'].help_text = 'Obrigatório apenas para complementação.'
@@ -87,7 +98,7 @@ class DiariaForm(forms.ModelForm):
     def clean(self):
         """Permite valor total vazio para cenários de cálculo automático posterior."""
         cleaned_data = super().clean()
-        if not cleaned_data.get('valor_total'):
+        if not self.valor_manual_permitido or not cleaned_data.get('valor_total'):
             cleaned_data['valor_total'] = None
         from apps.verbas_indenizatorias.workflow_regras import (
             proponente_e_o_beneficiario,
@@ -101,6 +112,8 @@ class DiariaForm(forms.ModelForm):
 
 class DiariaComSolicitacaoAssinadaForm(DiariaForm):
     """Entrada alternativa de diária com solicitação já assinada anexada pelo operador."""
+
+    valor_manual_permitido = True
 
     solicitacao_assinada_arquivo = forms.FileField(
         label="Solicitação assinada (PDF)",

@@ -21,6 +21,13 @@ RUN pip install --upgrade pip \
 # Copy project
 COPY . /app/
 
+# Usuário sem privilégio. staticfiles/ e media/ já nascem dele para que os volumes nomeados
+# herdem o dono na primeira criação.
+RUN useradd --system --uid 1000 --home /app app \
+    && mkdir -p /app/staticfiles /app/media \
+    && chown -R app:app /app/staticfiles /app/media
+USER app
+
 # Expose port
 EXPOSE 8000
 
