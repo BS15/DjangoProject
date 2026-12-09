@@ -86,12 +86,17 @@ def add_documento_processo(db, tipo_documento_factory, pdf_bytes):
         if nome_arquivo is None:
             nome_arquivo = f"{tipo_nome.lower().replace(' ', '_')}_{uuid.uuid4().hex[:6]}.pdf"
 
-        return DocumentoProcesso.objects.create(
+        documento = DocumentoProcesso.objects.create(
             processo=processo,
             tipo=tipo,
             ordem=(processo.documentos.count() + 1),
-            arquivo=ContentFile(conteudo, name=nome_arquivo),
+            arquivo=ContentFile(pdf_bytes, name=nome_arquivo),
         )
+        if conteudo != pdf_bytes:
+            # Arquivo vazio/corrompido no storage (o upload recusa; o turnpike precisa recusar também).
+            with documento.arquivo.storage.open(documento.arquivo.name, "wb") as destino:
+                destino.write(conteudo)
+        return documento
 
     return factory
 
