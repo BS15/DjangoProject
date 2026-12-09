@@ -1,0 +1,15 @@
+# Sobreposição com TLS no nginx:
+#   docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d
+# Requer nginx/certs/fullchain.pem e nginx/certs/privkey.pem e, no .env:
+#   USE_X_FORWARDED_PROTO=True, SECURE_SSL_REDIRECT=True, CSRF_TRUSTED_ORIGINS=https://<domínio>,
+#   PROXIES_CONFIAVEIS=172.16.0.0/12
+services:
+  nginx:
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.tls.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+      - static_volume:/app/staticfiles:ro
+      - media_volume:/app/media:ro

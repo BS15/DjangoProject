@@ -203,7 +203,12 @@ def download_arquivo_seguro(request, tipo_documento, documento_id):
     processo Django não bloqueie durante a transferência. O nginx deve ter a
     diretiva ``internal`` configurada no location /media/.
     """
-    documento, objeto_pai = _resolve_documento(tipo_documento, documento_id)
+    # Registro inexistente e acesso negado têm a mesma resposta: o código de status não revela
+    # quais ids existem.
+    try:
+        documento, objeto_pai = _resolve_documento(tipo_documento, documento_id)
+    except Http404:
+        return HttpResponseForbidden("Acesso negado a este arquivo.")
 
     if not _has_access(request.user, tipo_documento, objeto_pai):
         return HttpResponseForbidden("Acesso negado a este arquivo.")

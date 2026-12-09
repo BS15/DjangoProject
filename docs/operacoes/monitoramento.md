@@ -87,3 +87,14 @@ Configurar alertas para:
 - Container `web` ou `db` em estado `unhealthy` ou `exited`.
 - Espaço em disco do volume `postgres_data` acima de 80%.
 - Latência média de resposta acima de 2 segundos.
+
+## Eventos de segurança no log
+
+Os logs saem na saída padrão do serviço `web` (`docker compose logs web`). Eventos relevantes:
+
+- `django.request` WARNING: respostas 403/4xx (acesso negado); ERROR: 5xx.
+- `django.security`: host inválido e falhas de CSRF.
+- `axes`: tentativas de login com falha e bloqueios temporários.
+- `commons.csp` `csp_violacao`: violações da Content-Security-Policy (modo report-only), com diretiva, recurso bloqueado e página.
+- `commons.integracoes`: avisos (webhook) recusados do sistema de processos.
+
