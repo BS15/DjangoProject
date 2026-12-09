@@ -218,9 +218,11 @@ class SistemaProcessosFalso:
         registro.documentos = [{"id": "D1", "nome": parecer.minuta.nome, "sha256": parecer.minuta.sha256},
                                {"id": "D2", "nome": parecer.dossie.nome, "sha256": parecer.dossie.sha256}]
         registro.save()
+        self._falhar_se_programado("registrar_parecer", depois=True)  # registrou, mas a resposta se perdeu
         return ProtocoloExterno(registro.identificador, registro.protocolo)
 
     def consultar_parecer(self, identificador):
+        self._falhar_se_programado("consultar_parecer", depois=False)
         registro = self._obter(identificador)
         if registro.situacao != "assinado":
             return SituacaoParecer(assinado=False)
