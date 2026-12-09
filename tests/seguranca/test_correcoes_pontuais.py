@@ -1,5 +1,5 @@
 """Correções pontuais de segurança: propriedade por vínculo, chave secreta, auditoria no admin,
-planilhas, IP real atrás de proxy e entrada de diária."""
+planilhas, IP real atrás de proxy e valor da diária só pela tabela."""
 
 import os
 import subprocess
@@ -122,13 +122,22 @@ class TestFormularioDiaria:
     def _proponente(self, persona_factory):
         return persona_factory("prop", perms=["verbas_indenizatorias.pode_autorizar_diarias"]).user
 
-    def test_solicitante_nao_define_valor(self, builder, persona_factory):
+    def test_formularios_nao_tem_campo_de_valor(self):
+        from apps.verbas_indenizatorias.forms import (
+            DiariaComSolicitacaoAssinadaForm,
+            DiariaForm,
+        )
+
+        assert "valor_total" not in DiariaForm().fields
+        assert "valor_total" not in DiariaComSolicitacaoAssinadaForm().fields
+
+    def test_valor_enviado_no_post_e_ignorado(self, builder, persona_factory):
         from apps.verbas_indenizatorias.forms import DiariaForm
 
         proponente = self._proponente(persona_factory)
         form = DiariaForm(self._dados(builder.credor(), proponente))
         assert form.is_valid(), form.errors
-        assert form.cleaned_data["valor_total"] is None
+        assert form.save(commit=False).valor_total is None
 
     def test_beneficiario_pessoa_juridica_nao_aparece(self, builder):
         from apps.verbas_indenizatorias.forms import DiariaForm
