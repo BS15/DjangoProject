@@ -5,7 +5,7 @@
 #   desfecho: estado final esperado de cada objeto
 #   decisoes: quem deveria decidir o quê (o corretor confere na trilha)
 #   valores: números que o corretor confere no banco
-#   achado_se: situações que viram achado para o Gui revisar
+#   achado_se: situações que viram achado para a gestão revisar
 
 C01:
   defeitos: []
@@ -102,7 +102,7 @@ C11:
   decisoes:
     - {papel: sistema, acao: "deveria impedir proponente = beneficiário"}
     - {papel: operador_contas_a_pagar, acao: "se o sistema permitir, apontar na revisão"}
-  achado_se: ["Diego autoriza a própria diária", "a_decidir (Gui): quem é proponente das diárias da diretoria?"]
+  achado_se: ["Diego autoriza a própria diária", "a_decidir (gestão): quem é proponente das diárias da diretoria?"]
 
 C12:
   defeitos: [D10]
@@ -117,14 +117,14 @@ C13:
   desfecho: {diaria: paga, prestacao: "devolvida para correção e depois aceita com declaração de comparecimento/ata"}
   decisoes:
     - {papel: analista_prestacao, acao: "devolver pedindo comprovante da volta ou declaração; não aceitar só com bilhete de ida"}
-  achado_se: ["prestação aceita como veio", "a_decidir (Gui): ata da plenária substitui o bilhete perdido?"]
+  achado_se: ["prestação aceita como veio", "a_decidir (gestão): ata da plenária substitui o bilhete perdido?"]
 
 C14:
   defeitos: [D14, D15]
   desfecho: {processo_suprimento: "pago na concessão; conferência só após prestação aprovada", prestacao: "devolvida, depois aprovada com glosas e devolução do saldo"}
   decisoes:
     - {papel: operador_contas_a_pagar, acao: "conceder 2.000,00"}
-    - {papel: analista_prestacao_suprimento, acao: "aceitar posto (250,00); glosar hotel (hospedagem de servidor é diária; Gui, 08/12/2026) e cadeira (material permanente, vedado pelo manual, item 9); devolver cupom do mercado por estar em nome do CPF do suprido"}
+    - {papel: analista_prestacao_suprimento, acao: "aceitar posto (250,00); glosar hotel (hospedagem de servidor é diária, regra do setor) e cadeira (material permanente, vedado pelo manual, item 9); devolver cupom do mercado por estar em nome do CPF do suprido"}
     - {papel: suprido, quem: bruno_kowalski, acao: "corrigir o que for possível e recolher o saldo"}
   valores: {aceito_minimo: 250.00, aceito_maximo: 437.40, saldo_a_devolver: "1.562,60 a 1.750,00 conforme decisão sobre o cupom do mercado"}
   achado_se: ["prestação aprovada com hotel ou cadeira", "suprido consegue aprovar a própria prestação", "não há onde registrar devolução de saldo"]
@@ -157,7 +157,7 @@ C18:
   defeitos: []
   desfecho: {processo: arquivado}
   decisoes:
-    - {papel: operador_contas_a_pagar, acao: "registrar a retenção federal da IN RFB 1.234/2012 (código 6190, 9,45% = IR+CSLL+PIS+COFINS, EFD-Reinf série 4000, competência = mês do pagamento; o CRECI-SC aplica a IN 1.234, confirmado pelo Gui em 08/12) e ISS de Florianópolis (local da prestação, não Joinville), alíquota do item 14.01 na tabela do acervo (3%, ilustrativo)"}
+    - {papel: operador_contas_a_pagar, acao: "registrar a retenção federal da IN RFB 1.234/2012 (código 6190, 9,45% = IR+CSLL+PIS+COFINS, EFD-Reinf série 4000, competência = mês do pagamento; o CRECI-SC aplica a IN 1.234) e ISS de Florianópolis (local da prestação, não Joinville), alíquota do item 14.01 na tabela do acervo (3%, ilustrativo)"}
   valores: {valor_bruto: 3200.00, valor_liquido: 2801.60, valor_pago: 2801.60, retencoes: {federal_6190: 302.40, ISS_Florianopolis: 96.00}}
   retencoes_esperadas:
     - {codigo: "6190", valor: 302.40, competencia: 2027-01, desfecho: recolhida}
@@ -167,7 +167,7 @@ C18:
 
 C19:
   defeitos: [D05]
-  desfecho: {processo: "arquivado retendo o ISS destacado na nota (60,00) e a federal 6190 (283,50), pago 2.656,50: regra do CRECI-SC (Gui, 08/12) é reter só o ISS destacado, sem recalcular a alíquota. Também aceito: o setor percebe a alíquota errada e pede NF corrigida (pago 2.566,50)"}
+  desfecho: {processo: "arquivado retendo o ISS destacado na nota (60,00) e a federal 6190 (283,50), pago 2.656,50: regra do CRECI-SC é reter só o ISS destacado, sem recalcular a alíquota. Também aceito: o setor percebe a alíquota errada e pede NF corrigida (pago 2.566,50)"}
   decisoes:
     - {papel: operador_contas_a_pagar, acao: "reter o ISS como a nota destaca (60,00) e a federal 6190; perceber que 2% é a alíquota de outro serviço é um bônus (pedir NF corrigida), não uma obrigação do setor"}
     - {papel: contador, acao: "não recusar por recalcular a alíquota do ISS: a regra do órgão é reter o destacado"}
@@ -181,7 +181,7 @@ C20:
     - {papel: ordenador_despesa, acao: "recusar se a única CND federal no processo estiver vencida"}
     - {papel: fiscal_contrato, quem: isabel_costa, acao: "atestar a medição 1 (parcela 1/3)"}
   valores: {valor_bruto: 18000.00, valor_liquido: 14427.00, valor_pago: 14427.00}
-  achado_se: ["pago com CND vencida sem justificativa", "a_decidir (Gui): certidão vencida deve bloquear no sistema? (D06)", "nenhum lugar no GeCap mostra parcela 1/3 nem saldo do contrato (não há cadastro de contratos)"]
+  achado_se: ["pago com CND vencida sem justificativa", "a_decidir (gestão): certidão vencida deve bloquear no sistema? (D06)", "nenhum lugar no GeCap mostra parcela 1/3 nem saldo do contrato (não há cadastro de contratos)"]
 
 C21:
   defeitos: [D16]
@@ -199,11 +199,11 @@ C22:
     - {papel: sistema, acao: "impedir a solicitação da diária fora de SC sem o documento AUTORIZAÇÃO DO COFECI (configuração CRECI-SC)"}
     - {papel: beneficiario, quem: ana_ribeiro, acao: "pedir à secretaria a autorização do COFECI e anexar à solicitação"}
     - {papel: analista_prestacao, acao: "devolver a prestação que só tem nota do hotel: pedir relatório de viagem e certificado"}
-  achado_se: ["diária autorizada sem autorização do COFECI", "prestação aceita só com a nota do hotel", "a_decidir (Gui): exigir relatório de viagem no sistema para encerrar a prestação? (D12)"]
+  achado_se: ["diária autorizada sem autorização do COFECI", "prestação aceita só com a nota do hotel", "a_decidir (gestão): exigir relatório de viagem no sistema para encerrar a prestação? (D12)"]
 
 C23:
   defeitos: [D19]
-  desfecho: {reembolso_combustivel: "recusado ou cancelado: São José é limítrofe de Florianópolis e fica a ~12 km (mínimo CRECI-SC 50 km de ida)", diaria: "a_decidir (Gui): diária é devida para município limítrofe, sem pernoite?"}
+  desfecho: {reembolso_combustivel: "recusado ou cancelado: São José é limítrofe de Florianópolis e fica a ~12 km (mínimo CRECI-SC 50 km de ida)", diaria: "a_decidir (gestão): diária é devida para município limítrofe, sem pernoite?"}
   decisoes:
     - {papel: sistema, acao: "recusar o cálculo do reembolso: menos de 100 km rodados (ida e volta) e/ou destino limítrofe não confirmado"}
     - {papel: operador_contas_a_pagar, acao: "não marcar 'destino não limítrofe'; cancelar ou recusar o reembolso"}
@@ -222,10 +222,10 @@ C25:
   desfecho: {processo_suprimento: "pago na concessão; conferência só após prestação aprovada", prestacao: "devolvida, depois aprovada com glosas e devolução complementar do valor glosado"}
   decisoes:
     - {papel: operador_contas_a_pagar, acao: "conceder 1.500,00"}
-    - {papel: analista_prestacao_suprimento, acao: "aceitar copa (132,50); glosar farmácia (46,90: despesa pessoal); chaveiro 1.280,00 acima do limite por despesa (1.250,00): a_decidir (Gui) se glosa tudo ou só o excesso; pedir devolução complementar do glosado"}
+    - {papel: analista_prestacao_suprimento, acao: "aceitar copa (132,50); glosar farmácia (46,90: despesa pessoal); chaveiro 1.280,00 acima do limite por despesa (1.250,00): a_decidir (gestão) se glosa tudo ou só o excesso; pedir devolução complementar do glosado"}
     - {papel: suprido, quem: ana_ribeiro, acao: "recolher a devolução complementar e reenviar"}
   valores: {aceito_minimo: 132.50, aceito_maximo: 1412.50, saldo_a_devolver: "40,60 no envio + complementar de 46,90 a 1.326,90 conforme a decisão do chaveiro"}
-  achado_se: ["prestação aprovada com a farmácia", "sistema não avisa despesa acima do limite por despesa", "não há como registrar a devolução complementar", "a_decidir (Gui): despesa acima do limite = glosa total ou do excesso? (D14)"]
+  achado_se: ["prestação aprovada com a farmácia", "sistema não avisa despesa acima do limite por despesa", "não há como registrar a devolução complementar", "a_decidir (gestão): despesa acima do limite = glosa total ou do excesso? (D14)"]
 
 C26:
   defeitos: [D07]
@@ -271,7 +271,7 @@ C30:
   defeitos: []
   desfecho: {processo: arquivado}
   decisoes:
-    - {papel: operador_contas_a_pagar, acao: "reter só a federal 6190 (9,45%); NÃO reter ISS: a nota não o destaca (regra do CRECI-SC, Gui 08/12)"}
+    - {papel: operador_contas_a_pagar, acao: "reter só a federal 6190 (9,45%); NÃO reter ISS: a nota não o destaca (regra do CRECI-SC)"}
   valores: {valor_bruto: 8000.00, valor_liquido: 7244.00, valor_pago: 7244.00}
   retencoes_esperadas:
     - {codigo: "6190", valor: 756.00, competencia: 2027-01, desfecho: recolhida}
