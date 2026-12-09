@@ -370,3 +370,25 @@ saída diferente de zero.
 
 Relógio adiantado: `django.utils.timezone.now` substituído por um plugin de pytest que desloca o
 instante para 2027-03-15 e para 2027-12-31, mantendo o avanço do tempo real.
+
+---
+
+## Anexo B — Medidas aplicadas (2026-12-09)
+
+| Recomendação | Medida | Resultado |
+|---|---|---|
+| 1 | Testes focados nas lacunas da seção 5.1: valores a receber (segregação no recebimento e na apuração, valor zero, encargos zerados), Conselho Fiscal (período, critério, data inválida, reunião concluída, aviso de processo sem relator, recálculo de risco, membros), motor (papel não declarado, ação renomeada, formulário booleano, autoria no início), autoria no histórico da diária, retenções (blocos sem código/competência, limite do prazo, recusa no agrupamento, ordem da guia, completude na baixa) e totais do processo de verbas | Escore de mutação da amostra: **72,6% → 86,4%** (247 de 286 mutantes) |
+| 1 | Defeito encontrado pelos testes novos: `separar_em_blocos_de_recolhimento` ordenava por `competencia or ""`, e um lote com retenção sem competência e outra com competência levantava `TypeError` | Corrigido (`date.min` como valor de ordenação) |
+| 2 | `.coveragerc`: fonte `apps/` e `commons/`, ramos, exclusão de testes e migrações, `fail_under = 78` | Cobertura total (linhas + ramos) medida: 80,3% |
+| 3 | CI: `--nomigrations` no job de unidade e passo `migrate` em banco vazio | Migrações aplicadas uma vez por execução, não uma vez por worker |
+| 5 | `user_factory` única no `conftest.py` raiz (removidas 4 cópias) | — |
+| 6 | Entradas órfãs `BUG-027`/`BUG-028` removidas; `test_registro_defeitos.py` impede novas órfãs; o plugin passa a gerar `bugs_conhecidos.md` também com o registro vazio | Registro e relatório coerentes |
+| 7 | `test_limpeza_comprovantes_temporarios` usa o mesmo relógio do comando | Suíte verde com o relógio do Django deslocado para 2027 |
+| 8 | `pytest-randomly` na CI e em `requirements-dev.txt` | Ordem aleatória a cada execução |
+
+Escores por módulo após as medidas: motor 87,8%, retenções 94,0%, valores a receber 84,0%,
+vínculos de diária 85,2%, Conselho Fiscal (`colegiado.py`) 78,6%.
+
+Pendentes: recomendação 4 (módulos de baixa cobertura), 9 (mutação periódica), 10 (cobertura
+diferencial), 11 (reorganização dos testes por rodada), 12 (esperas fixas no e2e) e 13 (branch
+`simulacao`).

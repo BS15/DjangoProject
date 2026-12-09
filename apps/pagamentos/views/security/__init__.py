@@ -31,6 +31,7 @@ from apps.verbas_indenizatorias.models import (
     DocumentoReembolso,
 )
 from commons.shared.access_utils import user_is_entity_owner
+from commons.shared.file_validators import tipo_conteudo_por_nome
 
 # Arquivos do valor a receber: tipo de documento → campo do modelo.
 TIPOS_VALOR_A_RECEBER = {
@@ -182,9 +183,13 @@ def resposta_x_accel(caminho_relativo, nome_arquivo):
     # header injection (strip control chars and double-quotes).
     safe_filename = re.sub(r'[\x00-\x1f"]', "_", nome_arquivo)
 
-    response = HttpResponse()
+    # Content-Type explícito: o nginx repassa o da resposta do Django no X-Accel-Redirect, e o padrão
+    # do HttpResponse é text/html. Só PDF/JPEG/PNG abrem no navegador; o resto é baixado como binário.
+    tipo = tipo_conteudo_por_nome(relative)
+    disposicao = "inline" if tipo else "attachment"
+    response = HttpResponse(content_type=tipo or "application/octet-stream")
     response["X-Accel-Redirect"] = accel_path
-    response["Content-Disposition"] = f"inline; filename*=UTF-8''{quote(safe_filename)}"
+    response["Content-Disposition"] = f"{disposicao}; filename*=UTF-8''{quote(safe_filename)}"
     response["X-Content-Type-Options"] = "nosniff"
     return response
 

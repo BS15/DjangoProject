@@ -27,8 +27,8 @@ jobs:
           pip install -r requirements.txt
           pip install ruff==0.16.9 coverage pytest-django
 
-      - name: Install Test Runners (xdist + cov)
-        run: pip install pytest-xdist pytest-cov
+      - name: Install Test Runners (xdist + cov + ordem aleatória)
+        run: pip install pytest-xdist pytest-cov pytest-randomly
 
       - name: 1. Static Analysis (Ruff)
         run: ruff check .
@@ -37,6 +37,12 @@ jobs:
         env:
           DJANGO_SETTINGS_MODULE: DjangoProject.settings
         run: python manage.py makemigrations --check --dry-run
+
+      - name: 2b. Migrations Apply on Empty Database
+        env:
+          DJANGO_SETTINGS_MODULE: DjangoProject.settings
+          DB_NAME: /tmp/ci_migracoes.sqlite3
+        run: python manage.py migrate --noinput
 
       - name: 3. Production Security Check
         env:
@@ -53,7 +59,10 @@ jobs:
           DJANGO_SETTINGS_MODULE: DjangoProject.settings
         run: |
           # -n auto: um worker por núcleo; pytest-cov junta a cobertura dos workers.
-          pytest -n auto --cov --cov-report=term-missing
+          # --nomigrations: o banco de teste nasce dos modelos (as migrações são aplicadas no passo 2b).
+          # Cobertura configurada em .coveragerc (fonte, ramos e piso fail_under).
+          # pytest-randomly embaralha a ordem a cada execução; a semente aparece no cabeçalho do pytest.
+          pytest -n auto --nomigrations --cov
           
   e2e:
     name: Browser Tests (Playwright)

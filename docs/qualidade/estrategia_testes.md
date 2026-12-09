@@ -30,6 +30,18 @@ python -m pytest tests --run-known-bugs     # roda os known_bug como testes norm
 python -m pytest tests/e2e                  # testes de navegador (requer Playwright, ver abaixo)
 ```
 
+Configuração comum a todas as execuções:
+
+- **Cobertura:** `.coveragerc` define a fonte (`apps/`, `commons/`), mede ramos e impõe o piso
+  `fail_under`. `python -m pytest -n auto --nomigrations --cov` reproduz a medição da CI.
+- **Ordem aleatória:** com `pytest-randomly` instalado (`requirements-dev.txt`) a ordem muda a cada
+  execução. Para repetir uma ordem que falhou: `-p randomly --randomly-seed=<semente do cabeçalho>`;
+  para desligar: `-p no:randomly`.
+- **Banco de teste:** `--nomigrations` cria as tabelas direto dos modelos (mais rápido). As
+  migrações são verificadas na CI por `makemigrations --check` e por `migrate` em banco vazio.
+- **Registro de defeitos:** `tests/integridade/test_registro_defeitos.py` falha se uma entrada de
+  `tests/known_bugs.py` não for citada por nenhum teste.
+
 Resultado esperado hoje: **tudo verde**, com os defeitos conhecidos aparecendo como `xfailed`.
 Ao final da execução, o terminal lista cada `BUG-XXX` e se ele ainda reproduz.
 
