@@ -234,19 +234,6 @@ class AutorizacaoDocument(BasePDFDocument):
             c.drawString(margin_left, y, f"Conta:    {conta_credor.conta or 'Não informado'}")
             y -= 24
 
-        destino = processo.destino_autorizado
-        if destino:
-            c.setFont("Helvetica-Bold", 11)
-            c.drawString(margin_left, y, "DESTINO DO PAGAMENTO AUTORIZADO:")
-            y -= 16
-            # Boleto: todos os códigos de barras do processo, não só o primeiro.
-            valores = destino.get("codigos_barras") or [destino.get("valor", "")]
-            for valor in valores:
-                texto_destino = f"{destino.get('tipo', '')}: {valor}"
-                y = _draw_wrapped_text(c, texto_destino, margin_left, y, text_width, font_name="Helvetica",
-                                       font_size=11)
-            y -= 20
-
         c.setFont("Helvetica-Bold", 11)
         c.drawString(margin_left, y, "DETALHAMENTO / JUSTIFICATIVA:")
         y -= 16

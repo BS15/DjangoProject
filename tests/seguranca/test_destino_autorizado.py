@@ -76,15 +76,11 @@ def test_revogar_envio_aparece_para_o_contas_a_pagar(builder, personas):
     assert "revogar_autorizacao" not in {t.codigo for t in acoes_do_usuario(processo, personas["contador"].user)}
 
 
-def test_termo_de_autorizacao_lista_todos_os_codigos_de_barras(builder, personas):
-    import io
 
+def test_destino_congela_todos_os_codigos_de_barras(builder, personas):
     from django.core.files.base import ContentFile
-    from pypdf import PdfReader
 
     from apps.pagamentos.domain_models.documentos import BoletoBancario
-    from apps.pagamentos.pdf_generators import FLUXO_DOCUMENT_REGISTRY
-    from commons.shared.pdf_tools import gerar_documento_pdf
     from tests.conftest import pdf_bytes
 
     processo = builder.em_status(S.A_PAGAR_ENVIADO_PARA_AUTORIZACAO, forma="BOLETO")
@@ -97,6 +93,5 @@ def test_termo_de_autorizacao_lista_todos_os_codigos_de_barras(builder, personas
     processo.transicionar("autorizar", personas["ordenador"].user)
     processo.refresh_from_db()
     assert processo.destino_autorizado["codigos_barras"] == codigos
-
-    texto = "".join(p.extract_text() for p in PdfReader(io.BytesIO(gerar_documento_pdf("autorizacao", processo, FLUXO_DOCUMENT_REGISTRY))).pages)
-    assert all(codigo in texto.replace(" ", "").replace("\n", "") for codigo in codigos)
+    BoletoBancario.objects.filter(processo=processo, codigo_barras=codigos[1]).update(codigo_barras="0" * 44)
+    assert _erros_destino(processo)
