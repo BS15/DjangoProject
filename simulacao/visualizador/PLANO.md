@@ -378,7 +378,7 @@ com folga. O HUD (caixa de diálogo, linha do tempo lateral, controles) é DOM c
 - `GET /api/rodadas`: lista as pastas de `simulacao/saidas/` (e de outras com `--pasta`, repetível), mais
   recentes primeiro, com casos, período, parada, custo e quais arquivos existem;
 - `GET /api/rodadas/<nome>`: devolve a linha do tempo normalizada (seção 1.5);
-- `POST /api/normalizar`: upload manual. Recebe os arquivos no corpo (multipart, limite 20 MB), normaliza em
+- `POST /api/normalizar`: upload manual. Recebe o texto dos arquivos num JSON (limite 20 MB), normaliza em
   memória e devolve a linha do tempo. **Nada é gravado em disco.**
 
 Por que Python e não normalizar no navegador: o normalizador fica testável com o `pytest` que o CI da
@@ -494,8 +494,12 @@ Cada entrega é um PR pequeno para a `simulacao`, partindo da ponta atual (sem e
 | **4** | **Escritório estático** | `sprites.js`, `mapa.js`, `palco.js`: tiles, zonas com placa, mesas e avatares parados com nome; destaque na mesa de quem age em cada batida; ícone da categoria em balão | Abre a rodada nova (33 casos) e a rodada 4 com IA, todo mundo na mesa certa; pessoa fora da planta senta no hot desk |
 | **5** | **Animação completa** | `animacoes.js`: as 8 categorias, pastas andando entre mesas e para o Arquivo, NPCs no Mundo Externo, telefone, banco, balão "…" das conversas de IA, cadeado/Zzz no travamento, placar final, modo reduzido | Revisão visual numa rodada real; teste de fumaça opcional com o Playwright já instalado (carregar, dar play, sem erro no console) |
 
-Situação: entregas 1 (normalizador, categorias, planta e CLI) e 2 (`cena.json` gravado pela rodada) feitas,
-com testes em `tests/simulacao/test_visualizador_normalizar.py`. Próxima: entrega 3.
+Situação: entregas 1 (normalizador, categorias, planta e CLI), 2 (`cena.json` gravado pela rodada) e 3
+(servidor e player em texto) e 4 (escritório em Canvas) feitas, com testes em
+`tests/simulacao/test_visualizador_*.py`. Próxima: entrega 5. Os sprites ficam em `static/sprites/sprites.json`
+(dados, testáveis em Python) e não dentro do `sprites.js`.
+No upload, o corpo é JSON com o texto de cada arquivo (não multipart): mais simples e sem o módulo `cgi`,
+removido no Python 3.13.
 
 As entregas 1 e 2 são independentes e podem ir em qualquer ordem; o resto é sequencial. Do 1 ao 3 já dá uma
 ferramenta útil (reprodutor textual com filtro), mesmo antes do mapa.

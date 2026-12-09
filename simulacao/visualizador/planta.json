@@ -4,53 +4,353 @@
   "largura": 40,
   "altura": 21,
   "zonas": {
-    "mundo_externo": {"nome": "Mundo Externo", "retangulo": [0, 0, 14, 21]},
-    "diretoria": {"nome": "Diretoria", "retangulo": [14, 0, 12, 4]},
-    "conselho": {"nome": "Conselho Fiscal", "retangulo": [26, 0, 14, 4]},
-    "recepcao": {"nome": "Recepção / Protocolo", "retangulo": [14, 4, 6, 9]},
-    "contas_a_pagar": {"nome": "Contas a Pagar", "retangulo": [20, 4, 20, 7]},
-    "contabilidade": {"nome": "Contabilidade", "retangulo": [20, 11, 20, 4]},
-    "administrativo": {"nome": "Administrativo / Fiscais", "retangulo": [14, 13, 7, 8]},
-    "agentes": {"nome": "Agentes Fiscais e Conselheiros", "retangulo": [21, 15, 19, 6]}
+    "mundo_externo": {
+      "nome": "Mundo Externo",
+      "retangulo": [
+        0,
+        0,
+        14,
+        21
+      ]
+    },
+    "diretoria": {
+      "nome": "Diretoria",
+      "retangulo": [
+        14,
+        0,
+        12,
+        4
+      ]
+    },
+    "conselho": {
+      "nome": "Conselho Fiscal",
+      "retangulo": [
+        26,
+        0,
+        14,
+        4
+      ]
+    },
+    "recepcao": {
+      "nome": "Recepção",
+      "retangulo": [
+        14,
+        4,
+        6,
+        9
+      ]
+    },
+    "contas_a_pagar": {
+      "nome": "Contas a Pagar",
+      "retangulo": [
+        20,
+        4,
+        20,
+        7
+      ]
+    },
+    "contabilidade": {
+      "nome": "Contabilidade",
+      "retangulo": [
+        20,
+        11,
+        20,
+        4
+      ]
+    },
+    "administrativo": {
+      "nome": "Fiscais",
+      "retangulo": [
+        14,
+        13,
+        6,
+        8
+      ]
+    },
+    "agentes": {
+      "nome": "Agentes e Conselheiros",
+      "retangulo": [
+        21,
+        15,
+        19,
+        6
+      ]
+    }
   },
   "mesas": {
-    "dir1": {"zona": "diretoria", "x": 17, "y": 2, "direcao": "baixo"},
-    "dir2": {"zona": "diretoria", "x": 22, "y": 2, "direcao": "baixo"},
-    "cf1": {"zona": "conselho", "x": 30, "y": 2, "direcao": "baixo"},
-    "cp1": {"zona": "contas_a_pagar", "x": 24, "y": 7, "direcao": "baixo"},
-    "cp2": {"zona": "contas_a_pagar", "x": 30, "y": 8, "direcao": "baixo"},
-    "ct1": {"zona": "contabilidade", "x": 24, "y": 13, "direcao": "baixo"},
-    "ct2": {"zona": "contabilidade", "x": 30, "y": 13, "direcao": "baixo"},
-    "ad1": {"zona": "administrativo", "x": 16, "y": 16, "direcao": "direita"},
-    "ad2": {"zona": "administrativo", "x": 16, "y": 18, "direcao": "direita"},
-    "hd1": {"zona": "agentes", "x": 24, "y": 18, "direcao": "baixo"},
-    "hd2": {"zona": "agentes", "x": 28, "y": 18, "direcao": "baixo"},
-    "hd3": {"zona": "agentes", "x": 32, "y": 18, "direcao": "baixo"},
-    "hd4": {"zona": "agentes", "x": 36, "y": 17, "direcao": "baixo"}
+    "dir1": {
+      "zona": "diretoria",
+      "x": 17,
+      "y": 2,
+      "direcao": "baixo"
+    },
+    "dir2": {
+      "zona": "diretoria",
+      "x": 22,
+      "y": 2,
+      "direcao": "baixo"
+    },
+    "cf1": {
+      "zona": "conselho",
+      "x": 30,
+      "y": 2,
+      "direcao": "baixo"
+    },
+    "cp1": {
+      "zona": "contas_a_pagar",
+      "x": 24,
+      "y": 7,
+      "direcao": "baixo"
+    },
+    "cp2": {
+      "zona": "contas_a_pagar",
+      "x": 30,
+      "y": 8,
+      "direcao": "baixo"
+    },
+    "ct1": {
+      "zona": "contabilidade",
+      "x": 24,
+      "y": 13,
+      "direcao": "baixo"
+    },
+    "ct2": {
+      "zona": "contabilidade",
+      "x": 30,
+      "y": 13,
+      "direcao": "baixo"
+    },
+    "ad1": {
+      "zona": "administrativo",
+      "x": 16,
+      "y": 16,
+      "direcao": "direita"
+    },
+    "ad2": {
+      "zona": "administrativo",
+      "x": 16,
+      "y": 18,
+      "direcao": "direita"
+    },
+    "hd1": {
+      "zona": "agentes",
+      "x": 24,
+      "y": 18,
+      "direcao": "baixo"
+    },
+    "hd2": {
+      "zona": "agentes",
+      "x": 28,
+      "y": 18,
+      "direcao": "baixo"
+    },
+    "hd3": {
+      "zona": "agentes",
+      "x": 32,
+      "y": 18,
+      "direcao": "baixo"
+    },
+    "hd4": {
+      "zona": "agentes",
+      "x": 36,
+      "y": 17,
+      "direcao": "baixo"
+    }
   },
-  "avulsas": [[22, 20], [25, 20], [28, 20], [31, 20], [34, 20], [37, 20]],
+  "avulsas": [
+    [
+      22,
+      20
+    ],
+    [
+      25,
+      20
+    ],
+    [
+      28,
+      20
+    ],
+    [
+      31,
+      20
+    ],
+    [
+      34,
+      20
+    ],
+    [
+      37,
+      20
+    ]
+  ],
   "objetos": {
-    "caixa_postal": {"zona": "mundo_externo", "x": 3, "y": 4},
-    "telefone": {"zona": "mundo_externo", "x": 3, "y": 6},
-    "banco": {"zona": "mundo_externo", "x": 3, "y": 8},
-    "receita": {"zona": "mundo_externo", "x": 3, "y": 10},
-    "balcao": {"zona": "recepcao", "x": 16, "y": 8},
-    "arquivo": {"zona": "contas_a_pagar", "x": 36, "y": 9},
-    "copa": {"zona": "agentes", "x": 38, "y": 19}
+    "caixa_postal": {
+      "zona": "mundo_externo",
+      "x": 3,
+      "y": 4,
+      "rotulo": "Caixa Postal"
+    },
+    "telefone": {
+      "zona": "mundo_externo",
+      "x": 3,
+      "y": 6,
+      "rotulo": "Telefone"
+    },
+    "banco": {
+      "zona": "mundo_externo",
+      "x": 3,
+      "y": 8,
+      "rotulo": "Banco"
+    },
+    "receita": {
+      "zona": "mundo_externo",
+      "x": 3,
+      "y": 10,
+      "rotulo": "Receita / e-CAC"
+    },
+    "balcao": {
+      "zona": "recepcao",
+      "x": 16,
+      "y": 8,
+      "rotulo": "Balcão"
+    },
+    "arquivo": {
+      "zona": "contas_a_pagar",
+      "x": 36,
+      "y": 9,
+      "rotulo": "Arquivo"
+    },
+    "copa": {
+      "zona": "agentes",
+      "x": 38,
+      "y": 19,
+      "rotulo": "Copa"
+    }
   },
   "pessoas": {
-    "carla_mendes": {"mesa": "dir1"},
-    "diego_farias": {"mesa": "dir2"},
-    "hugo_martins": {"mesa": "cf1"},
-    "elisa_souza": {"mesa": "cp1"},
-    "fabio_lima": {"mesa": "cp2"},
-    "gabriela_rocha": {"mesa": "ct1"},
-    "karen_duarte": {"mesa": "ct2"},
-    "isabel_costa": {"mesa": "ad1"},
-    "joao_pereira": {"mesa": "ad2"},
-    "ana_ribeiro": {"mesa": "hd1"},
-    "bruno_kowalski": {"mesa": "hd2"},
-    "lucas_andrade": {"mesa": "hd3"}
+    "carla_mendes": {
+      "mesa": "dir1",
+      "aparencia": {
+        "cabelo": "#3b2219",
+        "pele": "#f1c27d",
+        "roupa": "#7b2d43",
+        "calca": "#2b2b3b",
+        "acessorio": "#f2c14e"
+      }
+    },
+    "diego_farias": {
+      "mesa": "dir2",
+      "aparencia": {
+        "cabelo": "#2b2b2b",
+        "pele": "#c68642",
+        "roupa": "#2c3e66",
+        "calca": "#1f2233",
+        "acessorio": "#c0392b"
+      }
+    },
+    "hugo_martins": {
+      "mesa": "cf1",
+      "aparencia": {
+        "cabelo": "#bdc3c7",
+        "pele": "#e0ac69",
+        "roupa": "#1c2833",
+        "calca": "#17202a",
+        "acessorio": "#f2c14e"
+      }
+    },
+    "elisa_souza": {
+      "mesa": "cp1",
+      "aparencia": {
+        "cabelo": "#8d5524",
+        "pele": "#f1c27d",
+        "roupa": "#3f9b8f",
+        "calca": "#34495e",
+        "acessorio": "#e8f6f3"
+      }
+    },
+    "fabio_lima": {
+      "mesa": "cp2",
+      "aparencia": {
+        "cabelo": "#5b5b5b",
+        "pele": "#e0ac69",
+        "roupa": "#5d6d7e",
+        "calca": "#2c3e50",
+        "acessorio": "#2e86c1"
+      }
+    },
+    "gabriela_rocha": {
+      "mesa": "ct1",
+      "aparencia": {
+        "cabelo": "#1b1b1b",
+        "pele": "#8d5524",
+        "roupa": "#8e44ad",
+        "calca": "#2c2c3c",
+        "acessorio": "#d2b4de",
+        "oculos": true
+      }
+    },
+    "karen_duarte": {
+      "mesa": "ct2",
+      "aparencia": {
+        "cabelo": "#d4a017",
+        "pele": "#ffdbac",
+        "roupa": "#e67e22",
+        "calca": "#34495e",
+        "acessorio": "#fad7a0",
+        "oculos": true
+      }
+    },
+    "isabel_costa": {
+      "mesa": "ad1",
+      "aparencia": {
+        "cabelo": "#6e2c00",
+        "pele": "#c68642",
+        "roupa": "#27ae60",
+        "calca": "#2c3e50",
+        "acessorio": "#abebc6"
+      }
+    },
+    "joao_pereira": {
+      "mesa": "ad2",
+      "aparencia": {
+        "cabelo": "#1b1b1b",
+        "pele": "#ffdbac",
+        "roupa": "#34495e",
+        "calca": "#2e4053",
+        "acessorio": "#85929e",
+        "oculos": true
+      }
+    },
+    "ana_ribeiro": {
+      "mesa": "hd1",
+      "aparencia": {
+        "cabelo": "#a04000",
+        "pele": "#f1c27d",
+        "roupa": "#d35400",
+        "calca": "#2c3e50",
+        "acessorio": "#f4d03f"
+      }
+    },
+    "bruno_kowalski": {
+      "mesa": "hd2",
+      "aparencia": {
+        "cabelo": "#d4a017",
+        "pele": "#ffdbac",
+        "roupa": "#d35400",
+        "calca": "#2c3e50",
+        "acessorio": "#f4d03f"
+      }
+    },
+    "lucas_andrade": {
+      "mesa": "hd3",
+      "aparencia": {
+        "cabelo": "#4a2c2a",
+        "pele": "#8d5524",
+        "roupa": "#1f618d",
+        "calca": "#1b2631",
+        "acessorio": "#f2c14e"
+      }
+    }
   },
   "zona_por_grupo": {
     "ORDENADOR(A) DE DESPESA": "diretoria",
@@ -61,5 +361,113 @@
     "CONSELHEIRO(A) FISCAL": "conselho",
     "FISCAL DE CONTRATO": "administrativo"
   },
-  "zona_sem_grupo": "agentes"
+  "zona_sem_grupo": "agentes",
+  "portas": [
+    [
+      14,
+      7,
+      0,
+      2
+    ],
+    [
+      20,
+      6,
+      0,
+      2
+    ],
+    [
+      18,
+      4,
+      2,
+      0
+    ],
+    [
+      30,
+      4,
+      2,
+      0
+    ],
+    [
+      34,
+      11,
+      2,
+      0
+    ],
+    [
+      34,
+      15,
+      2,
+      0
+    ],
+    [
+      16,
+      13,
+      2,
+      0
+    ],
+    [
+      20,
+      16,
+      0,
+      2
+    ],
+    [
+      21,
+      17,
+      0,
+      2
+    ]
+  ],
+  "pisos": {
+    "mundo_externo": "grama",
+    "diretoria": "carpete_vinho",
+    "conselho": "carpete_azul",
+    "recepcao": "ladrilho",
+    "contas_a_pagar": "madeira",
+    "contabilidade": "madeira",
+    "administrativo": "madeira",
+    "agentes": "carpete_verde"
+  },
+  "decoracao": [
+    {
+      "sprite": "planta",
+      "x": 15,
+      "y": 1
+    },
+    {
+      "sprite": "planta",
+      "x": 38,
+      "y": 1
+    },
+    {
+      "sprite": "planta",
+      "x": 38,
+      "y": 5
+    },
+    {
+      "sprite": "planta",
+      "x": 21,
+      "y": 12
+    },
+    {
+      "sprite": "planta",
+      "x": 18,
+      "y": 19
+    },
+    {
+      "sprite": "planta",
+      "x": 22,
+      "y": 16
+    },
+    {
+      "sprite": "planta",
+      "x": 8,
+      "y": 2
+    },
+    {
+      "sprite": "planta",
+      "x": 8,
+      "y": 17
+    }
+  ]
 }

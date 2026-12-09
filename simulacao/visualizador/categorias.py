@@ -59,6 +59,16 @@ SUBTIPO_DO_ACHADO = {
     "observacao_do_beneficiario": "observacao",
     "pergunta_de_regra": "pergunta",
 }
+ROTULO_DO_ACHADO = {
+    "contato_externo": "contato externo",
+    "observacao_agente": "observação do agente",
+    "observacao_do_beneficiario": "observação do beneficiário",
+    "pergunta_de_regra": "pergunta de regra",
+    "agente_sem_decisao": "agente sem decisão",
+    "recolhimento_em_atraso": "recolhimento em atraso",
+    "documento_sem_tipo": "documento sem tipo",
+    "decisao": "decisão",
+}
 # Achados que repetem uma linha do trace: não viram batida.
 ACHADOS_DO_TRACE = {"erro_servidor", "sem_tela", "falha_sem_explicacao"}
 
