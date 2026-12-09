@@ -321,7 +321,7 @@ IMPOSTOS_MUNICIPIOS_ISS = [m.strip() for m in os.getenv('IMPOSTOS_MUNICIPIOS_ISS
 
 # Segregação de funções no processo de pagamento: quem lançou o pagamento ou registrou o comprovante
 # não confere o mesmo processo (guarda executor_diferente na transição conferir de workflows/processo_pagamento.yaml).
-# Desligada por padrão; CRECI-SC: ligada.
+# Desligada por padrão; CRECI-SC: desligada (a distribuição de tarefas do setor define quem confere).
 PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU = os.getenv(
     'PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU', 'False'
 ).lower() in ('true', '1', 'yes')

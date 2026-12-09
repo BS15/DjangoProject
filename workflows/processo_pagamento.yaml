@@ -289,7 +289,7 @@ transicoes:
       - prestacao_suprimento_encerrada: {}
       - prestacoes_das_diarias_aceitas: {}
       # Segregação de funções na conferência: quem lançou ou pagou não confere. Só vale com a
-      # configuração PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU ligada na instalação (CRECI-SC: ligada).
+      # configuração PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU ligada na instalação (CRECI-SC: desligada).
       - executor_diferente: {etapas: [lancar, registrar_comprovante], ligada_por: PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU}
       # Recolhimento de impostos: o operador de retenções confirma o comprovante vindo da baixa.
       - recolhimento_confirmado: {}

@@ -50,7 +50,7 @@ Atualizado em 2026-12-09.
 | SEG-03 | #436 | Destino do pagamento congelado na autorização (`destino_autorizado`); `lancar` recusa destino diferente; transição `revogar_autorizacao` para nova autorização. |
 | SEG-04 | #434, #443 | Django 6.0.11, Pillow 13.0.0, pypdf 6.21.4; `pip-audit` na CI. |
 | SEG-05 | #436 | Escape em `contas_a_pagar.html`. |
-| SEG-06 | #444 | Guarda `nao_alterou_o_registro` em `autorizar` (`PAGAMENTOS_AUTORIZADOR_NAO_EDITOU_PROCESSO`); `WORKFLOW_SUPERUSUARIO_TEM_PAPEIS=False` tira os papéis de workflow do superusuário; conferência ≠ pagamento já existia. Guarda "pagador ≠ quem alterou dados bancários" descartada: o congelamento do destino (SEG-03) cobre o risco. |
+| SEG-06 | #444 | Guarda `nao_alterou_o_registro` em `autorizar` (`PAGAMENTOS_AUTORIZADOR_NAO_EDITOU_PROCESSO`); `WORKFLOW_SUPERUSUARIO_TEM_PAPEIS=False` tira os papéis de workflow do superusuário; conferência ≠ pagamento já existia (`PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU`), desligada no CRECI-SC por decisão do órgão: a separação entre quem lança/registra o comprovante e quem confere fica a cargo da distribuição interna de tarefas do setor. Guarda "pagador ≠ quem alterou dados bancários" descartada: o congelamento do destino (SEG-03) cobre o risco. |
 | SEG-07 | #436, #443 | `ProcessoAdmin` com estado/destino somente leitura; registro de acesso a arquivo só leitura; "reverter" do histórico desabilitado. |
 | SEG-08 | #443 | Propriedade só por vínculo explícito (`credor.usuario` ou o próprio usuário no campo). |
 | SEG-09 | #443 | `django-axes`: bloqueio temporário por usuário + IP após falhas; sessão expira por inatividade e ao fechar o navegador. MFA adiado por decisão. |
@@ -196,6 +196,11 @@ autorizar ≠ quem cadastrou/editou o processo; lançar ≠ quem alterou dados b
 conferir ≠ quem lançou. Contas de superusuário só para administração, sem operar processos
 (`usuario_tem_papel` pode ignorar `is_superuser` por configuração). Relatório periódico de usuários com
 papéis conflitantes.
+
+**Configuração CRECI-SC:** `PAGAMENTOS_AUTORIZADOR_NAO_EDITOU_PROCESSO=True`,
+`WORKFLOW_SUPERUSUARIO_TEM_PAPEIS=False`, autorização conjunta pelo overlay `workflows/instalacoes/creci_sc`.
+`PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU=False`: a separação entre quem lança ou registra o
+comprovante e quem confere fica a cargo da distribuição interna de tarefas do setor.
 
 ### SEG-07 · Média · Admin permite contornar o workflow e alterar a trilha
 
