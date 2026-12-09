@@ -229,13 +229,9 @@ PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU = os.getenv(
     'PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU', 'False'
 ).lower() in ('true', '1', 'yes')
 # Segregação de funções (guardas de workflows/processo_pagamento.yaml), desligadas por padrão:
-# quem cadastrou/editou o processo não o autoriza (nao_alterou_o_registro em autorizar);
-# quem alterou chave PIX/conta do credor nos últimos 90 dias não lança (nao_alterou_destino_do_credor).
+# quem cadastrou/editou o processo não o autoriza (nao_alterou_o_registro em autorizar).
 PAGAMENTOS_AUTORIZADOR_NAO_EDITOU_PROCESSO = os.getenv(
     'PAGAMENTOS_AUTORIZADOR_NAO_EDITOU_PROCESSO', 'False'
-).lower() in ('true', '1', 'yes')
-PAGAMENTOS_PAGADOR_NAO_ALTEROU_DADOS_BANCARIOS = os.getenv(
-    'PAGAMENTOS_PAGADOR_NAO_ALTEROU_DADOS_BANCARIOS', 'False'
 ).lower() in ('true', '1', 'yes')
 # Superusuário recebe todos os papéis dos workflows. False: superusuário só administra (admin, cadastros
 # de sistema) e opera processos apenas pelos grupos/permissões que tiver.

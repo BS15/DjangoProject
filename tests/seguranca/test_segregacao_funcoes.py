@@ -1,9 +1,8 @@
-"""Segregação de funções configurável: autorizador ≠ quem editou o processo; pagador ≠ quem alterou
-dados bancários do credor; superusuário sem papéis de workflow quando configurado."""
+"""Segregação de funções configurável: autorizador ≠ quem editou o processo; superusuário sem papéis
+de workflow quando configurado."""
 
 import pytest
 
-from apps.cadastros.models import ContasBancarias
 from apps.pagamentos.domain_models import EstadoProcesso as S
 from commons.workflow.excecoes import TransicaoBloqueada
 from tests.conftest import avancar
@@ -59,51 +58,6 @@ class TestAutorizadorNaoEditouProcesso:
         avancar(processo, S.A_PAGAR_ENVIADO_PARA_AUTORIZACAO, operador)
         processo.transicionar("autorizar", ordenador)
         assert processo.estado == S.A_PAGAR_AUTORIZADO
-
-
-class TestPagadorNaoAlterouDadosBancarios:
-    def test_ligada_barra_quem_trocou_pix(self, settings, builder, operador):
-        settings.PAGAMENTOS_PAGADOR_NAO_ALTEROU_DADOS_BANCARIOS = True
-        processo = builder.em_status(S.A_PAGAR_AUTORIZADO)
-        erros = _verificar_lancar(processo, operador, alterar_pix_por=operador)
-        assert any("Segregação de funções" in e for e in erros)
-
-    def test_ligada_barra_quem_editou_conta(self, settings, builder, operador):
-        settings.PAGAMENTOS_PAGADOR_NAO_ALTEROU_DADOS_BANCARIOS = True
-        processo = builder.em_status(S.A_PAGAR_AUTORIZADO)
-        conta = ContasBancarias.objects.create(titular=processo.credor, banco="001", agencia="1", conta="2")
-        processo.credor.conta = conta
-        processo.credor.save()
-        _editar(conta, operador, agencia="9")
-        assert any("Segregação de funções" in e for e in _verificar_lancar(processo, operador))
-
-    def test_ligada_permite_outro_operador(self, settings, builder, operador, personas):
-        settings.PAGAMENTOS_PAGADOR_NAO_ALTEROU_DADOS_BANCARIOS = True
-        processo = builder.em_status(S.A_PAGAR_AUTORIZADO)
-        outro = personas["admin"].user
-        erros = _verificar_lancar(processo, operador, alterar_pix_por=outro)
-        assert not any("Segregação de funções" in e for e in erros)
-
-    def test_alteracao_de_outro_campo_nao_conta(self, settings, builder, operador):
-        settings.PAGAMENTOS_PAGADOR_NAO_ALTEROU_DADOS_BANCARIOS = True
-        processo = builder.em_status(S.A_PAGAR_AUTORIZADO)
-        _editar(processo.credor, operador, telefone="4899999999")
-        assert not any("Segregação de funções" in e for e in _verificar_lancar(processo, operador))
-
-    def test_desligada_permite(self, settings, builder, operador):
-        settings.PAGAMENTOS_PAGADOR_NAO_ALTEROU_DADOS_BANCARIOS = False
-        processo = builder.em_status(S.A_PAGAR_AUTORIZADO)
-        erros = _verificar_lancar(processo, operador, alterar_pix_por=operador)
-        assert not any("Segregação de funções" in e for e in erros)
-
-
-def _verificar_lancar(processo, usuario, *, alterar_pix_por=None):
-    from apps.pagamentos.workflow_regras import nao_alterou_destino_do_credor
-
-    if alterar_pix_por is not None:
-        _editar(processo.credor, alterar_pix_por, chave_pix="nova-chave@exemplo.com")
-    return nao_alterou_destino_do_credor(
-        processo, ligada_por="PAGAMENTOS_PAGADOR_NAO_ALTEROU_DADOS_BANCARIOS", usuario=usuario)
 
 
 class TestSuperusuario:

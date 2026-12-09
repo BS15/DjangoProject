@@ -181,45 +181,6 @@ def nao_alterou_o_registro(obj, *, ligada_por: str = "", ignorar: list | None = 
     )]
 
 
-@guarda("nao_alterou_destino_do_credor",
-        "Quem alterou chave PIX ou conta bancária do credor não lança o pagamento (ligada por configuração).")
-def nao_alterou_destino_do_credor(obj, *, ligada_por: str = "", janela_dias: int = 90, usuario=None):
-    """Segregação de funções no lançamento: barra quem, nos últimos ``janela_dias``, alterou a chave PIX
-    ou a conta do credor, ou os dados da conta bancária usada no processo. Cadastro novo conta como alteração."""
-    from datetime import timedelta
-
-    from django.conf import settings
-    from django.utils import timezone
-
-    if (ligada_por and not getattr(settings, ligada_por, False)) or not getattr(usuario, "pk", None):
-        return []
-    desde = timezone.now() - timedelta(days=janela_dias)
-    processo = obj
-    credor = processo.credor
-    alterou = False
-    if credor is not None:
-        registros = credor.history.filter(history_date__gte=desde, history_user_id=usuario.pk)
-        for registro in registros:
-            anterior = registro.prev_record
-            if registro.history_type == "+" or anterior is None:
-                alterou = True
-                break
-            mudados = {m.field for m in registro.diff_against(anterior).changes}
-            if mudados & {"chave_pix", "conta"}:
-                alterou = True
-                break
-    contas = {c for c in (getattr(processo, "conta", None), getattr(credor, "conta", None)) if c is not None}
-    if not alterou:
-        alterou = any(
-            conta.history.filter(history_date__gte=desde, history_user_id=usuario.pk).exists() for conta in contas)
-    if not alterou:
-        return []
-    return [(
-        "Segregação de funções: você alterou a chave PIX ou os dados bancários deste credor recentemente; "
-        "o lançamento precisa ser feito por outra pessoa."
-    )]
-
-
 @guarda("prestacoes_das_diarias_aceitas", "Diárias vinculadas (ou dos reembolsos vinculados) com a prestação de contas já aceita.")
 def prestacoes_das_diarias_aceitas(obj):
     """A diária é paga antes da viagem; a conferência espera os comprovantes da prestação aceita.
