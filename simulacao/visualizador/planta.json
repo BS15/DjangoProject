@@ -1,0 +1,65 @@
+{
+  "versao": 1,
+  "bloco": 16,
+  "largura": 40,
+  "altura": 21,
+  "zonas": {
+    "mundo_externo": {"nome": "Mundo Externo", "retangulo": [0, 0, 14, 21]},
+    "diretoria": {"nome": "Diretoria", "retangulo": [14, 0, 12, 4]},
+    "conselho": {"nome": "Conselho Fiscal", "retangulo": [26, 0, 14, 4]},
+    "recepcao": {"nome": "Recepção / Protocolo", "retangulo": [14, 4, 6, 9]},
+    "contas_a_pagar": {"nome": "Contas a Pagar", "retangulo": [20, 4, 20, 7]},
+    "contabilidade": {"nome": "Contabilidade", "retangulo": [20, 11, 20, 4]},
+    "administrativo": {"nome": "Administrativo / Fiscais", "retangulo": [14, 13, 7, 8]},
+    "agentes": {"nome": "Agentes Fiscais e Conselheiros", "retangulo": [21, 15, 19, 6]}
+  },
+  "mesas": {
+    "dir1": {"zona": "diretoria", "x": 17, "y": 2, "direcao": "baixo"},
+    "dir2": {"zona": "diretoria", "x": 22, "y": 2, "direcao": "baixo"},
+    "cf1": {"zona": "conselho", "x": 30, "y": 2, "direcao": "baixo"},
+    "cp1": {"zona": "contas_a_pagar", "x": 24, "y": 7, "direcao": "baixo"},
+    "cp2": {"zona": "contas_a_pagar", "x": 30, "y": 8, "direcao": "baixo"},
+    "ct1": {"zona": "contabilidade", "x": 24, "y": 13, "direcao": "baixo"},
+    "ct2": {"zona": "contabilidade", "x": 30, "y": 13, "direcao": "baixo"},
+    "ad1": {"zona": "administrativo", "x": 16, "y": 16, "direcao": "direita"},
+    "ad2": {"zona": "administrativo", "x": 16, "y": 18, "direcao": "direita"},
+    "hd1": {"zona": "agentes", "x": 24, "y": 18, "direcao": "baixo"},
+    "hd2": {"zona": "agentes", "x": 28, "y": 18, "direcao": "baixo"},
+    "hd3": {"zona": "agentes", "x": 32, "y": 18, "direcao": "baixo"},
+    "hd4": {"zona": "agentes", "x": 36, "y": 17, "direcao": "baixo"}
+  },
+  "avulsas": [[22, 20], [25, 20], [28, 20], [31, 20], [34, 20], [37, 20]],
+  "objetos": {
+    "caixa_postal": {"zona": "mundo_externo", "x": 3, "y": 4},
+    "telefone": {"zona": "mundo_externo", "x": 3, "y": 6},
+    "banco": {"zona": "mundo_externo", "x": 3, "y": 8},
+    "receita": {"zona": "mundo_externo", "x": 3, "y": 10},
+    "balcao": {"zona": "recepcao", "x": 16, "y": 8},
+    "arquivo": {"zona": "contas_a_pagar", "x": 36, "y": 9},
+    "copa": {"zona": "agentes", "x": 38, "y": 19}
+  },
+  "pessoas": {
+    "carla_mendes": {"mesa": "dir1"},
+    "diego_farias": {"mesa": "dir2"},
+    "hugo_martins": {"mesa": "cf1"},
+    "elisa_souza": {"mesa": "cp1"},
+    "fabio_lima": {"mesa": "cp2"},
+    "gabriela_rocha": {"mesa": "ct1"},
+    "karen_duarte": {"mesa": "ct2"},
+    "isabel_costa": {"mesa": "ad1"},
+    "joao_pereira": {"mesa": "ad2"},
+    "ana_ribeiro": {"mesa": "hd1"},
+    "bruno_kowalski": {"mesa": "hd2"},
+    "lucas_andrade": {"mesa": "hd3"}
+  },
+  "zona_por_grupo": {
+    "ORDENADOR(A) DE DESPESA": "diretoria",
+    "FUNCIONARIO(A) CONTAS A PAGAR": "contas_a_pagar",
+    "SUPERVISOR(A) CONTAS A PAGAR": "contas_a_pagar",
+    "CONTADOR(A)": "contabilidade",
+    "OPERADOR(A) DE RETENÇÕES": "contabilidade",
+    "CONSELHEIRO(A) FISCAL": "conselho",
+    "FISCAL DE CONTRATO": "administrativo"
+  },
+  "zona_sem_grupo": "agentes"
+}

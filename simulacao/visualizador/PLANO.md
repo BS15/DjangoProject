@@ -108,7 +108,7 @@ Não há ligação explícita entre uma conversa e as linhas do trace que ela ge
 | **Conversa de agente** (pensando) | `agentes.jsonl` | **Derivar** |
 | **Parada / travamento e diagnóstico** | `resumo.motivo_parada` e `resumo.diagnosticos` | **Derivar**. O dia da parada é o último de `resumo.periodo` |
 
-**Recomendação: não mexer no `trace.jsonl` nem no `resumo.json`.** O corretor e o relatório leem
+**Decisão: não mexer no `trace.jsonl` nem no `resumo.json`.** O corretor e o relatório leem
 `rodada.registros` em memória, e `resumo["acoes"]`, `acoes_falhas` e os achados `falha_sem_explicacao` contam
 essas linhas; enfiar chegadas como `Registro` mudaria esses números e o relatório. Em vez disso, gravar **um
 arquivo novo e opcional, `cena.json`**, aditivo, que nenhum código atual lê:
@@ -171,10 +171,12 @@ Regras de montagem:
 2. Em cada dia, nesta ordem: entregas (chegadas e eventos); depois, para cada pessoa na ordem do elenco:
    início da conversa do agente (se houver), as linhas do trace dela, os achados dela daquele dia (contato,
    observação, pergunta), fim da conversa. Achados sem `agente` vão para o fim do dia.
-3. **Entrega entre mesas**: quando uma ação muda o estado de `ref`, procurar a próxima linha do trace com o
-   mesmo `ref` feita por **outra** pessoa: a pasta anda da mesa de quem fez para a mesa de quem fará. Estado
-   final (`arquivado`, `cancelado*`, `encerrad*`, `aceita`, `recolhida`) leva a pasta ao **Arquivo**. Sem
-   próxima pessoa e sem estado final, a pasta fica na mesa (é o que aparece no travamento).
+3. **Entrega entre mesas**: depois de cada ação sobre um `ref`, a próxima linha do trace com o mesmo `ref`
+   diz quem mexe nele a seguir; se for **outra** pessoa, a pasta anda até a mesa dela. Vale também para ações
+   que não mudam o estado (o ateste devolve a pasta ao contas a pagar), para que a pasta esteja sempre na mesa
+   de quem vai mexer nela. Estado final alcançado (`arquivad*`, `cancelad*`, `encerrad*`, `aceita`,
+   `recolhid*`) leva a pasta ao **Arquivo**. Sem próxima pessoa e sem estado final, a pasta fica na mesa (é o
+   que aparece no travamento).
 4. Fim: uma batida `parada` com `motivo_parada`, uma batida `travado` por item de `diagnosticos` (na mesa do
    primeiro de `quem_pode` da primeira saída, ou na de quem tocou o item por último) e o placar de `correcoes`.
 5. Linhas de `achados` dos tipos `erro_servidor`, `sem_tela` e `falha_sem_explicacao` não viram batida: já
@@ -441,7 +443,7 @@ python manage.py simular C01 C09            # gera uma rodada (sem IA, custo zer
 python -m simulacao.visualizador            # sobe em http://127.0.0.1:8765
 ```
 
-O Codespaces detecta a porta e oferece "Abrir no navegador"; a porta fica privada (só a conta do Gui). Para
+O Codespaces detecta a porta e oferece "Abrir no navegador"; a porta fica privada (só a conta dona do Codespace). Para
 ver rodadas guardadas da pasta do projeto, copie a pasta da rodada para `simulacao/saidas/` ou use
 `--pasta caminho/para/rodadas`, ou arraste os arquivos para a tela (upload). Opcional: acrescentar a porta
 8765 ao `forwardPorts` do `devcontainer.json`, que é da raiz e por isso fica fora do MVP.
@@ -486,11 +488,14 @@ Cada entrega é um PR pequeno para a `simulacao`, partindo da ponta atual (sem e
 
 | # | Entrega | Conteúdo | Pronto quando |
 |---|---|---|---|
-| **1** | **Normalizador e contrato** | `artefatos.py`, `categorias.py`, `normalizar.py`, `planta.json` (só zonas e pessoa → mesa) e um `python -m simulacao.visualizador --json <pasta>` que imprime a linha do tempo. Fallbacks para rodada sem `agentes.jsonl` e sem `cena.json` | Testes: rodada C01 sem IA gerada no teste; recortes reais da rodada 4 (com IA) e de uma rodada de retenções; toda `acao` real tem categoria; ação desconhecida não quebra; ordem dentro do dia segue `pessoas.yaml`; entrega A → B calculada |
+| **1** | **Normalizador e contrato** | `artefatos.py`, `categorias.py`, `normalizar.py`, `planta.json` (só zonas e pessoa → mesa) e um `python -m simulacao.visualizador --json <pasta>` que imprime a linha do tempo. Fallbacks para rodada sem `agentes.jsonl` e sem `cena.json` | Testes: rodada C02 sem IA gerada no teste; recorte real da rodada 4 (com IA); toda `acao` real tem categoria; ação desconhecida não quebra; ordem dentro do dia segue `pessoas.yaml`; entrega A → B calculada |
 | **2** | **`cena.json` na rodada** | `mesa.py` anota `rodada.entregas`; `relatorio.py` grava `cena.json`; normalizador passa a usá-lo e deixa de marcar "chegadas aproximadas" | Teste: C01 produz entrega `chegada` para `elisa_souza`; `trace.jsonl` e `resumo.json` idênticos aos de antes (mesmas chaves e contagens); suíte `tests/simulacao` verde |
 | **3** | **Servidor e reprodutor textual** | `servidor.py`, `index.html`, `dados.js`, `reprodutor.js`, `hud.js`: lista de rodadas, upload, linha do tempo lateral, caixa de diálogo, controles (play, passo, velocidade, filtro). Ainda sem Canvas | Testes do servidor (lista, traversal recusado, upload sem gravar, CSP, JSON). Teste que procura `innerHTML` no JS. No Codespaces, uma rodada real toca do início ao fim só em texto |
 | **4** | **Escritório estático** | `sprites.js`, `mapa.js`, `palco.js`: tiles, zonas com placa, mesas e avatares parados com nome; destaque na mesa de quem age em cada batida; ícone da categoria em balão | Abre a rodada nova (33 casos) e a rodada 4 com IA, todo mundo na mesa certa; pessoa fora da planta senta no hot desk |
-| **5** | **Animação completa** | `animacoes.js`: as 8 categorias, pastas andando entre mesas e para o Arquivo, NPCs no Mundo Externo, telefone, banco, balão "…" das conversas de IA, cadeado/Zzz no travamento, placar final, modo reduzido | Revisão visual com o Gui numa rodada real; teste de fumaça opcional com o Playwright já instalado (carregar, dar play, sem erro no console) |
+| **5** | **Animação completa** | `animacoes.js`: as 8 categorias, pastas andando entre mesas e para o Arquivo, NPCs no Mundo Externo, telefone, banco, balão "…" das conversas de IA, cadeado/Zzz no travamento, placar final, modo reduzido | Revisão visual numa rodada real; teste de fumaça opcional com o Playwright já instalado (carregar, dar play, sem erro no console) |
+
+Situação: entrega 1 feita (normalizador, categorias, planta e CLI, com testes em
+`tests/simulacao/test_visualizador_normalizar.py`); `cena.json` aprovado, próxima entrega.
 
 As entregas 1 e 2 são independentes e podem ir em qualquer ordem; o resto é sequencial. Do 1 ao 3 já dá uma
 ferramenta útil (reprodutor textual com filtro), mesmo antes do mapa.
