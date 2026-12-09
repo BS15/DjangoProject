@@ -70,6 +70,8 @@ class ProcessoAdmin(SimpleHistoryAdmin):
     list_display = ('id', 'n_nota_empenho', 'credor', 'data_empenho', 'estado')
     search_fields = ('documentos_orcamentarios__numero_nota_empenho', 'credor__nome')
     list_filter = ('estado', 'tipo_pagamento', 'forma_pagamento')
+    # Estado só muda por transição do workflow (papel, guardas, trilha).
+    readonly_fields = ('estado', 'workflow_versao', 'destino_autorizado', 'destino_autorizado_em')
 
 
 @admin.register(ReuniaoConselhoFiscal)
