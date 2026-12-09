@@ -8,6 +8,7 @@ Este módulo implementa utilitários para importação de dados via CSV, painel 
 import csv
 
 from django.contrib.auth.decorators import permission_required
+from django.core.exceptions import ValidationError
 from django.db import DatabaseError
 from django.http import HttpResponse
 from django.shortcuts import render
@@ -42,7 +43,12 @@ def importar_credores_csv(csv_file):
                 cargo_obj, _ = CargosFuncoes.objects.get_or_create(grupo=grupo_nome, cargo_funcao=cargo_nome)
                 defaults["cargo_funcao"] = cargo_obj
 
-            credor, _ = Credor.objects.get_or_create(cpf_cnpj=cpf_cnpj_limpo, defaults=defaults)
+            credor = Credor.objects.filter(cpf_cnpj=cpf_cnpj_limpo).first()
+            if credor is None:
+                # Mesma validação do cadastro pela tela (dígitos verificadores, PF × PJ).
+                credor = Credor(cpf_cnpj=cpf_cnpj_limpo, **defaults)
+                credor.full_clean(exclude=["conta", "usuario"])
+                credor.save()
             banco = row.get("BANCO", "").strip() or None
             agencia = row.get("AGENCIA", "").strip() or None
             conta_num = row.get("CONTA", "").strip() or None
@@ -64,6 +70,8 @@ def importar_credores_csv(csv_file):
                 credor.save(update_fields=["chave_pix"])
 
             resultados["sucessos"] += 1
+        except ValidationError as e:
+            resultados["erros"].append(f"Linha {reader.line_num}: {' '.join(e.messages)}")
         except (KeyError, AttributeError, ValueError, TypeError, DatabaseError) as e:
             resultados["erros"].append(f"Linha {reader.line_num}: {e}")
     return resultados

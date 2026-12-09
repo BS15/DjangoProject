@@ -392,3 +392,36 @@ vínculos de diária 85,2%, Conselho Fiscal (`colegiado.py`) 78,6%.
 Pendentes: recomendação 4 (módulos de baixa cobertura), 9 (mutação periódica), 10 (cobertura
 diferencial), 11 (reorganização dos testes por rodada), 12 (esperas fixas no e2e) e 13 (branch
 `simulacao`).
+
+---
+
+## Anexo C — Medidas aplicadas, segunda rodada (2026-12-09)
+
+| Recomendação | Medida | Resultado |
+|---|---|---|
+| 4 | Testes de fluxo para módulos de baixa cobertura: importação de diárias (CSV/XLSX), sincronização SISCAC, extração de empenho SISCAC, contas fixas, contingência de diária, jetons e auxílios, cadastro e importação de credores, documentos PDF do registro (91 testes em 8 arquivos de `tests/fluxos/`) | Cobertura total: **80,3% → 84,8%**; `fail_under` elevado para 83 |
+| 4 | Defeito: PDF corrompido na API de extração de empenho e na sincronização SISCAC gerava erro 500 (`PdfminerException` não tratada) | Corrigido: resposta 422 na API e mensagem de erro na sincronização |
+| 4 | Defeito: aprovação de contingência de diária com valor inválido em campo de chave estrangeira gerava erro 500 | Corrigido: valor convertido e existência do registro verificada; recusa com mensagem |
+| 4 | Defeito: importação CSV de credores aceitava CPF/CNPJ inválido (`get_or_create` sem validação) | Corrigido: `full_clean()` antes de gravar; erro reportado por linha |
+| 4 | Módulo morto `apps/verbas_indenizatorias/views/diarias/signatures.py` (sem rota) | Removido |
+| 9 | `tests/ferramentas/mutacao.py` (mutação por AST, alvos: motor, retenções, valores a receber, vínculos de diária, Conselho Fiscal) e workflow `mutacao.yml` semanal (segunda-feira, 09:00 UTC) e sob demanda, com mínimo de 75% por alvo | Relatório publicado como artefato da execução |
+| 10 | CI: `diff-cover` sobre `coverage.xml` contra a branch base, `--fail-under=90`, apenas em *pull requests* | Linhas alteradas nesta rodada: 100% cobertas |
+| 12 | `esperar_ate()` em `tests/e2e/conftest.py`; `wait_for_timeout` fixos substituídos por espera por condição em `test_painel_comprovantes.py`, `test_editor_documentos.py` e `test_selecao_lote.py` | — |
+
+Uso da ferramenta de mutação:
+
+```bash
+python -m tests.ferramentas.mutacao --alvo retencoes -n 40 --semente 42 --relatorio mutacao.md --minimo 75
+```
+
+Observações de projeto registradas, sem alteração de código:
+
+- Contingência de diária: o mesmo operador de contas a pagar pode abrir e aprovar a contingência
+  (as duas permissões usam o mesmo papel). Avaliar guarda `executor_diferente`.
+- Jetons e auxílios: o mesmo gestor pode solicitar e autorizar. Possível lacuna de segregação de
+  funções.
+- Jeton: o campo `reuniao` tem `max_length=7`, e o texto de exemplo do formulário ("Março/2026 ou
+  15ª Sessão") excede esse limite.
+
+Pendentes: recomendação 11 (reorganização dos arquivos de teste nomeados por rodada de simulação)
+e 13 (sincronização da branch `simulacao`).
