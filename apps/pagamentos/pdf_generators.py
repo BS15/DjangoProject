@@ -39,6 +39,27 @@ def _registro_da_etapa(processo, transicao):
     return nome, timezone.localtime(registro.criado_em).date()
 
 
+def _assinaturas_da_autorizacao(processo):
+    """[(nome, data local)] de quem autorizou, na ordem: a última sequência de transições executadas
+    com o papel ``ordenador_despesa`` (uma na autorização simples; duas na conjunta, ex.: overlay
+    CRECI-SC). Recusas não contam."""
+    from commons.workflow.models import TransicaoRegistro
+
+    if not getattr(processo, "pk", None):
+        return []
+    sequencia, ultima = [], []
+    for r in TransicaoRegistro.do_objeto(processo).select_related("usuario").order_by("criado_em", "id"):
+        if r.papel == "ordenador_despesa":
+            sequencia.append(r)
+        elif sequencia:
+            ultima, sequencia = sequencia, []
+    ultima = sequencia or ultima
+    return [
+        (r.usuario.get_full_name() or r.usuario.get_username(), timezone.localtime(r.criado_em).date())
+        for r in ultima if r.usuario and "recusar" not in r.transicao
+    ]
+
+
 def _linha_local_e_data(data):
     """Linha "Local e Data" com a cidade da instalação (ORGAO_CIDADE) e a data da etapa, quando conhecidas."""
     cidade = getattr(settings, "ORGAO_CIDADE", "") or "_____________________________"
@@ -251,17 +272,24 @@ class AutorizacaoDocument(BasePDFDocument):
         )
         _draw_wrapped_text(c, boilerplate, margin_left, y, text_width, font_name="Helvetica-Oblique", font_size=10)
 
-        sig_x = width / 2.0
-        ordenador, data = _registro_da_etapa(processo, "autorizar")
+        assinaturas = _assinaturas_da_autorizacao(processo) or [("", None)]
+        data_final = assinaturas[-1][1]
         c.setFont("Helvetica", 10)
-        c.drawCentredString(sig_x, _AUTH_SIG_Y + _AUTH_SIG_DATE_OFFSET, _linha_local_e_data(data))
-        if ordenador:
-            c.drawCentredString(sig_x, _AUTH_SIG_Y + 6, ordenador)
-        c.line(sig_x - _AUTH_SIG_HALF_WIDTH, _AUTH_SIG_Y, sig_x + _AUTH_SIG_HALF_WIDTH, _AUTH_SIG_Y)
-        c.drawCentredString(sig_x, _AUTH_SIG_Y - 14, "Ordenador(a) de Despesa")
-        if ordenador:
-            c.setFont("Helvetica-Oblique", 9)
-            c.drawCentredString(sig_x, _AUTH_SIG_Y - 30, f"Autorização registrada no sistema por {ordenador} em {data:%d/%m/%Y}.")
+        c.drawCentredString(width / 2.0, _AUTH_SIG_Y + _AUTH_SIG_DATE_OFFSET, _linha_local_e_data(data_final))
+        # Uma assinatura: centralizada. Autorização conjunta: lado a lado.
+        n = len(assinaturas)
+        meia = _AUTH_SIG_HALF_WIDTH if n == 1 else min(_AUTH_SIG_HALF_WIDTH, (text_width / n - 20) / 2)
+        for i, (ordenador, data) in enumerate(assinaturas):
+            sig_x = width / 2.0 if n == 1 else margin_left + text_width * (2 * i + 1) / (2 * n)
+            c.setFont("Helvetica", 10)
+            if ordenador:
+                c.drawCentredString(sig_x, _AUTH_SIG_Y + 6, ordenador)
+            c.line(sig_x - meia, _AUTH_SIG_Y, sig_x + meia, _AUTH_SIG_Y)
+            c.drawCentredString(sig_x, _AUTH_SIG_Y - 14, "Ordenador(a) de Despesa")
+            if ordenador:
+                c.setFont("Helvetica-Oblique", 8 if n > 1 else 9)
+                c.drawCentredString(sig_x, _AUTH_SIG_Y - 30, f"Registrada no sistema em {data:%d/%m/%Y}." if n > 1
+                                    else f"Autorização registrada no sistema por {ordenador} em {data:%d/%m/%Y}.")
 
 
 class ConselhoFiscalDocument(BasePDFDocument):

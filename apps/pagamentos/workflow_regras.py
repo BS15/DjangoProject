@@ -294,12 +294,20 @@ def analise_conselho_registrada(obj, *, situacoes: list, ligada_por: str = ""):
     return []
 
 
-@efeito("gerar_termo_processo", "Gera o PDF do termo e o anexa ao processo (sem duplicar).")
-def gerar_termo_processo(obj, *, contexto, modelo: str, arquivo: str, tipo_documento: str):
+@efeito("gerar_termo_processo",
+        "Gera o PDF do termo e o anexa ao processo (sem duplicar; ``substituir`` troca o termo já gerado).")
+def gerar_termo_processo(obj, *, contexto, modelo: str, arquivo: str, tipo_documento: str, substituir: bool = False):
     processo = obj
-    from apps.pagamentos.services.processo_documentos import gerar_anexo_por_tipo
+    from apps.pagamentos.services.processo_documentos import (
+        gerar_anexo_por_tipo,
+        remover_documento_automatico,
+    )
 
-    gerar_anexo_por_tipo(processo, modelo, processo, arquivo.format(id=processo.id), tipo_documento)
+    nome = arquivo.format(id=processo.id)
+    if substituir:
+        # Ex.: autorização conjunta: o termo da 1ª assinatura dá lugar ao termo com as duas.
+        remover_documento_automatico(processo, nome)
+    gerar_anexo_por_tipo(processo, modelo, processo, nome, tipo_documento)
 
 
 @efeito("comprovante_para_o_recolhimento", "Liga o comprovante da baixa ao recolhimento de impostos do processo.")
