@@ -33,6 +33,9 @@
         <h6 class="sidebar-section-title module-pagamentos"><i class="bi bi-cash-stack"></i> Módulo de Pagamentos</h6>
         <div class="sidebar-subsection-title">Pré-pagamento</div>
         <a href="{% url 'pagamentos:home_detail' %}" class="btn sidebar-link module-pagamentos w-100 fw-bold shadow-sm"><i class="bi bi-kanban-fill"></i> Painel de Processos de Pagamento</a>
+        {% if perms.demandas.pode_triar_demandas or perms.demandas.pode_visualizar_demandas %}
+        <a href="{% url 'demandas:caixa_entrada' %}" class="btn sidebar-link module-pagamentos w-100 fw-bold shadow-sm"><i class="bi bi-inbox-fill"></i> Caixa de Entrada</a>
+        {% endif %}
         {# Etapas geradas de workflows/processo_pagamento.yaml (paineis): só as que o usuário opera. #}
         {% etapas_do_usuario "processo_pagamento" "pre_pagamento" %}
 

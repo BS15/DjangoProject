@@ -70,6 +70,7 @@ INSTALLED_APPS = [
     'apps.verbas_indenizatorias.apps.VerbasIndenizatoriasConfig',
     'apps.retencoes.apps.RetencoesConfig',
     'apps.valores_receber.apps.ValoresReceberConfig',
+    'apps.demandas.apps.DemandasConfig',
 ]
 
 MIDDLEWARE = [
@@ -231,6 +232,8 @@ PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU = os.getenv(
 VALORES_RECEBER_CONTRADITORIO_OBRIGATORIO = os.getenv(
     'VALORES_RECEBER_CONTRADITORIO_OBRIGATORIO', 'False'
 ).lower() in ('true', '1', 'yes')
+# Caixa de entrada de demandas: avisa na triagem quando o vencimento informado cai em até N dias (não bloqueia).
+DEMANDAS_ALERTA_VENCIMENTO_DIAS = int(os.getenv('DEMANDAS_ALERTA_VENCIMENTO_DIAS', '5') or 0)
 # Nota sem boleto nem vencimento: o cadastro do processo aplica entrada + N dias corridos (0 = desligado,
 # o vencimento continua obrigatório). Regra da instalação (CRECI-SC: 7 dias, pagamentos semanais).
 PAGAMENTOS_VENCIMENTO_PADRAO_DIAS = int(os.getenv('PAGAMENTOS_VENCIMENTO_PADRAO_DIAS', '0') or 0)

@@ -13,6 +13,7 @@ from django.db import DatabaseError, transaction
 from django.db.models import Sum
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -182,13 +183,27 @@ def add_process_action(request: HttpRequest) -> HttpResponse:
     processo_form = ProcessoForm(request.POST, request.FILES, prefix="processo")
     next_url = request.POST.get("next") or request.META.get("HTTP_REFERER", "")
     trigger_a_empenhar = request.POST.get("trigger_a_empenhar") == "on"
+    demanda = None
+    if request.POST.get("demanda"):
+        # Criação a partir de uma demanda da caixa de entrada: o aceite acontece na mesma transação.
+        from django.core.exceptions import ValidationError
+
+        from apps.demandas.processo_integration import demanda_para_cadastro
+
+        try:
+            demanda = demanda_para_cadastro(request.POST["demanda"], request.user)
+        except ValidationError as exc:
+            for mensagem in exc.messages:
+                messages.error(request, mensagem)
+            return redirect("demandas:caixa_entrada")
+    voltar = reverse("pagamentos:processo_create") + (f"?demanda={demanda.pk}" if demanda else "")
 
     if not processo_form.is_valid():
         for field_errors in processo_form.errors.values():
             for err in field_errors:
                 messages.error(request, err)
         messages.error(request, "Verifique os erros no formulário da capa do processo.")
-        return redirect("pagamentos:processo_create")
+        return redirect(voltar)
 
     try:
         def mutator(processo_instancia):
@@ -197,7 +212,24 @@ def add_process_action(request: HttpRequest) -> HttpResponse:
             estado = None if trigger_a_empenhar else fluxo.estado_de_entrada()
             processo_instancia.iniciar_fluxo(request.user, estado=estado)
 
-        processo = _salvar_processo_completo(processo_form, mutator_func=mutator)
+        if demanda is None:
+            processo = _salvar_processo_completo(processo_form, mutator_func=mutator)
+        else:
+            from django.core.exceptions import ValidationError
+
+            from apps.demandas.processo_integration import aceitar_no_cadastro
+
+            try:
+                with transaction.atomic():
+                    processo = _salvar_processo_completo(processo_form, mutator_func=mutator)
+                    aceitar_no_cadastro(demanda, processo, request.user,
+                                        ciente=request.POST.get("demanda_ciente") == "on")
+            except ValidationError as exc:
+                for mensagem in exc.messages:
+                    messages.error(request, mensagem)
+                return redirect(voltar)
+            messages.success(request, f"Demanda #{demanda.pk} aceita: documentos copiados para o processo.")
+            next_url = ""
         messages.success(
             request,
             f"Processo #{processo.id} inserido com sucesso! Complete documentos, fiscais e pendências na etapa de edição.",
@@ -206,7 +238,7 @@ def add_process_action(request: HttpRequest) -> HttpResponse:
     except (DatabaseError, TypeError, ValueError):
         logger.exception("Erro crítico ao salvar processo na criação")
         messages.error(request, "Ocorreu um erro interno ao salvar no banco de dados.")
-        return redirect("pagamentos:processo_create")
+        return redirect(voltar)
 
 
 @require_POST

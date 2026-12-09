@@ -94,6 +94,11 @@ def _resolve_documento(tipo_documento, documento_id):
     if tipo_documento == "verba_auxilio_doc":
         documento = get_object_or_404(DocumentoAuxilio, id=documento_id)
         return documento, documento.auxilio
+    if tipo_documento == "demanda_doc":
+        from apps.demandas.models import DocumentoDemanda
+
+        documento = get_object_or_404(DocumentoDemanda, id=documento_id)
+        return documento, documento.demanda
     if tipo_documento in ("assinatura_rascunho", "assinatura_assinado"):
         assinatura = get_object_or_404(AssinaturaEletronica, id=documento_id)
         return assinatura, assinatura
@@ -115,6 +120,11 @@ def _has_access(user, tipo_documento, objeto_pai):
             return True
         if tipo_documento in TIPOS_VALOR_A_RECEBER:
             return False
+
+    if tipo_documento == "demanda_doc":
+        from apps.demandas.views import pode_ver as pode_ver_demandas
+
+        return pode_ver_demandas(user)
 
     if tipo_documento == "verba_diaria_comprov":
         from apps.verbas_indenizatorias.views.diarias.access import (

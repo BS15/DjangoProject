@@ -184,6 +184,7 @@ def subtipos_pagamento():
 
 GRUPOS_PERMISSOES = {
     "FUNCIONARIO(A) CONTAS A PAGAR": [
+        "demandas.pode_triar_demandas",
         "valores_receber.pode_gerir_valores_a_receber",
         "pagamentos.pode_visualizar_processos_pagamento",
         "pagamentos.pode_editar_processos_pagamento",
@@ -206,6 +207,7 @@ GRUPOS_PERMISSOES = {
         "verbas_indenizatorias.visualizar_prestacao_contas",
     ],
     "SUPERVISOR(A) CONTAS A PAGAR": [
+        "demandas.pode_triar_demandas",
         "valores_receber.pode_gerir_valores_a_receber",
         "pagamentos.pode_visualizar_processos_pagamento",
         "pagamentos.pode_editar_processos_pagamento",
@@ -248,6 +250,7 @@ GRUPOS_PERMISSOES = {
         "retencoes.pode_transmitir_reinf",
     ],
     "CONSELHEIRO(A) FISCAL": [
+        "demandas.pode_visualizar_demandas",
         "valores_receber.pode_visualizar_valores_a_receber",
         "pagamentos.pode_visualizar_processos_pagamento",
         "pagamentos.pode_auditar_conselho",

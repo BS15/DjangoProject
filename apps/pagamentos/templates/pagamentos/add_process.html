@@ -21,6 +21,28 @@ Cadastre a capa inicial. Documentos, fiscais e pendências serão informados nas
 {% block form_fields %}
 <input type="hidden" name="next" value="{{ next_url }}">
 
+{% if demanda %}
+<input type="hidden" name="demanda" value="{{ demanda.pk }}">
+<div class="card border-primary shadow-sm mb-3" id="card-demanda-origem">
+	<div class="card-body">
+		<div class="fw-bold text-primary"><i class="bi bi-inbox-fill"></i> A partir da demanda #{{ demanda.pk }} — {{ demanda.assunto }}</div>
+		<div class="small text-muted">
+			{{ demanda.remetente_nome }} · recebida em {{ demanda.recebida_em|date:"d/m/Y" }} · {{ demanda.documentos.count }} documento(s) serão copiados na ordem da triagem.
+			<a href="{% url 'demandas:detalhe' demanda.pk %}">Voltar à triagem</a>
+		</div>
+		{% if avisos_demanda %}
+		<div class="alert alert-warning small mt-2 mb-2">
+			<ul class="mb-0">{% for a in avisos_demanda %}<li>{{ a.mensagem }}</li>{% endfor %}</ul>
+		</div>
+		<div class="form-check">
+			<input type="checkbox" class="form-check-input" id="id_demanda_ciente" name="demanda_ciente">
+			<label class="form-check-label fw-bold" for="id_demanda_ciente">Estou ciente dos avisos desta demanda</label>
+		</div>
+		{% endif %}
+	</div>
+</div>
+{% endif %}
+
 {% if processo_form.non_field_errors %}
 <div class="alert alert-danger shadow-sm">
 	{{ processo_form.non_field_errors }}
