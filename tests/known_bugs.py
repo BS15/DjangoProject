@@ -21,23 +21,5 @@ BUGS: dict[str, dict] = {
     # ------------------------------------------------------------------ S1
     # ------------------------------------------------------------------ S2
     # ------------------------------------------------------------------ S3
-    "BUG-027": {
-        "titulo": "Suprimento: hub barra o backoffice e grupo canônico não concede suprimento",
-        "severidade": "S3-MÉDIA", "area": "suprimentos / governança",
-        "esperado": "Backoffice com pode_gerenciar_concessao_suprimento acessa qualquer suprimento; FUNCIONARIO(A) "
-                 "CONTAS A PAGAR concede suprimentos.",
-        "observado": "suprimento_detail exige pode_adicionar_despesas_suprimento (permissão do suprido) → 403 ao "
-                  "backoffice; o grupo canônico não recebe pode_gerenciar_concessao_suprimento.",
-        "doc": "docs/arquitetura/controle_acesso_contextual.md §3.1; catalogo_permissoes_grupos.md",
-        "local": "apps/suprimentos/views/prestacao_contas/panels.py:45; setup_headstart.py",
-    },
-    "BUG-028": {
-        "titulo": "Suprimento: despesa aceita após envio da prestação",
-        "severidade": "S3-MÉDIA", "area": "suprimentos",
-        "esperado": "Despesas só com prestação ABERTA.",
-        "observado": "Nova despesa é gravada com prestação ENVIADA.",
-        "doc": "docs/fluxos/suprimento_fundos.md §3",
-        "local": "apps/suprimentos/views/prestacao_contas/actions.py",
-    },
     # ------------------------------------------------------------------ S4
 }

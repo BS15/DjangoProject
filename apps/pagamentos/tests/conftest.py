@@ -5,7 +5,6 @@ import uuid
 from decimal import Decimal
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from pypdf import PdfWriter
 
@@ -36,19 +35,6 @@ def _pdf_bytes(paginas=1):
 @pytest.fixture
 def pdf_bytes():
     return _pdf_bytes()
-
-
-@pytest.fixture
-def user_factory(db):
-    def factory(username_prefix="user"):
-        username = f"{username_prefix}_{uuid.uuid4().hex[:8]}"
-        return get_user_model().objects.create_user(
-            username=username,
-            password="x",
-            email=f"{username}@example.com",
-        )
-
-    return factory
 
 
 @pytest.fixture

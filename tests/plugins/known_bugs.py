@@ -93,15 +93,15 @@ def pytest_runtest_makereport(item, call):
 
 
 def pytest_terminal_summary(terminalreporter, exitstatus, config):
-    if not _RESULTADOS:
-        return
     tr = terminalreporter
-    tr.section("Registro de defeitos conhecidos (tests/known_bugs.py)")
+    if _RESULTADOS:
+        tr.section("Registro de defeitos conhecidos (tests/known_bugs.py)")
     for bug_id in sorted(_RESULTADOS):
         estados = {estado for _, estado in _RESULTADOS[bug_id]}
         resumo = "REPRODUZ" if estados == {"reproduz"} else "POSSIVELMENTE CORRIGIDO"
         tr.write_line(f"{bug_id} [{BUGS[bug_id]['severidade']}] {resumo}: {BUGS[bug_id]['titulo']}")
 
+    # O relatório é gerado mesmo com o registro vazio (senão o Markdown antigo continuaria publicado).
     caminho = config.getoption("--known-bugs-report")
     if caminho:
         os.makedirs(os.path.dirname(os.path.abspath(caminho)), exist_ok=True)

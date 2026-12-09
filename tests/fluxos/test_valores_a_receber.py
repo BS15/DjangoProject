@@ -330,3 +330,68 @@ def test_encargos_de_atraso_abrem_irregularidade_sem_responsavel(processo_pago, 
     ao_registrar_encargos_de_atraso(recolhimento=recolhimento, valor=Decimal(0))
     assert _estado(valor) == "cancelado"
     assert ValorAReceber.objects.count() == 1
+
+
+# ---------------------------------------------------------------------------------------------------
+# Bordas e controles (lacunas apontadas pelo teste de mutação — docs/qualidade/avaliacao_estrutura_testes.md §5.1)
+# ---------------------------------------------------------------------------------------------------
+def _valor_do_servidor(builder, persona_factory, processo, operador):
+    servidor = persona_factory("servidor_devedor", grupos=["FUNCIONARIO(A) CONTAS A PAGAR"])
+    credor = builder.credor(tipo="PF", usuario=servidor.user)
+    valor = services.criar_valor_a_receber(
+        processo=processo, motivo=ValorAReceber.MOTIVO_DIARIA_NAO_UTILIZADA, valor=Decimal("90.00"),
+        descricao="Diária não utilizada.", usuario=operador.user, devedor=credor,
+        tipo_devedor=ValorAReceber.DEVEDOR_SERVIDOR,
+    )
+    return servidor, valor
+
+
+def test_devedor_nao_registra_recebimento_do_proprio_valor(builder, persona_factory, operador, processo_pago):
+    servidor, valor = _valor_do_servidor(builder, persona_factory, processo_pago, operador)
+    with pytest.raises(PermissionDenied):
+        services.registrar_recebimento(valor, valor="90.00", data=HOJE, comprovante=pdf_upload("c.pdf"),
+                                       usuario=servidor.user)
+    assert not valor.recebimentos.exists()
+    # Recebimento automático (gerado pelo fluxo de origem) não passa pela segregação.
+    services.registrar_recebimento(valor, valor="90.00", data=HOJE, comprovante=pdf_upload("c.pdf"),
+                                   usuario=servidor.user, automatico=True)
+    assert _estado(valor) == "recebido"
+
+
+def test_recebimento_de_valor_zero_e_recusado(operador, processo_pago):
+    valor = _irregularidade(processo_pago, operador.user)
+    services.dispensar_contraditorio(valor, justificativa="Reconhecido.", ciente=True, usuario=operador.user)
+    with pytest.raises(ValidationError, match="Informe o valor recebido"):
+        services.registrar_recebimento(valor, valor="0.00", data=HOJE, comprovante=pdf_upload("c.pdf"),
+                                       usuario=operador.user)
+    assert not valor.recebimentos.exists()
+
+
+def test_apuracao_so_e_editavel_antes_da_cobranca(operador, processo_pago):
+    valor = _irregularidade(processo_pago, operador.user, valor="300.00")
+    services.atualizar_apuracao(valor, {"valor": Decimal("280.00")}, operador.user)
+    valor.refresh_from_db()
+    assert valor.valor == Decimal("280.00")
+
+    services.dispensar_contraditorio(valor, justificativa="Reconhecido.", ciente=True, usuario=operador.user)
+    with pytest.raises(ValidationError, match="durante a apuração"):
+        services.atualizar_apuracao(valor, {"valor": Decimal("10.00")}, operador.user)
+    valor.refresh_from_db()
+    assert valor.valor == Decimal("280.00")
+
+
+def test_devedor_nao_edita_a_propria_apuracao(builder, persona_factory, operador, processo_pago):
+    servidor = persona_factory("servidor_apuracao", grupos=["FUNCIONARIO(A) CONTAS A PAGAR"])
+    credor = builder.credor(tipo="PF", usuario=servidor.user)
+    valor = _irregularidade(processo_pago, operador.user, devedor=credor)
+    with pytest.raises(PermissionDenied):
+        services.atualizar_apuracao(valor, {"valor": Decimal("1.00")}, servidor.user)
+
+
+def test_encargos_zerados_sem_registro_anterior_nao_criam_valor(processo_pago):
+    from apps.valores_receber.receptores import ao_registrar_encargos_de_atraso
+
+    recolhimento = SimpleNamespace(pk=78, processo_recolhimento=processo_pago, codigo_imposto=None,
+                                   competencia=date(2026, 10, 1))
+    assert ao_registrar_encargos_de_atraso(recolhimento=recolhimento, valor=Decimal(0)) is None
+    assert not ValorAReceber.objects.exists()

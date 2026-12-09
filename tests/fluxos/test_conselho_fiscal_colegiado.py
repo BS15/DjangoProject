@@ -286,3 +286,98 @@ class TestConclusao:
         assert resposta.context["pode_presidir"]
         assert b'id="card-presidencia"' in resposta.content
         assert len(resposta.context["carga"]) == 3
+
+
+class TestAcoesDaPresidencia:
+    """Validações das actions da presidência (lacunas do teste de mutação, avaliacao_estrutura_testes.md §5.1)."""
+
+    def _definir(self, presidente, reuniao, **dados):
+        url = reverse("pagamentos:definir_periodo_reuniao_action", args=[reuniao.pk])
+        return mensagens(presidente.post(url, dados, follow=True))
+
+    def test_define_periodo_e_criterio(self, reuniao, conselho):
+        msgs = self._definir(conselho["presidente"], reuniao, periodo_inicio="2026-04-01",
+                             periodo_fim="2026-06-30", criterio_distribuicao="risco")
+        assert any("salvos" in m for m in msgs)
+        reuniao.refresh_from_db()
+        assert (reuniao.periodo_inicio, reuniao.periodo_fim) == (date(2026, 4, 1), date(2026, 6, 30))
+        assert reuniao.criterio_distribuicao == "risco"
+
+    def test_periodo_com_fim_antes_do_inicio_e_recusado(self, reuniao, conselho):
+        msgs = self._definir(conselho["presidente"], reuniao, periodo_inicio="2026-06-30", periodo_fim="2026-04-01")
+        assert any("anterior ao início" in m for m in msgs)
+        reuniao.refresh_from_db()
+        assert reuniao.periodo_fim == date(2026, 3, 31)
+
+    def test_periodo_de_um_dia_e_aceito(self, reuniao, conselho):
+        self._definir(conselho["presidente"], reuniao, periodo_inicio="2026-05-10", periodo_fim="2026-05-10")
+        reuniao.refresh_from_db()
+        assert reuniao.periodo_inicio == reuniao.periodo_fim == date(2026, 5, 10)
+
+    def test_criterio_invalido_e_recusado(self, reuniao, conselho):
+        msgs = self._definir(conselho["presidente"], reuniao, periodo_inicio="2026-01-01",
+                             periodo_fim="2026-03-31", criterio_distribuicao="sorteio")
+        assert any("Critério de distribuição inválido" in m for m in msgs)
+        reuniao.refresh_from_db()
+        assert reuniao.criterio_distribuicao == "igual"
+
+    def test_data_invalida_e_recusada(self, reuniao, conselho):
+        msgs = self._definir(conselho["presidente"], reuniao, periodo_inicio="31/01/2026", periodo_fim="2026-03-31")
+        assert any("Data inválida" in m for m in msgs)
+
+    def test_reuniao_concluida_nao_muda_periodo(self, reuniao, conselho):
+        reuniao.status = StatusReuniaoConselho.CONCLUIDA
+        reuniao.save(update_fields=["status"])
+        msgs = self._definir(conselho["presidente"], reuniao, periodo_inicio="2026-04-01", periodo_fim="2026-06-30")
+        assert any("Reunião concluída" in m for m in msgs)
+        reuniao.refresh_from_db()
+        assert reuniao.periodo_inicio == date(2026, 1, 1)
+
+    def test_distribuir_pela_tela_avisa_processo_sem_relator(self, builder, reuniao, conselho):
+        MembroConselhoFiscal.objects.exclude(pk=conselho["ana"].membro.pk).update(participa_distribuicao=False)
+        livre = _processo_do_periodo(builder)
+        impedido = _processo_do_periodo(builder, credor=builder.credor(usuario=conselho["ana"].user))
+        servico.montar_pauta_do_periodo(reuniao, conselho["presidente"].user)
+        resposta = conselho["presidente"].post(reverse("pagamentos:distribuir_pauta_action", args=[reuniao.pk]),
+                                               follow=True)
+        msgs = mensagens(resposta)
+        assert any(m == "1 processo(s) distribuído(s)." for m in msgs)
+        assert any("Sem relator desimpedido" in m and f"#{impedido.pk}" in m for m in msgs)
+        assert not any(f"#{livre.pk}" in m for m in msgs if "Sem relator" in m)
+
+    def test_distribuir_sem_impedimento_nao_avisa(self, builder, reuniao, conselho):
+        _processo_do_periodo(builder)
+        servico.montar_pauta_do_periodo(reuniao, conselho["presidente"].user)
+        resposta = conselho["presidente"].post(reverse("pagamentos:distribuir_pauta_action", args=[reuniao.pk]),
+                                               follow=True)
+        assert not any("Sem relator" in m for m in mensagens(resposta))
+
+    def test_recalcular_risco_informa_o_modo(self, builder, reuniao, conselho):
+        _processo_do_periodo(builder)
+        servico.montar_pauta_do_periodo(reuniao, conselho["presidente"].user)
+        resposta = conselho["presidente"].post(
+            reverse("pagamentos:recalcular_risco_reuniao_action", args=[reuniao.pk]), follow=True)
+        msgs = [m for m in mensagens(resposta) if "Risco recalculado" in m]
+        assert len(msgs) == 1
+        assert ("semente" in msgs[0]) != ("Revisão integral" in msgs[0])
+
+    def test_edicao_de_membro_desmarca_ativo(self, conselho):
+        membro = conselho["bruno"].membro
+        conselho["presidente"].post(reverse("pagamentos:salvar_membro_conselho_action"), {
+            "membro": membro.pk, "funcao": "titular", "inicio_mandato": "2026-01-01", "ativo_presente": "1",
+        })
+        membro.refresh_from_db()
+        assert not membro.ativo
+
+    def test_membro_sem_inicio_de_mandato_e_recusado(self, conselho, persona_factory):
+        novo = persona_factory("dora")
+        resposta = conselho["presidente"].post(reverse("pagamentos:salvar_membro_conselho_action"),
+                                               {"usuario": novo.user.pk, "funcao": "suplente"}, follow=True)
+        assert any("início do mandato" in m for m in mensagens(resposta))
+        assert not MembroConselhoFiscal.objects.filter(usuario=novo.user).exists()
+
+    def test_tela_de_membros_so_para_o_conselho_e_presidencia_marcada(self, conselho, persona_factory):
+        url = reverse("pagamentos:membros_conselho_list")
+        assert persona_factory("fora_do_conselho").get(url).status_code == 403
+        assert conselho["presidente"].get(url).context["pode_presidir"]
+        assert not conselho["ana"].get(url).context["pode_presidir"]
