@@ -95,9 +95,11 @@ class ReuniaoConselhoFiscal(models.Model):
     periodo_inicio = models.DateField("Pagamentos de", null=True, blank=True)
     periodo_fim = models.DateField("Pagamentos até", null=True, blank=True)
     CRITERIO_IGUAL = "igual"
+    CRITERIO_RISCO = "risco"
     CRITERIO_MANUAL = "manual"
     CRITERIO_CHOICES = [
         (CRITERIO_IGUAL, "Divisão igual (quantidade e valor equilibrados)"),
+        (CRITERIO_RISCO, "Por risco (processos de maior risco espalhados primeiro)"),
         (CRITERIO_MANUAL, "Manual"),
     ]
     criterio_distribuicao = models.CharField(
@@ -106,6 +108,19 @@ class ReuniaoConselhoFiscal(models.Model):
     concluida_em = models.DateTimeField(null=True, blank=True)
     concluida_por = models.ForeignKey(
         "auth.User", on_delete=models.PROTECT, null=True, blank=True, related_name="reunioes_conselho_concluidas",
+    )
+    # Modo de revisão aplicado na seleção (integral ou risco) e semente da amostra (reprodutível).
+    modo_revisao = models.CharField("Modo de revisão", max_length=20, blank=True, default="")
+    semente_amostra = models.BigIntegerField("Semente da amostra", null=True, blank=True)
+    # Parecer assinado (ICP) devolvido pelo sistema de processos ou anexado à mão.
+    parecer_numero = models.CharField("Nº do parecer", max_length=60, blank=True, default="")
+    parecer_assinado = models.FileField(
+        "Parecer assinado", upload_to="conselho/pareceres/%Y/", null=True, blank=True,
+        validators=[validar_arquivo_seguro],
+    )
+    parecer_registrado_em = models.DateTimeField(null=True, blank=True)
+    parecer_registrado_por = models.ForeignKey(
+        "auth.User", on_delete=models.PROTECT, null=True, blank=True, related_name="pareceres_conselho_registrados",
     )
 
     class Meta:

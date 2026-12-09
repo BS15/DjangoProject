@@ -91,6 +91,24 @@ class AnaliseConselho(models.Model):
     # Evidência de que o relator abriu o processo (primeira e última vez).
     aberto_pela_primeira_vez_em = models.DateTimeField(null=True, blank=True)
     aberto_por_ultimo_em = models.DateTimeField(null=True, blank=True)
+    # Painel por risco: pontuação, motivos ([{"codigo", "descricao", "peso"}]) e seleção para análise.
+    pontuacao_risco = models.PositiveIntegerField("Pontuação de risco", default=0)
+    motivos_risco = models.JSONField("Motivos do risco", default=list, blank=True)
+    selecionada = models.BooleanField(
+        "Selecionada para análise", default=True,
+        help_text="No modo integral, sempre. No modo risco, pontuação acima do corte ou sorteada na amostra.",
+    )
+    MOTIVO_INTEGRAL = "integral"
+    MOTIVO_RISCO = "risco"
+    MOTIVO_AMOSTRA = "amostra"
+    MOTIVO_FORA_AMOSTRA = "fora_amostra"
+    MOTIVO_SELECAO_CHOICES = [
+        (MOTIVO_INTEGRAL, "Revisão integral"),
+        (MOTIVO_RISCO, "Pontuação de risco acima do corte"),
+        (MOTIVO_AMOSTRA, "Sorteado na amostra"),
+        (MOTIVO_FORA_AMOSTRA, "Fora da amostra"),
+    ]
+    motivo_selecao = models.CharField(max_length=20, choices=MOTIVO_SELECAO_CHOICES, default=MOTIVO_INTEGRAL)
     history = HistoricalRecords()
 
     class Meta:
@@ -107,3 +125,8 @@ class AnaliseConselho(models.Model):
     @property
     def concluida(self) -> bool:
         return self.situacao in self.SITUACOES_CONCLUSIVAS
+
+    @property
+    def resolvida(self) -> bool:
+        """Conta para os 100%: analisada de forma conclusiva, ou fora da amostra (modo risco)."""
+        return self.concluida or not self.selecionada

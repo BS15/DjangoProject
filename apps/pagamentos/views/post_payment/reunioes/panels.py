@@ -7,7 +7,7 @@ from django.views.decorators.http import require_GET
 from apps.pagamentos import fluxo
 from apps.pagamentos.domain_models import Processo, ReuniaoConselho
 from apps.pagamentos.forms import PendenciaForm
-from apps.pagamentos.services import conselho_fiscal
+from apps.pagamentos.services import conselho_fiscal, risco_conselho
 from apps.pagamentos.views.acesso_fluxo import pode_operar_tela, tela_de_painel
 from commons.shared.query_tools import resolver_parametros_ordenacao
 
@@ -67,7 +67,10 @@ def analise_reuniao_view(request, reuniao_id):
     analises = {a.processo_id: a for a in reuniao.analises.select_related("relator__usuario")}
     for processo in processos_na_pauta:
         processo.analise_conselho = analises.get(processo.pk)
+    # Painel por risco: maior pontuação primeiro (no modo integral, só ordena e destaca).
+    processos_na_pauta.sort(key=lambda p: -(p.analise_conselho.pontuacao_risco if p.analise_conselho else 0))
     ativa = reuniao.status in conselho_fiscal.REUNIAO_ATIVA
+    pendencias = conselho_fiscal.pendencias_para_concluir(reuniao) if ativa else []
     context = {
         "reuniao": reuniao,
         "processos": processos_na_pauta,
@@ -77,8 +80,12 @@ def analise_reuniao_view(request, reuniao_id):
         "carga": conselho_fiscal.carga_por_relator(reuniao) if analises else [],
         "membros_distribuicao": conselho_fiscal.membros_da_distribuicao(reuniao),
         "fora_da_pauta": conselho_fiscal.fora_da_pauta(reuniao).count(),
-        "pendencias_conclusao": conselho_fiscal.pendencias_para_concluir(reuniao) if ativa else [],
+        "pendencias_conclusao": pendencias,
+        # O parecer aprova em lote: só a deliberação pode faltar.
+        "pendencias_parecer": [p for p in pendencias if "aguardam a deliberação" not in p],
         "criterios": ReuniaoConselho.CRITERIO_CHOICES,
+        "modo_revisao": risco_conselho.modo(),
+        "fora_da_amostra": sum(1 for a in analises.values() if not a.selecionada),
     }
     return render(request, "pagamentos/analise_reuniao.html", context)
 

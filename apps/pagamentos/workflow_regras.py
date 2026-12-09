@@ -284,6 +284,8 @@ def analise_conselho_registrada(obj, *, situacoes: list, ligada_por: str = ""):
     if ligada_por and not getattr(settings, ligada_por, False):
         return []
     analise = AnaliseConselho.objects.filter(reuniao_id=obj.reuniao_conselho_id, processo=obj).first()
+    if analise is not None and not analise.selecionada:
+        return []  # modo risco: fora da amostra, o Conselho delibera sem análise individual
     if analise is None or analise.situacao not in situacoes:
         rotulos = dict(AnaliseConselho.SITUACAO_CHOICES)
         exigidas = " ou ".join(rotulos[s].lower() for s in situacoes)

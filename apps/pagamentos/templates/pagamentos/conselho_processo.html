@@ -54,6 +54,11 @@
 		<span class="badge {% if analise.situacao == 'pendente' %}bg-secondary{% elif analise.situacao == 'diligencia' %}bg-warning text-dark{% elif analise.situacao == 'com_ressalva' %}bg-info{% else %}bg-success{% endif %}">{{ analise.get_situacao_display }}</span>
 	</div>
 	<div class="card-body">
+		{% if analise.motivos_risco %}
+		<div class="alert alert-warning py-2 small mb-2" id="motivos-risco"><strong>Risco {{ analise.pontuacao_risco }}:</strong>
+			{% for m in analise.motivos_risco %}{{ m.descricao }}{% if m.detalhe %} ({{ m.detalhe }}){% endif %}{% if not forloop.last %}; {% endif %}{% endfor %}</div>
+		{% endif %}
+		{% if not analise.selecionada %}<div class="small text-muted mb-2">Fora da amostra desta reunião: análise individual não obrigatória.</div>{% endif %}
 		<div class="small text-muted mb-2">Relator: {{ analise.relator|default:"a definir" }}{% if analise.analisado_em %} · registrada em {{ analise.analisado_em|date:"d/m/Y H:i" }}{% endif %}</div>
 		{% if analise.observacao %}<div class="mb-2">{{ analise.observacao|linebreaksbr }}</div>{% endif %}
 		{% if pode_registrar_analise %}

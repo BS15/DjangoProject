@@ -44,6 +44,13 @@
       ]
     },
     {
+      "funcao": "apps/pagamentos/services/conselho_fiscal.py::registrar_parecer",
+      "permissoes": [],
+      "transicoes": [
+        "aprovar_conselho"
+      ]
+    },
+    {
       "funcao": "apps/pagamentos/views/payment/autorizacao/actions.py::autorizar_pagamento",
       "permissoes": [
         "pagamentos.pode_autorizar_pagamento"

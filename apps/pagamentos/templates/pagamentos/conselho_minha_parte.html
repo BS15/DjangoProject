@@ -20,7 +20,7 @@
 	<div class="card-body p-0">
 		<table class="table table-hover align-middle mb-0" id="tabela-minha-parte">
 			<thead class="table-light">
-				<tr><th class="ps-3">Reunião</th><th>Processo</th><th>Credor</th><th>Pago em</th><th class="text-end">Valor</th><th>Análise</th><th></th></tr>
+				<tr><th class="ps-3">Reunião</th><th>Processo</th><th>Credor</th><th>Pago em</th><th class="text-end">Valor</th><th class="text-center">Risco</th><th>Análise</th><th></th></tr>
 			</thead>
 			<tbody>
 			{% for a in analises %}
@@ -30,6 +30,7 @@
 				<td>{{ a.processo.credor|truncatechars:40 }}</td>
 				<td>{{ a.processo.data_pagamento|date:"d/m/Y"|default:"—" }}</td>
 				<td class="text-end">{{ a.processo.valor_liquido|br_currency }}</td>
+				<td class="text-center"><span class="badge {% if a.pontuacao_risco >= 5 %}bg-danger{% elif a.pontuacao_risco > 0 %}bg-warning text-dark{% else %}bg-light text-muted border{% endif %}" title="{% for m in a.motivos_risco %}{{ m.descricao }}{% if not forloop.last %}; {% endif %}{% empty %}Nenhum sinal de risco{% endfor %}">{{ a.pontuacao_risco }}</span></td>
 				<td>
 					{% if a.situacao == "pendente" %}<span class="badge bg-secondary">Pendente</span>
 					{% elif a.situacao == "diligencia" %}<span class="badge bg-warning text-dark">Diligência</span>
@@ -40,7 +41,7 @@
 				<td><a href="{% url 'pagamentos:conselho_processo_detail' a.processo_id %}" class="btn btn-sm btn-info text-white"><i class="bi bi-eye-fill"></i> Analisar</a></td>
 			</tr>
 			{% empty %}
-			<tr><td colspan="7" class="text-center text-muted py-5"><i class="bi bi-inbox fs-2 d-block mb-2"></i>Nenhum processo distribuído para você em reunião ativa.</td></tr>
+			<tr><td colspan="8" class="text-center text-muted py-5"><i class="bi bi-inbox fs-2 d-block mb-2"></i>Nenhum processo distribuído para você em reunião ativa.</td></tr>
 			{% endfor %}
 			</tbody>
 		</table>

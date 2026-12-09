@@ -20,6 +20,7 @@ from django.utils import timezone
 
 from apps.demandas import fluxo
 from apps.demandas.models import Demanda, DocumentoDemanda
+from commons.workflow.avisos import registrar_avisos
 from commons.workflow.excecoes import TransicaoBloqueada
 
 logger = logging.getLogger(__name__)
@@ -267,6 +268,8 @@ def _aceitar(demanda, processo, usuario, *, juntada, ciente):
             demanda.responsavel = usuario
         demanda.save(update_fields=["processo", "juntada", "responsavel"])
         copiados = _copiar_documentos(demanda, processo, usuario)
+        # O processo herda os avisos reconhecidos na triagem (painel de risco do Conselho Fiscal).
+        registrar_avisos(processo, lista, usuario, contexto=f"demanda #{demanda.pk}")
         _transicionar(demanda, fluxo.ACAO_ACEITAR, usuario, trilha={
             "processo": processo.pk, "juntada": juntada, "documentos_copiados": [d.pk for d in copiados],
             "avisos": lista, "ciente": bool(lista),

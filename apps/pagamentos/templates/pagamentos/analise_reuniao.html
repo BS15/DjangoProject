@@ -36,6 +36,7 @@
 					<div class="small text-muted mb-2">
 						Período: {% if reuniao.periodo_inicio %}pagamentos de {{ reuniao.periodo_inicio|date:"d/m/Y" }} a {{ reuniao.periodo_fim|date:"d/m/Y" }}{% else %}não definido{% endif %}
 						· {{ reuniao.get_criterio_distribuicao_display }}
+						· Revisão {% if modo_revisao == "risco" %}por risco com amostra{% if reuniao.semente_amostra %} (semente {{ reuniao.semente_amostra }}){% endif %}{% if fora_da_amostra %} · {{ fora_da_amostra }} fora da amostra{% endif %}{% else %}integral{% endif %}
 						{% if fora_da_pauta %}<span class="badge bg-danger ms-1" id="fora-da-pauta">{{ fora_da_pauta }} processo(s) do período fora da pauta</span>{% endif %}
 					</div>
 					{% if pode_presidir %}
@@ -50,6 +51,8 @@
 					<div class="d-flex flex-wrap gap-2">
 						<form method="post" action="{% url 'pagamentos:montar_pauta_periodo_action' reuniao.id %}" id="form-pauta-periodo">{% csrf_token %}
 							<button class="btn btn-sm btn-primary" {% if not reuniao.periodo_inicio %}disabled{% endif %}><i class="bi bi-list-check"></i> Incluir todos os processos do período</button></form>
+						<form method="post" action="{% url 'pagamentos:recalcular_risco_reuniao_action' reuniao.id %}" id="form-risco">{% csrf_token %}
+							<button class="btn btn-sm btn-outline-secondary"><i class="bi bi-speedometer2"></i> Recalcular risco</button></form>
 						<form method="post" action="{% url 'pagamentos:distribuir_pauta_action' reuniao.id %}" id="form-distribuir">{% csrf_token %}
 							<button class="btn btn-sm btn-outline-primary" {% if not membros_distribuicao %}disabled title="Cadastre os membros do Conselho"{% endif %}><i class="bi bi-shuffle"></i> Distribuir entre os conselheiros</button>
 							<label class="small ms-1"><input type="checkbox" name="redistribuir" class="form-check-input"> refazer as pendentes</label></form>
@@ -88,6 +91,24 @@
 		</div>
 	</div>
 
+	<div class="card shadow-sm border-0 mb-3" id="card-dossie">
+		<div class="card-body d-flex flex-wrap align-items-center gap-3">
+			<div class="fw-bold"><i class="bi bi-journal-text"></i> Dossiê e parecer</div>
+			<a href="{% url 'pagamentos:dossie_reuniao_pdf_detail' reuniao.id %}" target="_blank" class="btn btn-sm btn-outline-dark" id="link-dossie-pdf"><i class="bi bi-file-pdf"></i> Dossiê (PDF)</a>
+			<a href="{% url 'pagamentos:dossie_reuniao_planilha_detail' reuniao.id %}" class="btn btn-sm btn-outline-success" id="link-dossie-planilha"><i class="bi bi-file-earmark-spreadsheet"></i> Planilha</a>
+			{% if reuniao.parecer_numero %}
+			<span class="small">Parecer nº <strong>{{ reuniao.parecer_numero }}</strong> registrado em {{ reuniao.parecer_registrado_em|date:"d/m/Y H:i" }}{% if reuniao.parecer_assinado %} · <a href="{{ reuniao.parecer_assinado.url }}" target="_blank">PDF assinado</a>{% endif %}</span>
+			{% elif pode_presidir %}
+			<form method="post" enctype="multipart/form-data" action="{% url 'pagamentos:registrar_parecer_reuniao_action' reuniao.id %}" class="d-flex flex-wrap gap-2 align-items-center ms-auto" id="form-parecer">{% csrf_token %}
+				<input type="text" name="parecer_numero" class="form-control form-control-sm" style="width: 10rem" placeholder="Nº do parecer" required>
+				<input type="file" name="parecer_assinado" accept="application/pdf" class="form-control form-control-sm" style="width: 16rem" required>
+				<button class="btn btn-sm btn-success" {% if pendencias_parecer %}disabled title="Conclua as análises antes"{% endif %}><i class="bi bi-patch-check"></i> Registrar parecer assinado e aprovar</button>
+			</form>
+			{% endif %}
+		</div>
+		{% if pode_presidir and not reuniao.parecer_numero %}<div class="card-footer bg-white small text-muted">O parecer assinado aprova de uma vez todos os processos da pauta que aguardam o Conselho e conclui a reunião. Exige 100% das análises registradas, sem diligência pendente.</div>{% endif %}
+	</div>
+
 	<!-- Selection action bar -->
 	<div id="start-conselho-bar" class="alert alert-info d-flex align-items-center gap-3 mb-3 shadow-sm">
 		<i class="bi bi-check2-square fs-5"></i>
@@ -122,6 +143,7 @@
 						<th>N° SISCAC</th>
 						<th>Data Pag.</th>
 						<th class="text-end pe-4">Valor</th>
+						<th class="text-center">Risco</th>
 						<th>Relator / análise</th>
 						<th class="text-center">Ações</th>
 					</tr>
@@ -141,10 +163,16 @@
 						<td>{{ processo.n_pagamento_siscac|default:"-" }}</td>
 						<td>{{ processo.data_pagamento|br_date }}</td>
 						<td class="text-end pe-4 fw-bold text-dark">{{ processo.valor_liquido|br_currency }}</td>
+						<td class="text-center small">
+							{% with a=processo.analise_conselho %}{% if a %}
+							<span class="badge {% if a.pontuacao_risco >= 5 %}bg-danger{% elif a.pontuacao_risco > 0 %}bg-warning text-dark{% else %}bg-light text-muted border{% endif %}" title="{% for m in a.motivos_risco %}{{ m.descricao }}{% if m.detalhe %} ({{ m.detalhe }}){% endif %}{% if not forloop.last %}; {% endif %}{% empty %}Nenhum sinal de risco{% endfor %}">{{ a.pontuacao_risco }}</span>
+							{% if not a.selecionada %}<div><span class="badge bg-light text-muted border">fora da amostra</span></div>{% endif %}
+							{% endif %}{% endwith %}
+						</td>
 						<td class="small">
 							{% with a=processo.analise_conselho %}
 							{% if a %}
-								{% if pode_presidir and a.situacao != "sem_ressalvas" and a.situacao != "com_ressalva" %}
+								{% if pode_presidir and a.selecionada and a.situacao != "sem_ressalvas" and a.situacao != "com_ressalva" %}
 								<form method="post" action="{% url 'pagamentos:atribuir_relator_action' a.pk %}" class="d-flex gap-1">{% csrf_token %}
 									<select name="relator" class="form-select form-select-sm" onchange="this.form.submit()">
 										<option value="">— sem relator —</option>
@@ -170,7 +198,7 @@
 					</tr>
 					{% empty %}
 					<tr>
-						<td colspan="10" class="text-center py-5 text-muted">
+						<td colspan="11" class="text-center py-5 text-muted">
 							<i class="bi bi-inbox fs-2 d-block mb-2 text-secondary"></i>
 							Nenhum processo nesta pauta.
 						</td>
