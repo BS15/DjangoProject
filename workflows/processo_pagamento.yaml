@@ -294,6 +294,10 @@ transicoes:
           modelo: auditoria
           arquivo: "Termo_Auditoria_Proc_{id}.pdf"
           tipo_documento: TERMO DE AUDITORIA
+      # Registro no sistema de processos (1Doc no CRECI-SC): o processo "morre" no financeiro aqui,
+      # antes do Conselho Fiscal. Só enfileira; sem backend configurado, não faz nada. Para registrar
+      # em outro ponto, mova este efeito para outra transição.
+      - registrar_no_sistema_processos: {}
   recusar_contabilizacao:
     de: pago_a_contabilizar
     para: pago_em_conferencia
@@ -328,6 +332,10 @@ transicoes:
     de: aprovado_pendente_arquivamento
     para: arquivado
     papel: arquivista
+    guardas:
+      # Com o sistema de processos, o arquivo oficial é o registrado lá (CRECI-SC: ligar com o 1Doc).
+      - registro_externo_confirmado:
+          ligada_por: SISTEMA_PROCESSOS_EXIGE_REGISTRO_PARA_ARQUIVAR
   cancelar:
     de: &cancelaveis
       [a_empenhar, aguardando_liquidacao, a_pagar_pendente_autorizacao, a_pagar_enviado_autorizacao,
@@ -336,6 +344,10 @@ transicoes:
     para: cancelado_anulado
     papel: operador_contas_a_pagar
     exige_justificativa: true
+    efeitos:
+      # Já registrado no sistema de processos: junta o cancelamento lá; veio de demanda externa e ainda
+      # não foi registrado: registra como cancelado (nada fica órfão).
+      - registrar_no_sistema_processos: {cancelado: true}
   cancelar_por_vinculo:
     # Cancelar a última verba (ou o suprimento) de um processo cancela o processo.
     de: *cancelaveis
@@ -343,3 +355,5 @@ transicoes:
     papel: cancelamento_vinculado
     rotulo: Cancelar (verba ou suprimento cancelado)
     exige_justificativa: true
+    efeitos:
+      - registrar_no_sistema_processos: {cancelado: true}

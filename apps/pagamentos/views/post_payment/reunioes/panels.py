@@ -9,6 +9,8 @@ from apps.pagamentos.domain_models import Processo, ReuniaoConselho
 from apps.pagamentos.forms import PendenciaForm
 from apps.pagamentos.services import conselho_fiscal, risco_conselho
 from apps.pagamentos.views.acesso_fluxo import pode_operar_tela, tela_de_painel
+from commons.integracoes.models import ReferenciaExterna
+from commons.integracoes.sistema_processos import obter_backend
 from commons.shared.query_tools import resolver_parametros_ordenacao
 
 
@@ -86,6 +88,8 @@ def analise_reuniao_view(request, reuniao_id):
         "criterios": ReuniaoConselho.CRITERIO_CHOICES,
         "modo_revisao": risco_conselho.modo(),
         "fora_da_amostra": sum(1 for a in analises.values() if not a.selecionada),
+        "sistema_processos_ativo": obter_backend().ativo,
+        "parecer_externo": ReferenciaExterna.do_objeto(reuniao, tipo=ReferenciaExterna.PARECER).first(),
     }
     return render(request, "pagamentos/analise_reuniao.html", context)
 

@@ -15,6 +15,7 @@ __all__ = [
     "distribuir_pauta_action",
     "dossie_reuniao_pdf_view",
     "dossie_reuniao_planilha_view",
+    "enviar_parecer_reuniao_action",
     "membros_conselho_view",
     "minha_parte_conselho_view",
     "montar_pauta_periodo_action",

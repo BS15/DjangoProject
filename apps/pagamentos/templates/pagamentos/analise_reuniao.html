@@ -98,7 +98,13 @@
 			<a href="{% url 'pagamentos:dossie_reuniao_planilha_detail' reuniao.id %}" class="btn btn-sm btn-outline-success" id="link-dossie-planilha"><i class="bi bi-file-earmark-spreadsheet"></i> Planilha</a>
 			{% if reuniao.parecer_numero %}
 			<span class="small">Parecer nº <strong>{{ reuniao.parecer_numero }}</strong> registrado em {{ reuniao.parecer_registrado_em|date:"d/m/Y H:i" }}{% if reuniao.parecer_assinado %} · <a href="{{ reuniao.parecer_assinado.url }}" target="_blank">PDF assinado</a>{% endif %}</span>
+			{% elif parecer_externo %}
+			<span class="small" id="parecer-enviado">Minuta e dossiê no sistema de processos: <strong>{{ parecer_externo.protocolo }}</strong>, aguardando as assinaturas. Ao voltar assinado, a pauta é aprovada e a reunião concluída.</span>
 			{% elif pode_presidir %}
+			{% if sistema_processos_ativo %}
+			<form method="post" action="{% url 'pagamentos:enviar_parecer_reuniao_action' reuniao.id %}" id="form-enviar-parecer">{% csrf_token %}
+				<button class="btn btn-sm btn-primary" {% if pendencias_parecer %}disabled title="Conclua as análises antes"{% endif %}><i class="bi bi-send"></i> Enviar para assinatura</button></form>
+			{% endif %}
 			<form method="post" enctype="multipart/form-data" action="{% url 'pagamentos:registrar_parecer_reuniao_action' reuniao.id %}" class="d-flex flex-wrap gap-2 align-items-center ms-auto" id="form-parecer">{% csrf_token %}
 				<input type="text" name="parecer_numero" class="form-control form-control-sm" style="width: 10rem" placeholder="Nº do parecer" required>
 				<input type="file" name="parecer_assinado" accept="application/pdf" class="form-control form-control-sm" style="width: 16rem" required>

@@ -28,11 +28,13 @@ ACAO_ACEITAR = "aceitar"
 ACAO_DEVOLVER = "devolver"
 ACAO_REGISTRAR_REENVIO = "registrar_reenvio"
 ACAO_DESCARTAR = "descartar"
-ACOES_DEMANDA = {ACAO_ASSUMIR, ACAO_ACEITAR, ACAO_DEVOLVER, ACAO_REGISTRAR_REENVIO, ACAO_DESCARTAR}
+ACAO_RECEBER_REENVIO = "receber_reenvio"  # automática: correção chegou pelo sistema de processos
+ACOES_DEMANDA = {ACAO_ASSUMIR, ACAO_ACEITAR, ACAO_DEVOLVER, ACAO_REGISTRAR_REENVIO, ACAO_DESCARTAR,
+                 ACAO_RECEBER_REENVIO}
 ROTA_CAIXA = "demandas:caixa_entrada"
 
 __all__ = [
-    "ACAO_ACEITAR", "ACAO_ASSUMIR", "ACAO_DESCARTAR", "ACAO_DEVOLVER", "ACAO_REGISTRAR_REENVIO", "ACOES_DEMANDA",
+    "ACAO_ACEITAR", "ACAO_ASSUMIR", "ACAO_DESCARTAR", "ACAO_DEVOLVER", "ACAO_RECEBER_REENVIO", "ACAO_REGISTRAR_REENVIO", "ACOES_DEMANDA",
     "DEMANDA_ENTRADA", "EDITAVEL", "NA_CAIXA", "ROTA_CAIXA", "acao_disponivel", "escolhas_de_estado",
     "estado_final", "estados_com_etiqueta", "tem_etiqueta", "usuario_pode", "usuario_tem_papel_da_acao",
 ]

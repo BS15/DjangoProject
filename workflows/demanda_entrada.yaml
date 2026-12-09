@@ -76,16 +76,26 @@ transicoes:
     papel: triagem
     guardas:
       - demanda_com_processo: {}
+    efeitos:
+      # Demanda do sistema de processos: avisa a origem (aceite, ou apenso ao processo já registrado).
+      - avisar_origem: {}
   devolver:
     de: [recebida, em_triagem, reenviada]
     para: devolvida
     papel: triagem
     exige_justificativa: true
+    efeitos:
+      - avisar_origem: {}
   registrar_reenvio:
     # A correção chegou (e-mail, papel): novos documentos entram na mesma demanda.
     de: devolvida
     para: reenviada
     papel: triagem
+  receber_reenvio:
+    # A correção chegou pelo sistema de processos (mesmo id externo): o sistema registra sozinho.
+    de: devolvida
+    para: reenviada
+    automatica: true
   descartar:
     de: [recebida, em_triagem, reenviada, devolvida]
     para: descartada
