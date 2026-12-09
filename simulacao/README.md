@@ -190,7 +190,9 @@ o resto = processo.
 | `--agente todos` | Liga os oito papéis com os modelos padrão |
 | `--agente todos=opus` | Todos no Opus (como nas primeiras rodadas) |
 | `--esforco PAPEL=NIVEL` | Esforço (`low`, `medium`, `high`, `xhigh`, `max`) de um papel, ou `todos=NIVEL`. Repetível |
-| `--limite-usd N` | Teto de gasto da rodada. Padrão US$ 5. Ao atingir, para e escreve o relatório parcial |
+| `--agente auto` | Liga só os papéis que, no setor real, deveriam perceber os defeitos plantados nos casos da rodada (`quem_detecta` de `defeitos.yaml`); os demais seguem as políticas determinísticas, sem custo. Combina com outros `--agente` |
+| `--limite-usd N` | Teto de gasto da rodada. Padrão US$ 5 |
+| `--ao-esgotar deterministico\|parar` | Ao atingir o teto: `deterministico` (padrão) = os papéis voltam às políticas sem IA e a rodada vai até o fim (as etapas finais ficam cobertas; o relatório diz a data); `parar` = para e escreve o relatório parcial |
 | `--chamar-sem-novidade` | Chama o agente todo dia em que há item na fila, mesmo que nada tenha mudado desde a última conversa (padrão: pula esses expedientes, que só repetiam a mesma análise) |
 
 Precedência do modelo: argumento com modelo > `SIMULACAO_MODELO_<PAPEL>` > padrão do papel. As opções se combinam
@@ -266,9 +268,12 @@ tirar conclusões de custo. O gasto real está no Console.
 1. **Determinística primeiro, sempre.** Depois de qualquer mudança, rode todos os casos sem IA (custo zero).
    Só passe para a IA quando a determinística estiver sem regressão.
 2. **IA só em marcos** (fim de uma fase do workflow, fluxo novo, lote de casos novos), não a cada correção.
-3. **Teto de US$ 5 por rodada** (o padrão). Para rodadas parciais, um teto menor (`--limite-usd 2` ou 3).
-4. **Só os casos afetados**: ids, `--fluxo` ou `--repetir-de` da rodada anterior.
-5. **Achado da IA vira teste determinístico.** Um bug que o agente encontrou ganha teste em `tests/` (GeCap) ou
+3. **Teto de US$ 5 por rodada** (o padrão). Para rodadas parciais, um teto menor (`--limite-usd 2` ou 3). Com
+   o teto atingido, a rodada segue sem IA até o fim (`--ao-esgotar deterministico`).
+4. **IA só onde o defeito deveria ser visto:** `--agente auto` em vez de `todos` quando o objetivo é medir
+   detecção. Ex.: o C04 (sem contrato) liga fiscal, contas a pagar e ordenador.
+5. **Só os casos afetados**: ids, `--fluxo` ou `--repetir-de` da rodada anterior.
+6. **Achado da IA vira teste determinístico.** Um bug que o agente encontrou ganha teste em `tests/` (GeCap) ou
    ajuste na política/caso (simulador), para não precisar da IA de novo para pegá-lo.
 
 ## 7. Ler o resultado
@@ -288,7 +293,7 @@ diante do limite. Se a API demora, a cada 20 s aparece um aviso de que o agente 
 | `3` | Também o texto que o agente escreve |
 
 **Ctrl+C** para a mesa e grava o relatório parcial (a parada aparece nele). Um segundo Ctrl+C sai sem
-relatório. O mesmo vale para o teto de custo e para falha da API (ex.: conta sem crédito).
+relatório. O mesmo vale para falha da API (ex.: conta sem crédito) e para o teto de custo com `--ao-esgotar parar`.
 
 No fim, o terminal lista cada caso com a situação e o estado final, o motivo da parada e o custo.
 

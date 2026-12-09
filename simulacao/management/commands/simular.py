@@ -1,5 +1,5 @@
 """python manage.py simular [C01 C03 ...] [--fluxo verbas] [--repetir-de PASTA] [--manter-banco] [--saida DIR]
-[--agente todos] [--esforco papel=nivel] [--limite-usd N] [-v 0-3]
+[--agente todos|auto] [--esforco papel=nivel] [--limite-usd N] [--ao-esgotar deterministico|parar] [-v 0-3]
 
 Guia completo: simulacao/README.md.
 
@@ -26,7 +26,7 @@ from django.utils import timezone
 
 from simulacao.carga import Acervo
 from simulacao.corretor import corrigir
-from simulacao.ia import ConfigIA
+from simulacao.ia import AO_ESGOTAR, ConfigIA, papeis_dos_defeitos
 from simulacao.mesa import Mesa
 from simulacao.progresso import NULO, Progresso
 from simulacao.relatorio import escrever
@@ -64,6 +64,16 @@ def casos_a_rodar(acervo, ids=None, *, fluxos=None, repetir_de=None) -> list[str
         if not escolhidos:
             raise ValueError("Nenhum caso do acervo nesse(s) fluxo(s) com os filtros dados.")
     return escolhidos or None
+
+
+def expandir_auto(agentes: list[str], acervo, casos: list[str] | None) -> list[str]:
+    """``--agente auto`` vira os papéis que deveriam perceber os defeitos plantados nos casos da rodada."""
+    if "auto" not in [a.strip().lower() for a in agentes]:
+        return agentes
+    papeis = papeis_dos_defeitos(acervo, casos)
+    if not papeis:
+        raise ValueError("--agente auto: nenhum defeito plantado nos casos escolhidos; diga os papéis com --agente.")
+    return [a for a in agentes if a.strip().lower() != "auto"] + papeis
 
 
 # Módulos que importam o envio para assinatura (Autentique): a simulação nunca chama a rede.
@@ -151,7 +161,8 @@ class Command(BaseCommand):
                                  "proponente, beneficiario, operador_retencoes, analista_prestacao, ou todos. Sem "
                                  "modelo, usa o padrão do papel (simulacao/ia.py MODELOS_POR_PAPEL); aceita opus, "
                                  "sonnet, haiku, o id completo ou deterministico. Repita para vários. Também por "
-                                 "SIMULACAO_MODELO_<PAPEL>. Gasta créditos da API.")
+                                 "SIMULACAO_MODELO_<PAPEL>. 'auto' liga só os papéis que deveriam perceber os defeitos "
+                                 "plantados nos casos da rodada (quem_detecta). Gasta créditos da API.")
         parser.add_argument("--esforco", action="append", default=[], metavar="PAPEL=NIVEL",
                             help="Esforço do agente (low, medium, high, xhigh, max) por papel ou todos=nivel. "
                                  "Padrão: medium (proponente: low). Também por SIMULACAO_ESFORCO_<PAPEL>.")
@@ -165,6 +176,9 @@ class Command(BaseCommand):
                                  "CONFERE (mais os ids dados).")
         parser.add_argument("--limite-usd", type=float, default=None,
                             help="Teto de gasto da rodada com a API (padrão 5, ou SIMULACAO_LIMITE_USD).")
+        parser.add_argument("--ao-esgotar", choices=AO_ESGOTAR, default="deterministico",
+                            help="Ao atingir o teto: deterministico (padrão) = os papéis voltam às políticas sem IA e "
+                                 "a rodada vai até o fim; parar = para e grava o relatório parcial.")
 
     def handle(self, *args, **opts):
         if opts["zerar_banco"]:
@@ -188,10 +202,11 @@ class Command(BaseCommand):
                     "(rm db.sqlite3 && python manage.py migrate), ou --zerar-banco, "
                     "ou --aceitar-dados-existentes para rodar assim mesmo.")
         try:
-            ia = ConfigIA.montar(opts["agente"], limite_usd=opts["limite_usd"], esforcos=opts["esforco"],
-                                 pular_sem_novidade=not opts["chamar_sem_novidade"])
-            casos = casos_a_rodar(Acervo.carregar(opts["acervo"]), opts["casos"], fluxos=opts["fluxo"],
-                                  repetir_de=opts["repetir_de"])
+            acervo = Acervo.carregar(opts["acervo"])
+            casos = casos_a_rodar(acervo, opts["casos"], fluxos=opts["fluxo"], repetir_de=opts["repetir_de"])
+            agentes = expandir_auto(opts["agente"], acervo, casos)
+            ia = ConfigIA.montar(agentes, limite_usd=opts["limite_usd"], esforcos=opts["esforco"],
+                                 pular_sem_novidade=not opts["chamar_sem_novidade"], ao_esgotar=opts["ao_esgotar"])
         except (ValueError, OSError) as exc:
             raise CommandError(str(exc)) from exc
         if ia:
@@ -217,4 +232,6 @@ class Command(BaseCommand):
         self.stdout.write(f"\nParada: {rodada.motivo_parada}")
         if ia:
             self.stdout.write(f"Custo estimado da API: US$ {ia.usd:.2f} em {len(ia.conversas)} conversa(s)")
+            if ia.esgotado_em:
+                self.stdout.write(f"Teto atingido em {ia.esgotado_em}; dali em diante, políticas determinísticas.")
         self.stdout.write(self.style.SUCCESS(f"Simulação concluída. Relatório: {caminho}"))

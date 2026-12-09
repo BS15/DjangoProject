@@ -316,7 +316,7 @@ gastar crédito em nova rodada com IA, que passa a ser medida pelo placar.
 | 3 | Feito | `oraculo.py`; `aceito` executável nos 18 casos de desfecho em texto livre; D06 como `nao_exigido` e C07/C20 alinhados à decisão sobre certidões; D01 e D17 marcados `sem_caso`, D23 `desvio` |
 | 5 | Feito | releitura curta de documento não alterado (`completo=true` devolve tudo) e resumo do último expediente no pedido do dia |
 | 7 | Feito (metadados) | `execucao.py`; chave `execucao` do `resumo.json` e linha "Versões" no relatório. Rodada de controle fica como prática |
-| 4 | Próximo | modo híbrido por etapa e orçamento por caso |
+| 4 | Feito em parte | `--agente auto` (IA só nos papéis de `quem_detecta` dos defeitos da rodada) e `--ao-esgotar deterministico` (padrão: atingido o teto, a rodada segue sem IA até o fim, em vez de truncar). Orçamento por caso não foi feito: cada papel decide todos os seus itens com IA ou nenhum, e separar por item exigiria refazer as políticas determinísticas |
 | 6, 8 | Dependem de crédito | A/B do contas a pagar e repetições, a rodar com o placar novo |
 | 9–13 | Abertos | — |
 

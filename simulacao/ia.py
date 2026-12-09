@@ -66,6 +66,31 @@ PRECOS = {
 }
 
 
+AO_ESGOTAR = ("deterministico", "parar")
+
+# Quem detecta (defeitos.yaml, campo quem_detecta) → papel com agente Claude. "sistema" não tem agente.
+PAPEL_DO_DETECTOR = {
+    "operador_contas_a_pagar": "contas_a_pagar", "fiscal_contrato": "fiscal", "ordenador_despesa": "ordenador",
+    "contador": "contador", "operador_retencoes": "operador_retencoes", "conselho_fiscal": "conselheiro",
+    "proponente": "proponente", "autorizador_verbas": "proponente", "analista_prestacao": "analista_prestacao",
+    "analista_prestacao_suprimento": "contas_a_pagar", "beneficiario": "beneficiario", "suprido": "beneficiario",
+}
+
+
+def papeis_dos_defeitos(acervo, casos: list[str] | None) -> list[str]:
+    """``--agente auto``: só os papéis que, no setor real, deveriam perceber os defeitos plantados nos casos da
+    rodada (``quem_detecta``). Os demais seguem as políticas determinísticas, sem custo."""
+    ids = casos or list(acervo.casos)
+    papeis = []
+    for caso in ids:
+        for d in (acervo.gabarito.get(caso, {}) or {}).get("defeitos") or []:
+            for quem in acervo.defeitos.get(d, {}).get("quem_detecta") or []:
+                papel = PAPEL_DO_DETECTOR.get(quem)
+                if papel and papel not in papeis:
+                    papeis.append(papel)
+    return papeis
+
+
 class ParadaDaIA(Exception):
     """Os agentes Claude não podem seguir: a mesa para e escreve o relatório parcial dizendo onde parou."""
 
@@ -133,12 +158,16 @@ class ConfigIA:
     limite_usd: float = 5.0
     max_iteracoes: int = 25  # 15 cortou o expediente do contas a pagar na rodada de 08/12
     max_tokens: int = 8000
+    # Teto atingido: "deterministico" (padrão) = os papéis voltam às políticas determinísticas e a rodada vai até
+    # o fim (as etapas finais ficam cobertas, sem IA); "parar" = a mesa para e grava o relatório parcial.
+    ao_esgotar: str = "deterministico"
+    esgotado_em: str = ""  # dia simulado em que o teto foi atingido (com ao_esgotar="deterministico")
     conversas: list[Conversa] = field(default_factory=list)
     progresso: Any = None  # simulacao.progresso.Progresso: mostra a conversa no terminal enquanto roda
 
     @classmethod
     def montar(cls, agentes: list[str] | None = None, *, ambiente=None, cliente=None, limite_usd=None,
-               esforcos: list[str] | None = None, pular_sem_novidade: bool = True):
+               esforcos: list[str] | None = None, pular_sem_novidade: bool = True, ao_esgotar: str = "deterministico"):
         """``agentes`` = ["ordenador=claude-opus-5-5", "beneficiario"]; o ambiente completa o que faltar.
 
         Precedência do modelo: argumento com modelo > ``SIMULACAO_MODELO_<PAPEL>`` > ``MODELOS_POR_PAPEL``.
@@ -176,8 +205,10 @@ class ConfigIA:
         invalidos = sorted({n for n in niveis.values() if n not in NIVEIS_ESFORCO})
         if invalidos:
             raise ValueError(f"Esforço inválido: {', '.join(invalidos)} (use {', '.join(NIVEIS_ESFORCO)})")
+        if ao_esgotar not in AO_ESGOTAR:
+            raise ValueError(f"--ao-esgotar inválido: {ao_esgotar} (use {', '.join(AO_ESGOTAR)})")
         return cls(modelos=modelos, esforcos={p: niveis[p] for p in modelos}, cliente=cliente,
-                   limite_usd=limite_usd, pular_sem_novidade=pular_sem_novidade)
+                   limite_usd=limite_usd, pular_sem_novidade=pular_sem_novidade, ao_esgotar=ao_esgotar)
 
     def pular(self, papel: str, agente: str, dia) -> None:
         """Registra o expediente em que o agente não foi chamado porque nada mudou para ele."""
@@ -188,7 +219,15 @@ class ConfigIA:
             aviso(papel, agente)
 
     def ativo(self, papel: str) -> bool:
-        return papel in self.modelos
+        """O papel decide com IA hoje? Depois do teto, com ``ao_esgotar="deterministico"``, ninguém mais decide com
+        IA: as políticas determinísticas levam os casos até o fim."""
+        if papel not in self.modelos:
+            return False
+        return not (self.ao_esgotar == "deterministico" and self.esgotado)
+
+    @property
+    def esgotado(self) -> bool:
+        return self.usd >= self.limite_usd
 
     @property
     def usd(self) -> float:
@@ -234,6 +273,8 @@ class ConfigIA:
             raise ApiIndisponivel(f"a API falhou ({_descrever_erro(exc)}) com US$ {self.usd:.2f} gastos") from exc
         finally:
             progresso.conversa_fim(conversa)
+        if self.esgotado and not self.esgotado_em:
+            self.esgotado_em = str(dia)
         return conversa
 
     def _rodar_conversa(self, conversa, modelo, persona, pedido, kit, progresso) -> None:
