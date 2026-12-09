@@ -217,6 +217,10 @@ transicoes:
     para: a_pagar_autorizado
     papel: ordenador_despesa
     em_lote: true
+    guardas:
+      # Segregação de funções: quem cadastrou ou editou o processo não o autoriza. Só vale com a
+      # configuração PAGAMENTOS_AUTORIZADOR_NAO_EDITOU_PROCESSO ligada na instalação.
+      - nao_alterou_o_registro: {ligada_por: PAGAMENTOS_AUTORIZADOR_NAO_EDITOU_PROCESSO}
     efeitos:
       # O destino (PIX, conta, código de barras) autorizado é o único aceito no lançamento.
       - congelar_destino_pagamento: {}

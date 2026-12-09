@@ -273,6 +273,14 @@ IMPOSTOS_MUNICIPIOS_ISS = [m.strip() for m in os.getenv('IMPOSTOS_MUNICIPIOS_ISS
 PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU = os.getenv(
     'PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU', 'False'
 ).lower() in ('true', '1', 'yes')
+# Segregação de funções (guardas de workflows/processo_pagamento.yaml), desligadas por padrão:
+# quem cadastrou/editou o processo não o autoriza (nao_alterou_o_registro em autorizar). CRECI-SC: ligada.
+PAGAMENTOS_AUTORIZADOR_NAO_EDITOU_PROCESSO = os.getenv(
+    'PAGAMENTOS_AUTORIZADOR_NAO_EDITOU_PROCESSO', 'False'
+).lower() in ('true', '1', 'yes')
+# Superusuário recebe todos os papéis dos workflows. False: superusuário só administra (admin, cadastros
+# de sistema) e opera processos apenas pelos grupos/permissões que tiver. CRECI-SC: False.
+WORKFLOW_SUPERUSUARIO_TEM_PAPEIS = os.getenv('WORKFLOW_SUPERUSUARIO_TEM_PAPEIS', 'True').lower() in ('true', '1', 'yes')
 # Valores a receber: irregularidade (glosa, multa e juros, pagamento a maior) pode ser cobrada sem
 # notificação/defesa, com justificativa registrada. True = contraditório obrigatório antes da cobrança.
 # CRECI-SC: False (opcional).
