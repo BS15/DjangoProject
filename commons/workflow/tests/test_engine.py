@@ -323,3 +323,62 @@ def test_transicao_automatica_nao_aceita_justificativa_nem_lote():
 def test_modelo_pode_ser_lista_de_modelos():
     dados = definicao_bruta(modelo=["app.A", "app.B"])
     assert construir(dados).modelo == "app.A, app.B"
+
+
+# --------------------------------------------------------------------------------------------------
+# Bordas apontadas pelo teste de mutação (docs/qualidade/avaliacao_estrutura_testes.md §5.1)
+# --------------------------------------------------------------------------------------------------
+def test_papel_nao_declarado_nao_e_concedido(novo_pedido, usuarios):
+    pedido = novo_pedido(descricao="x")
+    wf = get_workflow(pedido)
+    assert wf.usuario_tem_papel(usuarios["solicitante"], "papel_inexistente") is False
+    assert wf.usuario_tem_papel(usuarios["admin"], "papel_inexistente") is True  # superusuário tem todos
+    assert wf.usuario_tem_papel(None, "solicitante") is False
+
+
+def test_acao_renomeada_fora_da_origem_explica_o_estado(usuarios, db):
+    """Com ``acao:`` diferente do código, chamar a ação fora da origem cai no fallback por ação."""
+    transicoes = definicao_bruta()["transicoes"]
+    transicoes["enviar"]["acao"] = "submeter"
+    repo = carregador.Repositorio()
+    repo.adicionar(construir(definicao_bruta(transicoes=transicoes)))
+    carregador.definir_repositorio(repo)
+    try:
+        pedido = PedidoTeste(descricao="Compra", valor=Decimal(100))
+        get_workflow(PedidoTeste).iniciar(pedido)
+        wf = get_workflow(pedido)
+        wf.executar(pedido, "submeter", usuarios["solicitante"])
+        assert pedido.estado == "em_conferencia"
+        erros = _bloqueio(wf.executar, pedido, "submeter", usuarios["solicitante"])
+        assert 'está em "Em Conferência"' in erros[0]
+        assert "não está configurada" not in erros[0]
+    finally:
+        carregador.definir_repositorio(None)
+
+
+@pytest.mark.parametrize("bruto, esperado", [
+    ("on", True), ("true", True), ("1", True), (1, True), (True, True),
+    ("0", False), ("false", False), ("nao", False),
+])
+def test_formulario_booleano_normaliza_valores(usuarios, db, bruto, esperado):
+    transicoes = definicao_bruta()["transicoes"]
+    transicoes["arquivar"]["formulario"] = [{"campo": "com_ressalva", "tipo": "booleano"}]
+    repo = carregador.Repositorio()
+    repo.adicionar(construir(definicao_bruta(transicoes=transicoes)))
+    carregador.definir_repositorio(repo)
+    try:
+        wf = get_workflow(PedidoTeste)
+        limpos, erros = wf._validar_formulario(wf.definicao.transicoes["arquivar"].formulario, {"com_ressalva": bruto})
+        assert erros == [] and limpos == {"com_ressalva": esperado}
+    finally:
+        carregador.definir_repositorio(None)
+
+
+def test_iniciar_registra_autoria_para_o_historico(repo, usuarios):
+    pedido = PedidoTeste(descricao="x")
+    get_workflow(PedidoTeste).iniciar(pedido, usuarios["solicitante"])
+    assert pedido._history_user == usuarios["solicitante"]
+    assert TransicaoRegistro.do_objeto(pedido).get().usuario == usuarios["solicitante"]
+    sem_autor = PedidoTeste(descricao="y")
+    get_workflow(PedidoTeste).iniciar(sem_autor)
+    assert not hasattr(sem_autor, "_history_user")

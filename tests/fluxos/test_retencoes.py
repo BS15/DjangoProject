@@ -513,3 +513,75 @@ def test_guarda_recusa_agrupar_retencao_de_processo_cancelado(fiscal, builder, n
     cancelada.refresh_from_db()
     with pytest.raises(TransicaoBloqueada, match="não há imposto a recolher"):
         cancelada.transicionar("agrupar", fiscal.user)
+
+
+# ---------------------------------------------------------------------------------------------------
+# Bordas apontadas pelo teste de mutação (docs/qualidade/avaliacao_estrutura_testes.md §5.1)
+# ---------------------------------------------------------------------------------------------------
+def _retencao_solta(pk, codigo_id, competencia, valor="10.00", base=None):
+    from types import SimpleNamespace
+
+    codigo = SimpleNamespace(pk=codigo_id, codigo=str(codigo_id)) if codigo_id else None
+    return SimpleNamespace(pk=pk, codigo_id=codigo_id, codigo=codigo, competencia=competencia,
+                           valor=Decimal(valor), rendimento_tributavel=base)
+
+
+def test_separar_blocos_recusa_sem_codigo_ou_sem_competencia_isoladamente():
+    from datetime import date
+
+    from apps.retencoes.services.impostos import separar_em_blocos_de_recolhimento
+
+    ok = _retencao_solta(1, 1708, date(2026, 11, 1), base=Decimal("1000.00"))
+    sem_codigo = _retencao_solta(2, None, date(2026, 11, 1))
+    sem_competencia = _retencao_solta(3, 1708, None)
+    mesma_chave = _retencao_solta(4, 1708, date(2026, 11, 1), valor="5.00")
+    blocos, recusadas = separar_em_blocos_de_recolhimento([ok, sem_codigo, sem_competencia, mesma_chave])
+    assert {r.pk for r in recusadas} == {2, 3}
+    assert len(blocos) == 1
+    assert blocos[0].qtd == 2 and blocos[0].total_valor == Decimal("15.00")
+    assert blocos[0].total_base == Decimal("1000.00")  # base ausente conta como zero
+
+
+@pytest.mark.parametrize("dias, avisa", [(-1, True), (0, False), (1, False)])
+def test_aviso_de_prazo_vencido_so_depois_do_dia_do_vencimento(dias, avisa):
+    from datetime import timedelta
+    from types import SimpleNamespace
+
+    from apps.retencoes.services.impostos import _avisos_do_novo_recolhimento
+
+    bloco = SimpleNamespace(rotulo="1708 – 11/2026", codigo=SimpleNamespace(credor_recolhimento_id=1))
+    processo = SimpleNamespace(pk=9, data_vencimento=timezone.localdate() + timedelta(days=dias))
+    avisos = _avisos_do_novo_recolhimento(bloco, processo)
+    assert any("prazo legal venceu" in a for a in avisos) is avisa
+
+
+def test_agrupamento_relata_retencao_sem_competencia(fiscal, nova_retencao):
+    valida, sem_competencia = nova_retencao(), nova_retencao()
+    RetencaoImposto.objects.filter(pk=sem_competencia.pk).update(competencia=None)
+    sem_competencia.refresh_from_db()
+    resultado = agrupar_retencoes_em_recolhimentos([valida, sem_competencia], fiscal.user)
+    assert any("1 retenção(ões) sem código de imposto ou competência" in r for r in resultado.recusas)
+    assert _processo_agrupado(valida) is not None and _processo_agrupado(sem_competencia) is None
+
+
+def test_guia_entra_depois_dos_documentos_existentes(fiscal, retencao_agrupada):
+    retencao = retencao_agrupada()
+    recolhimento = _recolhimento(retencao)
+    baixa_do_recolhimento(recolhimento, fiscal.user, comprovante=False)
+    recolhimento.refresh_from_db()
+    ordens = list(recolhimento.processo_recolhimento.documentos.order_by("ordem").values_list("ordem", flat=True))
+    assert len(ordens) == len(set(ordens)) >= 2
+    assert recolhimento.guia.ordem == max(ordens)
+
+
+def test_completude_na_baixa_dispensa_o_comprovante(fiscal, retencao_agrupada):
+    from apps.retencoes.services.impostos import (
+        verificar_completude_documentos_impostos,
+    )
+
+    retencao = retencao_agrupada()
+    recolhimento = _recolhimento(retencao)
+    baixa_do_recolhimento(recolhimento, fiscal.user, comprovante=False)
+    processo = recolhimento.processo_recolhimento
+    assert verificar_completude_documentos_impostos(processo, exigir_comprovante=False) == []
+    assert verificar_completude_documentos_impostos(processo) == ["comprovante"]
