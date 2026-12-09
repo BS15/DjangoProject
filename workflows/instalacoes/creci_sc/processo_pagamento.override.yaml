@@ -31,6 +31,8 @@ adicionar_transicoes:
     guardas:
       # A segunda assinatura é de outra pessoa.
       - executor_diferente: {etapas: [autorizar]}
+      # Quem cadastrou ou editou o processo não assina (com a configuração ligada).
+      - nao_alterou_o_registro: {ligada_por: PAGAMENTOS_AUTORIZADOR_NAO_EDITOU_PROCESSO}
     efeitos:
       - gerar_termo_processo:
           modelo: autorizacao

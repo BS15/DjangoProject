@@ -144,6 +144,82 @@ def executor_diferente(obj, *, etapas: list, ligada_por: str = "", usuario=None)
     )]
 
 
+# Campos que mudam pelo próprio workflow (transições e seus efeitos), não por edição do processo.
+_CAMPOS_DO_WORKFLOW = {"estado", "workflow_versao", "destino_autorizado", "destino_autorizado_em"}
+
+
+def _alteracoes_do_usuario(historico, usuario, ignorar: set) -> bool:
+    """True se ``usuario`` criou o registro ou alterou campo fora de ``ignorar`` (django-simple-history)."""
+    anterior = None
+    for registro in historico.order_by("history_date", "history_id"):
+        if registro.history_user_id == usuario.pk:
+            if registro.history_type == "+" or anterior is None:
+                return True
+            if registro.history_type == "~":
+                mudados = {m.field for m in registro.diff_against(anterior).changes}
+                if mudados - ignorar:
+                    return True
+        anterior = registro
+    return False
+
+
+@guarda("nao_alterou_o_registro", "Quem cadastrou ou editou o registro não executa esta etapa (ligada por configuração).")
+def nao_alterou_o_registro(obj, *, ligada_por: str = "", ignorar: list | None = None, usuario=None):
+    """Segregação de funções: barra quem criou o registro ou editou algum campo dele (as mudanças feitas
+    pelo próprio workflow, como o estado, não contam). ``ligada_por`` nomeia a configuração que liga a regra."""
+    from django.conf import settings
+
+    if (ligada_por and not getattr(settings, ligada_por, False)) or not getattr(usuario, "pk", None):
+        return []
+    if not hasattr(obj, "history"):
+        return []
+    if not _alteracoes_do_usuario(obj.history.all(), usuario, _CAMPOS_DO_WORKFLOW | set(ignorar or ())):
+        return []
+    return [(
+        "Segregação de funções: você cadastrou ou editou este registro; esta etapa precisa ser feita por "
+        "outra pessoa."
+    )]
+
+
+@guarda("nao_alterou_destino_do_credor",
+        "Quem alterou chave PIX ou conta bancária do credor não lança o pagamento (ligada por configuração).")
+def nao_alterou_destino_do_credor(obj, *, ligada_por: str = "", janela_dias: int = 90, usuario=None):
+    """Segregação de funções no lançamento: barra quem, nos últimos ``janela_dias``, alterou a chave PIX
+    ou a conta do credor, ou os dados da conta bancária usada no processo. Cadastro novo conta como alteração."""
+    from datetime import timedelta
+
+    from django.conf import settings
+    from django.utils import timezone
+
+    if (ligada_por and not getattr(settings, ligada_por, False)) or not getattr(usuario, "pk", None):
+        return []
+    desde = timezone.now() - timedelta(days=janela_dias)
+    processo = obj
+    credor = processo.credor
+    alterou = False
+    if credor is not None:
+        registros = credor.history.filter(history_date__gte=desde, history_user_id=usuario.pk)
+        for registro in registros:
+            anterior = registro.prev_record
+            if registro.history_type == "+" or anterior is None:
+                alterou = True
+                break
+            mudados = {m.field for m in registro.diff_against(anterior).changes}
+            if mudados & {"chave_pix", "conta"}:
+                alterou = True
+                break
+    contas = {c for c in (getattr(processo, "conta", None), getattr(credor, "conta", None)) if c is not None}
+    if not alterou:
+        alterou = any(
+            conta.history.filter(history_date__gte=desde, history_user_id=usuario.pk).exists() for conta in contas)
+    if not alterou:
+        return []
+    return [(
+        "Segregação de funções: você alterou a chave PIX ou os dados bancários deste credor recentemente; "
+        "o lançamento precisa ser feito por outra pessoa."
+    )]
+
+
 @guarda("prestacoes_das_diarias_aceitas", "Diárias vinculadas (ou dos reembolsos vinculados) com a prestação de contas já aceita.")
 def prestacoes_das_diarias_aceitas(obj):
     """A diária é paga antes da viagem; a conferência espera os comprovantes da prestação aceita.

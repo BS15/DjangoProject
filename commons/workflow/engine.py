@@ -58,10 +58,13 @@ class Workflow:
             raise TransicaoBloqueada([msg]) from None
 
     def usuario_tem_papel(self, usuario, papel: str) -> bool:
-        """Superusuário tem todos os papéis; demais por grupo ou permissão mapeados."""
+        """Superusuário tem todos os papéis (salvo ``WORKFLOW_SUPERUSUARIO_TEM_PAPEIS=False``); demais
+        por grupo ou permissão mapeados."""
+        from django.conf import settings
+
         if usuario is None or not getattr(usuario, "is_authenticated", False):
             return False
-        if getattr(usuario, "is_superuser", False):
+        if getattr(usuario, "is_superuser", False) and getattr(settings, "WORKFLOW_SUPERUSUARIO_TEM_PAPEIS", True):
             return True
         p = self.definicao.papeis.get(papel)
         if p is None:
@@ -70,6 +73,9 @@ class Workflow:
             return True
         if p.grupos and usuario.groups.filter(name__in=p.grupos).exists():
             return True
+        if getattr(usuario, "is_superuser", False):
+            # has_perm é sempre True para superusuário: conta só o que foi concedido de fato.
+            return bool(set(p.permissoes) & _permissoes_concedidas(usuario))
         return any(usuario.has_perm(perm) for perm in p.permissoes)
 
     def _condicoes_ok(self, obj, refs: tuple[Referencia, ...]) -> bool:
@@ -282,3 +288,15 @@ class Workflow:
 def _content_type(obj):
     from django.contrib.contenttypes.models import ContentType
     return ContentType.objects.get_for_model(obj)
+
+
+def _permissoes_concedidas(usuario) -> set[str]:
+    """Permissões dadas ao usuário diretamente ou por grupo (``app_label.codename``), sem o atalho de superusuário."""
+    from django.contrib.auth.models import Permission
+    from django.db.models import Q
+
+    return {
+        f"{app}.{codigo}" for app, codigo in Permission.objects.filter(
+            Q(user=usuario) | Q(group__user=usuario)
+        ).values_list("content_type__app_label", "codename").distinct()
+    }

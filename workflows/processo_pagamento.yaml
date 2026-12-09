@@ -217,6 +217,10 @@ transicoes:
     para: a_pagar_autorizado
     papel: ordenador_despesa
     em_lote: true
+    guardas:
+      # Segregação de funções: quem cadastrou ou editou o processo não o autoriza. Só vale com a
+      # configuração PAGAMENTOS_AUTORIZADOR_NAO_EDITOU_PROCESSO ligada na instalação.
+      - nao_alterou_o_registro: {ligada_por: PAGAMENTOS_AUTORIZADOR_NAO_EDITOU_PROCESSO}
     efeitos:
       # O destino (PIX, conta, código de barras) autorizado é o único aceito no lançamento.
       - congelar_destino_pagamento: {}
@@ -249,6 +253,9 @@ transicoes:
       - destino_igual_ao_autorizado: {}
       # Despesa sem prévio empenho é vedada (Lei 4.320, art. 60); empenho posterior à nota é aceito.
       - empenho_ate_o_pagamento: {data: hoje}
+      # Segregação de funções: quem alterou chave PIX/conta do credor não lança. Só vale com a
+      # configuração PAGAMENTOS_PAGADOR_NAO_ALTEROU_DADOS_BANCARIOS ligada na instalação.
+      - nao_alterou_destino_do_credor: {ligada_por: PAGAMENTOS_PAGADOR_NAO_ALTEROU_DADOS_BANCARIOS}
   desfazer_lancamento:
     de: lancado_aguardando_comprovante
     para: a_pagar_autorizado
