@@ -59,10 +59,10 @@ Atualizado em 2026-12-09.
 | SEG-12 | #434 | `next` validado com `url_has_allowed_host_and_scheme`. |
 | SEG-13 | #443 | `commons/shared/planilha.py` neutraliza fórmulas no dossiê, conciliação e CSV. |
 | SEG-14 | #443 | `commons/shared/rede.ip_do_cliente` com `PROXIES_CONFIAVEIS`. |
-| SEG-15 | #443 | API de diárias iniciais limitada ao que o usuário pode ver; beneficiário só pessoa física. Download devolve 403 tanto para registro inexistente quanto para acesso negado. |
+| SEG-15 | #443, #446 | API de diárias iniciais limitada ao que o usuário pode ver; beneficiário só pessoa física. Download devolve 403 tanto para registro inexistente quanto para acesso negado. |
 | SEG-16 | #443 | Valor da diária sem entrada manual em nenhum formulário; vale sempre a tabela de valores unitários. |
-| SEG-17 | #443 | Usuário sem privilégio no `Dockerfile`; `debug_toolbar` só com `DEBUG=True`; `LOGGING` na saída padrão; CSP em modo report-only com relatórios em `/csp-relatorio/`; TLS no nginx por `docker-compose.tls.yml` (ver docs/operacoes/deploy.md). Próximo passo: migrar os scripts inline e ativar a CSP bloqueante. |
-| SEG-18 | #443 | `permissions: contents: read` nos workflows, `pip-audit` na CI, actions fixadas por SHA. Pendente: proteção de `main` (configuração do GitHub). |
+| SEG-17 | #443, #446 | Usuário sem privilégio no `Dockerfile`; `debug_toolbar` só com `DEBUG=True`; `LOGGING` na saída padrão; CSP em modo report-only com relatórios em `/csp-relatorio/`; TLS no nginx por `docker-compose.tls.yml` (ver docs/operacoes/deploy.md). Próximo passo: migrar os scripts inline e ativar a CSP bloqueante. |
+| SEG-18 | #443, #446 | `permissions: contents: read` nos workflows, `pip-audit` na CI, actions fixadas por SHA. Pendente: proteção de `main` (configuração do GitHub). |
 
 ---
 
