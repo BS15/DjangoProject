@@ -6,7 +6,6 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.utils import timezone
 from pypdf import PdfWriter
@@ -35,19 +34,6 @@ def _pdf_bytes(paginas=1):
     buffer = io.BytesIO()
     writer.write(buffer)
     return buffer.getvalue()
-
-
-@pytest.fixture
-def user_factory(db):
-    """Factory para criar usuários de teste."""
-    def factory(username_prefix="user"):
-        username = f"{username_prefix}_{uuid.uuid4().hex[:8]}"
-        return get_user_model().objects.create_user(
-            username=username,
-            password="x",
-            email=f"{username}@example.com",
-        )
-    return factory
 
 
 @pytest.fixture

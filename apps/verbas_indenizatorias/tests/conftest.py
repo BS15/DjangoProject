@@ -6,7 +6,6 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
-from django.contrib.auth import get_user_model
 from pypdf import PdfWriter
 
 from apps.cadastros.models import Credor
@@ -46,14 +45,6 @@ def _pdf_bytes():
 @pytest.fixture
 def pdf_bytes():
     return _pdf_bytes()
-
-
-@pytest.fixture
-def user_factory(db):
-    def factory(prefix="u"):
-        name = f"{prefix}_{uuid.uuid4().hex[:8]}"
-        return get_user_model().objects.create_user(username=name, password="x", email=f"{name}@t.com")
-    return factory
 
 
 @pytest.fixture

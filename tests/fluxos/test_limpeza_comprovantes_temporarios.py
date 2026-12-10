@@ -1,19 +1,20 @@
 """Ciclo de vida das páginas fatiadas — docs/desenvolvedor/processamento_comprovantes_pagamento.md §9."""
 
 import os
-import time
 from io import StringIO
 
 import pytest
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.core.management import call_command
+from django.utils import timezone
 
 pytestmark = pytest.mark.django_db
 
 
 def _envelhecer(caminho, horas):
-    momento = time.time() - horas * 3600
+    # Mesmo relógio do comando (timezone.now), para o teste valer com o relógio do Django controlado.
+    momento = timezone.now().timestamp() - horas * 3600
     os.utime(default_storage.path(caminho), (momento, momento))
 
 
@@ -28,6 +29,7 @@ def test_remove_so_temporarios_de_comprovante_antigos():
     recente = default_storage.save("temp/temp_comprovante_bbbb2222_pag1.pdf", ContentFile(b"%PDF-1.4"))
     alheio = default_storage.save("temp/outro_arquivo.pdf", ContentFile(b"%PDF-1.4"))
     _envelhecer(antigo, 30)
+    _envelhecer(recente, 0)
     _envelhecer(alheio, 30)
 
     _limpar("--horas", "24")

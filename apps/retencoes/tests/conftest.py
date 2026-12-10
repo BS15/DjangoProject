@@ -4,7 +4,6 @@ import uuid
 from decimal import Decimal
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.utils import timezone
 
 from apps.cadastros.models import Credor
@@ -21,19 +20,6 @@ from apps.retencoes.models import (
     RetencaoImposto,
 )
 from commons.workflow.carga import posicionar
-
-
-@pytest.fixture
-def user_factory(db):
-    """Factory para criar usuários de teste."""
-    def factory(username_prefix="user"):
-        username = f"{username_prefix}_{uuid.uuid4().hex[:8]}"
-        return get_user_model().objects.create_user(
-            username=username,
-            password="x",
-            email=f"{username}@example.com",
-        )
-    return factory
 
 
 @pytest.fixture

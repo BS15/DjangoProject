@@ -1,0 +1,93 @@
+{% extends "layouts/base_detail.html" %}
+
+{% block page_title %}Integrações{% endblock %}
+
+{% block detail_header %}
+<div class="d-flex justify-content-between align-items-center">
+	<div>
+		<h2><i class="bi bi-arrow-left-right text-primary"></i> Integrações</h2>
+		<p class="text-muted small mb-0">Sistema de processos: <strong>{{ backend.nome }}</strong> ·
+			<span class="{% if saude.ok %}text-success{% else %}text-danger{% endif %}" id="saude-integracao">{{ saude.mensagem }}</span></p>
+	</div>
+	<div class="d-flex gap-2">
+		<a href="{% url 'integracoes:conciliacao' %}" class="btn btn-outline-primary" id="link-conciliacao"><i class="bi bi-check2-square"></i> Conciliação</a>
+		{% if backend.ativo %}
+		<form method="post" action="{% url 'integracoes:sincronizar_action' %}">{% csrf_token %}
+			<button class="btn btn-primary" id="btn-sincronizar"><i class="bi bi-arrow-repeat"></i> Sincronizar agora</button></form>
+		{% endif %}
+	</div>
+</div>
+{% endblock %}
+
+{% block detail_body %}
+{% include "layouts/_messages.html" %}
+
+{% if not backend.ativo %}
+<div class="alert alert-secondary">Nenhum sistema de processos configurado (<code>SISTEMA_PROCESSOS_BACKEND</code>). Nada sai do GeCap e as demandas entram só à mão.</div>
+{% endif %}
+
+{% if eh_falso %}
+<div class="card shadow-sm border-0 mb-3" id="card-simular">
+	<div class="card-body">
+		<div class="fw-bold mb-2"><i class="bi bi-cone-striped"></i> Sistema falso (desenvolvimento): simular uma demanda chegando</div>
+		<form method="post" enctype="multipart/form-data" action="{% url 'integracoes:simular_demanda_action' %}" class="row g-2 align-items-end">{% csrf_token %}
+			<div class="col-md-4"><input name="assunto" class="form-control form-control-sm" placeholder="Assunto"></div>
+			<div class="col-md-3"><input name="remetente" class="form-control form-control-sm" placeholder="Remetente"></div>
+			<div class="col-md-3"><input type="file" name="arquivo" accept="application/pdf" class="form-control form-control-sm" required></div>
+			<div class="col-md-2"><button class="btn btn-sm btn-outline-dark w-100">Criar demanda</button></div>
+		</form>
+	</div>
+</div>
+{% endif %}
+
+<ul class="nav nav-pills mb-2" id="filtro-situacao">
+	<li class="nav-item"><a class="nav-link {% if not situacao %}active{% endif %}" href="?">Todos</a></li>
+	{% for valor, rotulo in situacoes %}
+	<li class="nav-item"><a class="nav-link {% if situacao == valor %}active{% endif %}" href="?situacao={{ valor }}">{{ rotulo }} <span class="badge bg-light text-dark border">{% for k, n in contagem.items %}{% if k == valor %}{{ n }}{% endif %}{% endfor %}</span></a></li>
+	{% endfor %}
+</ul>
+
+<div class="card shadow-sm border-0 mb-4">
+	<div class="card-body p-0">
+		<table class="table table-sm table-hover align-middle mb-0" id="tabela-envios">
+			<thead class="table-light"><tr><th class="ps-3">Quando</th><th>Evento</th><th>Objeto</th><th>Situação</th><th class="text-end">Tentativas</th><th>Último erro / resposta</th><th></th></tr></thead>
+			<tbody>
+			{% for e in envios %}
+			<tr>
+				<td class="ps-3 small">{{ e.criado_em|date:"d/m/Y H:i" }}</td>
+				<td>{{ e.get_evento_display }}</td>
+				<td class="small">{{ e.content_type.model }} #{{ e.object_id }}</td>
+				<td><span class="badge {% if e.situacao == 'enviado' %}bg-success{% elif e.situacao == 'erro' %}bg-danger{% elif e.situacao == 'pendente' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ e.get_situacao_display }}</span></td>
+				<td class="text-end">{{ e.tentativas }}</td>
+				<td class="small text-muted">{% if e.ultimo_erro %}{{ e.ultimo_erro|truncatechars:160 }}{% else %}{{ e.resposta.protocolo|default:"" }}{% endif %}</td>
+				<td class="text-nowrap">
+					{% if e.situacao != 'enviado' and e.situacao != 'desistido' %}
+					<form method="post" action="{% url 'integracoes:reenviar_envio_action' e.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-primary">Reenviar</button></form>
+					<form method="post" action="{% url 'integracoes:desistir_envio_action' e.pk %}" class="d-inline-flex gap-1">{% csrf_token %}<input name="justificativa" class="form-control form-control-sm" placeholder="Justificativa" style="width: 10rem" required><button class="btn btn-sm btn-outline-secondary">Desistir</button></form>
+					{% endif %}
+				</td>
+			</tr>
+			{% empty %}
+			<tr><td colspan="7" class="text-center text-muted py-4">Nenhum envio.</td></tr>
+			{% endfor %}
+			</tbody>
+		</table>
+	</div>
+</div>
+
+<h6 class="fw-bold text-secondary">Referências externas (últimas 100)</h6>
+<div class="card shadow-sm border-0">
+	<div class="card-body p-0">
+		<table class="table table-sm mb-0" id="tabela-referencias">
+			<thead class="table-light"><tr><th class="ps-3">Objeto</th><th>Tipo</th><th>Protocolo</th><th>Id externo</th><th>Confirmada</th><th>Ativa</th></tr></thead>
+			<tbody>
+			{% for r in referencias %}
+			<tr><td class="ps-3 small">{{ r.content_type.model }} #{{ r.object_id }}</td><td>{{ r.get_tipo_display }}</td><td>{{ r.protocolo }}</td><td class="small">{{ r.identificador }}</td><td class="small">{{ r.confirmada_em|date:"d/m/Y H:i"|default:"—" }}</td><td>{{ r.ativa|yesno:"sim,não" }}</td></tr>
+			{% empty %}
+			<tr><td colspan="6" class="text-center text-muted py-4">Nenhuma referência.</td></tr>
+			{% endfor %}
+			</tbody>
+		</table>
+	</div>
+</div>
+{% endblock %}

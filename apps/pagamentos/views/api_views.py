@@ -14,7 +14,10 @@ from django.contrib.auth.decorators import permission_required
 from django.http import JsonResponse
 
 from apps.pagamentos.domain_models import Processo
-from apps.pagamentos.views.helpers.audit_builders import get_detalhes_pagamento
+from apps.pagamentos.services.destino_pagamento import (
+    divergencias_do_destino,
+    get_detalhes_pagamento,
+)
 from commons.shared.text_tools import format_brl_amount
 
 logger = logging.getLogger(__name__)
@@ -57,6 +60,7 @@ def api_detalhes_pagamento(request):
                 valor_formatado = format_brl_amount(p.valor_liquido, empty_value="0,00")
 
                 pagamento = get_detalhes_pagamento(p)
+                mudou = divergencias_do_destino(p)
 
                 resultados.append(
                     {
@@ -68,6 +72,9 @@ def api_detalhes_pagamento(request):
                         "detalhe_tipo": pagamento["tipo_formatado"],
                         "detalhe_valor": pagamento["valor_formatado"],
                         "codigos_barras": pagamento["codigos_barras"],
+                        # Destino alterado depois da autorização: a tela avisa e o lançamento é recusado.
+                        "destino_divergente": bool(mudou),
+                        "destino_autorizado": (p.destino_autorizado or {}).get("valor", ""),
                     }
                 )
 

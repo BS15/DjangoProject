@@ -217,7 +217,13 @@ transicoes:
     para: a_pagar_autorizado
     papel: ordenador_despesa
     em_lote: true
+    guardas:
+      # Segregação de funções: quem cadastrou ou editou o processo não o autoriza. Só vale com a
+      # configuração PAGAMENTOS_AUTORIZADOR_NAO_EDITOU_PROCESSO ligada na instalação.
+      - nao_alterou_o_registro: {ligada_por: PAGAMENTOS_AUTORIZADOR_NAO_EDITOU_PROCESSO}
     efeitos:
+      # O destino (PIX, conta, código de barras) autorizado é o único aceito no lançamento.
+      - congelar_destino_pagamento: {}
       - gerar_termo_processo:
           modelo: autorizacao
           arquivo: "Termo_Autorizacao_Proc_{id}.pdf"
@@ -227,6 +233,14 @@ transicoes:
     para: a_pagar_pendente_autorizacao
     papel: ordenador_despesa
     exige_justificativa: true
+  revogar_autorizacao:
+    # Autorizar não obriga a pagar: o contas a pagar retira o processo da fila (ex.: destino do pagamento
+    # mudou depois da autorização) e ele volta para nova autorização.
+    rotulo: Revogar envio (nova autorização)
+    de: a_pagar_autorizado
+    para: a_pagar_pendente_autorizacao
+    papel: operador_contas_a_pagar
+    exige_justificativa: true
   lancar:
     de: a_pagar_autorizado
     para: lancado_aguardando_comprovante
@@ -235,6 +249,8 @@ transicoes:
     guardas:
       # Pagamento em atraso é vedado: o lançamento é o pagamento de hoje.
       - pagamento_ate_o_vencimento: {data: hoje}
+      # Destino alterado depois da autorização exige nova autorização.
+      - destino_igual_ao_autorizado: {}
       # Despesa sem prévio empenho é vedada (Lei 4.320, art. 60); empenho posterior à nota é aceito.
       - empenho_ate_o_pagamento: {data: hoje}
   desfazer_lancamento:
@@ -273,7 +289,7 @@ transicoes:
       - prestacao_suprimento_encerrada: {}
       - prestacoes_das_diarias_aceitas: {}
       # Segregação de funções na conferência: quem lançou ou pagou não confere. Só vale com a
-      # configuração PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU ligada na instalação (CRECI-SC: ligada).
+      # configuração PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU ligada na instalação (CRECI-SC: desligada).
       - executor_diferente: {etapas: [lancar, registrar_comprovante], ligada_por: PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU}
       # Recolhimento de impostos: o operador de retenções confirma o comprovante vindo da baixa.
       - recolhimento_confirmado: {}
@@ -294,6 +310,10 @@ transicoes:
           modelo: auditoria
           arquivo: "Termo_Auditoria_Proc_{id}.pdf"
           tipo_documento: TERMO DE AUDITORIA
+      # Registro no sistema de processos (1Doc no CRECI-SC): o processo "morre" no financeiro aqui,
+      # antes do Conselho Fiscal. Só enfileira; sem backend configurado, não faz nada. Para registrar
+      # em outro ponto, mova este efeito para outra transição.
+      - registrar_no_sistema_processos: {}
   recusar_contabilizacao:
     de: pago_a_contabilizar
     para: pago_em_conferencia
@@ -306,11 +326,21 @@ transicoes:
     de: contabilizado_conselho
     para: aprovado_pendente_arquivamento
     papel: conselho_fiscal
+    guardas:
+      # Conselho com vários membros: só se aprova o que o relator analisou (sem ou com ressalva).
+      # Ligada por CONSELHO_FISCAL_ANALISE_POR_RELATOR (CRECI-SC: ligada).
+      - analise_conselho_registrada:
+          situacoes: [sem_ressalvas, com_ressalva]
+          ligada_por: CONSELHO_FISCAL_ANALISE_POR_RELATOR
   recusar_conselho:
     de: contabilizado_conselho
     para: pago_a_contabilizar
     papel: conselho_fiscal
     exige_justificativa: true
+    guardas:
+      - analise_conselho_registrada:
+          situacoes: [com_ressalva, diligencia]
+          ligada_por: CONSELHO_FISCAL_ANALISE_POR_RELATOR
     efeitos:
       - integrar_dominios_vinculados: {}
       - pagar_verbas_vinculadas: {}
@@ -318,6 +348,10 @@ transicoes:
     de: aprovado_pendente_arquivamento
     para: arquivado
     papel: arquivista
+    guardas:
+      # Com o sistema de processos, o arquivo oficial é o registrado lá (CRECI-SC: ligar com o 1Doc).
+      - registro_externo_confirmado:
+          ligada_por: SISTEMA_PROCESSOS_EXIGE_REGISTRO_PARA_ARQUIVAR
   cancelar:
     de: &cancelaveis
       [a_empenhar, aguardando_liquidacao, a_pagar_pendente_autorizacao, a_pagar_enviado_autorizacao,
@@ -326,6 +360,10 @@ transicoes:
     para: cancelado_anulado
     papel: operador_contas_a_pagar
     exige_justificativa: true
+    efeitos:
+      # Já registrado no sistema de processos: junta o cancelamento lá; veio de demanda externa e ainda
+      # não foi registrado: registra como cancelado (nada fica órfão).
+      - registrar_no_sistema_processos: {cancelado: true}
   cancelar_por_vinculo:
     # Cancelar a última verba (ou o suprimento) de um processo cancela o processo.
     de: *cancelaveis
@@ -333,3 +371,5 @@ transicoes:
     papel: cancelamento_vinculado
     rotulo: Cancelar (verba ou suprimento cancelado)
     exige_justificativa: true
+    efeitos:
+      - registrar_no_sistema_processos: {cancelado: true}

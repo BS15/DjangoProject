@@ -54,6 +54,14 @@ def _documento_automatico_ja_existe(processo, nome_arquivo):
     return False
 
 
+def remover_documento_automatico(processo, nome_arquivo):
+    """Remove o documento gerado com esse nome (registro e arquivo), para ser gerado de novo."""
+    for documento in processo.documentos.all():
+        if _nomes_documentais_equivalentes(documento.arquivo.name, nome_arquivo):
+            documento.arquivo.delete(save=False)
+            documento.delete()
+
+
 def gerar_pdf_consolidado_processo(processo):
     """Mescla documentos do processo por ordem e retorna PDF em memória."""
     arquivos_em_memoria = []

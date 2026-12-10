@@ -18,6 +18,7 @@ from django.utils import timezone
 
 from apps.valores_receber import fluxo
 from apps.valores_receber.models import ValorAReceber
+from commons.workflow.avisos import registrar_avisos
 from commons.workflow.excecoes import TransicaoBloqueada
 
 logger = logging.getLogger(__name__)
@@ -72,6 +73,11 @@ def criar_valor_a_receber(*, processo, motivo, valor, descricao, usuario=None, n
     estado = None if natureza == ValorAReceber.IRREGULARIDADE else fluxo.estado_de_entrada_cobranca()
     with transaction.atomic():
         obj.iniciar_fluxo(usuario, estado=estado)
+        # Processo já registrado no sistema de processos: o achado vira documento complementar lá.
+        from apps.pagamentos.integracao_sistema_processos import achado_posterior
+
+        achado_posterior(processo, titulo=f"Valor a receber: {obj.get_motivo_display()}",
+                         texto=f"R$ {obj.valor} — {obj.descricao}", usuario=usuario)
     logger.info("mutation=criar_valor_a_receber id=%s processo_id=%s motivo=%s natureza=%s valor=%s user_id=%s",
                 obj.pk, processo.pk, motivo, natureza, valor, getattr(usuario, "pk", None))
     return obj
@@ -164,6 +170,11 @@ def dispensar_contraditorio(valor: ValorAReceber, *, justificativa: str, ciente:
     if not justificativa:
         raise ValidationError("Justifique a cobrança sem contraditório.")
     valor = _transicionar(valor, fluxo.ACAO_DISPENSAR_CONTRADITORIO, usuario, justificativa=justificativa)
+    aviso = {"codigo": "contraditorio_dispensado",
+             "mensagem": f"Cobrança sem notificação e defesa. Justificativa: {justificativa}"}
+    registrar_avisos(valor, [aviso], usuario, contexto="dispensar contraditório")
+    if valor.processo_origem_id:
+        registrar_avisos(valor.processo_origem, [aviso], usuario, contexto=f"valor a receber #{valor.pk}")
     logger.info("mutation=dispensar_contraditorio valor_a_receber_id=%s user_id=%s", valor.pk, usuario.pk)
     return valor
 

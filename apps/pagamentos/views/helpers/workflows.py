@@ -128,7 +128,7 @@ class FilaRevisao:
         return request.POST.get("fila") == "1" and pk in request.session.get(self.queue_key, [])
 
 
-def _processo_fila_detalhe_view(request, pk, *, permission, fila: FilaRevisao, template_name):
+def _processo_fila_detalhe_view(request, pk, *, permission, fila: FilaRevisao, template_name, extra_context=None):
     """Tela de revisão de um processo dentro de uma fila (conferência, contabilização, conselho).
 
     Só navega (anterior, próximo, sair). Aprovar e recusar são feitos pelas actions da etapa
@@ -181,6 +181,7 @@ def _processo_fila_detalhe_view(request, pk, *, permission, fila: FilaRevisao, t
         "queue_length": len(queue),
         "queue_position": current_index + 1 if current_index >= 0 else 1,
         "pode_interagir": request.user.has_perm(permission),
+        **(extra_context or {}),
     }
     return render(request, template_name, context)
 

@@ -432,6 +432,13 @@ class TestTurnpikeDiaria:
         with pytest.raises(ValidationError, match="não existe"):
             nova_diaria("STATUS LEGADO")
 
+    def test_transicao_grava_autoria_no_historico(self, nova_diaria, proponente):
+        """O motor repassa o usuário ao django-simple-history (trilha de auditoria)."""
+        diaria = nova_diaria(STATUS_VERBA_SOLICITADA)
+        diaria.transicionar("autorizar", proponente.user)
+        ultimo = diaria.history.order_by("-history_id").first()
+        assert ultimo.history_user == proponente.user
+
     def test_autorizar_sincroniza_autorizada(self, nova_diaria, proponente):
         diaria = nova_diaria(STATUS_VERBA_SOLICITADA)
         diaria.transicionar("autorizar", proponente.user)
@@ -710,3 +717,77 @@ class TestCancelamentoSemAnularProcesso:
         assert "Cancelada após pagamento - mantida no total, com devolução" in html
         assert "Viagem não realizada" in html
         assert "Devolvido ao caixa" in html
+
+
+class TestTotaisDoProcessoDeVerbas:
+    """Bordas apontadas pelo teste de mutação (docs/qualidade/avaliacao_estrutura_testes.md §5.1)."""
+
+    def test_total_soma_todas_as_naturezas_de_verba(self, nova_diaria, builder):
+        from apps.verbas_indenizatorias.services.vinculos_diaria import (
+            recalcular_totais_processo_verbas,
+        )
+
+        processo = builder.criar(EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO, tipo="VERBAS INDENIZATÓRIAS")
+        nova_diaria(STATUS_DIARIA_ENVIADA, processo=processo, valor_total=Decimal("450.00"))
+        _novo_jeton(builder, processo)  # 500,00
+        recalcular_totais_processo_verbas(processo)
+        processo.refresh_from_db()
+        assert processo.valor_bruto == processo.valor_liquido == Decimal("950.00")
+
+    def test_recalculo_corrige_tipo_de_pagamento(self, nova_diaria, builder):
+        from apps.verbas_indenizatorias.services.vinculos_diaria import (
+            recalcular_totais_processo_verbas,
+        )
+
+        processo = builder.criar(EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO, extraorcamentario=True)
+        nova_diaria(STATUS_DIARIA_ENVIADA, processo=processo, valor_total=Decimal("450.00"))
+        recalcular_totais_processo_verbas(processo)
+        processo.refresh_from_db()
+        assert processo.tipo_pagamento.tipo_pagamento.upper() == "VERBAS INDENIZATÓRIAS"
+        assert processo.extraorcamentario is False
+
+    def test_mover_diaria_recalcula_o_processo_de_origem(self, nova_diaria, gestor, builder):
+        from apps.verbas_indenizatorias.services.vinculos_diaria import (
+            recalcular_totais_processo_verbas,
+            vincular_diaria_em_processo_existente,
+        )
+
+        origem = builder.criar(EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO, tipo="VERBAS INDENIZATÓRIAS")
+        destino = builder.criar(EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO, tipo="VERBAS INDENIZATÓRIAS")
+        movida = nova_diaria(STATUS_DIARIA_ENVIADA, processo=origem, valor_total=Decimal("450.00"))
+        nova_diaria(STATUS_DIARIA_ENVIADA, processo=origem, valor_total=Decimal("300.00"))
+        recalcular_totais_processo_verbas(origem)
+
+        vincular_diaria_em_processo_existente(movida, destino, gestor.user)
+        origem.refresh_from_db()
+        destino.refresh_from_db()
+        assert origem.valor_bruto == Decimal("300.00")
+        assert destino.valor_bruto == Decimal("450.00")
+
+    def test_desvincular_volta_a_diaria_para_revisada_e_zera_o_total(self, nova_diaria, gestor, builder):
+        from apps.verbas_indenizatorias.services.vinculos_diaria import (
+            desvincular_diaria_do_processo,
+            recalcular_totais_processo_verbas,
+        )
+
+        processo = builder.criar(EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO, tipo="VERBAS INDENIZATÓRIAS")
+        diaria = nova_diaria(STATUS_DIARIA_ENVIADA, processo=processo, valor_total=Decimal("450.00"))
+        recalcular_totais_processo_verbas(processo)
+        desvincular_diaria_do_processo(diaria, gestor.user)
+        processo.refresh_from_db()
+        assert _status(diaria) == STATUS_VERBA_REVISADA
+        assert processo.valor_bruto == Decimal("0.00")
+
+    def test_desvincular_apos_autorizacao_e_recusado(self, nova_diaria, gestor, builder):
+        from django.core.exceptions import ValidationError
+
+        from apps.verbas_indenizatorias.services.vinculos_diaria import (
+            desvincular_diaria_do_processo,
+        )
+
+        processo = builder.criar(EstadoProcesso.A_PAGAR_AUTORIZADO, tipo="VERBAS INDENIZATÓRIAS")
+        diaria = nova_diaria(STATUS_DIARIA_ENVIADA, processo=processo)
+        with pytest.raises(ValidationError, match="apenas até a autorização"):
+            desvincular_diaria_do_processo(diaria, gestor.user)
+        diaria.refresh_from_db()
+        assert diaria.processo_id == processo.pk

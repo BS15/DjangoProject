@@ -80,10 +80,9 @@ Preencha os dados da viagem e indique o proponente. Depois de salvar, confira o 
         <div class="text-danger small">{{ form.quantidade_diarias.errors }}</div>
     </div>
     <div class="col-md-3">
-        <label class="form-label">{{ form.valor_total.label }}</label>
-        {{ form.valor_total }}
-        <div class="form-text">Calculado automaticamente pelo valor unitário do beneficiário.</div>
-        <div class="text-danger small">{{ form.valor_total.errors }}</div>
+        <label class="form-label" for="valor-total-previa">Valor total (prévia)</label>
+        <output class="form-control bg-light" id="valor-total-previa">-</output>
+        <div class="form-text">Calculado pela tabela de valores unitários do cargo do beneficiário; não é editável.</div>
     </div>
 
     <div class="col-md-3">
@@ -147,7 +146,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const saidaEl = document.getElementById('id_data_saida');
     const retornoEl = document.getElementById('id_data_retorno');
     const qtdEl = document.getElementById('id_quantidade_diarias');
-    const valorTotalEl = document.getElementById('id_valor_total');
+    const valorTotalEl = document.getElementById('valor-total-previa');
     let valorUnitarioAtual = null;
     // URLs das APIs geradas pelo Django (o app vive sob /verbas/); o 0 é trocado pelo id do beneficiário.
     const urlValorUnitario = "{% url 'verbas_indenizatorias:api_valor_unitario_diaria' 0 %}";
@@ -190,15 +189,15 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function calcularValorTotal() {
         if (!valorTotalEl || !qtdEl || valorUnitarioAtual === null || qtdEl.value === '') {
-            if (valorTotalEl) valorTotalEl.value = '';
+            if (valorTotalEl) valorTotalEl.value = '-';
             return;
         }
         const qtd = parseFloat(qtdEl.value);
         if (Number.isNaN(qtd)) {
-            valorTotalEl.value = '';
+            valorTotalEl.value = '-';
             return;
         }
-        valorTotalEl.value = (qtd * valorUnitarioAtual).toFixed(2);
+        valorTotalEl.value = 'R$ ' + (qtd * valorUnitarioAtual).toFixed(2).replace('.', ',');
     }
 
     function carregarValorUnitario() {

@@ -77,7 +77,11 @@ def _dirs_definicoes() -> list[Path]:
 
 def _dir_overlay() -> Path | None:
     valor = getattr(settings, "WORKFLOW_OVERLAY_DIR", None)
-    return Path(valor) if valor else None
+    if not valor:
+        return None
+    caminho = Path(valor)
+    # Relativo = a partir da raiz do projeto (ex.: workflows/instalacoes/creci_sc).
+    return caminho if caminho.is_absolute() else Path(settings.BASE_DIR) / caminho
 
 
 def carregar(dirs: list[Path] | None = None, dir_overlay: Path | None = None) -> tuple[Repositorio, list[DefinicaoInvalida]]:

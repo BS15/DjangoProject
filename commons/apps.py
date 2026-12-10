@@ -8,3 +8,8 @@ class CommonsConfig(AppConfig):
 
     default_auto_field = 'django.db.models.BigAutoField'
     name = 'commons'
+
+    def ready(self):
+        from commons.shared.arquivos_guard import conectar
+
+        conectar()

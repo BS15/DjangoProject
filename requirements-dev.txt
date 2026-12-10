@@ -6,6 +6,10 @@ pytest-django>=4.8.0
 # Paralelismo (pytest -n auto) e cobertura que acompanha os workers do xdist
 pytest-xdist>=3.6.0
 pytest-cov>=6.0.0
+# Ordem aleatória a cada execução (a semente sai no cabeçalho; repita com -p randomly --randomly-seed=N)
+pytest-randomly>=3.15.0
+# Cobertura das linhas alteradas em relação a main (CI: diff-cover coverage.xml --compare-branch=origin/main)
+diff-cover>=9.0.0
 
 # Faker is for generating test data only — not for production
 Faker>=20.0.0

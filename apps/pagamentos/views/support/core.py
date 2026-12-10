@@ -114,8 +114,14 @@ def process_detail_view(request, pk):
     liquidacoes_page = Paginator(liquidacoes_qs, 8).get_page(request.GET.get("liq_page"))
     retencoes_page = Paginator(retencoes_qs, 8).get_page(request.GET.get("ret_page"))
 
+    from apps.pagamentos.integracao_sistema_processos import referencia_principal
+    from commons.integracoes.fila import envios_do_objeto
+
     return render(request, "pagamentos/process_detail.html", {
         "processo": processo,
+        "referencia_externa": referencia_principal(processo),
+        "envio_registro_pendente": envios_do_objeto(processo).filter(evento="registro")
+        .exclude(situacao__in=["enviado", "desistido"]).exists(),
         "spokes": _montar_spokes_hub(request.user, processo),
         "notas_nao_atestadas": liquidacoes_qs.filter(atestada=False).count(),
         "pendencias_abertas": pendencias_qs.filter(status__opcao_status__iexact="A RESOLVER").count(),

@@ -141,7 +141,7 @@ def separar_em_blocos_de_recolhimento(retencoes):
     """
     blocos: OrderedDict[tuple, BlocoRecolhimento] = OrderedDict()
     sem_competencia = []
-    for retencao in sorted(retencoes, key=lambda r: (getattr(r.codigo, "codigo", "") or "", r.competencia or "", r.pk)):
+    for retencao in sorted(retencoes, key=lambda r: (getattr(r.codigo, "codigo", "") or "", r.competencia or date.min, r.pk)):
         if not retencao.codigo_id or not retencao.competencia:
             sem_competencia.append(retencao)
             continue

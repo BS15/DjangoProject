@@ -157,3 +157,33 @@ class ObjetoComWorkflow(models.Model):
     def estado_def(self):
         """``Estado`` da definição (rótulo, bloqueio, selado, marco, fila...)."""
         return self.workflow.estado(self)
+
+
+class AvisoReconhecido(models.Model):
+    """Aviso que não bloqueia e que o usuário reconheceu ("Estou ciente") para seguir.
+
+    Fica ligado ao objeto de negócio (processo, suprimento, valor a receber...) para a auditoria, o
+    painel de risco do Conselho Fiscal e o manual do setor (avisos recorrentes viram caminho modelado).
+    """
+
+    content_type = models.ForeignKey(ContentType, on_delete=models.PROTECT)
+    object_id = models.PositiveBigIntegerField()
+    codigo = models.CharField(max_length=60, db_index=True)
+    mensagem = models.TextField()
+    contexto = models.CharField(max_length=80, blank=True, help_text="Tela ou ação em que o aviso foi reconhecido.")
+    usuario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True,
+                                related_name="avisos_reconhecidos")
+    criado_em = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        verbose_name = "Aviso reconhecido"
+        verbose_name_plural = "Avisos reconhecidos"
+        ordering = ["criado_em", "id"]
+        indexes = [models.Index(fields=["content_type", "object_id"])]
+
+    def __str__(self):
+        return f"{self.codigo} #{self.object_id}"
+
+    @classmethod
+    def do_objeto(cls, obj):
+        return cls.objects.filter(content_type=ContentType.objects.get_for_model(obj), object_id=obj.pk)

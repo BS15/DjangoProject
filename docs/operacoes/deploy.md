@@ -54,6 +54,10 @@ cp .env.example .env
 | `AUTENTIQUE_API_TOKEN` | Condicional | Obrigatório para envio de documentos à Autentique |
 | `SECURE_SSL_REDIRECT` | Recomendado | `True` em produção atrás de proxy com SSL |
 | `USE_X_FORWARDED_PROTO` | Recomendado | `True` quando atrás de proxy confiável |
+| `PROXIES_CONFIAVEIS` | Recomendado | IPs/redes dos proxies reversos (Compose: `172.16.0.0/12`); só deles o `X-Forwarded-For` é lido para registrar o IP real |
+| `LOGIN_LIMITE_TENTATIVAS` / `LOGIN_BLOQUEIO_MINUTOS` | Opcional | Falhas de login por usuário + IP antes do bloqueio temporário e sua duração (padrão: 5 e 15) |
+| `SESSAO_INATIVIDADE_MINUTOS` | Opcional | Expiração da sessão sem uso (padrão: 120) |
+| `LOG_LEVEL` | Opcional | Nível dos logs da aplicação (`apps.*`, `commons.*`); padrão `INFO` |
 | `GUNICORN_WORKERS` | Opcional | Número de workers Gunicorn (padrão: 3) |
 | `REINF_TP_AMB` | Recomendado | Ambiente da EFD-Reinf gravado nos XMLs: `1` produção, `2` produção restrita (padrão). Defina `1` em produção |
 
@@ -112,7 +116,19 @@ Pontos relevantes:
 - `/media/` → alias para `media_volume` com `X-Content-Type-Options: nosniff`, marcado como `internal`: só é servido quando a aplicação responde com `X-Accel-Redirect`, depois de validar o acesso.
 - Todo o restante é proxiado para `web:8000` com headers `X-Forwarded-For` e `X-Forwarded-Proto`.
 
-Para SSL, adicione um server block com `listen 443 ssl` e configure os certificados antes do bloco existente.
+### TLS
+
+`nginx/nginx.tls.conf` termina o TLS no nginx (HTTP redireciona para HTTPS, TLS 1.2/1.3, HSTS). Para usar:
+
+1. Colocar o certificado e a chave em `nginx/certs/fullchain.pem` e `nginx/certs/privkey.pem` (diretório fora do repositório).
+2. No `.env`: `USE_X_FORWARDED_PROTO=True`, `SECURE_SSL_REDIRECT=True`, `CSRF_TRUSTED_ORIGINS=https://<domínio>`, `PROXIES_CONFIAVEIS=172.16.0.0/12`.
+3. Subir com a sobreposição:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d
+```
+
+Quando o TLS termina em outro proxy à frente do nginx, manter `nginx/nginx.conf` e incluir o IP desse proxy em `PROXIES_CONFIAVEIS`.
 
 ---
 

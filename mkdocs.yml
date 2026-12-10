@@ -79,6 +79,7 @@ nav:
       - Avaliação de Escopo e Versatilidade: arquitetura/avaliacao_escopo_versatilidade.md
       - Plano de Reestruturação do Workflow: arquitetura/plano_reestruturacao_workflow.md
       - Glossário do Workflow Configurável: arquitetura/glossario_workflow.md
+      - Plano de Integração com o Sistema de Processos (1Doc): arquitetura/plano_integracao_sistema_processos.md
       - Decisões Arquiteturais (ADR):
           - Índice: arquitetura/adr/index.md
           - ADR-0001 Motor próprio: arquitetura/adr/0001-motor-workflow-proprio.md
@@ -91,7 +92,10 @@ nav:
       - Suprimento de Fundos: modulos/suprimento_fundos.md
       - Módulo Fiscal: modulos/modulo_fiscal.md
   - Fluxos Operacionais:
+      - Caixa de Entrada de Demandas: fluxos/caixa_entrada.md
+      - Integração com o Sistema de Processos: fluxos/integracao_sistema_processos.md
       - Pagamentos: fluxos/pagamentos.md
+      - Conselho Fiscal: fluxos/conselho_fiscal.md
       - Pagamentos (Operador Contas a Pagar): fluxos/pagamentos_operador_contas_pagar.md
       - Retenções: fluxos/retencoes.md
       - Diárias: fluxos/diarias.md
@@ -128,3 +132,5 @@ nav:
       - Plano de Ação Corretiva: qualidade/plano_acao_testes.md
       - Plano de Correção — Retenções: qualidade/plano_correcao_retencoes.md
       - Configurabilidade do Workflow de Processo: qualidade/configurabilidade_workflow_processo.md
+      - Avaliação da Estrutura de Testes: qualidade/avaliacao_estrutura_testes.md
+      - Mapa de Segurança: qualidade/mapa_seguranca.md
