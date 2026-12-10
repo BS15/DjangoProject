@@ -152,6 +152,31 @@ def separar_em_blocos_de_recolhimento(retencoes):
     return list(blocos.values()), sem_competencia
 
 
+AVISO_COMPETENCIA_EM_CURSO = "retencao_competencia_em_curso"
+
+
+def avisos_competencia_em_curso(retencoes, hoje=None) -> list[dict]:
+    """Avisos dos pares (código, competência) cujo mês ainda não terminou.
+
+    Agrupar no mês da própria competência fecha o recolhimento cedo: notas do mesmo mês que chegarem
+    depois ficam fora dele (retenção tardia). Não bloqueia: a tela pede "Estou ciente".
+    """
+    hoje = hoje or timezone.localdate()
+    inicio_do_mes = hoje.replace(day=1)
+    blocos, _ = separar_em_blocos_de_recolhimento(retencoes)
+    return [
+        {
+            "codigo": AVISO_COMPETENCIA_EM_CURSO,
+            "mensagem": (
+                f"{bloco.rotulo}: a competência ainda está em curso. Notas desse mês que chegarem depois "
+                "do agrupamento ficarão fora deste recolhimento."
+            ),
+        }
+        for bloco in blocos
+        if bloco.competencia >= inicio_do_mes
+    ]
+
+
 @dataclass
 class ResultadoAgrupamento:
     processos_criados: list = field(default_factory=list)
@@ -630,11 +655,13 @@ def pares_com_recolhimento_completo(pares) -> set:
 
 
 __all__ = [
+    "AVISO_COMPETENCIA_EM_CURSO",
     "BlocoRecolhimento",
     "ResultadoAgrupamento",
     "agrupar_retencoes_em_recolhimentos",
     "anexar_guia_recolhimento",
     "anexar_relatorio_agrupamento_retencoes_no_processo",
+    "avisos_competencia_em_curso",
     "confirmar_recolhimento",
     "pares_com_recolhimento_completo",
     "prazo_legal_do_recolhimento",

@@ -169,6 +169,12 @@ O template exibe:
 
 Executado somente após confirmação explícita na página de revisão.
 
+**Competência em curso (aviso, não bloqueio):** se algum par (código, competência) tem competência no mês
+corrente, a revisão lista o aviso e exige a marcação "Estou ciente" (`confirmar_avisos`). Sem ela, a action volta
+para a revisão sem agrupar. Com ela, o agrupamento segue e o aviso fica gravado como `AvisoReconhecido`
+(`retencao_competencia_em_curso`) em cada processo de recolhimento criado ou atualizado. Motivo: notas do mesmo
+mês que chegarem depois de o recolhimento seguir para autorização ficam fora dele (retenção tardia).
+
 Dentro de `transaction.atomic()` com `select_for_update`, o serviço
 `agrupar_retencoes_em_recolhimentos` (em `apps/retencoes/services/impostos.py`):
 
