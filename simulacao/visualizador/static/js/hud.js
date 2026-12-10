@@ -29,6 +29,47 @@ export function iconeDe(batida) {
   return ICONES_SUBTIPO[batida.subtipo] || ICONES[batida.categoria] || "•";
 }
 
+// Três linhas da batida (fazendo, resultado, encaminhamento), para o balão do palco e o topo do diálogo.
+// Ações, chegadas e eventos trazem "narrativa" do normalizador; as demais batidas são montadas aqui.
+export function linhasDaBatida(batida) {
+  const verde = "#2e7d32";
+  const vermelho = "#c62828";
+  const azul = "#1f5f99";
+  const escuro = "#1a1423";
+  const n = batida.narrativa;
+  if (n) {
+    return [
+      { texto: n.fazendo, cor: escuro, negrito: true, max: 2 },
+      { texto: n.resultado, cor: batida.ok === false ? vermelho : verde, max: 3 },
+      { texto: n.encaminhamento, cor: azul, max: 2 },
+    ];
+  }
+  const d = batida.detalhe || {};
+  if (batida.tipo === "conversa") {
+    return [{ texto: batida.titulo, cor: escuro, negrito: true, max: 2 },
+      { texto: `${(d.ferramentas || []).length} ferramenta(s) usada(s)`, cor: azul, max: 1 }];
+  }
+  if (batida.tipo === "conversa_fim") {
+    return [{ texto: batida.titulo, cor: escuro, negrito: true, max: 1 }, { texto: d.resposta, cor: azul, max: 3 }];
+  }
+  if (batida.tipo === "achado") {
+    return [{ texto: estadoLegivel(d.tipo), cor: escuro, negrito: true, max: 1 },
+      { texto: d.descricao, cor: batida.subtipo === "telefone" ? azul : vermelho, max: 3 }];
+  }
+  if (batida.tipo === "travado") {
+    const saida = (d.saidas || []).find((s) => (s.quem_pode || []).length) || (d.saidas || [])[0];
+    const bloqueio = saida && (saida.bloqueios || [])[0];
+    return [{ texto: `${batida.ref} (${batida.caso || "—"}) parado`, cor: escuro, negrito: true, max: 1 },
+      { texto: d.rotulo || estadoLegivel(d.estado), cor: vermelho, max: 2 },
+      { texto: saida ? `Próximo passo: ${saida.transicao} por ${(saida.quem_pode || []).join(", ") || "ninguém"}` +
+        (bloqueio ? `; bloqueio: ${bloqueio}` : "") : "Sem saída disponível", cor: azul, max: 2 }];
+  }
+  if (batida.tipo === "parada") {
+    return [{ texto: "Fim da rodada", cor: escuro, negrito: true, max: 1 }, { texto: d.motivo_parada, cor: azul, max: 2 }];
+  }
+  return [{ texto: batida.titulo, cor: escuro, negrito: true, max: 2 }];
+}
+
 export function estadoLegivel(codigo) {
   if (!codigo) return "—";
   const texto = String(codigo).replaceAll("_", " ");
@@ -72,7 +113,8 @@ export class Hud {
       const quem = batida.ator === "mundo" ? this.nomeDe(batida.para) : this.nomeDe(batida.ator);
       const item = el("li", {
         classe: batida.ok === false ? "falha" : "",
-        texto: `${iconeDe(batida)} ${batida.caso ? batida.caso + " " : ""}${quem ? quem + ": " : ""}${batida.titulo}`,
+        texto: `${iconeDe(batida)} ${batida.caso ? batida.caso + " " : ""}${quem ? quem + ": " : ""}` +
+          `${batida.narrativa ? batida.narrativa.fazendo.replace(/ \(([^)]*)\)$/, "") : batida.titulo}`,
       });
       item.dataset.i = String(batida.i);
       item.addEventListener("click", () => aoClicar(batida.i));
@@ -114,7 +156,16 @@ export class Hud {
       : pessoa ? `${pessoa.nome} · ${pessoa.cargo}` : batida.ator || "Mesa de tramitação";
     if (batida.ia) this.quem.textContent += " · IA";
 
-    const linhas = [el("div", { classe: "titulo", texto: `${iconeDe(batida)} ${batida.titulo}` })];
+    const linhas = [];
+    if (batida.narrativa) {
+      const n = batida.narrativa;
+      linhas.push(el("div", { classe: "narrativa" },
+        el("div", { classe: "titulo", texto: `${iconeDe(batida)} ${n.fazendo}` }),
+        el("div", { classe: batida.ok === false ? "falha" : "ok", texto: n.resultado }),
+        el("div", { classe: "encaminhamento", texto: `➜ ${n.encaminhamento}` })));
+    } else {
+      linhas.push(el("div", { classe: "titulo", texto: `${iconeDe(batida)} ${batida.titulo}` }));
+    }
     const d = batida.detalhe || {};
     if (batida.caso || batida.ref) {
       const caso = (this.linhaDoTempo.casos || {})[batida.caso];
@@ -131,7 +182,7 @@ export class Hud {
       if (batida.estado_antes || batida.estado_depois) {
         adicionar("Estado", `${estadoLegivel(batida.estado_antes)} → ${estadoLegivel(batida.estado_depois)}`);
       }
-      linhas.push(el("div", { classe: batida.ok ? "ok" : "falha", texto: batida.ok ? "✔ OK" : "✖ RECUSADA / FALHOU" }));
+      adicionar("Ação", batida.acao);
       for (const [nivel, mensagem] of d.mensagens || []) {
         linhas.push(el("div", { classe: "msg-" + nivel, texto: `[${nivel}] ${mensagem}` }));
       }
@@ -172,6 +223,7 @@ export class Hud {
       linhas.push(this._placar());
     }
     this.corpo.replaceChildren(...linhas);
+    if (this.corpo.parentElement) this.corpo.parentElement.scrollTop = 0;
   }
 
   _placar() {

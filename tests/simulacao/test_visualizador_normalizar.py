@@ -32,7 +32,7 @@ ACOES_REAIS = {
     "devolver_para_correcao", "recusar_contabilizacao", "corrigir_capa",
 }
 CAMPOS_DA_BATIDA = {"i", "dia", "tipo", "categoria", "subtipo", "ator", "para", "caso", "ref", "titulo", "ok",
-                    "acao", "estado_antes", "estado_depois", "ia", "entrega", "detalhe"}
+                    "acao", "estado_antes", "estado_depois", "ia", "entrega", "narrativa", "detalhe"}
 
 
 # ------------------------------------------------------------------ categorias
@@ -147,6 +147,18 @@ def test_rodada_sem_ia_vira_linha_do_tempo_com_entregas_entre_mesas(tmp_path):
     assert batidas[0]["tipo"] == "chegada" and batidas[0]["caso"] == "C02"
     assert batidas[0]["para"] == "elisa_souza" and batidas[0]["subtipo"] == "email"
     assert any(b["tipo"] == "achado" and b["subtipo"] == "telefone" for b in batidas)  # pediu o boleto certo
+
+    # Narrativa sobre o avatar: o que faz, o resultado e para quem segue (ou o motivo da falha).
+    empenho = next(b["narrativa"] for b in batidas if b["acao"] == "empenhar")
+    assert empenho["fazendo"].startswith("Empenhando o processo") and empenho["fazendo"].endswith("(C02)")
+    assert empenho["resultado"].startswith("Processo") and "empenhado com sucesso" in empenho["resultado"]
+    assert empenho["encaminhamento"] == "Encaminhado a Isabel Costa (Fiscais) para atestar a nota"
+    recusa = next(b["narrativa"] for b in batidas if b["acao"] == "registrar_comprovante" and not b["ok"])
+    assert "não pago: Soma dos comprovantes" in recusa["resultado"]
+    assert recusa["encaminhamento"] == "Segue com Elisa Souza (Contas a Pagar) para desfazer o lançamento"
+    assert next(b for b in batidas if b["acao"] == "arquivar")["narrativa"]["encaminhamento"].startswith("Fim")
+    assert batidas[0]["narrativa"]["encaminhamento"] == "Entregue a Elisa Souza (Contas a Pagar)"
+    assert all(b["narrativa"] for b in batidas if b["tipo"] in ("acao", "chegada", "evento"))
 
     entregas = [(b["acao"], b["entrega"]["de"], b["entrega"]["para"]) for b in batidas if b["entrega"]]
     assert ("enviar_para_autorizacao", "elisa_souza", "diego_farias") in entregas
