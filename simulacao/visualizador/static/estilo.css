@@ -15,9 +15,11 @@ select { background: var(--painel); color: var(--texto); border: 2px solid var(-
 .aviso { background: #4a3b16; color: var(--amarelo); padding: 4px 12px; font-size: 0.9em; }
 .principal { flex: 1; display: grid; grid-template-columns: 1fr 360px; min-height: 0; }
 .centro { display: flex; flex-direction: column; padding: 12px; gap: 12px; min-width: 0; min-height: 0; overflow: auto; }
-.palco { flex: 1; min-height: 0; display: flex; align-items: flex-start; justify-content: center; }
-.palco-canvas { max-width: 100%; max-height: 100%; height: auto; image-rendering: pixelated; border: 3px solid var(--borda); border-radius: 4px; cursor: pointer; background: #000; }
-.dialogo { border: 4px double var(--borda); border-radius: 8px; background: rgba(20, 18, 40, 0.95); padding: 10px 14px; min-height: 180px; max-height: 45vh; overflow: auto; }
+.palco { flex: none; display: flex; justify-content: center; }
+/* Tamanho fixo (1,5 × a planta de 640 × 336 px): não muda com a janela nem com o texto do diálogo. */
+.palco-canvas { width: 960px; height: 504px; flex: none; image-rendering: pixelated; border: 3px solid var(--borda); border-radius: 4px; cursor: pointer; background: #000; }
+/* Caixa de observações: ocupa o resto da altura e rola por dentro, com barra sempre visível. */
+.dialogo { flex: 1 1 0; min-height: 140px; width: 966px; max-width: 100%; align-self: center; overflow-y: scroll; border: 4px double var(--borda); border-radius: 8px; background: rgba(20, 18, 40, 0.95); padding: 10px 14px; scrollbar-color: var(--borda) var(--painel); }
 .dialogo-quem { color: var(--amarelo); font-weight: bold; margin-bottom: 6px; }
 .dialogo-corpo { white-space: pre-wrap; overflow-wrap: anywhere; }
 .dialogo-corpo .titulo { font-weight: bold; }
@@ -25,6 +27,8 @@ select { background: var(--painel); color: var(--texto); border: 2px solid var(-
 .dialogo-corpo .falha { color: var(--vermelho); }
 .msg-success { color: var(--verde); } .msg-error { color: var(--vermelho); } .msg-warning { color: var(--amarelo); } .msg-info { color: var(--azul); }
 .dialogo-corpo .rotulo { color: var(--fraco); }
+.dialogo-corpo .narrativa { border-bottom: 1px dashed var(--fraco); padding-bottom: 6px; margin-bottom: 6px; }
+.dialogo-corpo .encaminhamento { color: var(--azul); }
 .dialogo-corpo details { margin-top: 6px; }
 .dialogo-corpo table { border-collapse: collapse; margin-top: 6px; }
 .dialogo-corpo td, .dialogo-corpo th { border: 1px solid var(--fraco); padding: 2px 6px; text-align: left; }

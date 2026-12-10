@@ -8,7 +8,11 @@ Playback, no navegador, de uma rodada da simulação já concluída: escritório
 
 Entregas 1 a 4 de 5: normalizador, `cena.json` em cada rodada, servidor local, player em texto e escritório em
 pixel-art (Canvas) com as pessoas nas mesas, destaque de quem age e de quem recebe a pasta e balão com o ícone
-da categoria. Clicar numa mesa leva à próxima ação daquela pessoa. A animação completa (pastas andando,
+da categoria. Clicar numa mesa leva à próxima ação daquela pessoa. Sobre o avatar de quem age, um balão diz o que está sendo feito
+("Empenhando o processo 6 (C02)"), o resultado ("Processo 6 empenhado com sucesso → AGUARDANDO LIQUIDACAO" ou
+"Processo 15 não lançado para pagamento: <motivo da tela>") e o encaminhamento ("Encaminhado a Isabel Costa
+(Fiscais) para atestar a nota"). A tela de animação tem tamanho fixo (960 × 504 px) e a caixa de observações
+rola por dentro. A animação completa (pastas andando,
 telefone, moedas, travamento) vem na entrega 5. Rodadas sem `cena.json` (anteriores) abrem com as chegadas
 tiradas do YAML dos casos.
 
@@ -41,6 +45,7 @@ Não importa Django: lê os arquivos da rodada e o YAML do acervo.
 |---|---|
 | `artefatos.py` | Leitura tolerante de `trace.jsonl`, `resumo.json`, `agentes.jsonl` e `cena.json` (linha inválida vira aviso) |
 | `categorias.py` | Ação → uma das 8 categorias de animação; tabela explícita e reserva por prefixo |
+| `narrativa.py` | Frase de cada ação, chegada e evento: fazendo, resultado (ou motivo da falha) e encaminhamento |
 | `normalizar.py` | Junta os artefatos numa lista de batidas ordenada, com chegadas, conversas, achados, entregas entre mesas e o fim da rodada |
 | `servidor.py` | Servidor stdlib: página, `/api/rodadas`, `/api/rodadas/<id>`, `POST /api/normalizar`; CSP e caminhos restritos |
 | `static/` | `index.html`, `estilo.css` e `js/` (`dados.js`, `reprodutor.js`, `hud.js`, `principal.js`, `palco.js`, `mapa.js`, `sprites.js`); texto sempre por `textContent` ou `fillText` |
@@ -59,5 +64,5 @@ na horizontal, `[x, y, 0, altura]` na vertical).
 ## Testes
 
 ```bash
-pytest tests/simulacao/test_visualizador_normalizar.py tests/simulacao/test_visualizador_servidor.py tests/simulacao/test_visualizador_planta.py
+pytest tests/simulacao/test_visualizador_normalizar.py tests/simulacao/test_visualizador_servidor.py tests/simulacao/test_visualizador_planta.py tests/simulacao/test_visualizador_narrativa.py
 ```

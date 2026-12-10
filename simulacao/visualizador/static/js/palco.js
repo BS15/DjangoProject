@@ -2,7 +2,7 @@
 // nomes e placas em texto nítido por cima. Nesta etapa: mesas, avatares parados (respiração leve), destaque de
 // quem age e de quem recebe a pasta, balão com o ícone da categoria. O texto vem dos dados por fillText.
 import { desenharFundo, posicaoDe } from "./mapa.js";
-import { iconeDe } from "./hud.js";
+import { iconeDe, linhasDaBatida } from "./hud.js";
 import { Sprites } from "./sprites.js";
 
 const ESCALA = 3;
@@ -137,33 +137,88 @@ export class Palco {
     }
   }
 
+  // Balão sobre o avatar: ícone + o que está fazendo, o resultado e o encaminhamento (ou o motivo da falha).
   _balao(batida) {
     const lugar = this.lugarDe(batida.ator) || this.lugarDe(batida.para);
     if (!lugar) return;
     const { ctx } = this;
     const S = ESCALA * this.bloco;
+    const fonte = 9 * ESCALA;
+    const alturaLinha = Math.round(fonte * 1.25);
+    const margem = 4 * ESCALA;
+    const larguraMax = Math.min(150 * ESCALA * 2.2, this.tela.width - 2 * margem);
+    const icone = iconeDe(batida);
+    const recuo = 16 * ESCALA;
+
+    const partes = linhasDaBatida(batida).map((linha) => ({
+      ...linha, linhas: this._quebrar(linha.texto, larguraMax - recuo - 2 * margem, linha.negrito, fonte, linha.max),
+    }));
+    const todas = partes.flatMap((p) => p.linhas.map((texto) => ({ texto, cor: p.cor, negrito: p.negrito })));
+    if (!todas.length) return;
+    ctx.font = `bold ${fonte}px "Courier New", monospace`;
+    const largura = Math.min(larguraMax, recuo + 2 * margem + Math.max(...todas.map((l) => {
+      ctx.font = `${l.negrito ? "bold " : ""}${fonte}px "Courier New", monospace`;
+      return ctx.measureText(l.texto).width;
+    })));
+    const altura = todas.length * alturaLinha + 2 * margem;
+
     const cx = (lugar.x + 0.5) * S;
-    const topo = (lugar.y - (lugar.pessoa ? 1 : 0)) * S - 8;
-    const largura = 22 * ESCALA;
-    const altura = 18 * ESCALA;
-    const x = cx - largura / 2;
-    const y = topo - altura;
-    ctx.fillStyle = batida.ok === false ? "#ffe0e0" : "#fffdf5";
+    const topoAvatar = (lugar.y - (lugar.pessoa ? 1 : 0)) * S;
+    let y = topoAvatar - altura - 10;
+    const abaixo = y < margem;
+    if (abaixo) y = (lugar.y + 1) * S + 26;  // sem espaço acima: vai para baixo do nome
+    const x = Math.max(margem, Math.min(this.tela.width - largura - margem, cx - largura / 2));
+
+    ctx.fillStyle = batida.ok === false ? "#fff0f0" : "#fffdf5";
     ctx.strokeStyle = CORES.sombra;
     ctx.lineWidth = ESCALA;
     ctx.beginPath();
     ctx.rect(x, y, largura, altura);
-    ctx.moveTo(cx - 6, y + altura);
-    ctx.lineTo(cx, y + altura + 8);
-    ctx.lineTo(cx + 6, y + altura);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = "#1a1423";
-    ctx.font = `${12 * ESCALA}px sans-serif`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(iconeDe(batida), cx, y + altura / 2 + 2);
+    ctx.beginPath();  // ponta do balão apontando para o avatar
+    const ponta = Math.max(x + 10, Math.min(x + largura - 10, cx));
+    if (abaixo) {
+      ctx.moveTo(ponta - 8, y); ctx.lineTo(ponta, y - 10); ctx.lineTo(ponta + 8, y);
+    } else {
+      ctx.moveTo(ponta - 8, y + altura); ctx.lineTo(ponta, y + altura + 10); ctx.lineTo(ponta + 8, y + altura);
+    }
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillStyle = CORES.sombra;
+    ctx.font = `${fonte * 1.3}px sans-serif`;
+    ctx.fillText(icone, x + margem, y + margem);
+    todas.forEach((linha, k) => {
+      ctx.font = `${linha.negrito ? "bold " : ""}${fonte}px "Courier New", monospace`;
+      ctx.fillStyle = linha.cor;
+      ctx.fillText(linha.texto, x + margem + recuo, y + margem + k * alturaLinha);
+    });
     if (batida.ia) this._texto("IA", x + largura + 4, y, { tamanho: 8, alinhamento: "left", cor: "#8fd3ff", negrito: true });
+  }
+
+  _quebrar(texto, largura, negrito, fonte, maximo = 2) {
+    const { ctx } = this;
+    ctx.font = `${negrito ? "bold " : ""}${fonte}px "Courier New", monospace`;
+    const linhas = [];
+    let atual = "";
+    for (const palavra of String(texto || "").split(/\s+/).filter(Boolean)) {
+      const tentativa = atual ? `${atual} ${palavra}` : palavra;
+      if (ctx.measureText(tentativa).width <= largura || !atual) {
+        atual = tentativa;
+      } else {
+        linhas.push(atual);
+        atual = palavra;
+      }
+    }
+    if (atual) linhas.push(atual);
+    if (linhas.length > maximo) {
+      linhas.length = maximo;
+      linhas[maximo - 1] = linhas[maximo - 1].replace(/\s*\S*$/, "") + " …";
+    }
+    return linhas;
   }
 
   _clique(evento) {

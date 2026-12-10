@@ -20,6 +20,7 @@ from pathlib import Path
 
 from . import categorias as cat
 from .artefatos import Artefatos
+from .narrativa import narrar
 
 VERSAO = 1
 PLANTA_PADRAO = Path(__file__).resolve().parent / "planta.json"
@@ -34,7 +35,7 @@ LONGE = 10**6
 def _batida(**campos) -> dict:
     batida = {"i": 0, "dia": "", "tipo": "", "categoria": "", "subtipo": "", "ator": "", "para": "", "caso": "",
               "ref": "", "titulo": "", "ok": None, "acao": "", "estado_antes": "", "estado_depois": "",
-              "ia": False, "entrega": None, "detalhe": {}}
+              "ia": False, "entrega": None, "narrativa": None, "detalhe": {}}
     batida.update(campos)
     return batida
 
@@ -393,6 +394,7 @@ def normalizar(artefatos: Artefatos, *, acervo=None, planta: dict | None = None)
         batidas.extend(_montar_dia(dia, linhas_por_dia.get(dia, []), conversas.get(dia, {}),
                                    achados.get(dia, {}), ordem))
     _calcular_entregas(batidas)
+    narrar(batidas, elenco, planta, estado_final)
     if resumo:
         batidas.extend(_batidas_do_fim(resumo, ultimo_dia, batidas))
     for i, batida in enumerate(batidas):
