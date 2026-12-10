@@ -141,7 +141,8 @@ def test_registrar_retencao_pela_tela_ate_o_agrupamento(cenario, persona_factory
     operador = persona_factory("ret", grupos=["OPERADOR(A) DE RETENÇÕES"])
     painel_resp = operador.get(reverse("retencoes:impostos_list"))
     assert f'value="{retencao.pk}"' in painel_resp.content.decode()
-    resposta = operador.post(reverse("retencoes:agrupar_retencoes_action"), {"retencao_ids": [retencao.pk]})
+    resposta = operador.post(reverse("retencoes:agrupar_retencoes_action"),
+                         {"retencao_ids": [retencao.pk], "confirmar_avisos": "1"})
     assert resposta.status_code == 302
     retencao.refresh_from_db()
     assert retencao.processo_pagamento is not None

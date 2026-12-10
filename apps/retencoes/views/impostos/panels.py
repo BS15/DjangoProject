@@ -21,6 +21,7 @@ from apps.retencoes.models import (
     RetencaoImposto,
 )
 from apps.retencoes.services.impostos import (
+    avisos_competencia_em_curso,
     pares_com_recolhimento_completo,
     recolhimento_aceita_guia,
     recolhimento_aguarda_confirmacao,
@@ -217,5 +218,6 @@ def revisar_agrupamento_retencoes_view(request):
             "total_valor": total_valor,
             "total_base": total_base,
             "qtd": qtd,
+            "avisos": avisos_competencia_em_curso(retencoes),
         },
     )
