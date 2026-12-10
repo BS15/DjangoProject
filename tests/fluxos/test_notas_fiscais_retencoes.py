@@ -401,7 +401,8 @@ def test_retencao_registrada_na_tela_chega_ao_painel_e_e_agrupada(editor, builde
     painel = operador.get(reverse("retencoes:impostos_list"))
     assert painel.status_code == 200
 
-    resp = operador.post(reverse("retencoes:agrupar_retencoes_action"), {"retencao_ids": [retencao.pk]})
+    resp = operador.post(reverse("retencoes:agrupar_retencoes_action"),
+                         {"retencao_ids": [retencao.pk], "confirmar_avisos": "1"})
 
     assert resp.status_code == 302
     retencao.refresh_from_db()

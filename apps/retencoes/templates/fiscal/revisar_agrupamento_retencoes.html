@@ -125,6 +125,19 @@
         <input type="hidden" name="retencao_ids" value="{{ retencao.id }}">
         {% endfor %}
 
+        {% if avisos %}
+        <div class="alert alert-warning mb-3" role="alert" id="avisosCompetenciaEmCurso">
+            <div class="fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill"></i> Avisos (não impedem o agrupamento)</div>
+            <ul class="mb-2">
+                {% for aviso in avisos %}<li>{{ aviso.mensagem }}</li>{% endfor %}
+            </ul>
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="confirmar_avisos" value="1" id="confirmar_avisos" required>
+                <label class="form-check-label" for="confirmar_avisos">Estou ciente e quero agrupar assim mesmo.</label>
+            </div>
+        </div>
+        {% endif %}
+
         <!-- Sticky bottom action bar -->
         <div style="position:sticky; bottom:0; z-index:100; background:#fff; border-top:2px solid #dee2e6; padding:0.75rem 1rem; box-shadow:0 -2px 8px rgba(0,0,0,.07);">
             <div class="d-flex justify-content-between align-items-center">

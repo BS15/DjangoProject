@@ -106,8 +106,12 @@ def _recolhimento(retencao):
     return DocumentoPagamentoImposto.objects.get(processo_recolhimento=retencao.processo_pagamento)
 
 
-def _agrupar(persona, *retencoes):
-    return persona.post(reverse("retencoes:agrupar_retencoes_action"), {"retencao_ids": [r.pk for r in retencoes]})
+def _agrupar(persona, *retencoes, ciente=True):
+    """Agrupa pela tela; por padrão marca "Estou ciente" (as retenções do fixture são do mês corrente)."""
+    dados = {"retencao_ids": [r.pk for r in retencoes]}
+    if ciente:
+        dados["confirmar_avisos"] = "1"
+    return persona.post(reverse("retencoes:agrupar_retencoes_action"), dados)
 
 
 def _anexar(persona, retencao, guia=True, comprovante=True, recolhimento_id=None):
@@ -585,3 +589,42 @@ def test_completude_na_baixa_dispensa_o_comprovante(fiscal, retencao_agrupada):
     processo = recolhimento.processo_recolhimento
     assert verificar_completude_documentos_impostos(processo, exigir_comprovante=False) == []
     assert verificar_completude_documentos_impostos(processo) == ["comprovante"]
+
+
+class TestCompetenciaEmCurso:
+    """Agrupar no mês da própria competência fecha o recolhimento cedo: avisa e pede "Estou ciente"."""
+
+    def test_sem_ciencia_volta_para_a_revisao_sem_agrupar(self, fiscal, nova_retencao):
+        retencao = nova_retencao()
+        resposta = _agrupar(fiscal, retencao, ciente=False)
+        assert resposta.status_code == 302
+        assert resposta.url.startswith(reverse("retencoes:revisar_agrupamento_detail"))
+        retencao.refresh_from_db()
+        assert retencao.processo_pagamento_id is None
+
+    def test_revisao_mostra_o_aviso_e_a_confirmacao(self, fiscal, nova_retencao):
+        retencao = nova_retencao()
+        html = fiscal.get(reverse("retencoes:revisar_agrupamento_detail"), {"ids": str(retencao.pk)}).content.decode()
+        assert "competência ainda está em curso" in html
+        assert 'name="confirmar_avisos"' in html
+
+    def test_com_ciencia_agrupa_e_registra_o_aviso(self, fiscal, nova_retencao):
+        from commons.workflow.models import AvisoReconhecido
+
+        retencao = nova_retencao()
+        _agrupar(fiscal, retencao, ciente=True)
+        retencao.refresh_from_db()
+        assert retencao.processo_pagamento_id
+        aviso = AvisoReconhecido.do_objeto(retencao.processo_pagamento).get()
+        assert aviso.codigo == "retencao_competencia_em_curso"
+        assert aviso.usuario == fiscal.user
+
+    def test_competencia_encerrada_agrupa_sem_aviso(self, fiscal, nova_retencao):
+        retencao = nova_retencao()
+        mes_passado = (HOJE.replace(day=1) - timezone.timedelta(days=1)).replace(day=1)
+        RetencaoImposto.objects.filter(pk=retencao.pk).update(competencia=mes_passado)
+        html = fiscal.get(reverse("retencoes:revisar_agrupamento_detail"), {"ids": str(retencao.pk)}).content.decode()
+        assert 'name="confirmar_avisos"' not in html
+        _agrupar(fiscal, retencao, ciente=False)
+        retencao.refresh_from_db()
+        assert retencao.processo_pagamento_id

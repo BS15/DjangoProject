@@ -71,7 +71,8 @@ def test_fluxo_renomeado_com_etapa_extra(cenario_etapa_extra, persona_factory, b
     assert escolhas.get("guia_paga") == "GUIA PAGA - A CONFERIR"
 
     # Agrupar pela tela (ação "agrupar" = transição "incluir_em_guia").
-    resposta = fiscal.post(reverse("retencoes:agrupar_retencoes_action"), {"retencao_ids": [retencao.pk]})
+    resposta = fiscal.post(reverse("retencoes:agrupar_retencoes_action"), {"retencao_ids": [retencao.pk],
+                                                                   "confirmar_avisos": "1"})
     assert resposta.status_code == 302
     retencao.refresh_from_db()
     assert retencao.estado == "em_guia" and retencao.processo_pagamento_id
