@@ -238,15 +238,17 @@ document.addEventListener('DOMContentLoaded', function () {
 						})
 					);
 
+					// Texto vindo do cadastro (credor, chave PIX, códigos) nunca entra como HTML.
+					const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
 					data.dados.forEach(p => {
-						let valorHtml = `<span class="fw-bold text-dark">${p.detalhe_valor}</span>`;
+						let valorHtml = `<span class="fw-bold text-dark">${esc(p.detalhe_valor)}</span>`;
 
 						if (p.detalhe_tipo === 'Código de Barras') {
 							if (p.codigos_barras && p.codigos_barras.length > 0) {
 								valorHtml = p.codigos_barras.map(cb => `
 									<div class="d-flex align-items-center justify-content-between p-2 bg-light rounded border border-secondary border-opacity-25 mb-1">
-										<span class="fw-bold text-primary font-monospace text-break me-2" style="font-size: 0.9rem;">${cb}</span>
-										<button class="btn btn-sm btn-outline-secondary copy-btn px-2 py-1" data-clipboard="${cb}" title="Copiar para a área de transferência">
+										<span class="fw-bold text-primary font-monospace text-break me-2" style="font-size: 0.9rem;">${esc(cb)}</span>
+										<button class="btn btn-sm btn-outline-secondary copy-btn px-2 py-1" data-clipboard="${esc(cb)}" title="Copiar para a área de transferência">
 											<i class="bi bi-clipboard fs-6"></i>
 										</button>
 									</div>
@@ -258,8 +260,8 @@ document.addEventListener('DOMContentLoaded', function () {
 							if (p.detalhe_valor !== "Não preenchido" && !p.detalhe_valor.includes("sem PIX")) {
 								valorHtml = `
 									<div class="d-flex align-items-center justify-content-between p-2 bg-light rounded border border-secondary border-opacity-25">
-										<span class="fw-bold text-primary font-monospace text-break me-2" style="font-size: 0.9rem;">${p.detalhe_valor}</span>
-										<button class="btn btn-sm btn-outline-secondary copy-btn px-2 py-1" data-clipboard="${p.detalhe_valor}" title="Copiar para a área de transferência">
+										<span class="fw-bold text-primary font-monospace text-break me-2" style="font-size: 0.9rem;">${esc(p.detalhe_valor)}</span>
+										<button class="btn btn-sm btn-outline-secondary copy-btn px-2 py-1" data-clipboard="${esc(p.detalhe_valor)}" title="Copiar para a área de transferência">
 											<i class="bi bi-clipboard fs-6"></i>
 										</button>
 									</div>
@@ -270,15 +272,16 @@ document.addEventListener('DOMContentLoaded', function () {
 						const tr = document.createElement('tr');
 						tr.innerHTML = `
 							<td>
-								<span class="badge bg-secondary mb-1">Proc #${p.id}</span><br>
-								<span class="small fw-bold text-muted">${p.empenho}</span>
+								<span class="badge bg-secondary mb-1">Proc #${esc(p.id)}</span><br>
+								<span class="small fw-bold text-muted">${esc(p.empenho)}</span>
 							</td>
-							<td><span class="fw-medium text-dark" style="font-size: 0.85rem;">${p.credor}</span></td>
-							<td class="text-success fw-bold">R$ ${p.valor}</td>
-							<td><span class="badge bg-light text-dark border">${p.forma}</span></td>
+							<td><span class="fw-medium text-dark" style="font-size: 0.85rem;">${esc(p.credor)}</span></td>
+							<td class="text-success fw-bold">R$ ${esc(p.valor)}</td>
+							<td><span class="badge bg-light text-dark border">${esc(p.forma)}</span></td>
 							<td>
-								<span class="text-muted small fw-bold d-block mb-1">${p.detalhe_tipo}</span>
+								<span class="text-muted small fw-bold d-block mb-1">${esc(p.detalhe_tipo)}</span>
 								${valorHtml}
+								${p.destino_divergente ? `<div class="alert alert-danger py-1 px-2 mt-1 mb-0 small"><i class="bi bi-exclamation-octagon"></i> Destino alterado depois da autorização (autorizado: ${esc(p.destino_autorizado)}). O lançamento será recusado.</div>` : ''}
 							</td>
 						`;
 						tbody.appendChild(tr);

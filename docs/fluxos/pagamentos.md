@@ -297,6 +297,7 @@ Duas filas simultâneas: pendentes de autorização e já autorizados.
 4. Aprovação (`aprovar_conselho_action`): `CONTABILIZADO... → APROVADO - PENDENTE ARQUIVAMENTO`.
 5. Recusa (`recusar_conselho_action`, com pendência): devolve para `PAGO - A CONTABILIZAR`. Ao fim da fila volta à análise da reunião.
 6. Processo somente aceito se vinculado a reunião ativa.
+7. Vários conselheiros (membros com mandato, pauta do período, distribuição com impedimento, análise por relator, regra dos 100%): ver [Conselho Fiscal](conselho_fiscal.md).
 
 ---
 

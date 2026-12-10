@@ -356,7 +356,7 @@ class KitContasAPagar(FerramentasDeSuprimento, FerramentasDePrestacao, Kit):
         return [self.ver_caixa_postal, self.ler_documento_recebido, self.ver_caixa_de_entrada, *Kit.funcoes(self),
                 self.opcoes_de_cadastro, self.cadastrar_processo, self.anexar_documento_recebido, self.remover_documento,
                 self.registrar_nota_fiscal, self.atestar_nota_sem_fiscal, self.empenhar, self.executar_etapa,
-                self.registrar_comprovante, self.corrigir_capa, self.cancelar_processo, self.descartar_expediente,
+                self.registrar_comprovante, self.corrigir_capa, self.cancelar_processo, self.revogar_autorizacao, self.descartar_expediente,
                 self.cancelar_reembolso, self.consultar_distancia,
                 self.consultar_preco_gasolina, self.informar_calculo_reembolso, self.revisar_verba,
                 self.agrupar_verba, *self.ferramentas_de_prestacao(), *self.ferramentas_de_suprimento(),
@@ -649,7 +649,8 @@ class KitContasAPagar(FerramentasDeSuprimento, FerramentasDePrestacao, Kit):
         return self._acao(self.balcao.atestar_nota(nota), ref)
 
     def empenhar(self, ref: str) -> str:
-        """Registra o empenho do processo (o PDF da nota de empenho vem do SISCAC).
+        """Registra o empenho do processo. A ferramenta emite a nota de empenho no SISCAC e anexa o PDF
+        (documento orçamentário) sozinha: não espere esse arquivo na caixa postal.
 
         Args:
             ref: processo:<número>.
@@ -685,7 +686,8 @@ class KitContasAPagar(FerramentasDeSuprimento, FerramentasDePrestacao, Kit):
         return self._acao(getattr(self.balcao, etapa)(processo))
 
     def registrar_comprovante(self, ref: str, valor_pago: str) -> str:
-        """Registra o comprovante bancário do pagamento feito hoje.
+        """Registra o comprovante bancário do pagamento feito hoje. A ferramenta baixa o PDF do internet
+        banking e o anexa sozinha: não espere esse arquivo na caixa postal.
 
         Args:
             ref: processo:<número>.
@@ -742,6 +744,18 @@ class KitContasAPagar(FerramentasDeSuprimento, FerramentasDePrestacao, Kit):
             justificativa: Motivo do cancelamento.
         """
         return self._acao(self.balcao.cancelar(self._objeto(ref), justificativa))
+
+    def revogar_autorizacao(self, ref: str, justificativa: str) -> str:
+        """Retira da fila de pagamento um processo já autorizado; ele volta para nova autorização.
+
+        Autorizar não obriga a pagar: use quando algo mudou depois da autorização (ex.: destino do
+        pagamento, valor) e o ordenador precisa autorizar de novo.
+
+        Args:
+            ref: processo:<número>.
+            justificativa: Motivo da revogação.
+        """
+        return self._acao(self.balcao.revogar_autorizacao(self._objeto(ref), justificativa))
 
     def cancelar_reembolso(self, ref: str, justificativa: str) -> str:
         """Cancela um reembolso de combustível que não é devido (ex.: regra da instalação nega).

@@ -11,7 +11,7 @@ import pytest
 from django.urls import reverse
 
 from apps.pagamentos.domain_models import EstadoProcesso
-from tests.e2e.conftest import abrir_pagina
+from tests.e2e.conftest import abrir_pagina, esperar_ate
 
 pytestmark = pytest.mark.django_db
 
@@ -74,9 +74,9 @@ def _processos_destacados(page):
     return page.locator(".processo-row.selecionavel-ativo").count()
 
 
-def _vincular(page):
-    page.click(".btn-vincular")
-    page.wait_for_timeout(200)
+def _vincular(painel):
+    painel.page.click(".btn-vincular")
+    esperar_ate(painel.page, lambda: painel.ultimo_json_enviado(URL_VINCULAR) is not None or painel.alertas)
 
 
 def test_soma_inclui_selecionado_oculto_por_filtro(painel):
@@ -103,7 +103,7 @@ def test_edicoes_sobrevivem_ao_filtro_e_vao_no_payload(painel):
 
     assert page.input_value('.comp-credor[data-idx="0"]') == "CREDOR REVISADO"
 
-    _vincular(page)
+    _vincular(painel)
 
     enviado = painel.ultimo_json_enviado(URL_VINCULAR)
     assert enviado is not None, f"vinculação não foi enviada; alertas: {painel.alertas}"
@@ -137,7 +137,7 @@ def test_destaque_e_bloqueio_usam_a_mesma_tolerancia(painel, diferenca, aceito):
 
     assert _processos_destacados(page) == (1 if aceito else 0)
 
-    _vincular(page)
+    _vincular(painel)
 
     enviado = painel.ultimo_json_enviado(URL_VINCULAR)
     assert (enviado is not None) == aceito

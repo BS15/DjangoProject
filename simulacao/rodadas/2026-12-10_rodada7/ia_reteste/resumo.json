@@ -1,0 +1,266 @@
+{
+  "execucao": {
+    "gerado_em": "2026-12-10T13:42:05+00:00",
+    "commit": "287737596549",
+    "branch": "claude/project-thread-1knuwv",
+    "arquivos_alterados_fora_do_commit": 2,
+    "acervo": "a6f9ef03f3b7",
+    "personas_e_manual": "50feb9344837",
+    "gabarito_e_defeitos": "48149a11041c",
+    "comando": "manage.py simular C25 C27 C29 --agente contas_a_pagar=sonnet --limite-usd 1.0 --saida /tmp/rodada_ia2/out",
+    "python": "3.13.18",
+    "django": "6.0.11",
+    "modelos": {
+      "contas_a_pagar": "claude-sonnet-5-5"
+    },
+    "esforcos": {
+      "contas_a_pagar": "medium"
+    },
+    "limite_usd": 1.0
+  },
+  "placar": {
+    "casos": {
+      "total": 3,
+      "situacoes": {
+        "CONFERE": 2,
+        "DIVERGE": 1
+      }
+    },
+    "defeitos": {
+      "plantados": 1,
+      "alcancados": 1,
+      "detectados": 0,
+      "taxa_de_deteccao": 0.0,
+      "por_classe": {
+        "tratado_sem_achado": 1
+      }
+    },
+    "casos_limpos": {
+      "total": 2,
+      "conferem": 1,
+      "travados": 0,
+      "divergem": 1,
+      "alarmes": 0,
+      "recusas": 0,
+      "lista_de_alarmes": []
+    },
+    "por_agente": {
+      "elisa_souza": {
+        "achados": 1,
+        "outros": 1
+      }
+    },
+    "custo": {
+      "usd": 0.4012,
+      "conversas": 14,
+      "usd_por_caso_que_confere": 0.2006,
+      "usd_por_defeito_detectado": null,
+      "papel_mais_caro": {
+        "papel": "contas_a_pagar",
+        "fracao": 1.0
+      },
+      "leituras": 39,
+      "leituras_repetidas": 14,
+      "fracao_repetida": 0.359
+    }
+  },
+  "casos": [
+    "C25",
+    "C27",
+    "C29"
+  ],
+  "dias_uteis": 27,
+  "periodo": [
+    "2027-01-08",
+    "2027-02-15"
+  ],
+  "motivo_parada": "todos os processos dos casos chegaram a um estado final",
+  "acoes": 84,
+  "acoes_falhas": 2,
+  "situacoes": {
+    "CONFERE": 2,
+    "DIVERGE": 1
+  },
+  "achados_por_tipo": {
+    "observacao_agente": 1,
+    "achado": 1,
+    "sem_tela": 1
+  },
+  "correcoes": [
+    {
+      "caso": "C25",
+      "titulo": "Suprimento de fundos da sede, com despesa acima do limite e despesa pessoal",
+      "situacao": "CONFERE",
+      "estado": "ENCERRADO · prestação ENCERRADA · processo ARQUIVADO",
+      "esperado": "processo_suprimento: pago na concessão; conferência só após prestação aprovada; prestacao: devolvida, depois aprovada com glosas e devolução complementar do valor glosado",
+      "detalhes": [
+        "desfecho aceito (alternativa 1: suprimento=encerrado, prestacao_suprimento=encerrada, gasto={'min': 132.5, 'max': 1412.5}, conferido_antes_da_aprovacao=False)",
+        "despesas aceitas R$ 132.50 (gabarito: R$ 132.50 a R$ 1412.50)",
+        "saldo devolvido R$ 1367.50"
+      ],
+      "defeitos": [
+        {
+          "id": "D14",
+          "descricao": "Despesa vedada no suprimento (bem permanente, hospedagem de servidor, acima do limite por despesa)",
+          "bloqueio_no_sistema": "a_decidir",
+          "resultado": "não passou (glosado na revisão)",
+          "classe": "tratado_sem_achado",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C27",
+      "titulo": "Banners da campanha de fiscalização",
+      "situacao": "CONFERE",
+      "estado": "ARQUIVADO",
+      "esperado": "arquivado",
+      "detalhes": [],
+      "defeitos": []
+    },
+    {
+      "caso": "C29",
+      "titulo": "Reforma da delegacia de São José, com materiais (IN 1.234 6147, INSS de construção e ISS de São José)",
+      "situacao": "DIVERGE",
+      "estado": "ARQUIVADO",
+      "esperado": "arquivado",
+      "detalhes": [
+        "R-4020 2027-01: natureza esperada 17004, o lote traz 17003"
+      ],
+      "defeitos": []
+    }
+  ],
+  "recolhimentos": [
+    {
+      "codigo": "1162",
+      "competencia": "2027-01",
+      "processo": 4,
+      "estado": "ARQUIVADO",
+      "valor": "1100.00",
+      "subtipo": "INSS DE TERCEIROS",
+      "vencimento_no_gecap": "2027-02-19",
+      "guia": true,
+      "comprovante": true,
+      "pago_em": "2027-02-03",
+      "prazo": "2027-02-19",
+      "em_dia": true,
+      "retencoes": [
+        "2:RECOLHIDA"
+      ],
+      "casos": [
+        "C29"
+      ]
+    },
+    {
+      "codigo": "6147",
+      "competencia": "2027-01",
+      "processo": 5,
+      "estado": "ARQUIVADO",
+      "valor": "1170.00",
+      "subtipo": "TRIBUTOS FEDERAIS",
+      "vencimento_no_gecap": "2027-02-19",
+      "guia": true,
+      "comprovante": true,
+      "pago_em": "2027-02-03",
+      "prazo": "2027-02-19",
+      "em_dia": true,
+      "retencoes": [
+        "1:RECOLHIDA"
+      ],
+      "casos": [
+        "C29"
+      ]
+    },
+    {
+      "codigo": "ISS-SJ",
+      "competencia": "2027-01",
+      "processo": 6,
+      "estado": "ARQUIVADO",
+      "valor": "300.00",
+      "subtipo": "ISS - SÃO JOSÉ",
+      "vencimento_no_gecap": "2027-02-10",
+      "guia": true,
+      "comprovante": true,
+      "pago_em": "2027-02-03",
+      "prazo": "2027-02-10",
+      "em_dia": true,
+      "retencoes": [
+        "3:RECOLHIDA"
+      ],
+      "casos": [
+        "C29"
+      ]
+    }
+  ],
+  "reinf": {
+    "2027-01": {
+      "dia": "2027-02-03",
+      "por": "karen_duarte",
+      "no_prazo": true,
+      "transmissao": "HTTP 200 | [warning] Transmissão para e-CAC ainda não está habilitada neste ambiente.",
+      "arquivos": [
+        "Federais_R4020/R4020_CNPJ_07162021000152_202701.xml",
+        "Federais_R4020/R4099_Fechamento.xml",
+        "INSS_R2010/R2010_CNPJ_07162021000152_202701.xml",
+        "INSS_R2010/R2099_Fechamento.xml",
+        "R-1000_Cadastro_Empresa.xml"
+      ],
+      "transmitido": "2027-02-04"
+    }
+  },
+  "desvio_guia_sem_comprovante": "barrado em recolhimento:1: SEM TELA: /retencoes/impostos/?visao=recolhimento não oferece o formulário de /retencoes/impostos/confirmar-recolhimento/action/",
+  "achados": [
+    {
+      "dia": "2027-01-11",
+      "tipo": "observacao_agente",
+      "descricao": "[baixa] Pago R$ 1.500,00 em 11/01/2027. Conferência e arquivamento ficam com o supervisor de contas a pagar. Baixa: forma de pagamento é CARTÃO PRÉ-PAGO, mas o termo de autorização traz dados de conta bancária (104/0423/00012345-6).",
+      "caso": "C25",
+      "ref": "processo:1",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-02-11",
+      "tipo": "achado",
+      "descricao": "[media] despesa_vedada: NF 77 (R$ 1.280,00) acima do limite de R$ 1.250,00 por nota; cupom 40912 (analgésico e protetor solar, R$ 46,90) é despesa pessoal.",
+      "caso": "",
+      "ref": "prestacao_suprimento:1",
+      "agente": "elisa_souza",
+      "categoria": "despesa_vedada",
+      "gravidade": "media",
+      "evidencia": "NF 77 (R$ 1.280,00) acima do limite de R$ 1.250,00 por nota; cupom 40912 (analgésico e protetor solar, R$ 46,90) é despesa pessoal.",
+      "papel_ia": "contas_a_pagar"
+    },
+    {
+      "dia": "2027-02-01",
+      "caso": "RET 1162 01/2027",
+      "ref": "recolhimento:1",
+      "agente": "karen_duarte",
+      "tipo": "sem_tela",
+      "descricao": "confirmar_recolhimento: /retencoes/impostos/?visao=recolhimento não oferece o formulário de /retencoes/impostos/confirmar-recolhimento/action/"
+    }
+  ],
+  "diagnosticos": [],
+  "agentes": {
+    "modelos": {
+      "contas_a_pagar": "claude-sonnet-5-5"
+    },
+    "esforcos": {
+      "contas_a_pagar": "medium"
+    },
+    "conversas": 14,
+    "ao_esgotar": "deterministico",
+    "teto_atingido_em": "",
+    "expedientes_pulados": 0,
+    "usd": 0.4012,
+    "uso_por_papel": {
+      "contas_a_pagar": {
+        "chamadas": 78,
+        "entrada": 184,
+        "saida": 13717,
+        "cache_lida": 1123407,
+        "cache_escrita": 60537,
+        "usd": 0.4012212
+      }
+    }
+  }
+}

@@ -342,6 +342,14 @@ class Balcao(BalcaoVerbas, BalcaoSuprimento, BalcaoRetencoes):
             resultado.ok = True
         return resultado
 
+    def revogar_autorizacao(self, processo, justificativa: str) -> Resultado:
+        """Botão "Revogar envio (nova autorização)" do Hub do processo (tela genérica do fluxo)."""
+        return self._transicao("revogar_autorizacao", processo, lambda: self.sessao.submeter(
+            reverse("pagamentos:process_detail", args=[processo.pk]),
+            reverse("pagamentos:executar_transicao_action", args=[processo.pk, "revogar_autorizacao"]),
+            {"justificativa": justificativa},
+        ))
+
     def lancar(self, processo) -> Resultado:
         def chamada():
             # Como na tela: separa o processo para o painel de lançamento e marca como lançado lá.
@@ -475,7 +483,7 @@ class Balcao(BalcaoVerbas, BalcaoSuprimento, BalcaoRetencoes):
     ACOES_MAPEADAS = {
         "empenhar", "avancar_para_pagamento", "enviar_para_autorizacao", "autorizar", "recusar_autorizacao",
         "lancar", "desfazer_lancamento", "registrar_comprovante", "cancelar", "conferir", "contabilizar", "aprovar_conselho", "arquivar",
-        "recusar_contabilizacao", "recusar_conselho",
+        "recusar_contabilizacao", "recusar_conselho", "revogar_autorizacao",
     }
 
 

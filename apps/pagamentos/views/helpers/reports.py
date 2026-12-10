@@ -4,6 +4,8 @@ import csv
 
 from django.http import HttpResponse
 
+from commons.shared.planilha import linha_segura
+
 
 def gerar_csv_relatorio(queryset, tipo_relatorio):
     """Gera resposta CSV para o tipo de relatório solicitado."""
@@ -54,7 +56,7 @@ def gerar_csv_relatorio(queryset, tipo_relatorio):
     cabecalhos, extrator = mapa_relatorios.get(tipo_relatorio, (["Erro"], lambda x: ["Tipo não configurado"]))
     writer.writerow(cabecalhos)
     for obj in queryset:
-        writer.writerow(extrator(obj))
+        writer.writerow(linha_segura(extrator(obj)))
     return response
 
 

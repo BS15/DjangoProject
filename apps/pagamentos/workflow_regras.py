@@ -144,6 +144,43 @@ def executor_diferente(obj, *, etapas: list, ligada_por: str = "", usuario=None)
     )]
 
 
+# Campos que mudam pelo próprio workflow (transições e seus efeitos), não por edição do processo.
+_CAMPOS_DO_WORKFLOW = {"estado", "workflow_versao", "destino_autorizado", "destino_autorizado_em"}
+
+
+def _alteracoes_do_usuario(historico, usuario, ignorar: set) -> bool:
+    """True se ``usuario`` criou o registro ou alterou campo fora de ``ignorar`` (django-simple-history)."""
+    anterior = None
+    for registro in historico.order_by("history_date", "history_id"):
+        if registro.history_user_id == usuario.pk:
+            if registro.history_type == "+" or anterior is None:
+                return True
+            if registro.history_type == "~":
+                mudados = {m.field for m in registro.diff_against(anterior).changes}
+                if mudados - ignorar:
+                    return True
+        anterior = registro
+    return False
+
+
+@guarda("nao_alterou_o_registro", "Quem cadastrou ou editou o registro não executa esta etapa (ligada por configuração).")
+def nao_alterou_o_registro(obj, *, ligada_por: str = "", ignorar: list | None = None, usuario=None):
+    """Segregação de funções: barra quem criou o registro ou editou algum campo dele (as mudanças feitas
+    pelo próprio workflow, como o estado, não contam). ``ligada_por`` nomeia a configuração que liga a regra."""
+    from django.conf import settings
+
+    if (ligada_por and not getattr(settings, ligada_por, False)) or not getattr(usuario, "pk", None):
+        return []
+    if not hasattr(obj, "history"):
+        return []
+    if not _alteracoes_do_usuario(obj.history.all(), usuario, _CAMPOS_DO_WORKFLOW | set(ignorar or ())):
+        return []
+    return [(
+        "Segregação de funções: você cadastrou ou editou este registro; esta etapa precisa ser feita por "
+        "outra pessoa."
+    )]
+
+
 @guarda("prestacoes_das_diarias_aceitas", "Diárias vinculadas (ou dos reembolsos vinculados) com a prestação de contas já aceita.")
 def prestacoes_das_diarias_aceitas(obj):
     """A diária é paga antes da viagem; a conferência espera os comprovantes da prestação aceita.
@@ -272,12 +309,62 @@ def empenho_ate_o_pagamento(obj, *, data: str = "hoje", mensagem: str = ""):
 
 
 # ---------------------------------------------------------------------------- efeitos
-@efeito("gerar_termo_processo", "Gera o PDF do termo e o anexa ao processo (sem duplicar).")
-def gerar_termo_processo(obj, *, contexto, modelo: str, arquivo: str, tipo_documento: str):
-    processo = obj
-    from apps.pagamentos.services.processo_documentos import gerar_anexo_por_tipo
+@guarda(
+    "analise_conselho_registrada",
+    "O relator registrou a análise do processo na reunião (ligada por configuração).",
+)
+def analise_conselho_registrada(obj, *, situacoes: list, ligada_por: str = ""):
+    from django.conf import settings
 
-    gerar_anexo_por_tipo(processo, modelo, processo, arquivo.format(id=processo.id), tipo_documento)
+    from apps.pagamentos.domain_models import AnaliseConselho
+
+    if ligada_por and not getattr(settings, ligada_por, False):
+        return []
+    analise = AnaliseConselho.objects.filter(reuniao_id=obj.reuniao_conselho_id, processo=obj).first()
+    if analise is not None and not analise.selecionada:
+        return []  # modo risco: fora da amostra, o Conselho delibera sem análise individual
+    if analise is None or analise.situacao not in situacoes:
+        rotulos = dict(AnaliseConselho.SITUACAO_CHOICES)
+        exigidas = " ou ".join(rotulos[s].lower() for s in situacoes)
+        atual = rotulos[analise.situacao].lower() if analise else "sem análise"
+        return [f"O processo #{obj.pk} precisa da análise do relator ({exigidas}); situação atual: {atual}."]
+    return []
+
+
+@guarda("destino_igual_ao_autorizado", "Destino do pagamento (PIX, conta, código de barras, credor) igual ao autorizado.")
+def destino_igual_ao_autorizado(obj):
+    from apps.pagamentos.services.destino_pagamento import divergencias_do_destino
+
+    mudou = divergencias_do_destino(obj)
+    if not mudou:
+        return []
+    return [(
+        f"O destino do pagamento mudou depois da autorização ({', '.join(mudou)}). "
+        "Para pagar ao novo destino, revogue o envio e submeta o processo a nova autorização."
+    )]
+
+
+@efeito("congelar_destino_pagamento", "Grava o destino do pagamento (PIX, conta, código de barras) autorizado.")
+def congelar_destino_pagamento(obj, *, contexto):
+    from apps.pagamentos.services.destino_pagamento import congelar_destino
+
+    congelar_destino(obj)
+
+
+@efeito("gerar_termo_processo",
+        "Gera o PDF do termo e o anexa ao processo (sem duplicar; ``substituir`` troca o termo já gerado).")
+def gerar_termo_processo(obj, *, contexto, modelo: str, arquivo: str, tipo_documento: str, substituir: bool = False):
+    processo = obj
+    from apps.pagamentos.services.processo_documentos import (
+        gerar_anexo_por_tipo,
+        remover_documento_automatico,
+    )
+
+    nome = arquivo.format(id=processo.id)
+    if substituir:
+        # Ex.: autorização conjunta: o termo da 1ª assinatura dá lugar ao termo com as duas.
+        remover_documento_automatico(processo, nome)
+    gerar_anexo_por_tipo(processo, modelo, processo, nome, tipo_documento)
 
 
 @efeito("comprovante_para_o_recolhimento", "Liga o comprovante da baixa ao recolhimento de impostos do processo.")
@@ -300,3 +387,26 @@ def integrar_dominios_vinculados(obj, *, contexto):
     destino = contexto.destino.rotulo.upper()
     gerar_documentos_relacionados_por_transicao(processo, origem, destino)
     sincronizar_relacoes_apos_transicao(processo, origem, destino, usuario=contexto.usuario)
+
+
+@efeito("registrar_no_sistema_processos",
+        "Enfileira o registro do processo no sistema de processos (ou o complemento, se já registrado).")
+def registrar_no_sistema_processos(obj, *, contexto, cancelado: bool = False):
+    from apps.pagamentos.integracao_sistema_processos import registrar_processo
+
+    registrar_processo(obj, usuario=contexto.usuario, cancelado=cancelado, justificativa=contexto.justificativa)
+
+
+@guarda("registro_externo_confirmado", "Processo registrado e confirmado no sistema de processos.")
+def registro_externo_confirmado(obj, *, ligada_por: str = ""):
+    from django.conf import settings
+
+    from apps.pagamentos.integracao_sistema_processos import referencia_principal
+
+    if ligada_por and not getattr(settings, ligada_por, False):
+        return []
+    ref = referencia_principal(obj)
+    if ref is None or ref.confirmada_em is None:
+        return [(f"O processo {obj.numero_gecap} ainda não tem registro confirmado no sistema de processos "
+                 "(veja Integrações).")]
+    return []

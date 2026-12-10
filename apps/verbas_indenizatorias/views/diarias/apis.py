@@ -1,6 +1,7 @@
 """APIs JSON do domínio de diárias indenizatórias."""
 
 from django.contrib.auth.decorators import login_required
+from django.db.models import Q
 from django.http import JsonResponse
 
 from apps.cadastros.models import Credor
@@ -47,6 +48,11 @@ def api_diarias_iniciais_por_beneficiario(request, beneficiario_id):
         beneficiario_id=beneficiario_id,
         tipo_solicitacao='INICIAL',
     ).order_by('-data_solicitacao', '-id')
+    # Fora do backoffice, só as diárias que o usuário pode ver (cadastrou, é beneficiário ou proponente).
+    if not request.user.has_perm('verbas_indenizatorias.pode_gerenciar_diarias'):
+        diarias = diarias.filter(
+            Q(criado_por=request.user) | Q(beneficiario__usuario=request.user) | Q(proponente=request.user)
+        )
 
     return JsonResponse(
         {

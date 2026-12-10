@@ -5,7 +5,6 @@ import uuid
 from decimal import Decimal
 
 import pytest
-from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from pypdf import PdfWriter
 
@@ -36,19 +35,6 @@ def _pdf_bytes(paginas=1):
 @pytest.fixture
 def pdf_bytes():
     return _pdf_bytes()
-
-
-@pytest.fixture
-def user_factory(db):
-    def factory(username_prefix="user"):
-        username = f"{username_prefix}_{uuid.uuid4().hex[:8]}"
-        return get_user_model().objects.create_user(
-            username=username,
-            password="x",
-            email=f"{username}@example.com",
-        )
-
-    return factory
 
 
 @pytest.fixture
@@ -100,12 +86,17 @@ def add_documento_processo(db, tipo_documento_factory, pdf_bytes):
         if nome_arquivo is None:
             nome_arquivo = f"{tipo_nome.lower().replace(' ', '_')}_{uuid.uuid4().hex[:6]}.pdf"
 
-        return DocumentoProcesso.objects.create(
+        documento = DocumentoProcesso.objects.create(
             processo=processo,
             tipo=tipo,
             ordem=(processo.documentos.count() + 1),
-            arquivo=ContentFile(conteudo, name=nome_arquivo),
+            arquivo=ContentFile(pdf_bytes, name=nome_arquivo),
         )
+        if conteudo != pdf_bytes:
+            # Arquivo vazio/corrompido no storage (o upload recusa; o turnpike precisa recusar também).
+            with documento.arquivo.storage.open(documento.arquivo.name, "wb") as destino:
+                destino.write(conteudo)
+        return documento
 
     return factory
 

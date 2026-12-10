@@ -3,6 +3,7 @@
 Este módulo define modelos para processos, reuniões de conselho e gerenciadores relacionados ao ciclo de vida dos processos financeiros.
 """
 
+import uuid as uuid_lib
 from datetime import datetime
 
 from django.core.exceptions import ValidationError
@@ -11,6 +12,7 @@ from django.db import models
 from django.db.models import Sum
 from django.db.models.signals import post_delete, pre_save
 from django.dispatch import receiver
+from django.utils import timezone
 from simple_history.models import HistoricalRecords
 
 from commons.shared.file_validators import validar_arquivo_seguro
@@ -91,6 +93,38 @@ class ReuniaoConselhoFiscal(models.Model):
         choices=StatusReuniaoConselho.choices,
         default=StatusReuniaoConselho.AGENDADA,
     )
+    # Período apreciado: a pauta automática traz todos os processos pagos nele (nenhum fica de fora).
+    periodo_inicio = models.DateField("Pagamentos de", null=True, blank=True)
+    periodo_fim = models.DateField("Pagamentos até", null=True, blank=True)
+    CRITERIO_IGUAL = "igual"
+    CRITERIO_RISCO = "risco"
+    CRITERIO_MANUAL = "manual"
+    CRITERIO_CHOICES = [
+        (CRITERIO_IGUAL, "Divisão igual (quantidade e valor equilibrados)"),
+        (CRITERIO_RISCO, "Por risco (processos de maior risco espalhados primeiro)"),
+        (CRITERIO_MANUAL, "Manual"),
+    ]
+    criterio_distribuicao = models.CharField(
+        "Distribuição", max_length=20, choices=CRITERIO_CHOICES, default=CRITERIO_IGUAL,
+    )
+    concluida_em = models.DateTimeField(null=True, blank=True)
+    concluida_por = models.ForeignKey(
+        "auth.User", on_delete=models.PROTECT, null=True, blank=True, related_name="reunioes_conselho_concluidas",
+    )
+    # Modo de revisão aplicado na seleção (integral ou risco) e semente da amostra (reprodutível).
+    modo_revisao = models.CharField("Modo de revisão", max_length=20, blank=True, default="")
+    semente_amostra = models.BigIntegerField("Semente da amostra", null=True, blank=True)
+    # Parecer assinado (ICP) devolvido pelo sistema de processos ou anexado à mão.
+    parecer_numero = models.CharField("Nº do parecer", max_length=60, blank=True, default="")
+    parecer_assinado = models.FileField(
+        "Parecer assinado", upload_to="conselho/pareceres/%Y/", null=True, blank=True,
+        validators=[validar_arquivo_seguro],
+    )
+    parecer_registrado_em = models.DateTimeField(null=True, blank=True)
+    parecer_registrado_por = models.ForeignKey(
+        "auth.User", on_delete=models.PROTECT, null=True, blank=True, related_name="pareceres_conselho_registrados",
+    )
+
     class Meta:
         verbose_name = "Reunião do Conselho"
         verbose_name_plural = "Reuniões do Conselho"
@@ -168,11 +202,24 @@ class Processo(ObjetoComWorkflow):
         blank=True,
         validators=[validar_arquivo_seguro],
     )
+    # Correspondência unívoca com o sistema de processos (plano de integração, seção 5.5): número legível
+    # e imutável (GECAP-AAAA/NNNNNN), UUID técnico, hash do PDF consolidado registrado e manifesto
+    # (SHA-256 de cada documento, na ordem).
+    numero_gecap = models.CharField("Número GeCap", max_length=20, unique=True, null=True, blank=True,
+                                    editable=False)
+    uuid = models.UUIDField(default=uuid_lib.uuid4, unique=True, editable=False)
+    arquivo_final_hash = models.CharField("SHA-256 do consolidado registrado", max_length=64, blank=True,
+                                          default="")
+    manifesto_documentos = models.JSONField("Manifesto dos documentos registrados", default=list, blank=True)
     em_contingencia = models.BooleanField(
         "Em Contingência",
         default=False,
         help_text="Indica que existe uma Contingência ativa para este processo. Nenhuma operação financeira pode ser realizada enquanto este flag estiver ativo.",
     )
+    # Destino do pagamento autorizado pelo ordenador (services/destino_pagamento.py): gravado na
+    # autorização; o lançamento é recusado se o cadastro mudar depois.
+    destino_autorizado = models.JSONField("Destino autorizado", null=True, blank=True, editable=False)
+    destino_autorizado_em = models.DateTimeField("Destino congelado em", null=True, blank=True, editable=False)
     reuniao_conselho = models.ForeignKey(
         "pagamentos.ReuniaoConselhoFiscal",
         on_delete=models.SET_NULL,
@@ -197,6 +244,8 @@ class Processo(ObjetoComWorkflow):
         "conta_id",
         "tag_id",
         "n_pagamento_siscac",
+        "destino_autorizado",
+        "destino_autorizado_em",
     }
     _CAMPOS_LIBERADOS_SYNC_SISCAC = {"n_pagamento_siscac"}
 
@@ -213,6 +262,7 @@ class Processo(ObjetoComWorkflow):
             ("pode_autorizar_pagamento", "Pode autorizar pagamentos (Ordenador)"),
             ("pode_contabilizar", "Pode registrar a contabilização (Contador)"),
             ("pode_auditar_conselho", "Pode aprovar no Conselho Fiscal"),
+            ("pode_presidir_conselho", "Pode cadastrar membros, montar e distribuir a pauta e concluir reuniões do Conselho Fiscal"),
             ("pode_arquivar", "Pode realizar o arquivamento definitivo de processos"),
         ]
 
@@ -334,8 +384,20 @@ class Processo(ObjetoComWorkflow):
     def save(self, *args, **kwargs):
         """Aplica regras de selo de domínio e persiste documentos orçamentários pendentes."""
         self._enforce_domain_seal(update_fields=kwargs.get("update_fields"))
+        self._exigir_numero_gecap_imutavel()
+        novo = self.pk is None
         super().save(*args, **kwargs)
+        if novo and not self.numero_gecap:
+            self.numero_gecap = f"GECAP-{timezone.localdate().year}/{self.pk:06d}"
+            type(self).objects.filter(pk=self.pk).update(numero_gecap=self.numero_gecap)
         self._persist_pending_documento_orcamentario()
+
+    def _exigir_numero_gecap_imutavel(self):
+        if not self.pk:
+            return
+        atual = type(self).objects.filter(pk=self.pk).values_list("numero_gecap", flat=True).first()
+        if atual and self.numero_gecap != atual:
+            raise ValidationError({"numero_gecap": "O número GeCap é imutável."})
 
     def _enforce_domain_seal(self, update_fields=None):
         """Bloqueia mutação direta de campos sensíveis após pagamento.

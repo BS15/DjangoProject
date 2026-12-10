@@ -61,8 +61,10 @@ def test_quantidade_e_valor_total_calculados_no_navegador(pagina, beneficiario):
     _preencher_viagem(pagina, beneficiario)
     # 2 dias de diferença + meia diária do retorno = 2,5; 2,5 × R$ 300,00 = R$ 750,00
     assert pagina.page.input_value("#id_quantidade_diarias") == "2.5"
-    pagina.page.wait_for_function("document.getElementById('id_valor_total').value !== ''", timeout=3000)
-    assert pagina.page.input_value("#id_valor_total") == "750.00"
+    # Prévia só de leitura (o valor gravado vem da tabela, no servidor).
+    pagina.page.wait_for_function("document.getElementById('valor-total-previa').textContent !== '-'", timeout=3000)
+    assert pagina.page.text_content("#valor-total-previa") == "R$ 750,00"
+    assert pagina.page.query_selector("[name=valor_total]") is None
 
 
 def test_complementacao_lista_diarias_iniciais_do_beneficiario(pagina, beneficiario, personas):

@@ -35,6 +35,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 import pytest
+from django.core.files.base import ContentFile
 from django.test import Client
 from django.urls import reverse
 
@@ -55,7 +56,7 @@ from apps.verbas_indenizatorias.models import (
     TiposDeVerbasIndenizatorias,
 )
 from commons.workflow.carga import posicionar
-from tests.conftest import ESTEIRA_FELIZ
+from tests.conftest import ESTEIRA_FELIZ, pdf_bytes
 from tests.e2e.navegador_django import navegador
 from tests.integridade.rotas import todas_rotas
 
@@ -91,6 +92,8 @@ PARAMETROS_POR_ROTA: dict[str, dict[str, str]] = {
     "pagamentos:conta_fixa_edit_detail": {"pk": "conta_fixa"},
     "pagamentos:montar_pauta_reuniao_detail": {"reuniao_id": "reuniao"},
     "pagamentos:analise_reuniao_detail": {"reuniao_id": "reuniao"},
+    "pagamentos:dossie_reuniao_pdf_detail": {"reuniao_id": "reuniao"},
+    "pagamentos:dossie_reuniao_planilha_detail": {"reuniao_id": "reuniao"},
     "pagamentos:comprovante_temporario_detail": {"nome": "=inexistente.pdf"},
     "pagamentos:painel_fluxo": {"codigo": "=contas_a_pagar"},
     "pagamentos:arquivo_seguro_detail": {"tipo_documento": "=processo", "documento_id": "documento_processo"},
@@ -151,6 +154,8 @@ PARAMETROS_POR_ROTA: dict[str, dict[str, str]] = {
     "suprimentos:revisar_prestacao_detail": {"pk": "prestacao_suprimento"},
     # valores a receber
     "valores_receber:detalhe": {"pk": "valor_a_receber"},
+    # caixa de entrada de demandas
+    "demandas:detalhe": {"pk": "demanda"},
     # cadastros
     "cadastros:credor_detail": {"pk": "credor"},
     "cadastros:credor_edit": {"pk": "credor"},
@@ -281,6 +286,15 @@ def semente(builder, personas):
     s["valor_a_receber"] = criar_valor_a_receber(
         processo=s["processo_pago"], motivo=ValorAReceber.MOTIVO_PAGAMENTO_A_MAIOR, valor=Decimal("50.00"),
         descricao="Pagamento em duplicidade", devedor=s["processo_pago"].credor, automatico=True,
+    )
+
+    # Demanda na caixa de entrada (editável: a tela mostra organização de documentos e ações)
+    from apps.demandas.services import registrar_demanda
+
+    s["demanda"] = registrar_demanda(
+        dados={"remetente_nome": "Fornecedor", "assunto": "NFS-e para pagamento", "credor": s["processo_pago"].credor,
+               "vencimento_informado": date(2099, 12, 31)},
+        arquivos=[ContentFile(pdf_bytes(), name="nfse.pdf")], usuario=admin,
     )
     return s
 

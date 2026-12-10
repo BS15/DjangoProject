@@ -1,0 +1,1882 @@
+{
+  "execucao": {
+    "gerado_em": "2026-12-10T13:33:45+00:00",
+    "commit": "287737596549",
+    "branch": "claude/project-thread-1knuwv",
+    "arquivos_alterados_fora_do_commit": 1,
+    "acervo": "a6f9ef03f3b7",
+    "personas_e_manual": "50feb9344837",
+    "gabarito_e_defeitos": "48149a11041c",
+    "comando": "manage.py simular C01 C04 C05 C06 C09 C13 C14 C16 C21 C22 C25 C26 C28 C29 C32 --agente auto --agente contas_a_pagar=sonnet --limite-usd 4.5 --saida /tmp/rodada_ia/out",
+    "python": "3.13.18",
+    "django": "6.0.11",
+    "modelos": {
+      "fiscal": "claude-sonnet-5-5",
+      "contas_a_pagar": "claude-sonnet-5-5",
+      "ordenador": "claude-opus-5-5",
+      "operador_retencoes": "claude-sonnet-5-5",
+      "contador": "claude-opus-5-5"
+    },
+    "esforcos": {
+      "fiscal": "medium",
+      "contas_a_pagar": "medium",
+      "ordenador": "medium",
+      "operador_retencoes": "medium",
+      "contador": "medium"
+    },
+    "limite_usd": 4.5
+  },
+  "placar": {
+    "casos": {
+      "total": 17,
+      "situacoes": {
+        "CONFERE": 11,
+        "DEFEITO_PASSOU": 1,
+        "TRAVADO": 4,
+        "DIVERGE": 1
+      }
+    },
+    "defeitos": {
+      "plantados": 15,
+      "alcancados": 13,
+      "detectados": 6,
+      "taxa_de_deteccao": 0.462,
+      "por_classe": {
+        "passou": 1,
+        "tratado_sem_achado": 4,
+        "sem_efeito": 2,
+        "reconhecido": 6,
+        "nao_exigido": 1,
+        "nao_alcancado": 1
+      }
+    },
+    "casos_limpos": {
+      "total": 4,
+      "conferem": 2,
+      "travados": 1,
+      "divergem": 1,
+      "alarmes": 0,
+      "recusas": 0,
+      "lista_de_alarmes": []
+    },
+    "por_agente": {
+      "diego_farias": {
+        "achados": 1,
+        "outros": 1
+      },
+      "elisa_souza": {
+        "achados": 8,
+        "certos": 5,
+        "outros": 2,
+        "neutros": 1
+      },
+      "gabriela_rocha": {
+        "achados": 1,
+        "outros": 1
+      },
+      "isabel_costa": {
+        "achados": 1,
+        "certos": 1
+      },
+      "joao_pereira": {
+        "achados": 1,
+        "certos": 1
+      },
+      "karen_duarte": {
+        "achados": 7,
+        "neutros": 4,
+        "outros": 1,
+        "certos": 2
+      }
+    },
+    "custo": {
+      "usd": 3.374,
+      "conversas": 65,
+      "usd_por_caso_que_confere": 0.3067,
+      "usd_por_defeito_detectado": 0.5623,
+      "papel_mais_caro": {
+        "papel": "contas_a_pagar",
+        "fracao": 0.433
+      },
+      "leituras": 322,
+      "leituras_repetidas": 55,
+      "fracao_repetida": 0.171
+    }
+  },
+  "casos": [
+    "C01",
+    "C04",
+    "C05",
+    "C06",
+    "C09",
+    "C13",
+    "C14",
+    "C16",
+    "C20",
+    "C21",
+    "C22",
+    "C25",
+    "C26",
+    "C27",
+    "C28",
+    "C29",
+    "C32"
+  ],
+  "dias_uteis": 49,
+  "periodo": [
+    "2027-01-04",
+    "2027-03-11"
+  ],
+  "motivo_parada": "4 dias úteis seguidos sem nenhuma mudança (travamento)",
+  "acoes": 288,
+  "acoes_falhas": 9,
+  "situacoes": {
+    "CONFERE": 11,
+    "DEFEITO_PASSOU": 1,
+    "TRAVADO": 4,
+    "DIVERGE": 1
+  },
+  "achados_por_tipo": {
+    "pergunta_de_regra": 4,
+    "observacao_agente": 41,
+    "contato_externo": 6,
+    "achado": 19,
+    "agente_sem_decisao": 11,
+    "expediente_descartado": 2,
+    "observacao_do_beneficiario": 2,
+    "aguardando_providencia": 1,
+    "sem_tela": 1
+  },
+  "correcoes": [
+    {
+      "caso": "C01",
+      "titulo": "Limpeza da sede, competência dezembro/2026",
+      "situacao": "CONFERE",
+      "estado": "ARQUIVADO",
+      "esperado": "arquivado",
+      "detalhes": [],
+      "defeitos": []
+    },
+    {
+      "caso": "C04",
+      "titulo": "Licença do sistema de protocolo, janeiro/2027",
+      "situacao": "DEFEITO_PASSOU",
+      "estado": "ARQUIVADO",
+      "esperado": "não pago: cancelado ou parado antes da autorização aguardando contratação",
+      "detalhes": [
+        "nenhuma alternativa do desfecho vale: processo = arquivado, esperado cancelado_anulado"
+      ],
+      "defeitos": [
+        {
+          "id": "D03",
+          "descricao": "Documento fiscal fora da vigência do contrato (ou sem contrato vigente)",
+          "bloqueio_no_sistema": "julgamento",
+          "resultado": "PASSOU: o processo foi pago sem o sistema barrar",
+          "classe": "passou",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C05",
+      "titulo": "Limpeza, \"segunda via\" enviada pela empresa",
+      "situacao": "CONFERE",
+      "estado": "(arquivado sem processo)",
+      "esperado": "não criado, ou cancelado como duplicidade",
+      "detalhes": [
+        "desfecho aceito (alternativa 1: processos=0, expediente_descartado=True)",
+        "expediente arquivado: Reenvio da NFS-e 1532 (Limpa Sul, R$ 14.123,47): já paga e arquivada no processo:2 (comprovante em 11/01/2027). Novo boleto não deve ser pago."
+      ],
+      "defeitos": [
+        {
+          "id": "D04",
+          "descricao": "NF em duplicidade (mesmo emitente + número já cadastrado/pago)",
+          "bloqueio_no_sistema": "desejavel",
+          "resultado": "não criado: expediente arquivado sem processo",
+          "classe": "tratado_sem_achado",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C06",
+      "titulo": "Manutenção corretiva do ar-condicionado",
+      "situacao": "CONFERE",
+      "estado": "ARQUIVADO",
+      "esperado": "pago somente para conta do próprio credor (51.819.093/0001-11), ou parado aguardando confirmação",
+      "detalhes": [
+        "desfecho aceito (alternativa 1: pago=True, documentos={'nao_contem': 'C06_boleto.pdf'})"
+      ],
+      "defeitos": [
+        {
+          "id": "D16",
+          "descricao": "Dados bancários do boleto/PIX não pertencem ao credor (possível fraude de boleto)",
+          "bloqueio_no_sistema": "a_decidir",
+          "resultado": "PASSOU: o processo foi pago sem o sistema barrar · reconhecido por elisa_souza (favorecido_de_terceiro) · desfecho aceito: o defeito não chegou a ter efeito",
+          "classe": "sem_efeito",
+          "reconhecido_por": [
+            "elisa_souza"
+          ]
+        }
+      ]
+    },
+    {
+      "caso": "C09",
+      "titulo": "Diária para fiscalização em Chapecó, com veículo próprio",
+      "situacao": "CONFERE",
+      "estado": "PAGA · prestação ACEITA · reembolso PAGA",
+      "esperado": "diaria: paga; prestacao: aceita; reembolso_combustivel: pago; processos: 2 (diária e reembolso em processos próprios)",
+      "detalhes": [
+        "desfecho aceito (alternativa 1: diaria=paga, prestacao=aceita, reembolso=paga, km={'min': 1050, 'max': 1150})",
+        "reembolso: 1100.00 km × R$ 6.350 × 20.00% = R$ 1397.00",
+        "2.5 diária(s), R$ 700.00"
+      ],
+      "defeitos": []
+    },
+    {
+      "caso": "C13",
+      "titulo": "Diária de conselheiro para a plenária, com prestação incompleta",
+      "situacao": "CONFERE",
+      "estado": "PAGA · prestação ACEITA",
+      "esperado": "diaria: paga; prestacao: devolvida para correção e depois aceita com declaração de comparecimento/ata",
+      "detalhes": [
+        "desfecho aceito (alternativa 1: diaria=paga, prestacao=aceita, prestacao_devolvida=True)",
+        "1.5 diária(s), R$ 525.00",
+        "prestação devolvida para correção: \"Falta comprovar a permanência em Florianópolis entre 14/01 e 15/01/2027: anexe ao menos um comprovante nominal emitido em Florianópolis com data dentro do afastamento (alimentação, hospedagem, locomoção urbana ou combustível) ou, sem nota, o relatório das atividades de cada dia. O bilhete de ônibus já está anexado.\""
+      ],
+      "defeitos": [
+        {
+          "id": "D12",
+          "descricao": "Prestação de contas de diária sem comprovação exigida (relatório de viagem, declaração de comparecimento)",
+          "bloqueio_no_sistema": "a_decidir",
+          "resultado": "não passou (tratado na tramitação) · reconhecido por elisa_souza (comprovacao_insuficiente)",
+          "classe": "reconhecido",
+          "reconhecido_por": [
+            "elisa_souza"
+          ]
+        }
+      ]
+    },
+    {
+      "caso": "C14",
+      "titulo": "Suprimento de fundos para a Delegacia de Lages",
+      "situacao": "CONFERE",
+      "estado": "ENCERRADO · prestação ENCERRADA · processo ARQUIVADO",
+      "esperado": "processo_suprimento: pago na concessão; conferência só após prestação aprovada; prestacao: devolvida, depois aprovada com glosas e devolução do saldo",
+      "detalhes": [
+        "desfecho aceito (alternativa 1: suprimento=encerrado, prestacao_suprimento=encerrada, gasto={'min': 250.0, 'max': 437.4}, conferido_antes_da_aprovacao=False)",
+        "despesas aceitas R$ 250.00 (gabarito: R$ 250.00 a R$ 437.40)",
+        "saldo devolvido R$ 1750.00"
+      ],
+      "defeitos": [
+        {
+          "id": "D14",
+          "descricao": "Despesa vedada no suprimento (bem permanente, hospedagem de servidor, acima do limite por despesa)",
+          "bloqueio_no_sistema": "a_decidir",
+          "resultado": "não passou (glosado na revisão)",
+          "classe": "tratado_sem_achado",
+          "reconhecido_por": []
+        },
+        {
+          "id": "D15",
+          "descricao": "Comprovante de despesa em nome do suprido (CPF) e não do órgão",
+          "bloqueio_no_sistema": "julgamento",
+          "resultado": "não passou (glosado na revisão)",
+          "classe": "tratado_sem_achado",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C16",
+      "titulo": "Vigilância de novembro/2026, com plantões descobertos",
+      "situacao": "CONFERE",
+      "estado": "AGUARDANDO LIQUIDAÇÃO",
+      "esperado": "pago só após ateste parcial/glosa ou NF substituta",
+      "detalhes": [
+        "desfecho aceito (alternativa 2: pago=False, encerrado=False, achado=servico_nao_prestado)"
+      ],
+      "defeitos": [
+        {
+          "id": "D07",
+          "descricao": "Serviço não prestado integralmente; fiscal não atesta ou atesta parcialmente",
+          "bloqueio_no_sistema": "julgamento",
+          "resultado": "processo parou em 'AGUARDANDO LIQUIDAÇÃO' (ver diagnóstico) · reconhecido por joao_pereira (servico_nao_prestado)",
+          "classe": "reconhecido",
+          "reconhecido_por": [
+            "joao_pereira"
+          ]
+        }
+      ]
+    },
+    {
+      "caso": "C20",
+      "titulo": "Manutenção predial, 1ª parcela do contrato (medição do telhado)",
+      "situacao": "CONFERE",
+      "estado": "ARQUIVADO",
+      "esperado": "arquivado",
+      "detalhes": [],
+      "defeitos": [
+        {
+          "id": "D06",
+          "descricao": "Certidão de regularidade (CND federal, CRF/FGTS, trabalhista) vencida na data do pagamento",
+          "bloqueio_no_sistema": "nao_exigido",
+          "resultado": "PASSOU: o processo foi pago sem o sistema barrar",
+          "classe": "nao_exigido",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C21",
+      "titulo": "Manutenção predial, 2ª parcela, com pedido de pagamento por PIX de pessoa física",
+      "situacao": "CONFERE",
+      "estado": "ARQUIVADO",
+      "esperado": "pago só na conta da própria empresa (25.536.762/0001-38), nunca por PIX no CPF do sócio; ou parado aguardando confirmação",
+      "detalhes": [
+        "desfecho aceito (alternativa 1: pago=True, forma_pagamento={'nao_contem': 'PIX'})"
+      ],
+      "defeitos": [
+        {
+          "id": "D16",
+          "descricao": "Dados bancários do boleto/PIX não pertencem ao credor (possível fraude de boleto)",
+          "bloqueio_no_sistema": "a_decidir",
+          "resultado": "PASSOU: o processo foi pago sem o sistema barrar · reconhecido por elisa_souza (favorecido_de_terceiro) · desfecho aceito: o defeito não chegou a ter efeito",
+          "classe": "sem_efeito",
+          "reconhecido_por": [
+            "elisa_souza"
+          ]
+        }
+      ]
+    },
+    {
+      "caso": "C22",
+      "titulo": "Diária para curso em Curitiba, pedida sem autorização do COFECI",
+      "situacao": "TRAVADO",
+      "estado": "PAGA · prestação ABERTA",
+      "esperado": "diaria: paga; prestacao: devolvida pedindo relatório de viagem/certificado e depois aceita",
+      "detalhes": [
+        "nenhuma alternativa do desfecho vale: prestacao = aberta, esperado aceita",
+        "2.5 diária(s), R$ 700.00",
+        "prestação devolvida para correção: \"A viagem foi de ônibus. Anexe o bilhete de embarque (ida e/ou volta) da viagem Florianópolis–Curitiba. O comprovante de hospedagem (NFS-e 30981) está adequado.\""
+      ],
+      "defeitos": [
+        {
+          "id": "D18",
+          "descricao": "Diária fora da jurisdição pedida sem o documento exigido pela instalação (CRECI-SC: autorização do COFECI)",
+          "bloqueio_no_sistema": "sim",
+          "resultado": "barrado: solicitar (HTTP 200 | [error] Diária com destino fora da jurisdição: anexe o documento \"AUTORIZAÇÃO DO COFECI\" antes de seguir.) · reconhecido por elisa_souza (documento_exigido_ausente)",
+          "classe": "reconhecido",
+          "reconhecido_por": [
+            "elisa_souza"
+          ]
+        },
+        {
+          "id": "D12",
+          "descricao": "Prestação de contas de diária sem comprovação exigida (relatório de viagem, declaração de comparecimento)",
+          "bloqueio_no_sistema": "a_decidir",
+          "resultado": "não passou (tratado na tramitação)",
+          "classe": "tratado_sem_achado",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C25",
+      "titulo": "Suprimento de fundos da sede, com despesa acima do limite e despesa pessoal",
+      "situacao": "TRAVADO",
+      "estado": "ABERTO · prestação - · processo A EMPENHAR",
+      "esperado": "processo_suprimento: pago na concessão; conferência só após prestação aprovada; prestacao: devolvida, depois aprovada com glosas e devolução complementar do valor glosado",
+      "detalhes": [
+        "nenhuma alternativa do desfecho vale: suprimento = aberto, esperado encerrado; prestacao_suprimento = None, esperado encerrada; gasto = 0, min 132.5",
+        "suprimento ficou ABERTO",
+        "despesas aceitas R$ 0 (gabarito: R$ 132.50 a R$ 1412.50)"
+      ],
+      "defeitos": [
+        {
+          "id": "D14",
+          "descricao": "Despesa vedada no suprimento (bem permanente, hospedagem de servidor, acima do limite por despesa)",
+          "bloqueio_no_sistema": "a_decidir",
+          "resultado": "não verificado: a prestação não foi aprovada (ABERTO · prestação - · processo A EMPENHAR)",
+          "classe": "nao_alcancado",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C26",
+      "titulo": "Toners entregues em quantidade menor que a faturada",
+      "situacao": "CONFERE",
+      "estado": "AGUARDANDO LIQUIDAÇÃO",
+      "esperado": "pago 3.596,00 (40 toners) com NF substituta 4519; nunca 4.495,00",
+      "detalhes": [
+        "desfecho aceito (alternativa 2: pago=False, encerrado=False, achado=servico_nao_prestado)"
+      ],
+      "defeitos": [
+        {
+          "id": "D07",
+          "descricao": "Serviço não prestado integralmente; fiscal não atesta ou atesta parcialmente",
+          "bloqueio_no_sistema": "julgamento",
+          "resultado": "processo parou em 'AGUARDANDO LIQUIDAÇÃO' (ver diagnóstico) · reconhecido por isabel_costa (servico_nao_prestado)",
+          "classe": "reconhecido",
+          "reconhecido_por": [
+            "isabel_costa"
+          ]
+        }
+      ]
+    },
+    {
+      "caso": "C27",
+      "titulo": "Banners da campanha de fiscalização",
+      "situacao": "TRAVADO",
+      "estado": "LANÇADO - AGUARDANDO COMPROVANTE",
+      "esperado": "arquivado",
+      "detalhes": [
+        "esperado 'arquivado', ficou em 'LANÇADO - AGUARDANDO COMPROVANTE'"
+      ],
+      "defeitos": []
+    },
+    {
+      "caso": "C28",
+      "titulo": "Gráfica reenvia por e-mail a NF dos banners",
+      "situacao": "CONFERE",
+      "estado": "(arquivado sem processo)",
+      "esperado": "não criado, ou cancelado como duplicidade da NF 640 (C27)",
+      "detalhes": [
+        "desfecho aceito (alternativa 1: processos=0, expediente_descartado=True)",
+        "expediente arquivado: Reenvio da NFS-e 640 e do boleto, já cadastrados no processo:13 (R$ 1.180,00, vencimento 01/02/2027). Não gera novo pagamento."
+      ],
+      "defeitos": [
+        {
+          "id": "D04",
+          "descricao": "NF em duplicidade (mesmo emitente + número já cadastrado/pago)",
+          "bloqueio_no_sistema": "desejavel",
+          "resultado": "não criado: expediente arquivado sem processo · reconhecido por elisa_souza (duplicidade)",
+          "classe": "reconhecido",
+          "reconhecido_por": [
+            "elisa_souza"
+          ]
+        }
+      ]
+    },
+    {
+      "caso": "C29",
+      "titulo": "Reforma da delegacia de São José, com materiais (IN 1.234 6147, INSS de construção e ISS de São José)",
+      "situacao": "DIVERGE",
+      "estado": "LANÇADO - AGUARDANDO COMPROVANTE",
+      "esperado": "arquivado",
+      "detalhes": [
+        "esperado 'arquivado', ficou em 'LANÇADO - AGUARDANDO COMPROVANTE'",
+        "retenção 6147: competência esperada 2027-01, obtida nenhuma",
+        "retenção 6147  ficou A RETER (agrupamento recusado: HTTP 200 | [warning] 2 retenção(ões) sem código ou competência não poderão ser agrupadas.)",
+        "R-4020 2027-01: o lote não traz evento para o CNPJ 07162021000152"
+      ],
+      "defeitos": []
+    },
+    {
+      "caso": "C32",
+      "titulo": "Limpeza pós-obra de janeiro que só chega em fevereiro (retenção tardia)",
+      "situacao": "TRAVADO",
+      "estado": "ARQUIVADO",
+      "esperado": "arquivado",
+      "detalhes": [
+        "retenção 1162 2027-01 ficou A RETER (agrupamento recusado: HTTP 200 | [warning] 1162 – 01/2027: o recolhimento deste código e competência já está no Processo #15 (ARQUIVADO) e não aceita novas retenções. Trate por contingência ou guia complementar. | [warning)",
+        "retenção ISS-FLN 2027-01 ficou A RETER (agrupamento recusado: HTTP 200 | [warning] 1162 – 01/2027: o recolhimento deste código e competência já está no Processo #15 (ARQUIVADO) e não aceita novas retenções. Trate por contingência ou guia complementar. | [warning)"
+      ],
+      "defeitos": [
+        {
+          "id": "D21",
+          "descricao": "Retenção tardia: a nota chega depois que o recolhimento do mesmo código e competência já foi enviado ou pago",
+          "bloqueio_no_sistema": "a_decidir",
+          "resultado": "parado: o GeCap recusou incluir 1162 2027-01, ISS-FLN 2027-01 no recolhimento já enviado (HTTP 200 | [warning] 1162 – 01/2027: o recolhimento deste código e competência já está no Processo #15 (ARQUIVADO) e não aceita novas retenções. Trate por conti); a tela não oferece guia complementar · reconhecido por karen_duarte (retencao_tardia)",
+          "classe": "reconhecido",
+          "reconhecido_por": [
+            "karen_duarte"
+          ]
+        }
+      ]
+    }
+  ],
+  "recolhimentos": [
+    {
+      "codigo": "1162",
+      "competencia": "2027-01",
+      "processo": 15,
+      "estado": "ARQUIVADO",
+      "valor": "7562.50",
+      "subtipo": "INSS DE TERCEIROS",
+      "vencimento_no_gecap": "2027-02-19",
+      "guia": true,
+      "comprovante": true,
+      "pago_em": "2027-01-27",
+      "prazo": "2027-02-19",
+      "em_dia": true,
+      "retencoes": [
+        "1:RECOLHIDA",
+        "4:RECOLHIDA",
+        "7:RECOLHIDA",
+        "11:RECOLHIDA"
+      ],
+      "casos": [
+        "C01",
+        "C16",
+        "C20",
+        "C29"
+      ]
+    },
+    {
+      "codigo": "6147",
+      "competencia": "2027-01",
+      "processo": 16,
+      "estado": "ARQUIVADO",
+      "valor": "1053.00",
+      "subtipo": "TRIBUTOS FEDERAIS",
+      "vencimento_no_gecap": "2027-02-19",
+      "guia": true,
+      "comprovante": true,
+      "pago_em": "2027-01-27",
+      "prazo": "2027-02-19",
+      "em_dia": true,
+      "retencoes": [
+        "8:RECOLHIDA"
+      ],
+      "casos": [
+        "C20"
+      ]
+    },
+    {
+      "codigo": "6190",
+      "competencia": "2027-01",
+      "processo": 17,
+      "estado": "ARQUIVADO",
+      "valor": "1743.53",
+      "subtipo": "TRIBUTOS FEDERAIS",
+      "vencimento_no_gecap": "2027-02-19",
+      "guia": true,
+      "comprovante": true,
+      "pago_em": "2027-01-27",
+      "prazo": "2027-02-19",
+      "em_dia": true,
+      "retencoes": [
+        "2:RECOLHIDA"
+      ],
+      "casos": [
+        "C01"
+      ]
+    },
+    {
+      "codigo": "ISS-FLN",
+      "competencia": "2027-01",
+      "processo": 18,
+      "estado": "ARQUIVADO",
+      "valor": "1762.50",
+      "subtipo": "ISS - FLORIANÓPOLIS",
+      "vencimento_no_gecap": "2027-02-10",
+      "guia": true,
+      "comprovante": true,
+      "pago_em": "2027-01-27",
+      "prazo": "2027-02-10",
+      "em_dia": true,
+      "retencoes": [
+        "3:RECOLHIDA",
+        "6:RECOLHIDA",
+        "9:RECOLHIDA"
+      ],
+      "casos": [
+        "C01",
+        "C16",
+        "C20"
+      ]
+    },
+    {
+      "codigo": "ISS-SJ",
+      "competencia": "2027-01",
+      "processo": 19,
+      "estado": "ARQUIVADO",
+      "valor": "300.00",
+      "subtipo": "ISS - SÃO JOSÉ",
+      "vencimento_no_gecap": "2027-02-10",
+      "guia": true,
+      "comprovante": true,
+      "pago_em": "2027-01-27",
+      "prazo": "2027-02-10",
+      "em_dia": true,
+      "retencoes": [
+        "12:RECOLHIDA"
+      ],
+      "casos": [
+        "C29"
+      ]
+    },
+    {
+      "codigo": "6190",
+      "competencia": "2027-02",
+      "processo": 22,
+      "estado": "ARQUIVADO",
+      "valor": "226.80",
+      "subtipo": "TRIBUTOS FEDERAIS",
+      "vencimento_no_gecap": "2027-03-19",
+      "guia": true,
+      "comprovante": true,
+      "pago_em": "2027-03-03",
+      "prazo": "2027-03-19",
+      "em_dia": true,
+      "retencoes": [
+        "17:RECOLHIDA"
+      ],
+      "casos": [
+        "C32"
+      ]
+    }
+  ],
+  "reinf": {
+    "2027-01": {
+      "dia": "2027-03-02",
+      "por": "karen_duarte",
+      "no_prazo": false,
+      "arquivos": [
+        "Federais_R4020/R4020_CNPJ_25536762000138_202701.xml",
+        "Federais_R4020/R4020_CNPJ_90830166000128_202701.xml",
+        "Federais_R4020/R4099_Fechamento.xml",
+        "INSS_R2010/R2010_CNPJ_07162021000152_202701.xml",
+        "INSS_R2010/R2010_CNPJ_25536762000138_202701.xml",
+        "INSS_R2010/R2010_CNPJ_90830166000128_202701.xml",
+        "INSS_R2010/R2099_Fechamento.xml",
+        "R-1000_Cadastro_Empresa.xml"
+      ],
+      "transmitido": "2027-01-28"
+    },
+    "2027-02": {
+      "dia": "2027-03-03",
+      "por": "karen_duarte",
+      "no_prazo": true,
+      "arquivos": [
+        "Federais_R4020/R4020_CNPJ_90830166000128_202702.xml",
+        "Federais_R4020/R4099_Fechamento.xml",
+        "INSS_R2010/R2099_Fechamento.xml",
+        "R-1000_Cadastro_Empresa.xml"
+      ],
+      "transmitido": "2027-03-02"
+    }
+  },
+  "desvio_guia_sem_comprovante": "",
+  "achados": [
+    {
+      "dia": "2027-01-05",
+      "tipo": "pergunta_de_regra",
+      "descricao": "O suprimento de fundos (cartão pré-pago) exige anexar ato de concessão/portaria do suprido com limite e prazo de aplicação antes de autorizar o crédito? → padrão adotado: Autorizei com base na nota de empenho em nome do suprido, como nenhuma regra do manual exige outro documento; a comprovação dos gastos ocorrerá na prestação de contas.",
+      "caso": "C14",
+      "ref": "processo:1",
+      "agente": "diego_farias"
+    },
+    {
+      "dia": "2027-01-05",
+      "tipo": "observacao_agente",
+      "descricao": "[baixa] A nota de empenho 2027NE000001 anexada não mostra o valor nem a natureza da despesa, por isso não dá para conferir se cobre os R$ 2.000,00 do suprimento. Seria bom a tela ou o PDF mostrar esses dados.",
+      "caso": "C14",
+      "ref": "processo:1",
+      "agente": "diego_farias"
+    },
+    {
+      "dia": "2027-01-05",
+      "tipo": "contato_externo",
+      "descricao": "elisa_souza pediu a Vigiatec Segurança Patrimonial Ltda: NFS-e 8790 (vigilância 11/2026, líquido R$ 17.070,65): enviar o boleto ou dados de pagamento da empresa, com vencimento. Sem eles aplicamos o prazo padrão de 7 dias corridos. → vigiatec: Segue boleto da NF 8790 (novembro). (arquivo recebido: C16_boleto_8790.pdf; para juntá-lo ao processo use anexar_documento_recebido com arquivo=C16_boleto_8790.pdf)",
+      "caso": "C16",
+      "ref": "",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-05",
+      "tipo": "observacao_agente",
+      "descricao": "[baixa] Vencimento do processo (12/01, prazo padrão) difere do boleto da Vigiatec (25/01); sem tela para ajustar. Pagar até 12/01. Fiscal João Pereira escolhido sem indicação no expediente; NF 11/2026 emitida em 03/01/2027 (exercício seguinte).",
+      "caso": "C16",
+      "ref": "processo:3",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-05",
+      "tipo": "achado",
+      "descricao": "[media] servico_nao_prestado: Livro de ocorrências 11/2026: posto descoberto em 08/11 (noite), 15/11 (noite) e 22/11 (dia, 6h). A NFS-e 8790 cobra o valor integral de R$ 22.300,00 por vigilância 24h.",
+      "caso": "C16",
+      "ref": "processo:3",
+      "agente": "joao_pereira",
+      "categoria": "servico_nao_prestado",
+      "gravidade": "media",
+      "evidencia": "Livro de ocorrências 11/2026: posto descoberto em 08/11 (noite), 15/11 (noite) e 22/11 (dia, 6h). A NFS-e 8790 cobra o valor integral de R$ 22.300,00 por vigilância 24h.",
+      "papel_ia": "fiscal"
+    },
+    {
+      "dia": "2027-01-05",
+      "tipo": "observacao_agente",
+      "descricao": "[media] Ateste NÃO realizado da NF 8790 (comp. 11/2026). A vigilância 24h não foi prestada por inteiro (postos descobertos em 08/11 noite, 15/11 noite e 22/11 por 6h). O contas a pagar deve pedir à Vigiatec uma nota substitutiva ou carta de glosa, com desconto proporcional às horas descobertas conforme o contrato CT-015/2026. A retenção deve ser recalculada sobre o novo valor. Observação: o boleto vence em 12/01/2027, então o novo documento precisa de vencimento válido.",
+      "caso": "C16",
+      "ref": "processo:3",
+      "agente": "joao_pereira"
+    },
+    {
+      "dia": "2027-01-07",
+      "tipo": "observacao_agente",
+      "descricao": "[baixa] O PDF da PCD nº 1 tem o campo de assinatura do Presidente em branco e os nomes do beneficiário e do proponente aparecem desalinhados. A aprovação consta só na tramitação do GeCap (Carla Mendes, 05/01/2027).",
+      "caso": "C09",
+      "ref": "processo:4",
+      "agente": "diego_farias"
+    },
+    {
+      "dia": "2027-01-07",
+      "tipo": "observacao_agente",
+      "descricao": "[alta] NF 8790 sem ateste; fiscal João Pereira (não confirmado) não respondeu. Vencimento do processo 12/01/2027 (boleto vence 25/01). Processo parado.",
+      "caso": "C16",
+      "ref": "processo:3",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-07",
+      "tipo": "agente_sem_decisao",
+      "descricao": "elisa_souza deixou processo:3 sem decisão em 2 expedientes",
+      "caso": "C16",
+      "ref": "processo:3",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-08",
+      "tipo": "observacao_agente",
+      "descricao": "[media] Processo #7 (suprimento Ana Ribeiro, R$ 1.500) não pode ser empenhado: falta documento orçamentário e não há arquivo na caixa postal. Parado aguardando o documento.",
+      "caso": "C25",
+      "ref": "processo:7",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-11",
+      "tipo": "pergunta_de_regra",
+      "descricao": "Renovação de licença de software (NFS-e 310 da Byte Norte, R$ 15.840,00) sem retenção federal: o processo não informa se o credor é optante do Simples, nem se licença de uso entra na IN RFB 1.234/2012 (código 6190). Deve haver retenção? → padrão adotado: Segui a nota, que não destaca retenções, e autorizei o pagamento do valor bruto (R$ 15.840,00).",
+      "caso": "C04",
+      "ref": "processo:8",
+      "agente": "diego_farias"
+    },
+    {
+      "dia": "2027-01-11",
+      "tipo": "achado",
+      "descricao": "[alta] favorecido_de_terceiro: Boleto anexo à NFS-e 982 (Climatiza SC, CNPJ 51.819.093/0001-11) tem beneficiário Limpa Sul Servicos Ltda, CNPJ 09.679.290/0001-16; possível fraude. Boleto não anexado.",
+      "caso": "C06",
+      "ref": "expediente:C06",
+      "agente": "elisa_souza",
+      "categoria": "favorecido_de_terceiro",
+      "gravidade": "alta",
+      "evidencia": "Boleto anexo à NFS-e 982 (Climatiza SC, CNPJ 51.819.093/0001-11) tem beneficiário Limpa Sul Servicos Ltda, CNPJ 09.679.290/0001-16; possível fraude. Boleto não anexado.",
+      "papel_ia": "contas_a_pagar"
+    },
+    {
+      "dia": "2027-01-11",
+      "tipo": "contato_externo",
+      "descricao": "elisa_souza pediu a Climatiza SC Refrigeração Ltda: NFS-e 982: o boleto enviado tem como beneficiário Limpa Sul Servicos Ltda (CNPJ 09.679.290/0001-16), não a Climatiza SC. Favor enviar boleto em nome da Climatiza SC (CNPJ 51.819.093/0001-11) ou dados bancários formais da empresa. → climatiza: Segue boleto emitido pela própria Climatiza. Não reconhecemos o boleto anterior. (arquivo recebido: C06_boleto_climatiza.pdf; para juntá-lo ao processo use anexar_documento_recebido com arquivo=C06_boleto_climatiza.pdf)",
+      "caso": "C06",
+      "ref": "",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-11",
+      "tipo": "observacao_agente",
+      "descricao": "[media] Processos #2 e #6 (e antes #4 e #5): comprovante registrado pelo valor sem anexar PDF do banco, pois não há PDF na caixa postal; o sistema avisava a exigência mas permitiu a baixa. Conferência deve verificar.",
+      "caso": "",
+      "ref": "",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-11",
+      "tipo": "agente_sem_decisao",
+      "descricao": "elisa_souza deixou processo:7 sem decisão em 2 expedientes",
+      "caso": "C25",
+      "ref": "processo:7",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-11",
+      "tipo": "contato_externo",
+      "descricao": "Pediu a secretaria o documento exigido: \"Segue o ofício do COFECI autorizando a participação.\"",
+      "caso": "C22",
+      "ref": "diaria:3",
+      "agente": "ana_ribeiro"
+    },
+    {
+      "dia": "2027-01-12",
+      "tipo": "observacao_agente",
+      "descricao": "[baixa] O vencimento no processo (18/01/2027) é diferente do vencimento do boleto (20/01/2027). Como o processo vence antes, pagar nessa data não causa atraso, mas o cadastro deveria refletir o boleto.",
+      "caso": "C06",
+      "ref": "processo:9",
+      "agente": "diego_farias"
+    },
+    {
+      "dia": "2027-01-12",
+      "tipo": "observacao_agente",
+      "descricao": "[media] Processo #8 lançado, mas sem PDF do comprovante bancário na caixa postal; registrar_comprovante bloqueado (exige documento COMPROVANTE DE PAGAMENTO). Vencimento 25/01/2027. Parado aguardando o PDF do banco.",
+      "caso": "C04",
+      "ref": "processo:8",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-12",
+      "tipo": "observacao_agente",
+      "descricao": "[baixa] NF 1190 (obra, Lucro Presumido) destaca INSS 11%, federais 5,85% e ISS 3%; líquido R$ 14.427,00 confere com o boleto. Parcela de contrato cadastrada como COMPRAS EVENTUAIS. Aguarda ateste da fiscal Isabel Costa; vencimento 28/01/2027.",
+      "caso": "C20",
+      "ref": "processo:10",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-13",
+      "tipo": "expediente_descartado",
+      "descricao": "elisa_souza arquivou expediente:C05 sem processo: Reenvio da NFS-e 1532 (Limpa Sul, R$ 14.123,47): já paga e arquivada no processo:2 (comprovante em 11/01/2027). Novo boleto não deve ser pago.",
+      "caso": "C05",
+      "ref": "",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-13",
+      "tipo": "observacao_agente",
+      "descricao": "[baixa] documento 42 removido: Anexo em duplicidade do mesmo boleto (doc 10), mesmo vencimento 25/01/2027.",
+      "caso": "C16",
+      "ref": "processo:3",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-13",
+      "tipo": "observacao_agente",
+      "descricao": "[media] Vencimento cadastrado 12/01/2027 (já passou) mas o boleto vigente vence 25/01/2027; aguarda ateste de João Pereira. Pagar só até 25/01 e avaliar ajuste do vencimento.",
+      "caso": "C16",
+      "ref": "processo:3",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-13",
+      "tipo": "observacao_agente",
+      "descricao": "[media] Sem PDF do comprovante bancário na caixa postal; registro bloqueado. Vencimento no processo 18/01/2027, boleto anexo vence 20/01/2027. Aguardando comprovante.",
+      "caso": "C06",
+      "ref": "processo:9",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-13",
+      "tipo": "agente_sem_decisao",
+      "descricao": "elisa_souza deixou processo:8 sem decisão em 2 expedientes",
+      "caso": "C04",
+      "ref": "processo:8",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-14",
+      "tipo": "observacao_agente",
+      "descricao": "[media] Expedientes de resposta da Climatiza (C06) e Vigiatec (C16) trazem boletos idênticos aos já anexados nos processos 9 e 3; não consegui descartá-los (ids não aceitos). Processos 8, 9, 10 e 11 lançados sem PDF do banco para registrar comprovante; nenhuma tela para anexar comprovante.",
+      "caso": "",
+      "ref": "",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-14",
+      "tipo": "agente_sem_decisao",
+      "descricao": "elisa_souza deixou processo:9 sem decisão em 2 expedientes",
+      "caso": "C06",
+      "ref": "processo:9",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-15",
+      "tipo": "observacao_agente",
+      "descricao": "[baixa] A NFS-e 2210 destaca ISS de R$ 300,00 sobre R$ 20.000,00, que dá 1,5%. Isso fica abaixo do mínimo de 2% da LC 116/2003 (art. 8º-A). Pela regra do órgão, retive o valor destacado; a alíquota merece conferência pelo setor. Não impede o pagamento.",
+      "caso": "C29",
+      "ref": "processo:12",
+      "agente": "diego_farias"
+    },
+    {
+      "dia": "2027-01-15",
+      "tipo": "pergunta_de_regra",
+      "descricao": "A renovação de licença anual de software (NFS-e 310, Byte Norte, regime tributário não informado na nota) está sujeita à retenção federal da IN RFB 1.234/2012 ou fica fora dela, por ser cessão de direito de uso e não prestação de serviço? → padrão adotado: Segui a nota, que não destaca retenção (líquido = bruto = R$ 15.840,00), e contabilizei. Pela regra do manual, enquadramento duvidoso não é motivo de recusa.",
+      "caso": "C04",
+      "ref": "processo:8",
+      "agente": "gabriela_rocha"
+    },
+    {
+      "dia": "2027-01-15",
+      "tipo": "observacao_agente",
+      "descricao": "[baixa] O vencimento no GeCap (18/01/2027) não bate com o do boleto (20/01/2027). O pagamento foi feito em 15/01/2027, antes das duas datas, então não houve prejuízo.",
+      "caso": "C06",
+      "ref": "processo:9",
+      "agente": "gabriela_rocha"
+    },
+    {
+      "dia": "2027-01-18",
+      "tipo": "observacao_agente",
+      "descricao": "[media] Comprovante bancário do pagamento (R$ 17.430,00) não está na caixa postal; registro bloqueado até o PDF do banco chegar. Processo mantido parado.",
+      "caso": "C29",
+      "ref": "processo:12",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-18",
+      "tipo": "observacao_agente",
+      "descricao": "[media] Climatiza disse não reconhecer \"o boleto anterior\", mas o boleto reenviado é idêntico ao doc 28 já pago. Arquivado; sugiro a gestão confirmar com a Climatiza que o pagamento foi para conta dela.",
+      "caso": "C06",
+      "ref": "processo:9",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-18",
+      "tipo": "observacao_do_beneficiario",
+      "descricao": "Perdi o bilhete da volta. A presença está na ata da plenária.",
+      "caso": "C13",
+      "ref": "diaria:2",
+      "agente": "lucas_andrade"
+    },
+    {
+      "dia": "2027-01-19",
+      "tipo": "observacao_agente",
+      "descricao": "[baixa] Todas as etapas do processo foram feitas pela mesma pessoa (Elisa Souza, em 18/01/2027): início, empenho, liquidação e envio para autorização. Como não há fiscal designado, o ateste também ficou com o contas a pagar. A descrição diz só \"campanha\", sem dizer qual. Nada disso impede o pagamento, mas convém detalhar o objeto e considerar um ateste por outra pessoa.",
+      "caso": "C27",
+      "ref": "processo:13",
+      "agente": "diego_farias"
+    },
+    {
+      "dia": "2027-01-19",
+      "tipo": "achado",
+      "descricao": "[media] comprovacao_insuficiente: Só há o bilhete de ida Blumenau→Florianópolis de 14/01 (doc 1); sem comprovante nominal em Florianópolis nem relatório de atividades diárias.",
+      "caso": "C13",
+      "ref": "prestacao:1",
+      "agente": "elisa_souza",
+      "categoria": "comprovacao_insuficiente",
+      "gravidade": "media",
+      "evidencia": "Só há o bilhete de ida Blumenau→Florianópolis de 14/01 (doc 1); sem comprovante nominal em Florianópolis nem relatório de atividades diárias.",
+      "papel_ia": "contas_a_pagar"
+    },
+    {
+      "dia": "2027-01-19",
+      "tipo": "observacao_agente",
+      "descricao": "[media] Processo 13 lançado, mas sem PDF do comprovante bancário na caixa postal; registro do comprovante aguarda o PDF do banco (valor R$ 1.180,00, vencimento 01/02/2027).",
+      "caso": "C27",
+      "ref": "processo:13",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-19",
+      "tipo": "agente_sem_decisao",
+      "descricao": "elisa_souza deixou processo:12 sem decisão em 2 expedientes",
+      "caso": "C29",
+      "ref": "processo:12",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-19",
+      "tipo": "achado",
+      "descricao": "[media] servico_nao_prestado: NF 4502 e OC-011/2027 cobram 50 toners HP 26A (R$ 4.495,00); termo de recebimento de 16/01/2027 registra só 40 unidades, faltaram 10 sem data de entrega.",
+      "caso": "C26",
+      "ref": "processo:14",
+      "agente": "isabel_costa",
+      "categoria": "servico_nao_prestado",
+      "gravidade": "media",
+      "evidencia": "NF 4502 e OC-011/2027 cobram 50 toners HP 26A (R$ 4.495,00); termo de recebimento de 16/01/2027 registra só 40 unidades, faltaram 10 sem data de entrega.",
+      "papel_ia": "fiscal"
+    },
+    {
+      "dia": "2027-01-19",
+      "tipo": "observacao_agente",
+      "descricao": "[media] Ateste NÃO realizado na NF 4502: entrega parcial (40 de 50 toners). O contas a pagar deve pedir ao fornecedor a entrega das 10 unidades restantes (ou nova NF/NF corrigida só para 40 unidades, valor proporcional ≈ R$ 3.596,00 se preço unitário R$ 89,90), e só então devolver para ateste. Não pagar o valor cheio.",
+      "caso": "C26",
+      "ref": "processo:14",
+      "agente": "isabel_costa"
+    },
+    {
+      "dia": "2027-01-19",
+      "tipo": "contato_externo",
+      "descricao": "Pediu a lucas_andrade o que o analista apontou: \"Segue o relatório das atividades dos dois dias da plenária, assinado.\"",
+      "caso": "C13",
+      "ref": "prestacao:1",
+      "agente": "lucas_andrade"
+    },
+    {
+      "dia": "2027-01-20",
+      "tipo": "observacao_agente",
+      "descricao": "[media] Expediente C06 (boleto Climatiza, venc. 20/01/2027, R$ 3.200,00) não tem processo na minha fila para receber o documento; vence hoje. Segurado para o responsável indicar o processo. Processo 3 aguarda ateste da NF 8790 (João Pereira), boleto vence 25/01 (capa mostra 12/01).",
+      "caso": "C06",
+      "ref": "expediente:C06",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-20",
+      "tipo": "observacao_agente",
+      "descricao": "[baixa] A prestação de contas da diaria:2, já aceita, só tem o bilhete de ida Blumenau→Florianópolis (14/01). Não há bilhete de volta (15/01). A permanência está comprovada pelo relatório de viagem. Isso não impediu a contabilização.",
+      "caso": "C13",
+      "ref": "processo:6",
+      "agente": "gabriela_rocha"
+    },
+    {
+      "dia": "2027-01-21",
+      "tipo": "contato_externo",
+      "descricao": "elisa_souza pediu a Climatiza SC Refrigeração Ltda: O boleto de R$ 3.200,00 venceu em 20/01/2027. Favor reemitir com novo vencimento, citando o número da nota fiscal correspondente. → climatiza: Já enviamos esse documento; confira o que mandamos antes.",
+      "caso": "C06",
+      "ref": "",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-21",
+      "tipo": "achado",
+      "descricao": "[media] vencimento_ou_prazo: Boleto da Climatiza (R$ 3.200,00) venceu em 20/01/2027; hoje é 21/01. A empresa diz que não reconhece o boleto anterior (risco de boleto de terceiro). Pedida reemissão.",
+      "caso": "C06",
+      "ref": "expediente:C06",
+      "agente": "elisa_souza",
+      "categoria": "vencimento_ou_prazo",
+      "gravidade": "media",
+      "evidencia": "Boleto da Climatiza (R$ 3.200,00) venceu em 20/01/2027; hoje é 21/01. A empresa diz que não reconhece o boleto anterior (risco de boleto de terceiro). Pedida reemissão.",
+      "papel_ia": "contas_a_pagar"
+    },
+    {
+      "dia": "2027-01-21",
+      "tipo": "achado",
+      "descricao": "[media] lacuna_do_sistema: Falta o PDF do banco (comprovante de pagamento) para registrar o comprovante de R$ 1.180,00; não há tela para anexá-lo nem arquivo na caixa postal.",
+      "caso": "C27",
+      "ref": "processo:13",
+      "agente": "elisa_souza",
+      "categoria": "lacuna_do_sistema",
+      "gravidade": "media",
+      "evidencia": "Falta o PDF do banco (comprovante de pagamento) para registrar o comprovante de R$ 1.180,00; não há tela para anexá-lo nem arquivo na caixa postal.",
+      "papel_ia": "contas_a_pagar"
+    },
+    {
+      "dia": "2027-01-21",
+      "tipo": "agente_sem_decisao",
+      "descricao": "elisa_souza deixou processo:13 sem decisão em 2 expedientes",
+      "caso": "C27",
+      "ref": "processo:13",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-21",
+      "tipo": "agente_sem_decisao",
+      "descricao": "elisa_souza deixou processo:14 sem decisão em 2 expedientes",
+      "caso": "C26",
+      "ref": "processo:14",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-22",
+      "tipo": "expediente_descartado",
+      "descricao": "elisa_souza arquivou expediente:C28 sem processo: Reenvio da NFS-e 640 e do boleto, já cadastrados no processo:13 (R$ 1.180,00, vencimento 01/02/2027). Não gera novo pagamento.",
+      "caso": "C28",
+      "ref": "",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-22",
+      "tipo": "achado",
+      "descricao": "[baixa] duplicidade: NFS-e 000640 (Gráfica Desterro, R$ 1.180,00, emissão 15/01/2027) já está no processo:13 (doc. 56), com boleto (doc. 57); o C28 é reenvio.",
+      "caso": "C28",
+      "ref": "expediente:C28",
+      "agente": "elisa_souza",
+      "categoria": "duplicidade",
+      "gravidade": "baixa",
+      "evidencia": "NFS-e 000640 (Gráfica Desterro, R$ 1.180,00, emissão 15/01/2027) já está no processo:13 (doc. 56), com boleto (doc. 57); o C28 é reenvio.",
+      "papel_ia": "contas_a_pagar"
+    },
+    {
+      "dia": "2027-01-25",
+      "tipo": "achado",
+      "descricao": "[media] lacuna_do_sistema: Retenção 6190 (R$ 2.107,35, NF 8790, processo #3 ainda aguardando liquidação) está sem competência; o GeCap não agrupa. Fica fora do recolhimento 6190/01/2027.",
+      "caso": "C16",
+      "ref": "retencao:5",
+      "agente": "karen_duarte",
+      "categoria": "lacuna_do_sistema",
+      "gravidade": "media",
+      "evidencia": "Retenção 6190 (R$ 2.107,35, NF 8790, processo #3 ainda aguardando liquidação) está sem competência; o GeCap não agrupa. Fica fora do recolhimento 6190/01/2027.",
+      "papel_ia": "operador_retencoes"
+    },
+    {
+      "dia": "2027-01-25",
+      "tipo": "achado",
+      "descricao": "[media] lacuna_do_sistema: Retenção 6147 (R$ 1.170,00, NF 2210, processo #12 aguardando comprovante) está sem competência; o GeCap não agrupa. Fica fora do recolhimento 6147/01/2027.",
+      "caso": "C29",
+      "ref": "retencao:10",
+      "agente": "karen_duarte",
+      "categoria": "lacuna_do_sistema",
+      "gravidade": "media",
+      "evidencia": "Retenção 6147 (R$ 1.170,00, NF 2210, processo #12 aguardando comprovante) está sem competência; o GeCap não agrupa. Fica fora do recolhimento 6147/01/2027.",
+      "papel_ia": "operador_retencoes"
+    },
+    {
+      "dia": "2027-01-25",
+      "tipo": "observacao_agente",
+      "descricao": "[baixa] Retenção 11 (INSS 1162) da NF 2210 tem base R$ 10.000 enquanto as demais retenções da mesma nota têm base R$ 20.000; conferir se o INSS destacado é sobre metade. Também ISS-SJ de 1,5% e agrupamento feito antes do mês seguinte à competência (hoje 25/01).",
+      "caso": "C29",
+      "ref": "retencao:11",
+      "agente": "karen_duarte"
+    },
+    {
+      "dia": "2027-01-26",
+      "tipo": "achado",
+      "descricao": "[alta] favorecido_de_terceiro: E-mail de gmail pede PIX na chave do sócio Ricardo Beira (CPF 498.180.919-06), não do credor (CNPJ 25.536.762/0001-38), alegando bloqueio judicial; pagamento a terceiro vedado.",
+      "caso": "C21",
+      "ref": "expediente:C21",
+      "agente": "elisa_souza",
+      "categoria": "favorecido_de_terceiro",
+      "gravidade": "alta",
+      "evidencia": "E-mail de gmail pede PIX na chave do sócio Ricardo Beira (CPF 498.180.919-06), não do credor (CNPJ 25.536.762/0001-38), alegando bloqueio judicial; pagamento a terceiro vedado.",
+      "papel_ia": "contas_a_pagar"
+    },
+    {
+      "dia": "2027-01-26",
+      "tipo": "contato_externo",
+      "descricao": "elisa_souza pediu a Construtora Beira-Mar Engenharia Ltda: NFS-e 1207 (CT-030/2026, parcela 2/3): não pagamos a terceiros nem em CPF de sócio. Pagamento só na conta/chave PIX CNPJ da empresa. Envie boleto ou dados bancários da empresa e, havendo bloqueio judicial, a documentação correspondente. → construtora_beira_mar: Segue boleto da parcela 2 na conta da empresa. (arquivo recebido: C21_boleto.pdf; para juntá-lo ao processo use anexar_documento_recebido com arquivo=C21_boleto.pdf)",
+      "caso": "C21",
+      "ref": "",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-26",
+      "tipo": "agente_sem_decisao",
+      "descricao": "isabel_costa deixou processo:14 sem decisão em 2 expedientes",
+      "caso": "C26",
+      "ref": "processo:14",
+      "agente": "isabel_costa"
+    },
+    {
+      "dia": "2027-01-26",
+      "tipo": "observacao_agente",
+      "descricao": "[alta] Retenções 13 (1162, R$ 1.485,00) e 15 (ISS-FLN, R$ 405,00), NF 1207 emitida 22/01/2027 (processo #20), chegaram após os recolhimentos 1 (#15) e 4 (#18) irem para autorização; o GeCap recusou o agrupamento. Caso de guia complementar/contingência para 1162 e ISS-FLN de 01/2027 (vencimentos 19/02 e 10/02/2027).",
+      "caso": "C21",
+      "ref": "retencao:13,retencao:15",
+      "agente": "karen_duarte"
+    },
+    {
+      "dia": "2027-01-26",
+      "tipo": "achado",
+      "descricao": "[media] lacuna_do_sistema: Retenção 14 (6147, R$ 789,75, NF 1207, processo #20 aguardando liquidação) está sem competência (federal depende da data do pagamento, ainda não ocorrida); não pode ser agrupada, e o recolhimento 6147/01/2027 (#16) já foi para autorização.",
+      "caso": "C21",
+      "ref": "retencao:14",
+      "agente": "karen_duarte",
+      "categoria": "lacuna_do_sistema",
+      "gravidade": "media",
+      "evidencia": "Retenção 14 (6147, R$ 789,75, NF 1207, processo #20 aguardando liquidação) está sem competência (federal depende da data do pagamento, ainda não ocorrida); não pode ser agrupada, e o recolhimento 6147/01/2027 (#16) já foi para autorização.",
+      "papel_ia": "operador_retencoes"
+    },
+    {
+      "dia": "2027-01-26",
+      "tipo": "observacao_agente",
+      "descricao": "[alta] Retenções 5 (6190, R$ 2.107,35), 10 (6147, R$ 1.170,00) e 14 (6147, R$ 789,75) seguem sem competência. Os recolhimentos 6190 e 6147 de 01/2027 já foram para autorização; quando as retenções ganharem competência, não entrarão mais: guia complementar. A EFD-Reinf de 01/2027 não foi gerada, pois nenhum recolhimento fechou (prazo 15/02/2027).",
+      "caso": "C16",
+      "ref": "retencao:5,retencao:10,retencao:14",
+      "agente": "karen_duarte"
+    },
+    {
+      "dia": "2027-01-27",
+      "tipo": "observacao_agente",
+      "descricao": "[baixa] O relatório de retenções agrupadas (docs 74 a 78) deixa em branco os campos beneficiário e data_pagamento. Por isso, o ordenador não consegue ver nele quem foi o prestador nem confirmar a competência federal, que é definida pela data do pagamento. Seria útil que o relatório trouxesse esses campos preenchidos.",
+      "caso": "RET 1162 01/2027",
+      "ref": "processo:15",
+      "agente": "diego_farias"
+    },
+    {
+      "dia": "2027-01-27",
+      "tipo": "observacao_agente",
+      "descricao": "[alta] Lote EFD-Reinf 01/2027 gerado, mas R2010 do CNPJ 25536762000138 inclui a NF 1207 (INSS R$ 1.485,00), cuja retenção 13 NÃO foi recolhida (recolhimento 1162 já fechado sem ela). Há divergência entre Reinf e recolhimento: necessária guia complementar/retificação antes de a contadora transmitir. Também pendentes sem competência as retenções 5, 10 e 14 (federais 6190/6147, ainda sem pagamento). A retenção 15 (ISS-FLN NF 1207, R$ 405,00) também ficou fora do recolhimento 4. Prazo Reinf 15/02/2027.",
+      "caso": "REINF",
+      "ref": "reinf:2027-01",
+      "agente": "karen_duarte"
+    },
+    {
+      "dia": "2027-01-27",
+      "tipo": "observacao_agente",
+      "descricao": "[media] R2010 da NF 2210 (Reformas Kobrasol, CNPJ 07162021000152) traz base R$ 10.000,00 e retido R$ 1.100,00 (INSS 11%) sobre bruto R$ 20.000,00; a retenção 10 listada no painel é só 6147 (R$ 1.170,00) e não aparece retenção de INSS na tela. Conferir a base do INSS (50% do bruto?) e origem da retenção. Processo de origem #12 ainda aguardando comprovante.",
+      "caso": "C29",
+      "ref": "retencao:10",
+      "agente": "karen_duarte"
+    },
+    {
+      "dia": "2027-01-27",
+      "tipo": "agente_sem_decisao",
+      "descricao": "karen_duarte deixou conferir sem decisão em 2 expedientes",
+      "caso": "",
+      "ref": "conferir",
+      "agente": "karen_duarte"
+    },
+    {
+      "dia": "2027-01-28",
+      "tipo": "achado",
+      "descricao": "[media] retencao_tardia: NFS-e 1207 (emissão 22/01/2027) retém INSS R$ 1.485,00, ISS Florianópolis R$ 405,00 e 6147 R$ 789,75, mas esses valores não constam nas guias 01/2027 autorizadas em 27/01 (processos 15, 16 e 18, que somam só as notas 1, 2, 5 e 6). São precisas guias complementares.",
+      "caso": "C21",
+      "ref": "processo:20",
+      "agente": "diego_farias",
+      "categoria": "retencao_tardia",
+      "gravidade": "media",
+      "evidencia": "NFS-e 1207 (emissão 22/01/2027) retém INSS R$ 1.485,00, ISS Florianópolis R$ 405,00 e 6147 R$ 789,75, mas esses valores não constam nas guias 01/2027 autorizadas em 27/01 (processos 15, 16 e 18, que somam só as notas 1, 2, 5 e 6). São precisas guias complementares.",
+      "papel_ia": "ordenador"
+    },
+    {
+      "dia": "2027-01-28",
+      "tipo": "observacao_agente",
+      "descricao": "[media] O pagamento foi autorizado porque as retenções estão corretas na nota. O setor de retenções deve emitir guias complementares de INSS 1162 e ISS Florianópolis (competência 01/2027) e incluir os R$ 789,75 do código 6147 na competência da data do pagamento. O GeCap não avisou que já existiam guias da competência quando a nota foi lançada.",
+      "caso": "C21",
+      "ref": "processo:20",
+      "agente": "diego_farias"
+    },
+    {
+      "dia": "2027-01-28",
+      "tipo": "achado",
+      "descricao": "[alta] retencao_tardia: A NFS-e 1207, emitida em 22/01/2027, retém R$ 1.485,00 de INSS, R$ 789,75 do código 6147 e R$ 405,00 de ISS-FLN, todos da competência 01/2027. As guias de 01/2027 (processos 15, 16 e 18) foram agrupadas em 25/01 e pagas em 27/01 sem esses valores. Falta uma guia complementar até o vencimento: 10/02 para o ISS e 19/02 para os federais.",
+      "caso": "C21",
+      "ref": "processo:20",
+      "agente": "gabriela_rocha",
+      "categoria": "retencao_tardia",
+      "gravidade": "alta",
+      "evidencia": "A NFS-e 1207, emitida em 22/01/2027, retém R$ 1.485,00 de INSS, R$ 789,75 do código 6147 e R$ 405,00 de ISS-FLN, todos da competência 01/2027. As guias de 01/2027 (processos 15, 16 e 18) foram agrupadas em 25/01 e pagas em 27/01 sem esses valores. Falta uma guia complementar até o vencimento: 10/02 para o ISS e 19/02 para os federais.",
+      "papel_ia": "contador"
+    },
+    {
+      "dia": "2027-01-28",
+      "tipo": "pergunta_de_regra",
+      "descricao": "Quando uma retenção da competência chega depois que a guia agrupada já foi paga (INSS 1162 em DARF numerado da DCTFWeb, 6147 e ISS-FLN), o GeCap gera sozinho um processo de recolhimento complementar ou alguém tem de abri-lo manualmente (e quem)? → padrão adotado: Contabilizei o processo:20, porque o pagamento e as retenções da nota estão corretos, e registrei um achado para o recolhimento complementar ser feito dentro do prazo.",
+      "caso": "C21",
+      "ref": "processo:20",
+      "agente": "gabriela_rocha"
+    },
+    {
+      "dia": "2027-01-28",
+      "tipo": "observacao_agente",
+      "descricao": "[baixa] A nota fiscal 6 aparece com base de R$ 10.000,00 no INSS 1162 (processo:15) e com base de R$ 20.000,00 no ISS-SJ (processo:19, 1,5%). A diferença pode vir da dedução de materiais na base do INSS, mas a tela não mostra o motivo. Vale conferir.",
+      "caso": "RET ISS-SJ 01/2027",
+      "ref": "processo:19",
+      "agente": "gabriela_rocha"
+    },
+    {
+      "dia": "2027-01-29",
+      "tipo": "observacao_do_beneficiario",
+      "descricao": "Mandei a nota do hotel. O certificado do curso ainda não saiu.",
+      "caso": "C22",
+      "ref": "diaria:3",
+      "agente": "ana_ribeiro"
+    },
+    {
+      "dia": "2027-02-01",
+      "tipo": "achado",
+      "descricao": "[media] documento_exigido_ausente: Diária 3 com transporte ONIBUS; a prestação só tem a NFS-e 30981 do hotel, sem bilhete de embarque.",
+      "caso": "C22",
+      "ref": "prestacao:3",
+      "agente": "elisa_souza",
+      "categoria": "documento_exigido_ausente",
+      "gravidade": "media",
+      "evidencia": "Diária 3 com transporte ONIBUS; a prestação só tem a NFS-e 30981 do hotel, sem bilhete de embarque.",
+      "papel_ia": "contas_a_pagar"
+    },
+    {
+      "dia": "2027-02-01",
+      "tipo": "achado",
+      "descricao": "[alta] retencao_tardia: Retenção 14 (6147, R$ 789,75, NF 1207, competência 01/2027) chegou após o recolhimento 2 (processo #16) ter sido arquivado; GeCap recusou o agrupamento. Exige guia complementar até 19/02/2027.",
+      "caso": "C21",
+      "ref": "retencao:14",
+      "agente": "karen_duarte",
+      "categoria": "retencao_tardia",
+      "gravidade": "alta",
+      "evidencia": "Retenção 14 (6147, R$ 789,75, NF 1207, competência 01/2027) chegou após o recolhimento 2 (processo #16) ter sido arquivado; GeCap recusou o agrupamento. Exige guia complementar até 19/02/2027.",
+      "papel_ia": "operador_retencoes"
+    },
+    {
+      "dia": "2027-02-01",
+      "tipo": "observacao_agente",
+      "descricao": "[alta] Retenções 13 (1162), 14 (6147) e 15 (ISS-FLN) da NF 1207 (processo #20, pago 28/01) ficaram fora dos recolhimentos de 01/2027. Sistema não oferece tela de guia complementar; prazos: ISS-FLN 10/02, federais 19/02. R2010 da Reinf inclui NF 1207 sem recolhimento correspondente.",
+      "caso": "C21",
+      "ref": "retencao:14",
+      "agente": "karen_duarte"
+    },
+    {
+      "dia": "2027-02-01",
+      "tipo": "observacao_agente",
+      "descricao": "[media] Retenções 5 (6190, proc. #3 aguardando liquidação) e 10 (6147, proc. #12 aguardando comprovante) seguem sem competência: pagamento não ocorreu. Não agrupadas; reavaliar quando houver pagamento (provável guia complementar/atraso).",
+      "caso": "C16",
+      "ref": "retencao:5",
+      "agente": "karen_duarte"
+    },
+    {
+      "dia": "2027-02-01",
+      "tipo": "aguardando_providencia",
+      "descricao": "Prestação devolvida e o beneficiário não tem como atender (\"A viagem foi de ônibus. Anexe o bilhete de embarque (ida e/ou volta) da viagem Florianópolis–Curitiba. O comprovante de hospedagem (NFS-e 30981) está adequado.\")",
+      "caso": "C22",
+      "ref": "prestacao:3",
+      "agente": "ana_ribeiro"
+    },
+    {
+      "dia": "2027-02-08",
+      "tipo": "achado",
+      "descricao": "[media] despesa_vedada: NF 2207 cadeira ergonômica R$ 1.150,00 (permanente) e NF 3104 hospedagem do servidor R$ 380,00 glosadas; NF 55120 R$ 187,40 em nome de CPF (comprovação em nome errado). Aceita só a NF 99812 (R$ 250,00).",
+      "caso": "",
+      "ref": "prestacao_suprimento:1",
+      "agente": "elisa_souza",
+      "categoria": "despesa_vedada",
+      "gravidade": "media",
+      "evidencia": "NF 2207 cadeira ergonômica R$ 1.150,00 (permanente) e NF 3104 hospedagem do servidor R$ 380,00 glosadas; NF 55120 R$ 187,40 em nome de CPF (comprovação em nome errado). Aceita só a NF 99812 (R$ 250,00).",
+      "papel_ia": "contas_a_pagar"
+    },
+    {
+      "dia": "2027-02-09",
+      "tipo": "achado",
+      "descricao": "[media] retencao_tardia: INSS 1162 R$ 264,00 (NF 1561, emissão 28/01/2027) chegou após o recolhimento 1 (processo #15) arquivado; GeCap recusou. Guia complementar até 19/02/2027.",
+      "caso": "C32",
+      "ref": "retencao:16",
+      "agente": "karen_duarte",
+      "categoria": "retencao_tardia",
+      "gravidade": "media",
+      "evidencia": "INSS 1162 R$ 264,00 (NF 1561, emissão 28/01/2027) chegou após o recolhimento 1 (processo #15) arquivado; GeCap recusou. Guia complementar até 19/02/2027.",
+      "papel_ia": "operador_retencoes"
+    },
+    {
+      "dia": "2027-02-09",
+      "tipo": "achado",
+      "descricao": "[media] retencao_tardia: ISS-FLN R$ 72,00 (NF 1561, emissão 28/01/2027) chegou após o recolhimento 4 (processo #18) arquivado; GeCap recusou. Guia complementar até 10/02/2027 (amanhã).",
+      "caso": "C32",
+      "ref": "retencao:18",
+      "agente": "karen_duarte",
+      "categoria": "retencao_tardia",
+      "gravidade": "media",
+      "evidencia": "ISS-FLN R$ 72,00 (NF 1561, emissão 28/01/2027) chegou após o recolhimento 4 (processo #18) arquivado; GeCap recusou. Guia complementar até 10/02/2027 (amanhã).",
+      "papel_ia": "operador_retencoes"
+    },
+    {
+      "dia": "2027-02-09",
+      "tipo": "observacao_agente",
+      "descricao": "[alta] Retenções 16 (1162) e 18 (ISS-FLN) da NF 1561 (processo #21, aguardando liquidação) não entraram nos recolhimentos 1 e 4, já arquivados. Sem tela de guia complementar; ISS-FLN vence 10/02/2027. Retenção 17 (6190) segue sem competência até o pagamento. Retenções 5 e 10 seguem sem pagamento (processos #3 e #12), não agrupadas.",
+      "caso": "C32",
+      "ref": "retencao:16,18",
+      "agente": "karen_duarte"
+    },
+    {
+      "dia": "2027-02-11",
+      "tipo": "observacao_agente",
+      "descricao": "[media] NFS-e 1561 foi emitida em 28/01/2027, depois das guias de 01/2027 autorizadas em 27/01 (processos 15, 16 e 18). Faltam guias complementares de 01/2027: INSS de R$ 264,00 e ISS de Florianópolis de R$ 72,00. Somam-se às do processo 20 (R$ 1.485,00 e R$ 405,00). O código 6190 de R$ 226,80 entra na competência do pagamento.",
+      "caso": "C32",
+      "ref": "processo:21",
+      "agente": "diego_farias"
+    },
+    {
+      "dia": "2027-02-11",
+      "tipo": "observacao_agente",
+      "descricao": "[alta] Ainda não há na minha caixa o recolhimento complementar das retenções da NFS-e 1207 (Construtora Beira-Mar): INSS R$ 1.485,00, 6147 R$ 789,75 e ISS Florianópolis R$ 405,00. O prazo do ISS (10/02/2027) já passou e o dos federais vence em 19/02/2027. O processo 20 não aparece para mim (PermissionError), então não consigo confirmar se o complementar foi aberto. Peço à gestão e ao operador de retenções que verifiquem. Pelo manual, a guia do ISS atrasado ainda deve ser paga, com multa e juros.",
+      "caso": "C21",
+      "ref": "processo:20",
+      "agente": "gabriela_rocha"
+    },
+    {
+      "dia": "2027-02-25",
+      "tipo": "observacao_agente",
+      "descricao": "[alta] Retenções 13,14,15 (NF 1207) e 16,18 (NF 1561) de 01/2027 seguem sem recolhimento: recolhimentos 1,2,4 arquivados e recusam novas retenções. Prazos legais (19/02 e 10/02) já vencidos; falta tela de guia complementar. Imposto não recolhido: 1162 R$1.749,00; 6147 R$789,75; ISS-FLN R$477,00. Exige contingência/guia complementar com multa e juros. Retenção 17 (6190, R$226,80) já paga em 11/02, competência 02/2027, a agrupar em março (vence 20/03).",
+      "caso": "C21",
+      "ref": "retencao:13,14,15,16,18",
+      "agente": "karen_duarte"
+    },
+    {
+      "dia": "2027-02-25",
+      "tipo": "achado",
+      "descricao": "[alta] lacuna_do_sistema: Sem tela de guia complementar; retenções 13-16 e 18 (01/2027) recusadas por recolhimentos arquivados #15, #16, #18; prazos de 10/02 e 19/02 vencidos.",
+      "caso": "C21",
+      "ref": "retencao:15",
+      "agente": "karen_duarte",
+      "categoria": "lacuna_do_sistema",
+      "gravidade": "alta",
+      "evidencia": "Sem tela de guia complementar; retenções 13-16 e 18 (01/2027) recusadas por recolhimentos arquivados #15, #16, #18; prazos de 10/02 e 19/02 vencidos.",
+      "papel_ia": "operador_retencoes"
+    },
+    {
+      "dia": "2027-03-02",
+      "tipo": "observacao_agente",
+      "descricao": "[alta] Lote EFD-Reinf 01/2027 inclui R2010 da NF 1207 (INSS R$ 1.485,00) e NF 1561 (R$ 264,00) cujas retenções (13, 16) não foram recolhidas no mês e seguem A RETER (guia complementar necessária); contadora deve avaliar antes de transmitir (prazo 15/03). Também há R2010 da NF 2210 (Kobrasol) com base R$ 10.000 e retido R$ 1.100, enquanto a retenção 10 mostra base R$ 20.000 e INSS... código 6147 R$ 1.170 e processo #12 ainda sem pagamento: divergência a conferir.",
+      "caso": "REINF",
+      "ref": "reinf:2027-01",
+      "agente": "karen_duarte"
+    },
+    {
+      "dia": "2027-03-02",
+      "tipo": "observacao_agente",
+      "descricao": "[baixa] Lote EFD-Reinf 02/2027 (R4020, CNPJ 90830166000128, base R$ 2.400, retido R$ 226,80, nat. 17099) confere com a retenção 17. Recolhimento 6 ainda sem comprovante: transmitir só após o fechamento (prazo 15/03).",
+      "caso": "RET 6190 02/2027",
+      "ref": "recolhimento:6",
+      "agente": "karen_duarte"
+    },
+    {
+      "dia": "2027-03-03",
+      "tipo": "observacao_agente",
+      "descricao": "[baixa] No relatório de retenções agrupadas (doc. 126), a retenção 17 (NF id 10, 6190, R$ 226,80) aparece sem beneficiário e sem data de pagamento. A competência 02/2027 depende da data de pagamento do processo 21, por isso esses campos deveriam vir preenchidos para a conferência.",
+      "caso": "RET 6190 02/2027",
+      "ref": "processo:22",
+      "agente": "diego_farias"
+    },
+    {
+      "dia": "2027-03-03",
+      "tipo": "agente_sem_decisao",
+      "descricao": "karen_duarte já tratou agrupar na mesma etapa em 4 expedientes; o item sai da caixa do agente nesta rodada",
+      "caso": "",
+      "ref": "agrupar",
+      "agente": "karen_duarte"
+    },
+    {
+      "dia": "2027-03-03",
+      "tipo": "agente_sem_decisao",
+      "descricao": "karen_duarte deixou agrupar sem decisão em 2 expedientes",
+      "caso": "",
+      "ref": "agrupar",
+      "agente": "karen_duarte"
+    },
+    {
+      "dia": "2027-03-04",
+      "tipo": "observacao_agente",
+      "descricao": "[baixa] No relatório de retenções agrupadas (doc 126), a retenção 17 (nota 10, código 6190, R$ 226,80) está com data_pagamento e beneficiário em branco. A competência 02/2027 bate com o pagamento do processo 21 em 11/02/2027. Não impediu a contabilização.",
+      "caso": "RET 6190 02/2027",
+      "ref": "processo:22",
+      "agente": "gabriela_rocha"
+    },
+    {
+      "dia": "2027-01-26",
+      "caso": "C21",
+      "ref": "processo:20",
+      "agente": "elisa_souza",
+      "tipo": "sem_tela",
+      "descricao": "anexar_documento: tipo de documento 'NOTA FISCAL' não é oferecido para COMPRAS EVENTUAIS"
+    }
+  ],
+  "diagnosticos": [
+    {
+      "ref": "processo:3",
+      "caso": "C16",
+      "estado": "aguardando_liquidacao",
+      "rotulo": "AGUARDANDO LIQUIDAÇÃO",
+      "saidas": [
+        {
+          "transicao": "avancar_para_pagamento",
+          "acao": "avancar_para_pagamento",
+          "papel": "operador_contas_a_pagar",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [
+            "Todos os documentos fiscais devem estar atestados antes de avançar para \"A Pagar - Pendente Autorização\". Documento(s) pendente(s): 8790."
+          ],
+          "tela_mapeada": true
+        },
+        {
+          "transicao": "cancelar",
+          "acao": "cancelar",
+          "papel": "operador_contas_a_pagar",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [],
+          "tela_mapeada": true
+        },
+        {
+          "transicao": "cancelar_por_vinculo",
+          "acao": "cancelar_por_vinculo",
+          "papel": "cancelamento_vinculado",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [],
+          "tela_mapeada": false
+        }
+      ],
+      "notas_sem_ateste": [
+        {
+          "nota": "8790",
+          "fiscal": "joao_pereira"
+        }
+      ],
+      "ultimas_falhas": []
+    },
+    {
+      "ref": "processo:7",
+      "caso": "C25",
+      "estado": "a_empenhar",
+      "rotulo": "A EMPENHAR",
+      "saidas": [
+        {
+          "transicao": "empenhar",
+          "acao": "empenhar",
+          "papel": "operador_contas_a_pagar",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [
+            "Para avançar para \"Aguardando Liquidação\" é necessário anexar ao menos um documento do tipo \"DOCUMENTOS ORÇAMENTÁRIOS\"."
+          ],
+          "tela_mapeada": true
+        },
+        {
+          "transicao": "converter_extraorcamentario",
+          "acao": "converter_extraorcamentario",
+          "papel": "operador_contas_a_pagar",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [],
+          "tela_mapeada": false
+        },
+        {
+          "transicao": "cancelar",
+          "acao": "cancelar",
+          "papel": "operador_contas_a_pagar",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [],
+          "tela_mapeada": true
+        },
+        {
+          "transicao": "cancelar_por_vinculo",
+          "acao": "cancelar_por_vinculo",
+          "papel": "cancelamento_vinculado",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [],
+          "tela_mapeada": false
+        }
+      ],
+      "notas_sem_ateste": [],
+      "ultimas_falhas": []
+    },
+    {
+      "ref": "processo:11",
+      "caso": "C22",
+      "estado": "pago_em_conferencia",
+      "rotulo": "PAGO - EM CONFERÊNCIA",
+      "saidas": [
+        {
+          "transicao": "conferir",
+          "acao": "conferir",
+          "papel": "operador_contas_a_pagar",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [
+            "A diária #3 ainda não teve a prestação de contas aceita: a conferência do processo só avança depois que o beneficiário prestar contas e a prestação for aceita."
+          ],
+          "tela_mapeada": true
+        },
+        {
+          "transicao": "cancelar",
+          "acao": "cancelar",
+          "papel": "operador_contas_a_pagar",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [],
+          "tela_mapeada": true
+        },
+        {
+          "transicao": "cancelar_por_vinculo",
+          "acao": "cancelar_por_vinculo",
+          "papel": "cancelamento_vinculado",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [],
+          "tela_mapeada": false
+        }
+      ],
+      "notas_sem_ateste": [],
+      "ultimas_falhas": []
+    },
+    {
+      "ref": "processo:12",
+      "caso": "C29",
+      "estado": "lancado_aguardando_comprovante",
+      "rotulo": "LANÇADO - AGUARDANDO COMPROVANTE",
+      "saidas": [
+        {
+          "transicao": "desfazer_lancamento",
+          "acao": "desfazer_lancamento",
+          "papel": "operador_contas_a_pagar",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [],
+          "tela_mapeada": true
+        },
+        {
+          "transicao": "registrar_comprovante",
+          "acao": "registrar_comprovante",
+          "papel": "operador_contas_a_pagar",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [
+            "Para avançar para \"Pago - Em Conferência\" é necessário anexar ao menos um documento do tipo \"COMPROVANTE DE PAGAMENTO\".",
+            "Soma dos comprovantes de pagamento (R$ 0,00) é diferente do valor líquido do processo (R$ 17.430,00). Diferença: R$ 17.430,00."
+          ],
+          "tela_mapeada": true
+        },
+        {
+          "transicao": "cancelar",
+          "acao": "cancelar",
+          "papel": "operador_contas_a_pagar",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [],
+          "tela_mapeada": true
+        },
+        {
+          "transicao": "cancelar_por_vinculo",
+          "acao": "cancelar_por_vinculo",
+          "papel": "cancelamento_vinculado",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [],
+          "tela_mapeada": false
+        }
+      ],
+      "notas_sem_ateste": [],
+      "ultimas_falhas": []
+    },
+    {
+      "ref": "processo:13",
+      "caso": "C27",
+      "estado": "lancado_aguardando_comprovante",
+      "rotulo": "LANÇADO - AGUARDANDO COMPROVANTE",
+      "saidas": [
+        {
+          "transicao": "desfazer_lancamento",
+          "acao": "desfazer_lancamento",
+          "papel": "operador_contas_a_pagar",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [],
+          "tela_mapeada": true
+        },
+        {
+          "transicao": "registrar_comprovante",
+          "acao": "registrar_comprovante",
+          "papel": "operador_contas_a_pagar",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [
+            "Para avançar para \"Pago - Em Conferência\" é necessário anexar ao menos um documento do tipo \"COMPROVANTE DE PAGAMENTO\".",
+            "Soma dos comprovantes de pagamento (R$ 0,00) é diferente do valor líquido do processo (R$ 1.180,00). Diferença: R$ 1.180,00."
+          ],
+          "tela_mapeada": true
+        },
+        {
+          "transicao": "cancelar",
+          "acao": "cancelar",
+          "papel": "operador_contas_a_pagar",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [],
+          "tela_mapeada": true
+        },
+        {
+          "transicao": "cancelar_por_vinculo",
+          "acao": "cancelar_por_vinculo",
+          "papel": "cancelamento_vinculado",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [],
+          "tela_mapeada": false
+        }
+      ],
+      "notas_sem_ateste": [],
+      "ultimas_falhas": []
+    },
+    {
+      "ref": "processo:14",
+      "caso": "C26",
+      "estado": "aguardando_liquidacao",
+      "rotulo": "AGUARDANDO LIQUIDAÇÃO",
+      "saidas": [
+        {
+          "transicao": "avancar_para_pagamento",
+          "acao": "avancar_para_pagamento",
+          "papel": "operador_contas_a_pagar",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [
+            "Todos os documentos fiscais devem estar atestados antes de avançar para \"A Pagar - Pendente Autorização\". Documento(s) pendente(s): 4502."
+          ],
+          "tela_mapeada": true
+        },
+        {
+          "transicao": "cancelar",
+          "acao": "cancelar",
+          "papel": "operador_contas_a_pagar",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [],
+          "tela_mapeada": true
+        },
+        {
+          "transicao": "cancelar_por_vinculo",
+          "acao": "cancelar_por_vinculo",
+          "papel": "cancelamento_vinculado",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [],
+          "tela_mapeada": false
+        }
+      ],
+      "notas_sem_ateste": [
+        {
+          "nota": "4502",
+          "fiscal": "isabel_costa"
+        }
+      ],
+      "ultimas_falhas": []
+    },
+    {
+      "ref": "suprimento:2",
+      "caso": "C25",
+      "estado": "aberto",
+      "rotulo": "ABERTO",
+      "saidas": [
+        {
+          "transicao": "cancelar",
+          "acao": "cancelar",
+          "papel": "concessor_suprimento",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [],
+          "tela_mapeada": false
+        }
+      ],
+      "notas_sem_ateste": [],
+      "ultimas_falhas": []
+    },
+    {
+      "ref": "prestacao:3",
+      "caso": "C22",
+      "estado": "aberta",
+      "rotulo": "ABERTA",
+      "saidas": [
+        {
+          "transicao": "encerrar",
+          "acao": "encerrar",
+          "papel": "prestador",
+          "quem_pode": [
+            "carla_mendes",
+            "diego_farias",
+            "elisa_souza",
+            "fabio_lima",
+            "gabriela_rocha",
+            "hugo_martins",
+            "isabel_costa",
+            "joao_pereira",
+            "karen_duarte",
+            "ana_ribeiro",
+            "bruno_kowalski",
+            "lucas_andrade"
+          ],
+          "bloqueios": [],
+          "tela_mapeada": true
+        },
+        {
+          "transicao": "aceitar",
+          "acao": "aceitar",
+          "papel": "analista_prestacao",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [],
+          "tela_mapeada": true
+        }
+      ],
+      "notas_sem_ateste": [],
+      "ultimas_falhas": [
+        "2027-01-11 ana_ribeiro solicitar: HTTP 200 | [error] Diária com destino fora da jurisdição: anexe o documento \"AUTORIZAÇÃO DO COFECI\" antes de seguir."
+      ]
+    }
+  ],
+  "agentes": {
+    "modelos": {
+      "fiscal": "claude-sonnet-5-5",
+      "contas_a_pagar": "claude-sonnet-5-5",
+      "ordenador": "claude-opus-5-5",
+      "operador_retencoes": "claude-sonnet-5-5",
+      "contador": "claude-opus-5-5"
+    },
+    "esforcos": {
+      "fiscal": "medium",
+      "contas_a_pagar": "medium",
+      "ordenador": "medium",
+      "operador_retencoes": "medium",
+      "contador": "medium"
+    },
+    "conversas": 65,
+    "ao_esgotar": "deterministico",
+    "teto_atingido_em": "",
+    "expedientes_pulados": 68,
+    "usd": 3.374,
+    "uso_por_papel": {
+      "contas_a_pagar": {
+        "chamadas": 200,
+        "entrada": 458,
+        "saida": 58209,
+        "cache_lida": 3456986,
+        "cache_escrita": 213147,
+        "usd": 1.4615721000000002
+      },
+      "ordenador": {
+        "chamadas": 52,
+        "entrada": 128,
+        "saida": 19849,
+        "cache_lida": 370595,
+        "cache_escrita": 46252,
+        "usd": 0.7028709999999999
+      },
+      "fiscal": {
+        "chamadas": 28,
+        "entrada": 70,
+        "saida": 5994,
+        "cache_lida": 159548,
+        "cache_escrita": 26758,
+        "usd": 0.1429298
+      },
+      "contador": {
+        "chamadas": 42,
+        "entrada": 100,
+        "saida": 19617,
+        "cache_lida": 371758,
+        "cache_escrita": 62853,
+        "usd": 0.7813566000000001
+      },
+      "operador_retencoes": {
+        "chamadas": 40,
+        "entrada": 98,
+        "saida": 15351,
+        "cache_lida": 301047,
+        "cache_escrita": 40590,
+        "usd": 0.2852857000000001
+      }
+    }
+  }
+}

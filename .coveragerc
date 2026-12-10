@@ -1,0 +1,21 @@
+# Cobertura medida pela CI (`pytest --cov`) e localmente.
+# Ver docs/qualidade/avaliacao_estrutura_testes.md (seções 4 e 9).
+[run]
+source =
+    apps
+    commons
+branch = True
+omit =
+    */tests/*
+    */migrations/*
+
+[report]
+# Piso da cobertura total (linhas + ramos). Valor medido em 2026-12-09: 79,0%.
+# Suba o piso quando a cobertura subir; nunca o abaixe para acomodar código novo sem teste.
+fail_under = 83
+skip_covered = True
+show_missing = True
+precision = 1
+exclude_also =
+    if TYPE_CHECKING:
+    raise NotImplementedError

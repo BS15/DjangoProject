@@ -56,7 +56,11 @@ def user_can_access_document(user, document):
 
 
 def user_is_entity_owner(user, entidade):
-    """Retorna True quando o usuário é o dono funcional da entidade."""
+    """Retorna True quando o usuário é o dono funcional da entidade.
+
+    Só vínculos explícitos contam: o próprio usuário no campo ou o credor ligado a ele
+    (``credor.usuario``).
+    """
     if user is None or entidade is None:
         return False
 
@@ -69,7 +73,9 @@ def user_is_entity_owner(user, entidade):
         "criador",
     )
 
-    user_email = (getattr(user, "email", None) or "").strip().lower()
+    user_pk = getattr(user, "pk", None)
+    if user_pk is None:
+        return False
     for campo in campos_relacao:
         relacionado = getattr(entidade, campo, None)
         if not relacionado:
@@ -78,8 +84,9 @@ def user_is_entity_owner(user, entidade):
         if relacionado == user:
             return True
 
-        relacionado_email = (getattr(relacionado, "email", None) or "").strip().lower()
-        if user_email and relacionado_email and relacionado_email == user_email:
+        # Vínculo explícito credor → usuário. Igualdade de e-mail não concede propriedade:
+        # o e-mail do credor é campo livre, editável pelo backoffice e pela importação.
+        if getattr(relacionado, "usuario_id", None) == user_pk:
             return True
 
     return False

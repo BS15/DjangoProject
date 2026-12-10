@@ -17,6 +17,7 @@
 	<div class="col">
 		<h4 class="mb-0 fw-bold"><i class="bi bi-file-earmark-text text-primary me-2"></i> Processo #{{ processo.id }}</h4>
 		<p class="text-muted mb-0">{{ processo.credor|default:"-" }}</p>
+		<p class="small text-muted mb-0" id="identificacao-externa">{{ processo.numero_gecap }}{% if referencia_externa %} · Sistema de processos: {% if referencia_externa.url %}<a href="{{ referencia_externa.url }}" target="_blank">{{ referencia_externa.protocolo }}</a>{% else %}<strong>{{ referencia_externa.protocolo }}</strong>{% endif %}{% if not referencia_externa.confirmada_em %} (aguardando confirmação){% endif %}{% elif envio_registro_pendente %} · Registro no sistema de processos: <span class="text-warning">pendente</span>{% endif %}</p>
 	</div>
 	<div class="col-auto d-flex gap-2 flex-wrap">
 		<span class="badge bg-primary fs-6">{{ processo.rotulo_estado|default:"Sem status" }}</span>

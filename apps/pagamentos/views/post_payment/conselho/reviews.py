@@ -4,8 +4,13 @@ from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect
 
 from apps.pagamentos.domain_models import (
+    AnaliseConselho,
     Processo,
     ReuniaoConselhoStatus,
+)
+from apps.pagamentos.services.conselho_fiscal import (
+    membro_do_usuario,
+    registrar_abertura,
 )
 from apps.pagamentos.views.acesso_fluxo import tela_de_painel
 from apps.pagamentos.views.helpers import FilaRevisao, _processo_fila_detalhe_view
@@ -37,12 +42,20 @@ def conselho_processo_view(request, pk):
         messages.error(request, f"A reunião {reuniao.numero}ª está concluída e não permite nova análise.")
         return redirect("pagamentos:conselho_list")
 
+    registrar_abertura(processo, request.user)
+    analise = AnaliseConselho.objects.filter(reuniao=reuniao, processo=processo).select_related("relator__usuario").first()
+    membro = membro_do_usuario(request.user)
     return _processo_fila_detalhe_view(
         request,
         pk,
         permission="pagamentos.pode_auditar_conselho",
         fila=FILA_CONSELHO,
         template_name="pagamentos/conselho_processo.html",
+        extra_context={
+            "analise": analise,
+            "pode_registrar_analise": bool(analise and membro and analise.relator_id == membro.pk),
+            "situacoes_analise": [c for c in AnaliseConselho.SITUACAO_CHOICES if c[0] != AnaliseConselho.PENDENTE],
+        },
     )
 
 

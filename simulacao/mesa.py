@@ -278,7 +278,12 @@ class Mesa:
             rodada.motivo_parada = "interrompida pelo usuário (Ctrl+C); resultado parcial"
             self.progresso.aviso("Ctrl+C: parando a mesa e escrevendo o relatório parcial "
                                  "(Ctrl+C de novo sai sem relatório)")
-        rodada.diagnosticos = self.diagnosticar(rodada)
+        # O diagnóstico avalia as guardas de prazo no último dia simulado, não na data real.
+        if rodada.dias:
+            with no_dia(rodada.dias[-1]):
+                rodada.diagnosticos = self.diagnosticar(rodada)
+        else:
+            rodada.diagnosticos = self.diagnosticar(rodada)
         return rodada
 
     # ----------------------------------------------------------- travamento

@@ -10,8 +10,10 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
+import json
 import os
 import sys
+from datetime import timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -25,22 +27,35 @@ load_dotenv(BASE_DIR / '.env')
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
+# SECURITY WARNING: don't run with debug turned on in production!
+DEBUG = os.getenv('DEBUG', 'False').lower() in ('true', '1', 'yes')
+
+# Execução da suíte de testes (pytest ou manage.py test).
+TESTANDO = 'pytest' in sys.modules or (len(sys.argv) > 1 and sys.argv[1] == 'test')
+
 # SECURITY WARNING: keep the secret key used in production secret!
-# Must be set via the SECRET_KEY environment variable in production.
-_secret_key = os.getenv('SECRET_KEY')
-if not _secret_key:
-    # Allow development without a .env file, but make the insecure fallback obvious.
+# Fora de DEBUG/testes, SECRET_KEY é obrigatória e não pode ser a chave de reserva
+# (pública no repositório) nem o valor de exemplo do .env.example.
+_CHAVE_RESERVA = 'django-insecure-fallback-key-for-local-dev-only-do-not-use-in-production'
+_CHAVES_DE_EXEMPLO = {'', 'replace-with-a-real-secret-key', _CHAVE_RESERVA}
+_secret_key = (os.getenv('SECRET_KEY') or '').strip()
+if _secret_key in _CHAVES_DE_EXEMPLO or _secret_key.startswith('django-insecure'):
+    if not (DEBUG or TESTANDO):
+        from django.core.exceptions import ImproperlyConfigured
+
+        raise ImproperlyConfigured(
+            'SECRET_KEY ausente ou insegura com DEBUG=False. Defina uma chave aleatória no .env '
+            '(python -c "from django.core.management.utils import get_random_secret_key; '
+            'print(get_random_secret_key())").'
+        )
     import warnings
     warnings.warn(
         "SECRET_KEY is not set via the environment. "
         "Using an insecure fallback – DO NOT use in production.",
         stacklevel=2,
     )
-    _secret_key = 'django-insecure-fallback-key-for-local-dev-only-do-not-use-in-production'
+    _secret_key = _CHAVE_RESERVA
 SECRET_KEY = _secret_key
-
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv('DEBUG', 'False').lower() in ('true', '1', 'yes')
 
 # EFD-Reinf: ambiente de envio (1 = produção, 2 = produção restrita/homologação).
 REINF_TP_AMB = os.getenv('REINF_TP_AMB', '2')
@@ -55,26 +70,27 @@ ALLOWED_HOSTS = [h.strip() for h in _allowed_hosts_env.split(',') if h.strip()]
 INSTALLED_APPS = [
     'django_filters',
     'simple_history',
+    'axes',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'debug_toolbar',
     'commons.apps.CommonsConfig',
     'commons.workflow.apps.WorkflowConfig',
+    'commons.integracoes.apps.IntegracoesConfig',
     'apps.cadastros.apps.CadastrosConfig',
     'apps.pagamentos.apps.PagamentosConfig',
     'apps.suprimentos.apps.SuprimentosConfig',
     'apps.verbas_indenizatorias.apps.VerbasIndenizatoriasConfig',
     'apps.retencoes.apps.RetencoesConfig',
     'apps.valores_receber.apps.ValoresReceberConfig',
+    'apps.demandas.apps.DemandasConfig',
     'simulacao.apps.SimulacaoConfig',  # simulação dos setores (python manage.py simular)
 ]
 
 MIDDLEWARE = [
-    'debug_toolbar.middleware.DebugToolbarMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -83,8 +99,92 @@ MIDDLEWARE = [
     'commons.middleware.GlobalLoginRequiredMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'django.middleware.csp.ContentSecurityPolicyMiddleware',
     'simple_history.middleware.HistoryRequestMiddleware',
+    # Por último: intercepta o bloqueio sinalizado pelo backend do axes.
+    'axes.middleware.AxesMiddleware',
 ]
+
+# Barra de depuração só em desenvolvimento (DEBUG=True).
+if DEBUG:
+    INSTALLED_APPS.append('debug_toolbar')
+    MIDDLEWARE.insert(0, 'debug_toolbar.middleware.DebugToolbarMiddleware')
+
+# ---------------------------------------------------------------------------
+# Autenticação: limite de tentativas de login (django-axes) e expiração da sessão
+# ---------------------------------------------------------------------------
+AUTHENTICATION_BACKENDS = [
+    'axes.backends.AxesStandaloneBackend',
+    'django.contrib.auth.backends.ModelBackend',
+]
+# Bloqueio por par usuário + IP: um atacante não tranca a conta de outra pessoa a partir de outro IP.
+AXES_LOCKOUT_PARAMETERS = [['username', 'ip_address']]
+AXES_FAILURE_LIMIT = int(os.getenv('LOGIN_LIMITE_TENTATIVAS', '5'))
+AXES_COOLOFF_TIME = timedelta(minutes=int(os.getenv('LOGIN_BLOQUEIO_MINUTOS', '15')))
+AXES_RESET_ON_SUCCESS = True
+AXES_LOCKOUT_TEMPLATE = 'registration/bloqueado.html'
+AXES_CLIENT_IP_CALLABLE = 'commons.shared.rede.ip_do_cliente'
+# Suíte de testes autentica por force_login; os testes do bloqueio religam o axes.
+AXES_ENABLED = not TESTANDO
+
+# Sessão expira após inatividade (renovada a cada requisição) e ao fechar o navegador.
+SESSION_COOKIE_AGE = int(os.getenv('SESSAO_INATIVIDADE_MINUTOS', '120')) * 60
+SESSION_SAVE_EVERY_REQUEST = True
+SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+
+# ---------------------------------------------------------------------------
+# Content-Security-Policy em modo report-only: nada é bloqueado; o navegador relata as violações em
+# /csp-relatorio/ (registradas no log como csp_violacao). Os scripts inline ainda existentes aparecem
+# como violação de script-src: o inventário serve para migrá-los antes de ativar o modo bloqueante.
+# ---------------------------------------------------------------------------
+from django.utils.csp import CSP
+
+_CDNS = ['https://cdn.jsdelivr.net', 'https://code.jquery.com', 'https://cdnjs.cloudflare.com']
+SECURE_CSP_REPORT_ONLY = {
+    'default-src': [CSP.SELF],
+    'script-src': [CSP.SELF, *_CDNS],
+    'style-src': [CSP.SELF, CSP.UNSAFE_INLINE, *_CDNS],
+    'font-src': [CSP.SELF, *_CDNS],
+    'img-src': [CSP.SELF, 'data:', 'blob:'],
+    'connect-src': [CSP.SELF],
+    'frame-src': [CSP.SELF, 'blob:'],
+    'frame-ancestors': [CSP.SELF],
+    'object-src': [CSP.NONE],
+    'base-uri': [CSP.SELF],
+    'form-action': [CSP.SELF],
+    'report-uri': '/csp-relatorio/',
+}
+
+# ---------------------------------------------------------------------------
+# Logging: saída padrão (coletada pelo Docker/gunicorn). Eventos de segurança: django.security
+# (host inválido, CSRF), django.request (403/4xx como WARNING, 5xx como ERROR), axes (falhas de
+# login e bloqueios) e os loggers da aplicação (apps.*, commons.*), incluindo recusas de webhook.
+# ---------------------------------------------------------------------------
+LOG_LEVEL = os.getenv('LOG_LEVEL', 'INFO').upper()
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'padrao': {'format': '%(asctime)s %(levelname)s %(name)s %(message)s'},
+    },
+    'handlers': {
+        'console': {'class': 'logging.StreamHandler', 'formatter': 'padrao'},
+    },
+    'root': {'handlers': ['console'], 'level': 'WARNING'},
+    'loggers': {
+        # Só o nível: os registros sobem até o handler do root (e até o caplog nos testes).
+        # 'django' sem handlers próprios evita a saída dupla do console padrão do Django com DEBUG.
+        'django': {'handlers': [], 'level': 'INFO'},
+        'django.security': {'level': 'WARNING'},
+        'django.request': {'level': 'WARNING'},
+        'axes': {'level': 'INFO'},
+        'apps': {'level': LOG_LEVEL},
+        'commons': {'level': LOG_LEVEL},
+    },
+}
+
+# Histórico (django-simple-history) é trilha de auditoria: o admin não oferece "reverter" para versão antiga.
+SIMPLE_HISTORY_REVERT_DISABLED = True
 
 ROOT_URLCONF = 'DjangoProject.urls'
 
@@ -222,16 +322,65 @@ IMPOSTOS_MUNICIPIOS_ISS = [m.strip() for m in os.getenv('IMPOSTOS_MUNICIPIOS_ISS
 
 # Segregação de funções no processo de pagamento: quem lançou o pagamento ou registrou o comprovante
 # não confere o mesmo processo (guarda executor_diferente na transição conferir de workflows/processo_pagamento.yaml).
-# Desligada por padrão; CRECI-SC: ligada.
+# Desligada por padrão; CRECI-SC: desligada (a distribuição de tarefas do setor define quem confere).
 PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU = os.getenv(
     'PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU', 'False'
 ).lower() in ('true', '1', 'yes')
+# Segregação de funções (guardas de workflows/processo_pagamento.yaml), desligadas por padrão:
+# quem cadastrou/editou o processo não o autoriza (nao_alterou_o_registro em autorizar). CRECI-SC: ligada.
+PAGAMENTOS_AUTORIZADOR_NAO_EDITOU_PROCESSO = os.getenv(
+    'PAGAMENTOS_AUTORIZADOR_NAO_EDITOU_PROCESSO', 'False'
+).lower() in ('true', '1', 'yes')
+# Superusuário recebe todos os papéis dos workflows. False: superusuário só administra (admin, cadastros
+# de sistema) e opera processos apenas pelos grupos/permissões que tiver. CRECI-SC: False.
+WORKFLOW_SUPERUSUARIO_TEM_PAPEIS = os.getenv('WORKFLOW_SUPERUSUARIO_TEM_PAPEIS', 'True').lower() in ('true', '1', 'yes')
 # Valores a receber: irregularidade (glosa, multa e juros, pagamento a maior) pode ser cobrada sem
 # notificação/defesa, com justificativa registrada. True = contraditório obrigatório antes da cobrança.
 # CRECI-SC: False (opcional).
 VALORES_RECEBER_CONTRADITORIO_OBRIGATORIO = os.getenv(
     'VALORES_RECEBER_CONTRADITORIO_OBRIGATORIO', 'False'
 ).lower() in ('true', '1', 'yes')
+# Conselho Fiscal com vários membros: aprovar/recusar um processo exige a análise registrada pelo relator
+# (membro com mandato vigente). False = conselho de um membro só, como antes. CRECI-SC: True.
+CONSELHO_FISCAL_ANALISE_POR_RELATOR = os.getenv(
+    'CONSELHO_FISCAL_ANALISE_POR_RELATOR', 'False'
+).lower() in ('true', '1', 'yes')
+# Painel por risco do Conselho Fiscal: peso de cada sinal na pontuação do processo (JSON; sinais omitidos
+# usam o padrão de apps/pagamentos/services/risco_conselho.py; peso 0 desliga o sinal).
+CONSELHO_FISCAL_PESOS_RISCO = json.loads(os.getenv('CONSELHO_FISCAL_PESOS_RISCO', '') or '{}')
+# Valor (R$) a partir do qual o processo pontua como "valor alto" (0 = sinal desligado).
+CONSELHO_FISCAL_VALOR_ALTO = os.getenv('CONSELHO_FISCAL_VALOR_ALTO', '0') or '0'
+# Modo de revisão: "integral" = o Conselho analisa todos os processos da pauta e o risco só ordena e
+# destaca (CRECI-SC); "risco" = analisa os de pontuação >= corte + amostra aleatória (com semente gravada)
+# do percentual informado dos demais.
+CONSELHO_FISCAL_MODO = (os.getenv('CONSELHO_FISCAL_MODO', 'integral') or 'integral').strip().lower()
+CONSELHO_FISCAL_RISCO_CORTE = int(os.getenv('CONSELHO_FISCAL_RISCO_CORTE', '5') or 0)
+CONSELHO_FISCAL_PERCENTUAL_AMOSTRA = int(os.getenv('CONSELHO_FISCAL_PERCENTUAL_AMOSTRA', '20') or 0)
+# Sistema de processos da instituição (plano de integração, seção 5). Padrão: nenhum (nada sai do GeCap).
+# Desenvolvimento/testes: commons.integracoes.sistema_processos.falso.SistemaProcessosFalso.
+# CRECI-SC (quando a Softplan entregar a API): commons.integracoes.sistema_processos.umdoc.UmDoc.
+SISTEMA_PROCESSOS_BACKEND = os.getenv(
+    'SISTEMA_PROCESSOS_BACKEND', 'commons.integracoes.sistema_processos.sem.SemSistemaProcessos'
+)
+SISTEMA_PROCESSOS_URL = os.getenv('SISTEMA_PROCESSOS_URL', '')
+# Aviso do sistema de processos: autenticado pela assinatura HMAC, não por sessão.
+# /csp-relatorio/: relatórios de violação da CSP enviados pelo navegador (sem dado sensível).
+LOGIN_ISENTAS = ['/integracoes/sistema-processos/aviso/', '/csp-relatorio/']
+SISTEMA_PROCESSOS_TOKEN = os.getenv('SISTEMA_PROCESSOS_TOKEN', '')
+SISTEMA_PROCESSOS_ASSUNTO_REGISTRO = os.getenv('SISTEMA_PROCESSOS_ASSUNTO_REGISTRO', 'PAGAMENTO')
+# Segredo do aviso (webhook) assinado com HMAC-SHA256. Vazio = aviso recusado (só a busca periódica).
+SISTEMA_PROCESSOS_WEBHOOK_SEGREDO = os.getenv('SISTEMA_PROCESSOS_WEBHOOK_SEGREDO', '')
+# Endereço público do GeCap usado nos links enviados (ex.: https://gecap.exemplo.org.br).
+SISTEMA_PROCESSOS_URL_GECAP = os.getenv('SISTEMA_PROCESSOS_URL_GECAP', '')
+SISTEMA_PROCESSOS_MAX_TENTATIVAS = int(os.getenv('SISTEMA_PROCESSOS_MAX_TENTATIVAS', '8') or 8)
+# Conciliação: devolução sem resposta e envio com erro há mais de N dias viram divergência.
+SISTEMA_PROCESSOS_ALERTA_DIAS = int(os.getenv('SISTEMA_PROCESSOS_ALERTA_DIAS', '7') or 7)
+# Arquivar exige o registro do processo confirmado no sistema de processos. CRECI-SC: True quando o 1Doc entrar.
+SISTEMA_PROCESSOS_EXIGE_REGISTRO_PARA_ARQUIVAR = os.getenv(
+    'SISTEMA_PROCESSOS_EXIGE_REGISTRO_PARA_ARQUIVAR', 'False'
+).lower() in ('true', '1', 'yes')
+# Caixa de entrada de demandas: avisa na triagem quando o vencimento informado cai em até N dias (não bloqueia).
+DEMANDAS_ALERTA_VENCIMENTO_DIAS = int(os.getenv('DEMANDAS_ALERTA_VENCIMENTO_DIAS', '5') or 0)
 # Nota sem boleto nem vencimento: o cadastro do processo aplica entrada + N dias corridos (0 = desligado,
 # o vencimento continua obrigatório). Regra da instalação (CRECI-SC: 7 dias, pagamentos semanais).
 PAGAMENTOS_VENCIMENTO_PADRAO_DIAS = int(os.getenv('PAGAMENTOS_VENCIMENTO_PADRAO_DIAS', '0') or 0)
@@ -282,10 +431,15 @@ _default_csrf_origins = [
     'https://127.0.0.1:8000',
     'https://*.app.github.dev',
 ]
+# As origens locais/Codespaces padrão só valem em desenvolvimento; em produção, apenas as do ambiente.
 CSRF_TRUSTED_ORIGINS = list(dict.fromkeys(
-    _default_csrf_origins
+    (_default_csrf_origins if DEBUG else [])
     + [o.strip() for o in _csrf_trusted.split(',') if o.strip()]
 ))
+
+# Proxies reversos confiáveis (IPs ou redes CIDR, separados por vírgula). Só de conexões vindas deles
+# o X-Forwarded-For é lido para registrar o IP real do cliente. Docker Compose: 172.16.0.0/12.
+PROXIES_CONFIAVEIS = [p.strip() for p in os.getenv('PROXIES_CONFIAVEIS', '').split(',') if p.strip()]
 
 # Trust the X-Forwarded-Proto header set by Nginx so Django knows the original
 # request was HTTPS even though Gunicorn itself only sees HTTP.

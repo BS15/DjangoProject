@@ -139,18 +139,20 @@ class KitOperadorRetencoes(Kit):
                 + (" · tela: confirmar recolhimento (comprovante da baixa já chegou)" if rec.tela_confirmar else ""))
         return "\n".join(linhas) or "Nenhum recolhimento gerado."
 
-    def agrupar_retencoes(self, retencoes: list[int]) -> str:
+    def agrupar_retencoes(self, retencoes: list[int], estou_ciente: bool = False) -> str:
         """Marca retenções no painel e confirma o agrupamento: o GeCap cria (ou completa) um processo de
         recolhimento por código × competência.
 
         Args:
             retencoes: Números das retenções (retencao:<número>) a agrupar.
+            estou_ciente: Marca "Estou ciente" quando a revisão avisa algo (ex.: competência ainda em curso).
+                Sem marcar, a tela volta para a revisão e mostra o aviso.
         """
         visiveis = {r.pk: r for r in self._agrupaveis()}
         fora = [n for n in retencoes if int(n) not in visiveis]
         if fora:
             return f"Retenções fora do painel de agrupáveis: {fora}"
-        resultado = self.balcao.agrupar_retencoes([visiveis[int(n)] for n in retencoes])
+        resultado = self.balcao.agrupar_retencoes([visiveis[int(n)] for n in retencoes], ciente=estou_ciente)
         for pk in resultado.dados.get("agrupadas", []):
             self.ctx.vincular_recolhimento(RetencaoImposto.objects.select_related("codigo", "nota_fiscal").get(pk=pk))
         for n in retencoes:

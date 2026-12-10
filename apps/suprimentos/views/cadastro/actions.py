@@ -14,11 +14,12 @@ from apps.suprimentos.services.processo_integration import (
     criar_processo_para_suprimento,
 )
 from apps.suprimentos.validators import avisos_da_concessao
+from commons.workflow.avisos import registrar_avisos
 
 logger = logging.getLogger(__name__)
 
 
-def _persistir_suprimento_com_processo(form_suprimento: SuprimentoForm, usuario=None) -> Any:
+def _persistir_suprimento_com_processo(form_suprimento: SuprimentoForm, usuario=None, avisos=()) -> Any:
     """Persiste suprimento (no estado inicial do fluxo) e cria o processo vinculado, atomicamente."""
     with transaction.atomic():
         suprimento: Any = form_suprimento.save(commit=False)
@@ -31,6 +32,13 @@ def _persistir_suprimento_com_processo(form_suprimento: SuprimentoForm, usuario=
         )
 
         criar_processo_para_suprimento(suprimento, detalhamento)
+        if avisos:
+            # Avisos reconhecidos ("Estou ciente"): auditoria e painel de risco do Conselho Fiscal.
+            registrar_avisos(suprimento, avisos, usuario, contexto="concessão de suprimento",
+                             codigo_padrao="suprimento_concessao")
+            processo = getattr(suprimento, "processo", None)
+            registrar_avisos(processo, avisos, usuario, contexto=f"suprimento #{suprimento.pk}",
+                             codigo_padrao="suprimento_concessao")
         return suprimento
 
 
@@ -52,7 +60,7 @@ def add_suprimento_action(request: HttpRequest) -> HttpResponse:
         return render(request, "suprimentos/add_suprimento.html", {"form": form, "avisos": avisos})
 
     try:
-        suprimento = _persistir_suprimento_com_processo(form, request.user)
+        suprimento = _persistir_suprimento_com_processo(form, request.user, avisos)
         logger.info("mutation=add_suprimento suprimento_id=%s user_id=%s avisos_confirmados=%s",
                     suprimento.id, request.user.pk, len(avisos))
         messages.success(request, "Suprimento de Fundos cadastrado com sucesso!")

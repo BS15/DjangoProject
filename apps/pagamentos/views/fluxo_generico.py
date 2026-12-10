@@ -14,6 +14,7 @@ conselho). Para uma transição nova (ou renomeada sem ``acao:``), estas telas b
 from __future__ import annotations
 
 import logging
+from urllib.parse import urlsplit
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -22,6 +23,7 @@ from django.db import transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_GET, require_POST
 
 from apps.pagamentos import fluxo
@@ -128,8 +130,9 @@ def _anexar(processo, campo, arquivo: UploadedFile):
 @require_POST
 def executar_transicao_action(request, pk, transicao):
     processo = get_object_or_404(Processo, pk=pk)
-    voltar = request.POST.get("next") or reverse("pagamentos:process_detail", kwargs={"pk": pk})
-    if not voltar.startswith("/"):
+    voltar = request.POST.get("next") or ""
+    if not url_has_allowed_host_and_scheme(voltar, allowed_hosts={request.get_host()}) \
+            or not urlsplit(voltar).path.startswith("/"):
         voltar = reverse("pagamentos:process_detail", kwargs={"pk": pk})
     try:
         defn = fluxo.definicao_do(processo)
@@ -139,6 +142,9 @@ def executar_transicao_action(request, pk, transicao):
     if t is None or t.acao in fluxo.ACOES_USADAS:
         messages.error(request, "Esta transição não é executada por aqui: use a tela da etapa.")
         return redirect(voltar)
+    # Papel conferido antes de gravar anexos: o motor confere de novo na transição.
+    if not t.automatica and not get_workflow(processo).usuario_tem_papel(request.user, t.papel):
+        raise PermissionDenied
     dados = {}
     for campo in t.formulario:
         if campo.tipo == "anexo":

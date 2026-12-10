@@ -16,7 +16,10 @@ class GlobalLoginRequiredMiddleware:
             static_url = getattr(settings, "STATIC_URL", "/static/")
 
             path = request.path_info
-            if not path.startswith(login_url) and not path.startswith(static_url):
+            # Rotas máquina-a-máquina com autenticação própria (ex.: aviso assinado do sistema de processos).
+            isentas = tuple(getattr(settings, "LOGIN_ISENTAS", ()))
+            if not path.startswith(login_url) and not path.startswith(static_url) \
+                    and not (isentas and path.startswith(isentas)):
                 return redirect_to_login(request.get_full_path())
 
         return self.get_response(request)

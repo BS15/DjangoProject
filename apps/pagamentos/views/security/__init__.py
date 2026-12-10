@@ -31,6 +31,8 @@ from apps.verbas_indenizatorias.models import (
     DocumentoReembolso,
 )
 from commons.shared.access_utils import user_is_entity_owner
+from commons.shared.file_validators import tipo_conteudo_por_nome
+from commons.shared.rede import ip_do_cliente
 
 # Arquivos do valor a receber: tipo de documento → campo do modelo.
 TIPOS_VALOR_A_RECEBER = {
@@ -94,6 +96,11 @@ def _resolve_documento(tipo_documento, documento_id):
     if tipo_documento == "verba_auxilio_doc":
         documento = get_object_or_404(DocumentoAuxilio, id=documento_id)
         return documento, documento.auxilio
+    if tipo_documento == "demanda_doc":
+        from apps.demandas.models import DocumentoDemanda
+
+        documento = get_object_or_404(DocumentoDemanda, id=documento_id)
+        return documento, documento.demanda
     if tipo_documento in ("assinatura_rascunho", "assinatura_assinado"):
         assinatura = get_object_or_404(AssinaturaEletronica, id=documento_id)
         return assinatura, assinatura
@@ -115,6 +122,11 @@ def _has_access(user, tipo_documento, objeto_pai):
             return True
         if tipo_documento in TIPOS_VALOR_A_RECEBER:
             return False
+
+    if tipo_documento == "demanda_doc":
+        from apps.demandas.views import pode_ver as pode_ver_demandas
+
+        return pode_ver_demandas(user)
 
     if tipo_documento == "verba_diaria_comprov":
         from apps.verbas_indenizatorias.views.diarias.access import (
@@ -172,9 +184,13 @@ def resposta_x_accel(caminho_relativo, nome_arquivo):
     # header injection (strip control chars and double-quotes).
     safe_filename = re.sub(r'[\x00-\x1f"]', "_", nome_arquivo)
 
-    response = HttpResponse()
+    # Content-Type explícito: o nginx repassa o da resposta do Django no X-Accel-Redirect, e o padrão
+    # do HttpResponse é text/html. Só PDF/JPEG/PNG abrem no navegador; o resto é baixado como binário.
+    tipo = tipo_conteudo_por_nome(relative)
+    disposicao = "inline" if tipo else "attachment"
+    response = HttpResponse(content_type=tipo or "application/octet-stream")
     response["X-Accel-Redirect"] = accel_path
-    response["Content-Disposition"] = f"inline; filename*=UTF-8''{quote(safe_filename)}"
+    response["Content-Disposition"] = f"{disposicao}; filename*=UTF-8''{quote(safe_filename)}"
     response["X-Content-Type-Options"] = "nosniff"
     return response
 
@@ -187,7 +203,12 @@ def download_arquivo_seguro(request, tipo_documento, documento_id):
     processo Django não bloqueie durante a transferência. O nginx deve ter a
     diretiva ``internal`` configurada no location /media/.
     """
-    documento, objeto_pai = _resolve_documento(tipo_documento, documento_id)
+    # Registro inexistente e acesso negado têm a mesma resposta: o código de status não revela
+    # quais ids existem.
+    try:
+        documento, objeto_pai = _resolve_documento(tipo_documento, documento_id)
+    except Http404:
+        return HttpResponseForbidden("Acesso negado a este arquivo.")
 
     if not _has_access(request.user, tipo_documento, objeto_pai):
         return HttpResponseForbidden("Acesso negado a este arquivo.")
@@ -200,7 +221,7 @@ def download_arquivo_seguro(request, tipo_documento, documento_id):
     RegistroAcessoArquivoProcessual.objects.create(
         usuario=request.user,
         nome_arquivo=nome_arquivo,
-        ip_address=request.META.get("REMOTE_ADDR"),
+        ip_address=ip_do_cliente(request),
     )
 
     return resposta_x_accel(arquivo.name, nome_arquivo)

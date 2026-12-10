@@ -49,6 +49,9 @@ from apps.pagamentos.views.post_payment.conselho import (
     actions as post_payment_conselho_actions,
 )
 from apps.pagamentos.views.post_payment.conselho import (
+    colegiado as post_payment_conselho_colegiado,
+)
+from apps.pagamentos.views.post_payment.conselho import (
     panels as post_payment_conselho_panels,
 )
 from apps.pagamentos.views.post_payment.conselho import pdf as post_payment_conselho_pdf
@@ -185,6 +188,20 @@ urlpatterns = [
     path('processos/conselho/<int:pk>/revisar/', post_payment_conselho_reviews.conselho_processo_view, name='conselho_processo_detail'),
     path('processos/conselho/<int:pk>/aprovar/action/', post_payment_conselho_actions.aprovar_conselho_action, name='aprovar_conselho_action'),
     path('processos/conselho/<int:pk>/recusar/action/', post_payment_conselho_actions.recusar_conselho_action, name='recusar_conselho_action'),
+    path('processos/conselho/membros/', post_payment_conselho_colegiado.membros_conselho_view, name='membros_conselho_list'),
+    path('processos/conselho/membros/salvar/action/', post_payment_conselho_colegiado.salvar_membro_conselho_action, name='salvar_membro_conselho_action'),
+    path('processos/conselho/minha-parte/', post_payment_conselho_colegiado.minha_parte_conselho_view, name='minha_parte_conselho_list'),
+    path('processos/conselho/analises/<int:pk>/registrar/action/', post_payment_conselho_colegiado.registrar_analise_conselho_action, name='registrar_analise_conselho_action'),
+    path('processos/conselho/analises/<int:pk>/relator/action/', post_payment_conselho_colegiado.atribuir_relator_action, name='atribuir_relator_action'),
+    path('processos/conselho/reunioes/<int:reuniao_id>/periodo/action/', post_payment_conselho_colegiado.definir_periodo_reuniao_action, name='definir_periodo_reuniao_action'),
+    path('processos/conselho/reunioes/<int:reuniao_id>/pauta-periodo/action/', post_payment_conselho_colegiado.montar_pauta_periodo_action, name='montar_pauta_periodo_action'),
+    path('processos/conselho/reunioes/<int:reuniao_id>/distribuir/action/', post_payment_conselho_colegiado.distribuir_pauta_action, name='distribuir_pauta_action'),
+    path('processos/conselho/reunioes/<int:reuniao_id>/concluir/action/', post_payment_conselho_colegiado.concluir_reuniao_action, name='concluir_reuniao_action'),
+    path('processos/conselho/reunioes/<int:reuniao_id>/risco/action/', post_payment_conselho_colegiado.recalcular_risco_reuniao_action, name='recalcular_risco_reuniao_action'),
+    path('processos/conselho/reunioes/<int:reuniao_id>/parecer/enviar/action/', post_payment_conselho_colegiado.enviar_parecer_reuniao_action, name='enviar_parecer_reuniao_action'),
+    path('processos/conselho/reunioes/<int:reuniao_id>/parecer/action/', post_payment_conselho_colegiado.registrar_parecer_reuniao_action, name='registrar_parecer_reuniao_action'),
+    path('processos/conselho/reunioes/<int:reuniao_id>/dossie.pdf', post_payment_conselho_colegiado.dossie_reuniao_pdf_view, name='dossie_reuniao_pdf_detail'),
+    path('processos/conselho/reunioes/<int:reuniao_id>/dossie.xlsx', post_payment_conselho_colegiado.dossie_reuniao_planilha_view, name='dossie_reuniao_planilha_detail'),
     path('processos/conselho/reunioes/', post_payment_reunioes_panels.gerenciar_reunioes_view, name='reunioes_list'),
     path('processos/conselho/reunioes/criar/action/', post_payment_reunioes_actions.gerenciar_reunioes_action, name='gerenciar_reunioes_action'),
     path('processos/conselho/reunioes/<int:reuniao_id>/montar-pauta/', post_payment_reunioes_panels.montar_pauta_reuniao_view, name='montar_pauta_reuniao_detail'),

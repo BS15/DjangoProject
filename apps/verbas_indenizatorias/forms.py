@@ -35,11 +35,12 @@ def usuarios_proponentes():
 
 
 class DiariaForm(forms.ModelForm):
-    """Formulário de diárias com valor total calculável no servidor."""
+    """Formulário de diárias. O valor total não é informado: vem sempre da tabela de valores
+    unitários do cargo do beneficiário (``Diaria.save``)."""
 
     class Meta:
         model = Diaria
-        fields = ['data_solicitacao', 'beneficiario', 'proponente', 'tipo_solicitacao', 'diaria_inicial', 'data_saida', 'data_retorno', 'cidade_origem', 'cidade_destino', 'fora_da_jurisdicao', 'objetivo', 'meio_de_transporte', 'quantidade_diarias', 'valor_total']
+        fields = ['data_solicitacao', 'beneficiario', 'proponente', 'tipo_solicitacao', 'diaria_inicial', 'data_saida', 'data_retorno', 'cidade_origem', 'cidade_destino', 'fora_da_jurisdicao', 'objetivo', 'meio_de_transporte', 'quantidade_diarias']
         widgets = {
             'fora_da_jurisdicao': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'data_solicitacao': forms.DateInput(format='%Y-%m-%d', attrs={'class': 'form-control', 'type': 'date'}),
@@ -54,11 +55,12 @@ class DiariaForm(forms.ModelForm):
             'objetivo': forms.Textarea(attrs={'class': 'form-control', 'rows': 4}),
             'meio_de_transporte': forms.Select(attrs={'class': 'form-select'}),
             'quantidade_diarias': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.5', 'readonly': 'readonly'}),
-            'valor_total': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'readonly': 'readonly', 'id': 'id_valor_total'}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        # Diária é paga a pessoa física: pessoas jurídicas não aparecem como beneficiário.
+        self.fields['beneficiario'].queryset = self.fields['beneficiario'].queryset.filter(tipo='PF')
         self.fields['diaria_inicial'].required = False
         self.fields['diaria_inicial'].queryset = Diaria.objects.none()
         self.fields['diaria_inicial'].help_text = 'Obrigatório apenas para complementação.'
@@ -85,10 +87,7 @@ class DiariaForm(forms.ModelForm):
                 self.fields['diaria_inicial'].queryset = Diaria.objects.none()
 
     def clean(self):
-        """Permite valor total vazio para cenários de cálculo automático posterior."""
         cleaned_data = super().clean()
-        if not cleaned_data.get('valor_total'):
-            cleaned_data['valor_total'] = None
         from apps.verbas_indenizatorias.workflow_regras import (
             proponente_e_o_beneficiario,
         )

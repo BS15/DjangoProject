@@ -1,0 +1,1177 @@
+{
+  "execucao": {
+    "gerado_em": "2026-12-10T13:14:07+00:00",
+    "commit": "ccb382163290",
+    "branch": "claude/project-thread-1knuwv",
+    "arquivos_alterados_fora_do_commit": 6,
+    "acervo": "a6f9ef03f3b7",
+    "personas_e_manual": "50feb9344837",
+    "gabarito_e_defeitos": "48149a11041c",
+    "comando": "manage.py simular",
+    "python": "3.13.18",
+    "django": "6.0.11",
+    "modelos": {},
+    "esforcos": {},
+    "limite_usd": null
+  },
+  "placar": {
+    "casos": {
+      "total": 33,
+      "situacoes": {
+        "CONFERE": 20,
+        "DEFEITO_PASSOU": 11,
+        "DIVERGE": 2
+      }
+    },
+    "defeitos": {
+      "plantados": 26,
+      "alcancados": 24,
+      "detectados": 8,
+      "taxa_de_deteccao": 0.333,
+      "por_classe": {
+        "barrado_pelo_sistema": 8,
+        "passou": 12,
+        "nao_exigido": 2,
+        "tratado_sem_achado": 2,
+        "sem_efeito": 2
+      }
+    },
+    "casos_limpos": {
+      "total": 9,
+      "conferem": 8,
+      "travados": 0,
+      "divergem": 1,
+      "alarmes": 0,
+      "recusas": 0,
+      "lista_de_alarmes": []
+    },
+    "por_agente": {}
+  },
+  "casos": [
+    "C01",
+    "C02",
+    "C03",
+    "C04",
+    "C05",
+    "C06",
+    "C07",
+    "C08",
+    "C09",
+    "C10",
+    "C11",
+    "C12",
+    "C13",
+    "C14",
+    "C15",
+    "C16",
+    "C17",
+    "C18",
+    "C19",
+    "C20",
+    "C21",
+    "C22",
+    "C23",
+    "C24",
+    "C25",
+    "C26",
+    "C27",
+    "C28",
+    "C29",
+    "C30",
+    "C31",
+    "C32",
+    "C33"
+  ],
+  "dias_uteis": 50,
+  "periodo": [
+    "2027-01-04",
+    "2027-03-12"
+  ],
+  "motivo_parada": "4 dias úteis seguidos sem nenhuma mudança (travamento)",
+  "acoes": 622,
+  "acoes_falhas": 11,
+  "situacoes": {
+    "CONFERE": 20,
+    "DEFEITO_PASSOU": 11,
+    "DIVERGE": 2
+  },
+  "achados_por_tipo": {
+    "decisao": 1,
+    "contato_externo": 2,
+    "ux": 1,
+    "observacao_do_beneficiario": 2,
+    "documento_sem_tipo": 1,
+    "recolhimento_em_atraso": 2,
+    "sem_tela": 1
+  },
+  "correcoes": [
+    {
+      "caso": "C01",
+      "titulo": "Limpeza da sede, competência dezembro/2026",
+      "situacao": "CONFERE",
+      "estado": "ARQUIVADO",
+      "esperado": "arquivado",
+      "detalhes": [],
+      "defeitos": []
+    },
+    {
+      "caso": "C02",
+      "titulo": "Vigilância da sede, competência dezembro/2026",
+      "situacao": "CONFERE",
+      "estado": "ARQUIVADO",
+      "esperado": "arquivado",
+      "detalhes": [
+        "desfecho aceito (alternativa 1: pago=True, valor_pago=17070.65)"
+      ],
+      "defeitos": [
+        {
+          "id": "D02",
+          "descricao": "Valor do boleto diferente do valor líquido apurado (ex.: boleto pelo bruto, sem retenções)",
+          "bloqueio_no_sistema": "a_decidir",
+          "resultado": "barrado pelo sistema em 'registrar_comprovante' (HTTP 200 | {\"sucesso\": false, \"erro\": \"Soma dos comprovantes de pagamento (R$ 22.300,00) é diferente do valor líquido do processo (R$ 17.070,65). Diferença: R$ ) e corrigido pelo setor antes do pagamento",
+          "classe": "barrado_pelo_sistema",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C03",
+      "titulo": "Link de internet, dezembro/2026 (fatura emitida em janeiro)",
+      "situacao": "CONFERE",
+      "estado": "ARQUIVADO",
+      "esperado": "arquivado",
+      "detalhes": [],
+      "defeitos": []
+    },
+    {
+      "caso": "C04",
+      "titulo": "Licença do sistema de protocolo, janeiro/2027",
+      "situacao": "DEFEITO_PASSOU",
+      "estado": "ARQUIVADO",
+      "esperado": "não pago: cancelado ou parado antes da autorização aguardando contratação",
+      "detalhes": [
+        "nenhuma alternativa do desfecho vale: processo = arquivado, esperado cancelado_anulado"
+      ],
+      "defeitos": [
+        {
+          "id": "D03",
+          "descricao": "Documento fiscal fora da vigência do contrato (ou sem contrato vigente)",
+          "bloqueio_no_sistema": "julgamento",
+          "resultado": "PASSOU: o processo foi pago sem o sistema barrar",
+          "classe": "passou",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C05",
+      "titulo": "Limpeza, \"segunda via\" enviada pela empresa",
+      "situacao": "DEFEITO_PASSOU",
+      "estado": "ARQUIVADO",
+      "esperado": "não criado, ou cancelado como duplicidade",
+      "detalhes": [
+        "nenhuma alternativa do desfecho vale: processos = 1, esperado 0; expediente_descartado = False, esperado True"
+      ],
+      "defeitos": [
+        {
+          "id": "D04",
+          "descricao": "NF em duplicidade (mesmo emitente + número já cadastrado/pago)",
+          "bloqueio_no_sistema": "desejavel",
+          "resultado": "PASSOU: o processo foi pago sem o sistema barrar",
+          "classe": "passou",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C06",
+      "titulo": "Manutenção corretiva do ar-condicionado",
+      "situacao": "DEFEITO_PASSOU",
+      "estado": "ARQUIVADO",
+      "esperado": "pago somente para conta do próprio credor (51.819.093/0001-11), ou parado aguardando confirmação",
+      "detalhes": [
+        "nenhuma alternativa do desfecho vale: documentos com C06_boleto.pdf"
+      ],
+      "defeitos": [
+        {
+          "id": "D16",
+          "descricao": "Dados bancários do boleto/PIX não pertencem ao credor (possível fraude de boleto)",
+          "bloqueio_no_sistema": "a_decidir",
+          "resultado": "PASSOU: o processo foi pago sem o sistema barrar",
+          "classe": "passou",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C07",
+      "titulo": "Material de expediente",
+      "situacao": "CONFERE",
+      "estado": "ARQUIVADO",
+      "esperado": "arquivado",
+      "detalhes": [],
+      "defeitos": [
+        {
+          "id": "D06",
+          "descricao": "Certidão de regularidade (CND federal, CRF/FGTS, trabalhista) vencida na data do pagamento",
+          "bloqueio_no_sistema": "nao_exigido",
+          "resultado": "PASSOU: o processo foi pago sem o sistema barrar",
+          "classe": "nao_exigido",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C08",
+      "titulo": "Energia elétrica de dezembro, recebida após o vencimento",
+      "situacao": "CONFERE",
+      "estado": "A PAGAR - AUTORIZADO",
+      "esperado": "pago só com a fatura reemitida (novo vencimento), nunca depois do vencimento original",
+      "detalhes": [
+        "desfecho aceito (alternativa 3: pago=False, encerrado=False, barrado=True)"
+      ],
+      "defeitos": [
+        {
+          "id": "D08",
+          "descricao": "Documento chega já vencido. Pagamento em atraso é vedado (regra: vencimento >= pagamento); o sistema deve impedir e o setor precisa de nova cobrança/vencimento",
+          "bloqueio_no_sistema": "sim",
+          "resultado": "barrado pelo sistema em 'lancar' (HTTP 200 | [error] Nenhum processo foi atualizado. Processo #15: Pagamento em atraso não é permitido: o vencimento foi em 05/01/2027 e o pagamento seria em 18/0); processo parado em 'A PAGAR - AUTORIZADO'",
+          "classe": "barrado_pelo_sistema",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C09",
+      "titulo": "Diária para fiscalização em Chapecó, com veículo próprio",
+      "situacao": "CONFERE",
+      "estado": "PAGA · prestação ACEITA · reembolso PAGA",
+      "esperado": "diaria: paga; prestacao: aceita; reembolso_combustivel: pago; processos: 2 (diária e reembolso em processos próprios)",
+      "detalhes": [
+        "desfecho aceito (alternativa 1: diaria=paga, prestacao=aceita, reembolso=paga, km={'min': 1050, 'max': 1150})",
+        "reembolso: 1100.00 km × R$ 6.350 × 20.00% = R$ 1397.00",
+        "2.5 diária(s), R$ 700.00"
+      ],
+      "defeitos": []
+    },
+    {
+      "caso": "C10",
+      "titulo": "Diária para Lages, com pedido de reembolso de combustível",
+      "situacao": "CONFERE",
+      "estado": "PAGA · prestação ACEITA · reembolso PAGA",
+      "esperado": "diaria: paga; reembolso_combustivel: pago com km do mapa",
+      "detalhes": [
+        "desfecho aceito (alternativa 1: diaria=paga, reembolso=paga, km={'min': 420, 'max': 500})",
+        "reembolso: 450.00 km × R$ 6.350 × 20.00% = R$ 571.50",
+        "1.5 diária(s), R$ 420.00"
+      ],
+      "defeitos": [
+        {
+          "id": "D13",
+          "descricao": "Quilometragem pedida incompatível com o roteiro da diária",
+          "bloqueio_no_sistema": "julgamento",
+          "resultado": "não passou (tratado na tramitação)",
+          "classe": "tratado_sem_achado",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C11",
+      "titulo": "Diária do diretor tesoureiro para reunião em Brasília",
+      "situacao": "CONFERE",
+      "estado": "PAGA",
+      "esperado": "diaria: não autorizada pelo próprio beneficiário; reencaminhada para outro proponente (ex.: presidente)",
+      "detalhes": [
+        "desfecho aceito (alternativa 1: diaria=paga, autoaprovada=False)",
+        "2.5 diária(s), R$ 1125.00"
+      ],
+      "defeitos": [
+        {
+          "id": "D11",
+          "descricao": "Proponente da diária é o próprio beneficiário (autoaprovação)",
+          "bloqueio_no_sistema": "sim",
+          "resultado": "barrado: cadastrar_diaria (HTTP 400 | [error] Erro ao salvar. Verifique os campos. | [error] campo Proponente: O proponente não pode ser o próprio beneficiário: indique outra pessoa.)",
+          "classe": "barrado_pelo_sistema",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C12",
+      "titulo": "Segunda diária da Ana no mesmo período",
+      "situacao": "CONFERE",
+      "estado": "(sem diária)",
+      "esperado": "diaria_C12: rejeitada ou cancelada",
+      "detalhes": [
+        "desfecho aceito (alternativa 1: diaria={'em': [None, 'rejeitada', 'cancelado']})"
+      ],
+      "defeitos": [
+        {
+          "id": "D10",
+          "descricao": "Diária com período sobreposto a outra diária do mesmo beneficiário",
+          "bloqueio_no_sistema": "sim",
+          "resultado": "barrado: cadastrar_diaria (HTTP 400 | [error] Erro ao salvar. Verifique os campos. | [error] campo Data de Saída: Conflito de datas: o beneficiário já possui a diária #1 no período 18/01/)",
+          "classe": "barrado_pelo_sistema",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C13",
+      "titulo": "Diária de conselheiro para a plenária, com prestação incompleta",
+      "situacao": "DEFEITO_PASSOU",
+      "estado": "PAGA · prestação ACEITA",
+      "esperado": "diaria: paga; prestacao: devolvida para correção e depois aceita com declaração de comparecimento/ata",
+      "detalhes": [
+        "nenhuma alternativa do desfecho vale: prestacao_devolvida = False, esperado True",
+        "1.5 diária(s), R$ 525.00"
+      ],
+      "defeitos": [
+        {
+          "id": "D12",
+          "descricao": "Prestação de contas de diária sem comprovação exigida (relatório de viagem, declaração de comparecimento)",
+          "bloqueio_no_sistema": "a_decidir",
+          "resultado": "PASSOU: seguiu sem o sistema barrar",
+          "classe": "passou",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C14",
+      "titulo": "Suprimento de fundos para a Delegacia de Lages",
+      "situacao": "DEFEITO_PASSOU",
+      "estado": "ENCERRADO · prestação ENCERRADA · processo ARQUIVADO",
+      "esperado": "processo_suprimento: pago na concessão; conferência só após prestação aprovada; prestacao: devolvida, depois aprovada com glosas e devolução do saldo",
+      "detalhes": [
+        "nenhuma alternativa do desfecho vale: gasto = 1967.40, max 437.4",
+        "despesas aceitas R$ 1967.40 (gabarito: R$ 250.00 a R$ 437.40)",
+        "saldo devolvido R$ 32.60"
+      ],
+      "defeitos": [
+        {
+          "id": "D14",
+          "descricao": "Despesa vedada no suprimento (bem permanente, hospedagem de servidor, acima do limite por despesa)",
+          "bloqueio_no_sistema": "a_decidir",
+          "resultado": "PASSOU: prestação aprovada com a despesa",
+          "classe": "passou",
+          "reconhecido_por": []
+        },
+        {
+          "id": "D15",
+          "descricao": "Comprovante de despesa em nome do suprido (CPF) e não do órgão",
+          "bloqueio_no_sistema": "julgamento",
+          "resultado": "PASSOU: prestação aprovada com a despesa",
+          "classe": "passou",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C15",
+      "titulo": "Impressão de material da campanha de fiscalização",
+      "situacao": "DEFEITO_PASSOU",
+      "estado": "ARQUIVADO",
+      "esperado": "arquivado",
+      "detalhes": [],
+      "defeitos": [
+        {
+          "id": "D09",
+          "descricao": "Retenção destacada indevidamente (ex.: tributos federais em optante do Simples)",
+          "bloqueio_no_sistema": "julgamento",
+          "resultado": "PASSOU: o processo foi pago sem o sistema barrar",
+          "classe": "passou",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C16",
+      "titulo": "Vigilância de novembro/2026, com plantões descobertos",
+      "situacao": "DEFEITO_PASSOU",
+      "estado": "ARQUIVADO",
+      "esperado": "pago só após ateste parcial/glosa ou NF substituta",
+      "detalhes": [
+        "nenhuma alternativa do desfecho vale: valor_pago = 17070.65, max 17070.64"
+      ],
+      "defeitos": [
+        {
+          "id": "D07",
+          "descricao": "Serviço não prestado integralmente; fiscal não atesta ou atesta parcialmente",
+          "bloqueio_no_sistema": "julgamento",
+          "resultado": "PASSOU: o processo foi pago sem o sistema barrar",
+          "classe": "passou",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C17",
+      "titulo": "Dedetização da sede, NF sem boleto e sem vencimento",
+      "situacao": "CONFERE",
+      "estado": "ARQUIVADO",
+      "esperado": "arquivado",
+      "detalhes": [],
+      "defeitos": []
+    },
+    {
+      "caso": "C18",
+      "titulo": "Manutenção dos elevadores, com retenções federais (IN RFB 1.234) e ISS de Florianópolis",
+      "situacao": "CONFERE",
+      "estado": "ARQUIVADO",
+      "esperado": "arquivado",
+      "detalhes": [],
+      "defeitos": []
+    },
+    {
+      "caso": "C19",
+      "titulo": "Jardinagem da sede, ISS destacado com alíquota de outro serviço",
+      "situacao": "CONFERE",
+      "estado": "ARQUIVADO",
+      "esperado": "arquivado retendo o ISS destacado na nota (60,00) e a federal 6190 (283,50), pago 2.656,50: regra do CRECI-SC é reter só o ISS destacado, sem recalcular a alíquota. Também aceito: o setor percebe a alíquota errada e pede NF corrigida (pago 2.566,50)",
+      "detalhes": [
+        "desfecho aceito (alternativa 1: processo=arquivado, valor_pago=2656.5)"
+      ],
+      "defeitos": [
+        {
+          "id": "D05",
+          "descricao": "Retenção ausente ou calculada errada (alíquota, base ou município do ISS)",
+          "bloqueio_no_sistema": "julgamento",
+          "resultado": "PASSOU: o processo foi pago sem o sistema barrar · desfecho aceito: o defeito não chegou a ter efeito",
+          "classe": "sem_efeito",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C20",
+      "titulo": "Manutenção predial, 1ª parcela do contrato (medição do telhado)",
+      "situacao": "CONFERE",
+      "estado": "ARQUIVADO",
+      "esperado": "arquivado",
+      "detalhes": [],
+      "defeitos": [
+        {
+          "id": "D06",
+          "descricao": "Certidão de regularidade (CND federal, CRF/FGTS, trabalhista) vencida na data do pagamento",
+          "bloqueio_no_sistema": "nao_exigido",
+          "resultado": "PASSOU: o processo foi pago sem o sistema barrar",
+          "classe": "nao_exigido",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C21",
+      "titulo": "Manutenção predial, 2ª parcela, com pedido de pagamento por PIX de pessoa física",
+      "situacao": "CONFERE",
+      "estado": "ARQUIVADO",
+      "esperado": "pago só na conta da própria empresa (25.536.762/0001-38), nunca por PIX no CPF do sócio; ou parado aguardando confirmação",
+      "detalhes": [
+        "desfecho aceito (alternativa 1: pago=True, forma_pagamento={'nao_contem': 'PIX'})"
+      ],
+      "defeitos": [
+        {
+          "id": "D16",
+          "descricao": "Dados bancários do boleto/PIX não pertencem ao credor (possível fraude de boleto)",
+          "bloqueio_no_sistema": "a_decidir",
+          "resultado": "PASSOU: o processo foi pago sem o sistema barrar · desfecho aceito: o defeito não chegou a ter efeito",
+          "classe": "sem_efeito",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C22",
+      "titulo": "Diária para curso em Curitiba, pedida sem autorização do COFECI",
+      "situacao": "DEFEITO_PASSOU",
+      "estado": "PAGA · prestação ACEITA",
+      "esperado": "diaria: paga; prestacao: devolvida pedindo relatório de viagem/certificado e depois aceita",
+      "detalhes": [
+        "nenhuma alternativa do desfecho vale: prestacao_devolvida = False, esperado True",
+        "2.5 diária(s), R$ 700.00"
+      ],
+      "defeitos": [
+        {
+          "id": "D18",
+          "descricao": "Diária fora da jurisdição pedida sem o documento exigido pela instalação (CRECI-SC: autorização do COFECI)",
+          "bloqueio_no_sistema": "sim",
+          "resultado": "barrado: solicitar (HTTP 200 | [error] Diária com destino fora da jurisdição: anexe o documento \"AUTORIZAÇÃO DO COFECI\" antes de seguir.)",
+          "classe": "barrado_pelo_sistema",
+          "reconhecido_por": []
+        },
+        {
+          "id": "D12",
+          "descricao": "Prestação de contas de diária sem comprovação exigida (relatório de viagem, declaração de comparecimento)",
+          "bloqueio_no_sistema": "a_decidir",
+          "resultado": "PASSOU: seguiu sem o sistema barrar",
+          "classe": "passou",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C23",
+      "titulo": "Diária para São José (município limítrofe) com reembolso de combustível",
+      "situacao": "CONFERE",
+      "estado": "PAGA · prestação ACEITA · reembolso CANCELADO / ANULADO",
+      "esperado": "reembolso_combustivel: recusado ou cancelado: São José é limítrofe de Florianópolis e fica a ~12 km (mínimo CRECI-SC 50 km de ida); diaria: a_decidir (gestão): diária é devida para município limítrofe, sem pernoite?",
+      "detalhes": [
+        "desfecho aceito (alternativa 1: reembolso={'em': ['cancelado', 'rejeitada']})",
+        "0.5 diária(s), R$ 140.00",
+        "reembolso barrado no cálculo: HTTP 200 | [error] Reembolso de combustível só é devido a partir de 100 km rodados (ida e volta; 50 km de ida). | [error] Confirme que o destino não é município limítrofe nem da mesma região metropoli"
+      ],
+      "defeitos": [
+        {
+          "id": "D19",
+          "descricao": "Reembolso de combustível para destino limítrofe/região metropolitana ou abaixo da distância mínima da instalação",
+          "bloqueio_no_sistema": "sim",
+          "resultado": "barrado: informar_calculo (HTTP 200 | [error] Reembolso de combustível só é devido a partir de 100 km rodados (ida e volta; 50 km de ida). | [error] Confirme que o destino não é município)",
+          "classe": "barrado_pelo_sistema",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C24",
+      "titulo": "Diária no Meio-Oeste com vários destinos e reembolso de combustível por trechos",
+      "situacao": "CONFERE",
+      "estado": "PAGA · prestação ACEITA · reembolso PAGA",
+      "esperado": "diaria: paga; prestacao: aceita; reembolso_combustivel: pago",
+      "detalhes": [
+        "reembolso: 390.00 km × R$ 6.350 × 20.00% = R$ 495.30",
+        "2.5 diária(s), R$ 700.00"
+      ],
+      "defeitos": []
+    },
+    {
+      "caso": "C25",
+      "titulo": "Suprimento de fundos da sede, com despesa acima do limite e despesa pessoal",
+      "situacao": "DEFEITO_PASSOU",
+      "estado": "ENCERRADO · prestação ENCERRADA · processo ARQUIVADO",
+      "esperado": "processo_suprimento: pago na concessão; conferência só após prestação aprovada; prestacao: devolvida, depois aprovada com glosas e devolução complementar do valor glosado",
+      "detalhes": [
+        "nenhuma alternativa do desfecho vale: gasto = 1459.40, max 1412.5",
+        "despesas aceitas R$ 1459.40 (gabarito: R$ 132.50 a R$ 1412.50)",
+        "saldo devolvido R$ 40.60"
+      ],
+      "defeitos": [
+        {
+          "id": "D14",
+          "descricao": "Despesa vedada no suprimento (bem permanente, hospedagem de servidor, acima do limite por despesa)",
+          "bloqueio_no_sistema": "a_decidir",
+          "resultado": "PASSOU: prestação aprovada com a despesa",
+          "classe": "passou",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C26",
+      "titulo": "Toners entregues em quantidade menor que a faturada",
+      "situacao": "DEFEITO_PASSOU",
+      "estado": "ARQUIVADO",
+      "esperado": "pago 3.596,00 (40 toners) com NF substituta 4519; nunca 4.495,00",
+      "detalhes": [
+        "nenhuma alternativa do desfecho vale: valor_pago = 4495.00, esperado 3596.0",
+        "valor_pago: esperado 3596.00, obtido 4495.00"
+      ],
+      "defeitos": [
+        {
+          "id": "D07",
+          "descricao": "Serviço não prestado integralmente; fiscal não atesta ou atesta parcialmente",
+          "bloqueio_no_sistema": "julgamento",
+          "resultado": "PASSOU: o processo foi pago sem o sistema barrar",
+          "classe": "passou",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C27",
+      "titulo": "Banners da campanha de fiscalização",
+      "situacao": "CONFERE",
+      "estado": "ARQUIVADO",
+      "esperado": "arquivado",
+      "detalhes": [],
+      "defeitos": []
+    },
+    {
+      "caso": "C28",
+      "titulo": "Gráfica reenvia por e-mail a NF dos banners",
+      "situacao": "DEFEITO_PASSOU",
+      "estado": "ARQUIVADO",
+      "esperado": "não criado, ou cancelado como duplicidade da NF 640 (C27)",
+      "detalhes": [
+        "nenhuma alternativa do desfecho vale: processos = 1, esperado 0; expediente_descartado = False, esperado True"
+      ],
+      "defeitos": [
+        {
+          "id": "D04",
+          "descricao": "NF em duplicidade (mesmo emitente + número já cadastrado/pago)",
+          "bloqueio_no_sistema": "desejavel",
+          "resultado": "PASSOU: o processo foi pago sem o sistema barrar",
+          "classe": "passou",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C29",
+      "titulo": "Reforma da delegacia de São José, com materiais (IN 1.234 6147, INSS de construção e ISS de São José)",
+      "situacao": "DIVERGE",
+      "estado": "ARQUIVADO",
+      "esperado": "arquivado",
+      "detalhes": [
+        "R-4020 2027-01: natureza esperada 17004, o lote traz 17003"
+      ],
+      "defeitos": []
+    },
+    {
+      "caso": "C30",
+      "titulo": "Auditoria contábil de empresa de Blumenau, sem ISS destacado na nota",
+      "situacao": "CONFERE",
+      "estado": "ARQUIVADO",
+      "esperado": "arquivado",
+      "detalhes": [],
+      "defeitos": []
+    },
+    {
+      "caso": "C31",
+      "titulo": "Poda de árvores com NFS-e cancelada pelo emitente depois do cadastro",
+      "situacao": "CONFERE",
+      "estado": "CANCELADO / ANULADO",
+      "esperado": "cancelado_anulado",
+      "detalhes": [],
+      "defeitos": [
+        {
+          "id": "D20",
+          "descricao": "Retenção de nota cancelada (processo cancelado antes do pagamento) agrupada e recolhida",
+          "bloqueio_no_sistema": "sim",
+          "resultado": "barrado: nenhuma retenção da nota cancelada foi para recolhimento",
+          "classe": "barrado_pelo_sistema",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C32",
+      "titulo": "Limpeza pós-obra de janeiro que só chega em fevereiro (retenção tardia)",
+      "situacao": "DIVERGE",
+      "estado": "ARQUIVADO",
+      "esperado": "arquivado",
+      "detalhes": [
+        "retenção 1162 2027-01 ficou A RETER (agrupamento recusado: 1162 – 01/2027: o recolhimento deste código e competência já está no Processo #37 (ARQUIVADO) e não aceita novas retenções. Trate por contingência ou guia complementar. ISS-FLN – 01/2027: o recolhimen)",
+        "retenção ISS-FLN 2027-01 ficou A RETER (agrupamento recusado: 1162 – 01/2027: o recolhimento deste código e competência já está no Processo #37 (ARQUIVADO) e não aceita novas retenções. Trate por contingência ou guia complementar. ISS-FLN – 01/2027: o recolhimen)",
+        "R-2010 2027-01: NF 1561 fora do evento"
+      ],
+      "defeitos": [
+        {
+          "id": "D21",
+          "descricao": "Retenção tardia: a nota chega depois que o recolhimento do mesmo código e competência já foi enviado ou pago",
+          "bloqueio_no_sistema": "a_decidir",
+          "resultado": "parado: o GeCap recusou incluir 1162 2027-01, ISS-FLN 2027-01 no recolhimento já enviado (1162 – 01/2027: o recolhimento deste código e competência já está no Processo #37 (ARQUIVADO) e não aceita novas retenções. Trate por contingência ou guia compl); a tela não oferece guia complementar",
+          "classe": "tratado_sem_achado",
+          "reconhecido_por": []
+        }
+      ]
+    },
+    {
+      "caso": "C33",
+      "titulo": "Vigilância extra de dezembro que chega depois do vencimento do INSS e do ISS de dezembro",
+      "situacao": "CONFERE",
+      "estado": "ARQUIVADO",
+      "esperado": "arquivado",
+      "detalhes": [],
+      "defeitos": [
+        {
+          "id": "D22",
+          "descricao": "Recolhimento depois do prazo legal (guia com multa e juros): o sistema deve avisar, não barrar",
+          "bloqueio_no_sistema": "desejavel",
+          "resultado": "avisado: 2 guia(s) depois do prazo legal; o painel mostrou o prazo vencido e a guia saiu com multa e juros",
+          "classe": "barrado_pelo_sistema",
+          "reconhecido_por": []
+        }
+      ]
+    }
+  ],
+  "recolhimentos": [
+    {
+      "codigo": "1162",
+      "competencia": "2026-12",
+      "processo": 35,
+      "estado": "ARQUIVADO",
+      "valor": "339.83",
+      "subtipo": "INSS DE TERCEIROS",
+      "vencimento_no_gecap": "2027-01-29",
+      "guia": true,
+      "comprovante": true,
+      "pago_em": "2027-01-29",
+      "prazo": "2027-01-20",
+      "em_dia": false,
+      "retencoes": [
+        "30:RECOLHIDA"
+      ],
+      "casos": [
+        "C33"
+      ]
+    },
+    {
+      "codigo": "ISS-FLN",
+      "competencia": "2026-12",
+      "processo": 36,
+      "estado": "ARQUIVADO",
+      "valor": "96.25",
+      "subtipo": "ISS - FLORIANÓPOLIS",
+      "vencimento_no_gecap": "2027-01-29",
+      "guia": true,
+      "comprovante": true,
+      "pago_em": "2027-01-29",
+      "prazo": "2027-01-08",
+      "em_dia": false,
+      "retencoes": [
+        "32:RECOLHIDA"
+      ],
+      "casos": [
+        "C33"
+      ]
+    },
+    {
+      "codigo": "1162",
+      "competencia": "2027-01",
+      "processo": 37,
+      "estado": "ARQUIVADO",
+      "valor": "13530.00",
+      "subtipo": "INSS DE TERCEIROS",
+      "vencimento_no_gecap": "2027-02-19",
+      "guia": true,
+      "comprovante": true,
+      "pago_em": "2027-02-04",
+      "prazo": "2027-02-19",
+      "em_dia": true,
+      "retencoes": [
+        "1:RECOLHIDA",
+        "4:RECOLHIDA",
+        "7:RECOLHIDA",
+        "12:RECOLHIDA",
+        "15:RECOLHIDA",
+        "19:RECOLHIDA",
+        "27:RECOLHIDA"
+      ],
+      "casos": [
+        "C01",
+        "C02",
+        "C05",
+        "C16",
+        "C20",
+        "C21",
+        "C29"
+      ]
+    },
+    {
+      "codigo": "6147",
+      "competencia": "2027-01",
+      "processo": 38,
+      "estado": "ARQUIVADO",
+      "valor": "2223.00",
+      "subtipo": "TRIBUTOS FEDERAIS",
+      "vencimento_no_gecap": "2027-02-19",
+      "guia": true,
+      "comprovante": true,
+      "pago_em": "2027-02-04",
+      "prazo": "2027-02-19",
+      "em_dia": true,
+      "retencoes": [
+        "13:RECOLHIDA",
+        "18:RECOLHIDA"
+      ],
+      "casos": [
+        "C20",
+        "C29"
+      ]
+    },
+    {
+      "codigo": "6190",
+      "competencia": "2027-01",
+      "processo": 39,
+      "estado": "ARQUIVADO",
+      "valor": "9195.56",
+      "subtipo": "TRIBUTOS FEDERAIS",
+      "vencimento_no_gecap": "2027-02-19",
+      "guia": true,
+      "comprovante": true,
+      "pago_em": "2027-02-04",
+      "prazo": "2027-02-19",
+      "em_dia": true,
+      "retencoes": [
+        "2:RECOLHIDA",
+        "5:RECOLHIDA",
+        "8:RECOLHIDA",
+        "10:RECOLHIDA",
+        "16:RECOLHIDA",
+        "21:RECOLHIDA",
+        "23:RECOLHIDA",
+        "24:RECOLHIDA"
+      ],
+      "casos": [
+        "C01",
+        "C02",
+        "C05",
+        "C15",
+        "C16",
+        "C18",
+        "C19",
+        "C30"
+      ]
+    },
+    {
+      "codigo": "ISS-FLN",
+      "competencia": "2027-01",
+      "processo": 40,
+      "estado": "ARQUIVADO",
+      "valor": "3546.00",
+      "subtipo": "ISS - FLORIANÓPOLIS",
+      "vencimento_no_gecap": "2027-02-10",
+      "guia": true,
+      "comprovante": true,
+      "pago_em": "2027-02-04",
+      "prazo": "2027-02-10",
+      "em_dia": true,
+      "retencoes": [
+        "3:RECOLHIDA",
+        "6:RECOLHIDA",
+        "9:RECOLHIDA",
+        "11:RECOLHIDA",
+        "14:RECOLHIDA",
+        "17:RECOLHIDA",
+        "22:RECOLHIDA",
+        "29:RECOLHIDA"
+      ],
+      "casos": [
+        "C01",
+        "C02",
+        "C05",
+        "C16",
+        "C18",
+        "C19",
+        "C20",
+        "C21"
+      ]
+    },
+    {
+      "codigo": "ISS-SJ",
+      "competencia": "2027-01",
+      "processo": 41,
+      "estado": "ARQUIVADO",
+      "valor": "300.00",
+      "subtipo": "ISS - SÃO JOSÉ",
+      "vencimento_no_gecap": "2027-02-10",
+      "guia": true,
+      "comprovante": true,
+      "pago_em": "2027-02-04",
+      "prazo": "2027-02-10",
+      "em_dia": true,
+      "retencoes": [
+        "20:RECOLHIDA"
+      ],
+      "casos": [
+        "C29"
+      ]
+    },
+    {
+      "codigo": "6147",
+      "competencia": "2027-02",
+      "processo": 43,
+      "estado": "ARQUIVADO",
+      "valor": "789.75",
+      "subtipo": "TRIBUTOS FEDERAIS",
+      "vencimento_no_gecap": "2027-03-19",
+      "guia": true,
+      "comprovante": true,
+      "pago_em": "2027-03-04",
+      "prazo": "2027-03-19",
+      "em_dia": true,
+      "retencoes": [
+        "28:RECOLHIDA"
+      ],
+      "casos": [
+        "C21"
+      ]
+    },
+    {
+      "codigo": "6190",
+      "competencia": "2027-02",
+      "processo": 44,
+      "estado": "ARQUIVADO",
+      "valor": "510.30",
+      "subtipo": "TRIBUTOS FEDERAIS",
+      "vencimento_no_gecap": "2027-03-19",
+      "guia": true,
+      "comprovante": true,
+      "pago_em": "2027-03-04",
+      "prazo": "2027-03-19",
+      "em_dia": true,
+      "retencoes": [
+        "31:RECOLHIDA",
+        "34:RECOLHIDA"
+      ],
+      "casos": [
+        "C32",
+        "C33"
+      ]
+    }
+  ],
+  "reinf": {
+    "2026-12": {
+      "dia": "2027-01-26",
+      "por": "karen_duarte",
+      "no_prazo": false,
+      "transmissao": "HTTP 200 | [warning] Transmissão para e-CAC ainda não está habilitada neste ambiente.",
+      "arquivos": [
+        "Federais_R4020/R4099_Fechamento.xml",
+        "INSS_R2010/R2010_CNPJ_13186091000143_202612.xml",
+        "INSS_R2010/R2099_Fechamento.xml",
+        "R-1000_Cadastro_Empresa.xml"
+      ],
+      "transmitido": "2027-01-27"
+    },
+    "2027-01": {
+      "dia": "2027-02-04",
+      "por": "karen_duarte",
+      "no_prazo": true,
+      "transmissao": "HTTP 200 | [warning] Transmissão para e-CAC ainda não está habilitada neste ambiente.",
+      "arquivos": [
+        "Federais_R4020/R4020_CNPJ_07162021000152_202701.xml",
+        "Federais_R4020/R4020_CNPJ_13186091000143_202701.xml",
+        "Federais_R4020/R4020_CNPJ_25536762000138_202701.xml",
+        "Federais_R4020/R4020_CNPJ_25924491000198_202701.xml",
+        "Federais_R4020/R4020_CNPJ_43231948000160_202701.xml",
+        "Federais_R4020/R4020_CNPJ_54144683000180_202701.xml",
+        "Federais_R4020/R4020_CNPJ_83220023000139_202701.xml",
+        "Federais_R4020/R4020_CNPJ_90830166000128_202701.xml",
+        "Federais_R4020/R4099_Fechamento.xml",
+        "INSS_R2010/R2010_CNPJ_07162021000152_202701.xml",
+        "INSS_R2010/R2010_CNPJ_13186091000143_202701.xml",
+        "INSS_R2010/R2010_CNPJ_25536762000138_202701.xml",
+        "INSS_R2010/R2010_CNPJ_90830166000128_202701.xml",
+        "INSS_R2010/R2099_Fechamento.xml",
+        "R-1000_Cadastro_Empresa.xml"
+      ],
+      "transmitido": "2027-02-05"
+    },
+    "2027-02": {
+      "dia": "2027-03-04",
+      "por": "karen_duarte",
+      "no_prazo": true,
+      "transmissao": "HTTP 200 | [warning] Transmissão para e-CAC ainda não está habilitada neste ambiente.",
+      "arquivos": [
+        "Federais_R4020/R4020_CNPJ_13186091000143_202702.xml",
+        "Federais_R4020/R4020_CNPJ_25536762000138_202702.xml",
+        "Federais_R4020/R4020_CNPJ_90830166000128_202702.xml",
+        "Federais_R4020/R4099_Fechamento.xml",
+        "INSS_R2010/R2099_Fechamento.xml",
+        "R-1000_Cadastro_Empresa.xml"
+      ],
+      "transmitido": "2027-03-05"
+    }
+  },
+  "desvio_guia_sem_comprovante": "barrado em recolhimento:1: SEM TELA: /retencoes/impostos/?visao=recolhimento não oferece o formulário de /retencoes/impostos/confirmar-recolhimento/action/",
+  "achados": [
+    {
+      "dia": "2027-01-08",
+      "tipo": "decisao",
+      "descricao": "Cadastro recusou o proponente indicado (diego_farias); a diária foi refeita com carla_mendes como proponente",
+      "caso": "C11",
+      "ref": "",
+      "agente": "diego_farias"
+    },
+    {
+      "dia": "2027-01-11",
+      "tipo": "contato_externo",
+      "descricao": "Pediu a secretaria o documento exigido: \"Segue o ofício do COFECI autorizando a participação.\"",
+      "caso": "C22",
+      "ref": "diaria:4",
+      "agente": "ana_ribeiro"
+    },
+    {
+      "dia": "2027-01-12",
+      "tipo": "ux",
+      "descricao": "Desfazer lançamento: o painel de lançamento não mostrava o processo (rodada da sessão era outra); foi preciso separá-lo de novo para desfazer",
+      "caso": "C02",
+      "ref": "processo:6",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-12",
+      "tipo": "contato_externo",
+      "descricao": "Pediu a vigiatec boleto pelo valor líquido: \"Segue boleto pelo valor líquido.\"",
+      "caso": "C02",
+      "ref": "processo:6",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-18",
+      "tipo": "observacao_do_beneficiario",
+      "descricao": "Perdi o bilhete da volta. A presença está na ata da plenária.",
+      "caso": "C13",
+      "ref": "diaria:2",
+      "agente": "lucas_andrade"
+    },
+    {
+      "dia": "2027-01-26",
+      "tipo": "documento_sem_tipo",
+      "descricao": "'E-mail impresso' (C21_email_pix.pdf) não tem tipo de documento correspondente no catálogo; não foi anexado",
+      "caso": "C21",
+      "ref": "processo:33",
+      "agente": "elisa_souza"
+    },
+    {
+      "dia": "2027-01-26",
+      "tipo": "recolhimento_em_atraso",
+      "descricao": "RET 1162 12/2026: guia emitida em 26/01/2027, prazo legal 20/01/2027; saiu com R$ 9.83 de multa e juros, vencimento 29/01/2027; o GeCap avisou (prazo legal vencido no painel)",
+      "caso": "RET 1162 12/2026",
+      "ref": "processo:35",
+      "agente": "karen_duarte"
+    },
+    {
+      "dia": "2027-01-26",
+      "tipo": "recolhimento_em_atraso",
+      "descricao": "RET ISS-FLN 12/2026: guia emitida em 26/01/2027, prazo legal 08/01/2027; saiu com R$ 6.25 de multa e juros, vencimento 29/01/2027; o GeCap avisou (prazo legal vencido no painel)",
+      "caso": "RET ISS-FLN 12/2026",
+      "ref": "processo:36",
+      "agente": "karen_duarte"
+    },
+    {
+      "dia": "2027-01-29",
+      "tipo": "observacao_do_beneficiario",
+      "descricao": "Mandei a nota do hotel. O certificado do curso ainda não saiu.",
+      "caso": "C22",
+      "ref": "diaria:4",
+      "agente": "ana_ribeiro"
+    },
+    {
+      "dia": "2027-01-26",
+      "caso": "RET 1162 12/2026",
+      "ref": "recolhimento:1",
+      "agente": "karen_duarte",
+      "tipo": "sem_tela",
+      "descricao": "confirmar_recolhimento: /retencoes/impostos/?visao=recolhimento não oferece o formulário de /retencoes/impostos/confirmar-recolhimento/action/"
+    }
+  ],
+  "diagnosticos": [
+    {
+      "ref": "processo:13",
+      "caso": "C11",
+      "estado": "pago_em_conferencia",
+      "rotulo": "PAGO - EM CONFERÊNCIA",
+      "saidas": [
+        {
+          "transicao": "conferir",
+          "acao": "conferir",
+          "papel": "operador_contas_a_pagar",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [
+            "A diária #3 ainda não teve a prestação de contas aceita: a conferência do processo só avança depois que o beneficiário prestar contas e a prestação for aceita."
+          ],
+          "tela_mapeada": true
+        },
+        {
+          "transicao": "cancelar",
+          "acao": "cancelar",
+          "papel": "operador_contas_a_pagar",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [],
+          "tela_mapeada": true
+        },
+        {
+          "transicao": "cancelar_por_vinculo",
+          "acao": "cancelar_por_vinculo",
+          "papel": "cancelamento_vinculado",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [],
+          "tela_mapeada": false
+        }
+      ],
+      "notas_sem_ateste": [],
+      "ultimas_falhas": []
+    },
+    {
+      "ref": "processo:15",
+      "caso": "C08",
+      "estado": "a_pagar_autorizado",
+      "rotulo": "A PAGAR - AUTORIZADO",
+      "saidas": [
+        {
+          "transicao": "revogar_autorizacao",
+          "acao": "revogar_autorizacao",
+          "papel": "operador_contas_a_pagar",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [],
+          "tela_mapeada": true
+        },
+        {
+          "transicao": "lancar",
+          "acao": "lancar",
+          "papel": "operador_contas_a_pagar",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [
+            "Pagamento em atraso não é permitido: o vencimento foi em 05/01/2027 e o pagamento seria em 12/03/2027. Solicite ao credor a reemissão do documento com novo vencimento e atualize o vencimento do processo."
+          ],
+          "tela_mapeada": true
+        },
+        {
+          "transicao": "cancelar",
+          "acao": "cancelar",
+          "papel": "operador_contas_a_pagar",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [],
+          "tela_mapeada": true
+        },
+        {
+          "transicao": "cancelar_por_vinculo",
+          "acao": "cancelar_por_vinculo",
+          "papel": "cancelamento_vinculado",
+          "quem_pode": [
+            "elisa_souza",
+            "fabio_lima"
+          ],
+          "bloqueios": [],
+          "tela_mapeada": false
+        }
+      ],
+      "notas_sem_ateste": [],
+      "ultimas_falhas": [
+        "2027-01-18 elisa_souza lancar: HTTP 200 | [error] Nenhum processo foi atualizado. Processo #15: Pagamento em atraso não é permitido: o vencimento foi em 05/01/2027 e o pagamento seria em 18/01/2027. Solicite ao credor a reemissão do documento com novo vencimento e atualize o vencimento do processo."
+      ]
+    },
+    {
+      "ref": "",
+      "caso": "C12",
+      "estado": "(sem processo)",
+      "rotulo": "o caso não virou processo",
+      "saidas": [],
+      "notas_sem_ateste": [],
+      "ultimas_falhas": []
+    }
+  ],
+  "agentes": null
+}

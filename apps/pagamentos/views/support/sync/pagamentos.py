@@ -8,6 +8,7 @@ from django.contrib.auth.decorators import permission_required
 from django.db.models import Q
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_POST
+from pdfplumber.utils.exceptions import PdfminerException
 
 from apps.pagamentos import fluxo
 from apps.pagamentos.domain_models import Processo
@@ -140,7 +141,7 @@ def sincronizar_siscac_auto_action(request):
         extracted = parse_siscac_report(pdf_file)
         results = sync_siscac_payments(extracted)
         return render(request, "pagamentos/sincronizar_siscac.html", {"resultados": results})
-    except (OSError, TypeError, ValueError):
+    except (PdfminerException, OSError, TypeError, ValueError):
         logger.exception("Falha ao processar relatório SISCAC no modo automático")
         messages.error(request, "Erro ao processar o relatório SISCAC. Verifique o arquivo e tente novamente.")
         return redirect("pagamentos:sincronizar_siscac")

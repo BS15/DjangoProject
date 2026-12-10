@@ -1,0 +1,90 @@
+{% extends "layouts/base_list.html" %}
+{% load ui_listas %}
+
+{% block page_heading %}
+<i class="bi bi-inbox-fill text-primary"></i> Caixa de Entrada
+{% endblock %}
+
+{% block page_subtitle %}
+Pedidos de pagamento recebidos pelo setor: aceite (cria ou junta a processo), devolva ao remetente ou descarte.
+{% endblock %}
+
+{% block page_actions %}
+{% if pode_triar %}
+<a href="{% url 'demandas:nova' %}" class="btn btn-primary fw-bold" id="btn-nova-demanda">
+    <i class="bi bi-plus-lg"></i> Registrar demanda
+</a>
+{% endif %}
+{% endblock %}
+
+{% block filter_card %}
+<ul class="nav nav-pills mb-3" id="visoes-caixa">
+    {% for chave, rotulo in visoes.items %}
+    <li class="nav-item">
+        <a class="nav-link {% if chave == visao %}active{% endif %}" href="?visao={{ chave }}">
+            {{ rotulo }}{% if chave == "caixa" %} <span class="badge bg-light text-dark border">{{ contagem.caixa }}</span>{% elif chave == "devolvidas" %} <span class="badge bg-light text-dark border">{{ contagem.devolvidas }}</span>{% endif %}
+        </a>
+    </li>
+    {% endfor %}
+</ul>
+{{ block.super }}
+{% endblock %}
+
+{% block filter_form %}
+<input type="hidden" name="visao" value="{{ visao }}">
+<div class="col-md-2">
+    <label class="small fw-bold text-secondary mb-1">Situação</label>
+    {{ filter.form.estado }}
+</div>
+<div class="col-md-2">
+    <label class="small fw-bold text-secondary mb-1">Origem</label>
+    {{ filter.form.origem }}
+</div>
+<div class="col-md-3">
+    <label class="small fw-bold text-secondary mb-1">Assunto</label>
+    {{ filter.form.assunto }}
+</div>
+<div class="col-md-2">
+    <label class="small fw-bold text-secondary mb-1">Remetente</label>
+    {{ filter.form.remetente_nome }}
+</div>
+<div class="col-md-2">
+    <label class="small fw-bold text-secondary mb-1">Credor</label>
+    {{ filter.form.credor__nome }}
+</div>
+{% endblock %}
+
+{% block table_headers %}
+<th>#</th>
+<th>Recebida</th>
+<th>Assunto</th>
+<th>Remetente</th>
+<th>Credor</th>
+<th class="text-end">Valor</th>
+<th>Vencimento</th>
+<th class="text-center">Situação</th>
+{% endblock %}
+
+{% block table_rows %}
+{% for d in demandas %}
+<tr>
+    <td><a href="{% url 'demandas:detalhe' d.pk %}" class="fw-bold">#{{ d.pk }}</a></td>
+    <td>{{ d.recebida_em|date:"d/m/Y" }}<div class="small text-muted">{{ d.get_origem_display }}</div></td>
+    <td>{{ d.assunto }}{% if d.reenvios %} <span class="badge bg-info-subtle text-info-emphasis">reenviada {{ d.reenvios }}x</span>{% endif %}
+        <div class="small text-muted">{{ d.documentos.all|length }} documento(s){% if d.responsavel %} · com {{ d.responsavel.get_full_name|default:d.responsavel.username }}{% endif %}</div></td>
+    <td>{{ d.remetente_nome }}</td>
+    <td>{% if d.credor %}{{ d.credor }}{% else %}<span class="text-muted fst-italic">—</span>{% endif %}</td>
+    <td class="text-end">{% if d.valor_informado is not None %}{{ d.valor_informado|br_currency }}{% else %}—{% endif %}</td>
+    <td>{{ d.vencimento_informado|date:"d/m/Y"|default:"—" }}</td>
+    <td class="text-center">{% status_badge d %}
+        {% if d.processo_id %}<div><a href="{% url 'pagamentos:process_detail' d.processo_id %}" class="small">processo #{{ d.processo_id }}</a></div>{% endif %}</td>
+</tr>
+{% empty %}
+<tr>
+    <td colspan="8" class="text-center text-muted py-5">
+        <i class="bi bi-inbox fs-2 d-block mb-2 text-secondary"></i>
+        Nenhuma demanda nesta visão.
+    </td>
+</tr>
+{% endfor %}
+{% endblock %}

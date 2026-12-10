@@ -28,6 +28,93 @@
 {% block detail_body %}
 	{% include "layouts/_messages.html" %}
 
+	<div class="row g-3 mb-3">
+		<div class="col-lg-7">
+			<div class="card shadow-sm border-0 h-100" id="card-presidencia">
+				<div class="card-header bg-white fw-bold"><i class="bi bi-diagram-3"></i> Pauta e distribuição</div>
+				<div class="card-body">
+					<div class="small text-muted mb-2">
+						Período: {% if reuniao.periodo_inicio %}pagamentos de {{ reuniao.periodo_inicio|date:"d/m/Y" }} a {{ reuniao.periodo_fim|date:"d/m/Y" }}{% else %}não definido{% endif %}
+						· {{ reuniao.get_criterio_distribuicao_display }}
+						· Revisão {% if modo_revisao == "risco" %}por risco com amostra{% if reuniao.semente_amostra %} (semente {{ reuniao.semente_amostra }}){% endif %}{% if fora_da_amostra %} · {{ fora_da_amostra }} fora da amostra{% endif %}{% else %}integral{% endif %}
+						{% if fora_da_pauta %}<span class="badge bg-danger ms-1" id="fora-da-pauta">{{ fora_da_pauta }} processo(s) do período fora da pauta</span>{% endif %}
+					</div>
+					{% if pode_presidir %}
+					<form method="post" action="{% url 'pagamentos:definir_periodo_reuniao_action' reuniao.id %}" class="row g-2 align-items-end mb-2" id="form-periodo">
+						{% csrf_token %}
+						<div class="col-md-3"><label class="small fw-bold">Pagamentos de</label><input type="date" name="periodo_inicio" value="{{ reuniao.periodo_inicio|date:'Y-m-d' }}" class="form-control form-control-sm"></div>
+						<div class="col-md-3"><label class="small fw-bold">até</label><input type="date" name="periodo_fim" value="{{ reuniao.periodo_fim|date:'Y-m-d' }}" class="form-control form-control-sm"></div>
+						<div class="col-md-4"><label class="small fw-bold">Distribuição</label>
+							<select name="criterio_distribuicao" class="form-select form-select-sm">{% for v, r in criterios %}<option value="{{ v }}" {% if reuniao.criterio_distribuicao == v %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+						<div class="col-md-2"><button class="btn btn-sm btn-outline-primary w-100">Salvar</button></div>
+					</form>
+					<div class="d-flex flex-wrap gap-2">
+						<form method="post" action="{% url 'pagamentos:montar_pauta_periodo_action' reuniao.id %}" id="form-pauta-periodo">{% csrf_token %}
+							<button class="btn btn-sm btn-primary" {% if not reuniao.periodo_inicio %}disabled{% endif %}><i class="bi bi-list-check"></i> Incluir todos os processos do período</button></form>
+						<form method="post" action="{% url 'pagamentos:recalcular_risco_reuniao_action' reuniao.id %}" id="form-risco">{% csrf_token %}
+							<button class="btn btn-sm btn-outline-secondary"><i class="bi bi-speedometer2"></i> Recalcular risco</button></form>
+						<form method="post" action="{% url 'pagamentos:distribuir_pauta_action' reuniao.id %}" id="form-distribuir">{% csrf_token %}
+							<button class="btn btn-sm btn-outline-primary" {% if not membros_distribuicao %}disabled title="Cadastre os membros do Conselho"{% endif %}><i class="bi bi-shuffle"></i> Distribuir entre os conselheiros</button>
+							<label class="small ms-1"><input type="checkbox" name="redistribuir" class="form-check-input"> refazer as pendentes</label></form>
+					</div>
+					{% endif %}
+				</div>
+			</div>
+		</div>
+		<div class="col-lg-5">
+			<div class="card shadow-sm border-0 h-100" id="card-carga">
+				<div class="card-header bg-white fw-bold"><i class="bi bi-people"></i> Relatores</div>
+				<div class="card-body p-0">
+					<table class="table table-sm mb-0">
+						<thead class="table-light"><tr><th class="ps-3">Relator</th><th class="text-end">Processos</th><th class="text-end">Valor</th><th class="text-end">Analisados</th></tr></thead>
+						<tbody>
+						{% for linha in carga %}
+						<tr><td class="ps-3">{% if linha.relator %}{{ linha.relator }}{% else %}<span class="text-danger">sem relator</span>{% endif %}</td>
+							<td class="text-end">{{ linha.total }}</td><td class="text-end">{{ linha.valor|br_currency }}</td>
+							<td class="text-end">{{ linha.concluidas }}/{{ linha.total }}{% if linha.diligencias %} <span class="badge bg-warning text-dark">{{ linha.diligencias }} dilig.</span>{% endif %}</td></tr>
+						{% empty %}
+						<tr><td colspan="4" class="text-center text-muted py-3 small">Pauta ainda não distribuída.</td></tr>
+						{% endfor %}
+						</tbody>
+					</table>
+				</div>
+				{% if pode_presidir %}
+				<div class="card-footer bg-white">
+					{% if pendencias_conclusao %}
+					<ul class="small text-muted mb-2" id="pendencias-conclusao">{% for p in pendencias_conclusao %}<li>{{ p }}</li>{% endfor %}</ul>
+					{% endif %}
+					<form method="post" action="{% url 'pagamentos:concluir_reuniao_action' reuniao.id %}" id="form-concluir">{% csrf_token %}
+						<button class="btn btn-sm btn-success w-100" {% if pendencias_conclusao %}disabled{% endif %}><i class="bi bi-check2-all"></i> Concluir reunião</button></form>
+				</div>
+				{% endif %}
+			</div>
+		</div>
+	</div>
+
+	<div class="card shadow-sm border-0 mb-3" id="card-dossie">
+		<div class="card-body d-flex flex-wrap align-items-center gap-3">
+			<div class="fw-bold"><i class="bi bi-journal-text"></i> Dossiê e parecer</div>
+			<a href="{% url 'pagamentos:dossie_reuniao_pdf_detail' reuniao.id %}" target="_blank" class="btn btn-sm btn-outline-dark" id="link-dossie-pdf"><i class="bi bi-file-pdf"></i> Dossiê (PDF)</a>
+			<a href="{% url 'pagamentos:dossie_reuniao_planilha_detail' reuniao.id %}" class="btn btn-sm btn-outline-success" id="link-dossie-planilha"><i class="bi bi-file-earmark-spreadsheet"></i> Planilha</a>
+			{% if reuniao.parecer_numero %}
+			<span class="small">Parecer nº <strong>{{ reuniao.parecer_numero }}</strong> registrado em {{ reuniao.parecer_registrado_em|date:"d/m/Y H:i" }}{% if reuniao.parecer_assinado %} · <a href="{{ reuniao.parecer_assinado.url }}" target="_blank">PDF assinado</a>{% endif %}</span>
+			{% elif parecer_externo %}
+			<span class="small" id="parecer-enviado">Minuta e dossiê no sistema de processos: <strong>{{ parecer_externo.protocolo }}</strong>, aguardando as assinaturas. Ao voltar assinado, a pauta é aprovada e a reunião concluída.</span>
+			{% elif pode_presidir %}
+			{% if sistema_processos_ativo %}
+			<form method="post" action="{% url 'pagamentos:enviar_parecer_reuniao_action' reuniao.id %}" id="form-enviar-parecer">{% csrf_token %}
+				<button class="btn btn-sm btn-primary" {% if pendencias_parecer %}disabled title="Conclua as análises antes"{% endif %}><i class="bi bi-send"></i> Enviar para assinatura</button></form>
+			{% endif %}
+			<form method="post" enctype="multipart/form-data" action="{% url 'pagamentos:registrar_parecer_reuniao_action' reuniao.id %}" class="d-flex flex-wrap gap-2 align-items-center ms-auto" id="form-parecer">{% csrf_token %}
+				<input type="text" name="parecer_numero" class="form-control form-control-sm" style="width: 10rem" placeholder="Nº do parecer" required>
+				<input type="file" name="parecer_assinado" accept="application/pdf" class="form-control form-control-sm" style="width: 16rem" required>
+				<button class="btn btn-sm btn-success" {% if pendencias_parecer %}disabled title="Conclua as análises antes"{% endif %}><i class="bi bi-patch-check"></i> Registrar parecer assinado e aprovar</button>
+			</form>
+			{% endif %}
+		</div>
+		{% if pode_presidir and not reuniao.parecer_numero %}<div class="card-footer bg-white small text-muted">O parecer assinado aprova de uma vez todos os processos da pauta que aguardam o Conselho e conclui a reunião. Exige 100% das análises registradas, sem diligência pendente.</div>{% endif %}
+	</div>
+
 	<!-- Selection action bar -->
 	<div id="start-conselho-bar" class="alert alert-info d-flex align-items-center gap-3 mb-3 shadow-sm">
 		<i class="bi bi-check2-square fs-5"></i>
@@ -62,6 +149,8 @@
 						<th>N° SISCAC</th>
 						<th>Data Pag.</th>
 						<th class="text-end pe-4">Valor</th>
+						<th class="text-center">Risco</th>
+						<th>Relator / análise</th>
 						<th class="text-center">Ações</th>
 					</tr>
 				</thead>
@@ -80,6 +169,26 @@
 						<td>{{ processo.n_pagamento_siscac|default:"-" }}</td>
 						<td>{{ processo.data_pagamento|br_date }}</td>
 						<td class="text-end pe-4 fw-bold text-dark">{{ processo.valor_liquido|br_currency }}</td>
+						<td class="text-center small">
+							{% with a=processo.analise_conselho %}{% if a %}
+							<span class="badge {% if a.pontuacao_risco >= 5 %}bg-danger{% elif a.pontuacao_risco > 0 %}bg-warning text-dark{% else %}bg-light text-muted border{% endif %}" title="{% for m in a.motivos_risco %}{{ m.descricao }}{% if m.detalhe %} ({{ m.detalhe }}){% endif %}{% if not forloop.last %}; {% endif %}{% empty %}Nenhum sinal de risco{% endfor %}">{{ a.pontuacao_risco }}</span>
+							{% if not a.selecionada %}<div><span class="badge bg-light text-muted border">fora da amostra</span></div>{% endif %}
+							{% endif %}{% endwith %}
+						</td>
+						<td class="small">
+							{% with a=processo.analise_conselho %}
+							{% if a %}
+								{% if pode_presidir and a.selecionada and a.situacao != "sem_ressalvas" and a.situacao != "com_ressalva" %}
+								<form method="post" action="{% url 'pagamentos:atribuir_relator_action' a.pk %}" class="d-flex gap-1">{% csrf_token %}
+									<select name="relator" class="form-select form-select-sm" onchange="this.form.submit()">
+										<option value="">— sem relator —</option>
+										{% for m in membros_distribuicao %}<option value="{{ m.pk }}" {% if a.relator_id == m.pk %}selected{% endif %}>{{ m.usuario.get_full_name|default:m.usuario.username }}</option>{% endfor %}
+									</select></form>
+								{% else %}{{ a.relator|default:"—" }}{% endif %}
+								<span class="badge {% if a.situacao == 'pendente' %}bg-secondary{% elif a.situacao == 'diligencia' %}bg-warning text-dark{% elif a.situacao == 'com_ressalva' %}bg-info{% else %}bg-success{% endif %}">{{ a.get_situacao_display }}</span>
+							{% else %}<span class="text-muted">—</span>{% endif %}
+							{% endwith %}
+						</td>
 						<td class="text-center d-flex justify-content-center gap-1">
 							<a href="{% url 'pagamentos:conselho_processo_detail' pk=processo.id %}"
 							   class="btn btn-sm btn-info text-white fw-bold shadow-sm"
@@ -95,7 +204,7 @@
 					</tr>
 					{% empty %}
 					<tr>
-						<td colspan="9" class="text-center py-5 text-muted">
+						<td colspan="11" class="text-center py-5 text-muted">
 							<i class="bi bi-inbox fs-2 d-block mb-2 text-secondary"></i>
 							Nenhum processo nesta pauta.
 						</td>

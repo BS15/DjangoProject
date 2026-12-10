@@ -48,3 +48,7 @@ site/
 local/
 simulacao/acervo/documentos/
 simulacao/saidas/
+coverage.xml
+
+# Certificados TLS do nginx (docker-compose.tls.yml)
+nginx/certs/
