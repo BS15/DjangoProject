@@ -80,7 +80,7 @@ def expandir_auto(agentes: list[str], acervo, casos: list[str] | None) -> list[s
 _MODULOS_AUTENTIQUE = (
     "commons.shared.integracoes.autentique",
     "apps.verbas_indenizatorias.views.solicitacoes.actions",
-    "apps.verbas_indenizatorias.views.diarias.signatures",
+    "commons.shared.signature_services",
 )
 
 
