@@ -6,15 +6,33 @@ Playback, no navegador, de uma rodada da simulação já concluída: escritório
 
 ## Situação
 
-Entregas 1 a 4 de 5: normalizador, `cena.json` em cada rodada, servidor local, player em texto e escritório em
-pixel-art (Canvas) com as pessoas nas mesas, destaque de quem age e de quem recebe a pasta e balão com o ícone
-da categoria. Clicar numa mesa leva à próxima ação daquela pessoa. Sobre o avatar de quem age, um balão diz o que está sendo feito
-("Empenhando o processo 6 (C02)"), o resultado ("Processo 6 empenhado com sucesso → AGUARDANDO LIQUIDACAO" ou
-"Processo 15 não lançado para pagamento: <motivo da tela>") e o encaminhamento ("Encaminhado a Isabel Costa
-(Fiscais) para atestar a nota"). A tela de animação tem tamanho fixo (960 × 504 px) e a caixa de observações
-rola por dentro. A animação completa (pastas andando,
-telefone, moedas, travamento) vem na entrega 5. Rodadas sem `cena.json` (anteriores) abrem com as chegadas
-tiradas do YAML dos casos.
+As 5 entregas do plano estão feitas: normalizador, `cena.json` em cada rodada, servidor local, player em texto,
+escritório em pixel-art (Canvas) e animação completa.
+
+- Sobre o avatar de quem age, um balão mostra três coisas:
+  - o que está sendo feito ("Empenhando o processo 6 (C02)");
+  - o resultado ("Processo 6 empenhado com sucesso → AGUARDANDO LIQUIDACAO") ou o motivo da falha;
+  - o encaminhamento ("Encaminhado a Isabel Costa (Fiscais) para atestar a nota").
+- Cada item tem uma pasta. Ela fica sobre a mesa de quem vai mexer nela a seguir: até 3 empilhadas, depois a
+  contagem. Encerrado, o item vai para o Arquivo. Quando a pasta muda de mesa, ela anda até a mesa seguinte.
+- Animação por categoria:
+  - correio: envelope, pacote ou tela sai da Caixa Postal; o protocolo passa pelo Balcão;
+  - digitar: monitor e teclas;
+  - anexar: folha e clipe;
+  - carimbar: carimbo e visto verde;
+  - dinheiro: moeda vai ao Banco ou à Receita; no empenho, fica na mesa;
+  - encaminhar: a pasta anda;
+  - recusa: avatar balança e aparece um X; no erro do servidor, fumaça e ⚠;
+  - conversa: telefone toca com o credor ao lado; "…" do agente Claude; "!" e "?" das observações.
+- Item travado: cadeado e Zzz sobre a pasta parada.
+- Fim da rodada: placar com os casos por situação e o custo.
+- Comportamento da tela:
+  - a animação acompanha a velocidade escolhida;
+  - o filtro por caso esconde as pastas dos outros casos;
+  - "Reduzir animações" mostra só o quadro final, sem deslocamento.
+- A tela de animação tem tamanho fixo (960 × 504 px), e a caixa de observações rola por dentro.
+- Clicar numa mesa leva à próxima ação daquela pessoa.
+- Rodadas sem `cena.json` (anteriores à entrega 2) abrem com as chegadas tiradas do YAML dos casos.
 
 ## Como abrir (Codespaces ou local)
 
@@ -48,7 +66,7 @@ Não importa Django: lê os arquivos da rodada e o YAML do acervo.
 | `narrativa.py` | Frase de cada ação, chegada e evento: fazendo, resultado (ou motivo da falha) e encaminhamento |
 | `normalizar.py` | Junta os artefatos numa lista de batidas ordenada, com chegadas, conversas, achados, entregas entre mesas e o fim da rodada |
 | `servidor.py` | Servidor stdlib: página, `/api/rodadas`, `/api/rodadas/<id>`, `POST /api/normalizar`; CSP e caminhos restritos |
-| `static/` | `index.html`, `estilo.css` e `js/` (`dados.js`, `reprodutor.js`, `hud.js`, `principal.js`, `palco.js`, `mapa.js`, `sprites.js`); texto sempre por `textContent` ou `fillText` |
+| `static/` | `index.html`, `estilo.css` e `js/` (`dados.js`, `reprodutor.js`, `hud.js`, `principal.js`, `palco.js`, `animacoes.js`, `mapa.js`, `sprites.js`); texto sempre por `textContent` ou `fillText` |
 | `static/sprites/sprites.json` | Pixel-art em texto: paleta e sprites de 16 × 16 (pessoa, mesa, objetos). Letras de `variaveis` mudam por pessoa |
 | `planta.json` | Zonas, mesas, objetos, mesa de cada pessoa e zona por grupo do GeCap |
 
@@ -64,5 +82,7 @@ na horizontal, `[x, y, 0, altura]` na vertical).
 ## Testes
 
 ```bash
-pytest tests/simulacao/test_visualizador_normalizar.py tests/simulacao/test_visualizador_servidor.py tests/simulacao/test_visualizador_planta.py tests/simulacao/test_visualizador_narrativa.py
+pytest tests/simulacao/test_visualizador_normalizar.py tests/simulacao/test_visualizador_servidor.py tests/simulacao/test_visualizador_planta.py tests/simulacao/test_visualizador_narrativa.py tests/simulacao/test_visualizador_animacoes.py
 ```
+
+O teste das pastas roda `animacoes.js` no Node, quando ele está instalado; sem Node, esse teste é pulado.
