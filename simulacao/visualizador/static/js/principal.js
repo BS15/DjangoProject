@@ -2,7 +2,7 @@
 import { carregarPlanta, carregarRodada, enviarArquivos, listarRodadas } from "./dados.js";
 import { Hud } from "./hud.js";
 import { Palco } from "./palco.js";
-import { Reprodutor } from "./reprodutor.js";
+import { INTERVALO_BASE_MS, Reprodutor } from "./reprodutor.js";
 
 const $ = (id) => document.getElementById(id);
 const reprodutor = new Reprodutor();
@@ -33,7 +33,10 @@ function abrir(linha) {
     reprodutor.pausar();
     reprodutor.irParaBatida(i);
   });
-  if (palco) palco.montar(linha);
+  if (palco) {
+    palco.montar(linha);
+    palco.filtrarCaso($("caso").value);
+  }
   const r = linha.rodada || {};
   avisar([
     r.chegadas_aproximadas ? "Rodada sem cena.json: chegadas aproximadas pelo YAML dos casos" : "",
@@ -81,9 +84,13 @@ $("voltar").addEventListener("click", () => { reprodutor.pausar(); reprodutor.pa
 $("avancar").addEventListener("click", () => { reprodutor.pausar(); reprodutor.passo(1); });
 $("inicio").addEventListener("click", () => { reprodutor.pausar(); reprodutor.inicio(); });
 $("proximo-dia").addEventListener("click", () => reprodutor.proximoDia());
-$("velocidade").addEventListener("change", (e) => reprodutor.definirVelocidade(e.target.value));
+$("velocidade").addEventListener("change", (e) => {
+  reprodutor.definirVelocidade(e.target.value);
+  if (palco) palco.definirDuracao(INTERVALO_BASE_MS * 0.9 / reprodutor.velocidade);
+});
 $("caso").addEventListener("change", (e) => {
   reprodutor.filtrar(e.target.value);
+  if (palco) palco.filtrarCaso(e.target.value);
   const url = new URL(location.href);
   if (e.target.value) url.searchParams.set("caso", e.target.value);
   else url.searchParams.delete("caso");
@@ -141,6 +148,7 @@ async function iniciar() {
     try {
       palco = await Palco.criar($("palco"), planta);
       palco.reduzido = movimentoReduzido;
+      palco.definirDuracao(INTERVALO_BASE_MS * 0.9 / reprodutor.velocidade);
       palco.aoClicar = proximaDe;
     } catch (erro) {
       avisar([`Escritório indisponível (${erro.message}); seguindo só com o texto.`]);

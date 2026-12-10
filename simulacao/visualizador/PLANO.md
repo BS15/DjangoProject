@@ -494,10 +494,9 @@ Cada entrega é um PR pequeno para a `simulacao`, partindo da ponta atual (sem e
 | **4** | **Escritório estático** | `sprites.js`, `mapa.js`, `palco.js`: tiles, zonas com placa, mesas e avatares parados com nome; destaque na mesa de quem age em cada batida; ícone da categoria em balão | Abre a rodada nova (33 casos) e a rodada 4 com IA, todo mundo na mesa certa; pessoa fora da planta senta no hot desk |
 | **5** | **Animação completa** | `animacoes.js`: as 8 categorias, pastas andando entre mesas e para o Arquivo, NPCs no Mundo Externo, telefone, banco, balão "…" das conversas de IA, cadeado/Zzz no travamento, placar final, modo reduzido | Revisão visual numa rodada real; teste de fumaça opcional com o Playwright já instalado (carregar, dar play, sem erro no console) |
 
-Situação: entregas 1 (normalizador, categorias, planta e CLI), 2 (`cena.json` gravado pela rodada) e 3
-(servidor e player em texto) e 4 (escritório em Canvas) feitas, com testes em
-`tests/simulacao/test_visualizador_*.py`. Próxima: entrega 5. Os sprites ficam em `static/sprites/sprites.json`
-(dados, testáveis em Python) e não dentro do `sprites.js`.
+Situação: entregas 1 a 5 feitas, com testes em `tests/simulacao/test_visualizador_*.py`. O estado das pastas
+(`posicoesDasPastas` em `animacoes.js`) é conferido no Node, quando instalado. Os sprites ficam em
+`static/sprites/sprites.json` (dados, testáveis em Python) e não dentro do `sprites.js`.
 No upload, o corpo é JSON com o texto de cada arquivo (não multipart): mais simples e sem o módulo `cgi`,
 removido no Python 3.13.
 

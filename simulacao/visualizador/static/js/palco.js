@@ -1,6 +1,8 @@
 // Palco: o escritório em Canvas. Pixel-art em resolução lógica (16 px por bloco), ampliado por fator inteiro;
-// nomes e placas em texto nítido por cima. Nesta etapa: mesas, avatares parados (respiração leve), destaque de
-// quem age e de quem recebe a pasta, balão com o ícone da categoria. O texto vem dos dados por fillText.
+// nomes e placas em texto nítido por cima. Mesas, avatares (respiração leve), pastas sobre as mesas e no Arquivo,
+// destaque de quem age e de quem recebe, animação da categoria (animacoes.js), balão com a narrativa e placar
+// no fim. O texto vem dos dados por fillText.
+import { animar, deslocamentoDoAtor, pastaEmTransito, posicoesDasPastas } from "./animacoes.js";
 import { desenharFundo, posicaoDe } from "./mapa.js";
 import { iconeDe, linhasDaBatida } from "./hud.js";
 import { Sprites } from "./sprites.js";
@@ -8,7 +10,11 @@ import { Sprites } from "./sprites.js";
 const ESCALA = 3;
 const CORES = { ativo: "#ffd166", destino: "#6cb4ee", falha: "#ff6b6b", texto: "#f7f1e3", sombra: "#1a1423" };
 const DESLOCAMENTO_PESSOA = 8; // a pessoa senta atrás da mesa: o corpo entra 8 px no bloco da mesa
-const LUGARES = { mundo: "caixa_postal", arquivo: "arquivo", banco: "banco", receita: "receita", telefone: "telefone" };
+const LUGARES = { mundo: "caixa_postal", arquivo: "arquivo", banco: "banco", receita: "receita", telefone: "telefone",
+  balcao: "balcao" };
+const PASTAS_VISIVEIS = 3; // por mesa; acima disso, mostra a contagem
+const SITUACOES = [["CONFERE", "🏅 Confere"], ["DEFEITO_PASSOU", "⚠ Defeito passou"], ["DIVERGE", "≠ Diverge"],
+  ["TRAVADO", "🔒 Travado"], ["NAO_COBERTO", "— Não coberto"]];
 
 export class Palco {
   constructor(container, planta, sprites) {
@@ -26,6 +32,11 @@ export class Palco {
     this.fundo = desenharFundo(planta, sprites);
     this.pessoas = [];
     this.batida = null;
+    this.linhaDoTempo = { batidas: [], casos: {}, rodada: {} };
+    this.pastas = new Map();
+    this.caso = "";
+    this.duracao = 630;
+    this.inicio = 0;
     this.reduzido = false;
     this.aoClicar = null;
     this.quadro = 0;
@@ -45,13 +56,36 @@ export class Palco {
       return { ...p, x: posicao.x, y: posicao.y,
         aparencia: (aparencias[p.chave] || {}).aparencia || Sprites.aparenciaPadrao(p.chave) };
     }).sort((a, b) => a.y - b.y || a.x - b.x);
+    this.linhaDoTempo = linhaDoTempo;
     this.batida = null;
+    this.pastas = new Map();
     this.desenhar();
   }
 
   mostrar(batida) {
     this.batida = batida;
+    this.pastas = batida ? posicoesDasPastas(this.linhaDoTempo.batidas || [], batida.i) : new Map();
+    this.inicio = performance.now();
     this.desenhar();
+  }
+
+  // Duração da animação de uma batida (acompanha a velocidade do reprodutor).
+  definirDuracao(ms) {
+    this.duracao = Math.max(80, Number(ms) || 630);
+  }
+
+  filtrarCaso(caso) {
+    this.caso = caso || "";
+    this.desenhar();
+  }
+
+  mostraCaso(caso) {
+    return !this.caso || !caso || caso === this.caso;
+  }
+
+  get progresso() {
+    if (this.reduzido || !this.batida) return 1;
+    return Math.min(1, (performance.now() - this.inicio) / this.duracao);
   }
 
   // Ponto (em blocos) onde fica cada ator: mesa da pessoa ou objeto do mundo.
@@ -62,9 +96,66 @@ export class Palco {
     return objeto ? { x: objeto.x, y: objeto.y } : null;
   }
 
+  // Centro (em pixels lógicos) do tampo da mesa de uma pessoa ou de um objeto do mundo.
+  centroDe(chave) {
+    const lugar = this.lugarDe(chave);
+    return lugar ? { x: (lugar.x + 0.5) * this.bloco, y: lugar.y * this.bloco + 4 } : null;
+  }
+
+  // Onde a pasta de um item está estacionada agora (para o cadeado e o Zzz).
+  centroDaPasta(ref) {
+    const pasta = this.pastas.get(ref);
+    return pasta ? this.centroDe(pasta.com) : null;
+  }
+
+  // Primitivas em pixels lógicos, usadas pelas animações.
+  sprite(nome, x, y, aparencia = null) {
+    const imagem = this.sprites.imagem(nome, aparencia);
+    if (imagem) this.ctx.drawImage(imagem, Math.round(x) * ESCALA, Math.round(y) * ESCALA,
+      imagem.width * ESCALA, imagem.height * ESCALA);
+  }
+
+  retangulo(x, y, largura, altura, cor, contorno = null) {
+    const { ctx } = this;
+    ctx.fillStyle = cor;
+    ctx.fillRect(Math.round(x) * ESCALA, Math.round(y) * ESCALA, largura * ESCALA, altura * ESCALA);
+    if (contorno) {
+      ctx.strokeStyle = contorno;
+      ctx.lineWidth = ESCALA;
+      ctx.strokeRect(Math.round(x) * ESCALA, Math.round(y) * ESCALA, largura * ESCALA, altura * ESCALA);
+    }
+  }
+
+  linha(pontos, cor, espessura = 1) {
+    const { ctx } = this;
+    ctx.strokeStyle = cor;
+    ctx.lineWidth = espessura * ESCALA;
+    ctx.beginPath();
+    pontos.forEach(([x, y], k) => (k ? ctx.lineTo(x * ESCALA, y * ESCALA) : ctx.moveTo(x * ESCALA, y * ESCALA)));
+    ctx.stroke();
+  }
+
+  circulo(x, y, raio, cor, contorno = null) {
+    const { ctx } = this;
+    ctx.beginPath();
+    ctx.arc(x * ESCALA, y * ESCALA, raio * ESCALA, 0, Math.PI * 2);
+    ctx.fillStyle = cor;
+    ctx.fill();
+    if (contorno) {
+      ctx.strokeStyle = contorno;
+      ctx.lineWidth = ESCALA * 0.7;
+      ctx.stroke();
+    }
+  }
+
+  texto(texto, x, y, { tamanho = 9, cor = CORES.texto } = {}) {
+    this._texto(texto, x * ESCALA, y * ESCALA, { tamanho, cor, negrito: true });
+  }
+
   _laco(tempo) {
     const quadro = this.reduzido ? 0 : Math.floor(tempo / 600) % 2;
-    if (quadro !== this.quadro) {
+    const animando = !this.reduzido && this.batida && performance.now() - this.inicio < this.duracao + 50;
+    if (quadro !== this.quadro || animando) {
       this.quadro = quadro;
       this.desenhar();
     }
@@ -94,18 +185,71 @@ export class Palco {
     }
 
     // Pessoas atrás das mesas, de cima para baixo.
+    const t = this.progresso;
     for (const pessoa of this.pessoas) {
       const ativa = pessoa.chave === ator;
       const sprite = this.sprites.imagem(this.quadro && ativa ? "pessoa_b" : "pessoa", pessoa.aparencia);
       const mesa = this.sprites.imagem(ativa ? "mesa_ativa" : "mesa");
-      const px = pessoa.x * bloco;
+      const px = pessoa.x * bloco + (ativa ? deslocamentoDoAtor(b, t) : 0);
       const py = pessoa.y * bloco;
       if (sprite) ctx.drawImage(sprite, px * S, (py - bloco + DESLOCAMENTO_PESSOA) * S, bloco * S, bloco * S);
-      if (mesa) ctx.drawImage(mesa, px * S, py * S, bloco * S, bloco * S);
+      if (mesa) ctx.drawImage(mesa, pessoa.x * bloco * S, py * S, bloco * S, bloco * S);
     }
 
+    this._pastas(t);
+    if (b) animar(this, b, t);
     this._rotulos();
-    if (b) this._balao(b);
+    if (b && b.tipo === "parada") this._placar();
+    else if (b) this._balao(b);
+  }
+
+  // Pastas estacionadas: empilhadas sobre a mesa de quem está com elas (até 3, depois a contagem) e no Arquivo.
+  // A pasta em trânsito nesta batida só aparece no destino quando a animação termina.
+  _pastas(t) {
+    const transito = t < 1 ? pastaEmTransito(this.batida) : null;
+    const porLugar = new Map();
+    for (const pasta of this.pastas.values()) {
+      if (!this.mostraCaso(pasta.caso) || (transito && transito.ref === pasta.ref)) continue;
+      if (!porLugar.has(pasta.com)) porLugar.set(pasta.com, []);
+      porLugar.get(pasta.com).push(pasta);
+    }
+    for (const [chave, pastas] of porLugar) {
+      const centro = this.centroDe(chave);
+      if (!centro) continue;
+      pastas.slice(0, PASTAS_VISIVEIS).forEach((pasta, k) => {
+        this.sprite("pasta", centro.x - 2 + k * 2, centro.y - 3 - k * 2);
+        if (pasta.travada) this.texto("🔒", centro.x + 9, centro.y - 6, { tamanho: 8 });
+      });
+      if (pastas.length > PASTAS_VISIVEIS || chave === "arquivo") {
+        this.texto(`×${pastas.length}`, centro.x + 18, centro.y + 1, { tamanho: 8, cor: "#ffe28a" });
+      }
+    }
+  }
+
+  // Placar do fim da rodada: contagem de casos por situação e custo.
+  _placar() {
+    const casos = Object.values(this.linhaDoTempo.casos || {});
+    const rodada = this.linhaDoTempo.rodada || {};
+    const linhas = SITUACOES.map(([codigo, rotulo]) => [rotulo, casos.filter((c) => c.situacao === codigo).length])
+      .filter(([, n]) => n);
+    linhas.unshift(["Casos", casos.length]);
+    if (rodada.com_ia) linhas.push(["Custo (US$)", Number(rodada.usd || 0).toFixed(2)]);
+    const { ctx } = this;
+    const largura = 360 * ESCALA / 1.5;
+    const altura = (linhas.length * 22 + 70) * ESCALA / 1.5;
+    const x = (this.tela.width - largura) / 2;
+    const y = (this.tela.height - altura) / 2;
+    ctx.fillStyle = "rgba(26, 20, 35, 0.92)";
+    ctx.fillRect(x, y, largura, altura);
+    ctx.strokeStyle = CORES.ativo;
+    ctx.lineWidth = ESCALA;
+    ctx.strokeRect(x, y, largura, altura);
+    this._texto("Fim da rodada", this.tela.width / 2, y + 14, { tamanho: 14, cor: CORES.ativo, negrito: true });
+    linhas.forEach(([rotulo, valor], k) => {
+      const ly = y + 60 + k * 22 * ESCALA / 1.5;
+      this._texto(rotulo, x + 30, ly, { tamanho: 11, alinhamento: "left" });
+      this._texto(String(valor), x + largura - 30, ly, { tamanho: 11, alinhamento: "right", negrito: true });
+    });
   }
 
   _texto(texto, x, y, { tamanho = 11, cor = CORES.texto, alinhamento = "center", negrito = false } = {}) {
@@ -139,7 +283,9 @@ export class Palco {
 
   // Balão sobre o avatar: ícone + o que está fazendo, o resultado e o encaminhamento (ou o motivo da falha).
   _balao(batida) {
-    const lugar = this.lugarDe(batida.ator) || this.lugarDe(batida.para);
+    // Chegadas: o balão fica em quem recebe, para não cobrir o caminho do envelope desde a Caixa Postal.
+    const recebe = batida.ator === "mundo" ? this.lugarDe(batida.para) : null;
+    const lugar = recebe || this.lugarDe(batida.ator) || this.lugarDe(batida.para);
     if (!lugar) return;
     const { ctx } = this;
     const S = ESCALA * this.bloco;
