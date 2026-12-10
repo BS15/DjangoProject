@@ -15,9 +15,11 @@ from apps.retencoes.models import RetencaoImposto
 from apps.retencoes.services.impostos import (
     agrupar_retencoes_em_recolhimentos,
     anexar_guia_recolhimento,
+    avisos_competencia_em_curso,
     confirmar_recolhimento,
 )
 from apps.retencoes.views.acesso import acao_de_fluxo
+from commons.workflow.avisos import registrar_avisos
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +65,18 @@ def agrupar_retencoes_action(request: HttpRequest) -> HttpResponse:
                 messages.warning(request, "Nenhuma retenção elegível para agrupamento foi encontrada.")
                 return redirect('retencoes:impostos_list')
 
+            # Competência em curso: não bloqueia, mas exige "Estou ciente" e fica registrado no processo.
+            avisos = avisos_competencia_em_curso(retencoes)
+            if avisos and not request.POST.get("confirmar_avisos"):
+                for aviso in avisos:
+                    messages.error(request, aviso["mensagem"])
+                messages.error(request, 'Confirme "Estou ciente" na revisão para agrupar assim mesmo.')
+                ids = ",".join(str(r.pk) for r in retencoes)
+                return redirect(reverse("retencoes:revisar_agrupamento_detail") + f"?ids={ids}")
             resultado = agrupar_retencoes_em_recolhimentos(retencoes, request.user)
+            for processo in resultado.processos_criados + resultado.processos_atualizados:
+                registrar_avisos(processo, avisos, request.user, contexto="agrupamento de retenções",
+                                 codigo_padrao="retencao_competencia_em_curso")
     except ValidationError as exc:
         for msg in exc.messages:
             messages.error(request, msg)
