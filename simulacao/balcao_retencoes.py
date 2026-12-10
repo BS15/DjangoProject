@@ -62,8 +62,12 @@ class BalcaoRetencoes:
         return recolhimentos
 
     # ------------------------------------------------------------- escrita
-    def agrupar_retencoes(self, retencoes: list[RetencaoImposto]):
-        """Marca as retenções no painel, abre a revisão do agrupamento e confirma."""
+    def agrupar_retencoes(self, retencoes: list[RetencaoImposto], *, ciente: bool = False):
+        """Marca as retenções no painel, abre a revisão do agrupamento e confirma.
+
+        Se a revisão mostrar avisos (ex.: competência em curso) com a caixa "Estou ciente", ela só é marcada
+        com ``ciente``; sem ela, a tela devolve para a revisão sem agrupar.
+        """
         from .balcao import Resultado
 
         ids = [str(r.pk) for r in retencoes]
@@ -75,7 +79,8 @@ class BalcaoRetencoes:
             return Resultado(self.chave, "agrupar_retencoes", ok=False, resposta=revisao,
                              observacao="a revisão do agrupamento não abriu", dados={"retencoes": ids})
         pagina = revisao.url_final
-        resposta = self.sessao.submeter(pagina, reverse("retencoes:agrupar_retencoes_action"))
+        dados = {"confirmar_avisos": "1"} if ciente and 'name="confirmar_avisos"' in getattr(revisao, "_html", "") else None
+        resposta = self.sessao.submeter(pagina, reverse("retencoes:agrupar_retencoes_action"), dados)
         criados = [int(n) for n in re.findall(r"#(\d+)", " ".join(t for _, t in resposta.mensagens))]
         mudaram = [r for r in RetencaoImposto.objects.filter(pk__in=antes) if r.estado != antes[r.pk]]
         resultado = Resultado(self.chave, "agrupar_retencoes", ref=f"processo:{criados[0]}" if criados else "",
