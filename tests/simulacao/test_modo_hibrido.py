@@ -44,7 +44,9 @@ def test_agente_auto_liga_so_quem_deveria_perceber_os_defeitos():
     papeis = papeis_dos_defeitos(acervo, ["C04"])  # D03: fiscal, contas a pagar, ordenador
     assert set(papeis) == {"fiscal", "contas_a_pagar", "ordenador"}
     assert set(papeis_dos_defeitos(acervo, ["C13"])) == {"contas_a_pagar"}
-    assert expandir_auto(["auto", "conselheiro=haiku"], acervo, ["C04"])[0] == "conselheiro=haiku"
+    assert expandir_auto(["auto", "conselheiro=haiku"], acervo, ["C04"])[-1] == "conselheiro=haiku"
+    # Modelo explícito de um papel que o auto também liga: o explícito vem depois e prevalece.
+    assert expandir_auto(["auto", "contas_a_pagar=sonnet"], acervo, ["C04"])[-1] == "contas_a_pagar=sonnet"
     assert expandir_auto(["ordenador"], acervo, ["C01"]) == ["ordenador"]
     with pytest.raises(ValueError, match="nenhum defeito"):
         expandir_auto(["auto"], acervo, ["C01", "C27"])

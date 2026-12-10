@@ -73,7 +73,8 @@ def expandir_auto(agentes: list[str], acervo, casos: list[str] | None) -> list[s
     papeis = papeis_dos_defeitos(acervo, casos)
     if not papeis:
         raise ValueError("--agente auto: nenhum defeito plantado nos casos escolhidos; diga os papéis com --agente.")
-    return [a for a in agentes if a.strip().lower() != "auto"] + papeis
+    # Os papéis do auto vêm antes: um --agente PAPEL=MODELO explícito prevalece sobre o padrão do papel.
+    return papeis + [a for a in agentes if a.strip().lower() != "auto"]
 
 
 # Módulos que importam o envio para assinatura (Autentique): a simulação nunca chama a rede.
