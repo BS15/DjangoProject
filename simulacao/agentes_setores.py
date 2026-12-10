@@ -649,7 +649,8 @@ class KitContasAPagar(FerramentasDeSuprimento, FerramentasDePrestacao, Kit):
         return self._acao(self.balcao.atestar_nota(nota), ref)
 
     def empenhar(self, ref: str) -> str:
-        """Registra o empenho do processo (o PDF da nota de empenho vem do SISCAC).
+        """Registra o empenho do processo. A ferramenta emite a nota de empenho no SISCAC e anexa o PDF
+        (documento orçamentário) sozinha: não espere esse arquivo na caixa postal.
 
         Args:
             ref: processo:<número>.
@@ -685,7 +686,8 @@ class KitContasAPagar(FerramentasDeSuprimento, FerramentasDePrestacao, Kit):
         return self._acao(getattr(self.balcao, etapa)(processo))
 
     def registrar_comprovante(self, ref: str, valor_pago: str) -> str:
-        """Registra o comprovante bancário do pagamento feito hoje.
+        """Registra o comprovante bancário do pagamento feito hoje. A ferramenta baixa o PDF do internet
+        banking e o anexa sozinha: não espere esse arquivo na caixa postal.
 
         Args:
             ref: processo:<número>.
