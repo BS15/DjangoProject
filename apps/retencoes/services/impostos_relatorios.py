@@ -27,10 +27,14 @@ def gerar_relatorio_retencoes_agrupamento_pdf(retencoes, processo_id):
 
     for retencao in retencoes:
         nota_fiscal = getattr(retencao, "nota_fiscal_id", None)
-        beneficiario = ""
         nota_obj = getattr(retencao, "nota_fiscal", None)
-        if nota_obj is not None and getattr(nota_obj, "beneficiario", None) is not None:
-            beneficiario = getattr(nota_obj.beneficiario, "nome", "")
+        # Beneficiário: o da retenção; sem ele, o emitente da nota (quem prestou o serviço).
+        favorecido = getattr(retencao, "beneficiario", None) or getattr(nota_obj, "nome_emitente", None)
+        beneficiario = getattr(favorecido, "nome", "") if favorecido is not None else ""
+        # Data de pagamento: a da retenção; sem ela, a do processo que pagou a nota (base da competência).
+        data_pagamento = getattr(retencao, "data_pagamento", None)
+        if data_pagamento is None and nota_obj is not None:
+            data_pagamento = getattr(getattr(nota_obj, "processo", None), "data_pagamento", None)
 
         codigo_obj = getattr(retencao, "codigo", None)
         codigo_val = getattr(codigo_obj, "codigo", "") if codigo_obj is not None else ""
@@ -43,7 +47,7 @@ def gerar_relatorio_retencoes_agrupamento_pdf(retencoes, processo_id):
                 f"nota_fiscal: {nota_fiscal}",
                 f"beneficiario: {beneficiario}",
                 f"rendimento_tributavel: {_stringify_value(getattr(retencao, 'rendimento_tributavel', None))}",
-                f"data_pagamento: {_stringify_value(getattr(retencao, 'data_pagamento', None))}",
+                f"data_pagamento: {_stringify_value(data_pagamento)}",
                 f"codigo.codigo: {codigo_val}",
                 f"valor: {_stringify_value(getattr(retencao, 'valor', None))}",
                 f"status: {status_val}",
