@@ -1,5 +1,6 @@
 // HUD: caixa de diálogo, relógio e linha do tempo lateral (o escritório fica em palco.js).
 // Todo texto vindo dos artefatos entra por textContent (função el); nada de HTML montado a partir dos dados.
+import { MODOS, ficha, rotuloDoRef } from "./acompanhar.js";
 
 export const ICONES = {
   correio: "✉", digitar: "⌨", anexar: "📎", carimbar: "✔", dinheiro: "$", encaminhar: "➜", recusa: "✖",
@@ -82,11 +83,14 @@ function texto(valor) {
 }
 
 export class Hud {
-  constructor({ quem, corpo, linha, dia, posicao }) {
-    Object.assign(this, { quem, corpo, lista: linha, dia, posicao });
+  constructor({ quem, corpo, linha, dia, posicao, ficha: elementoFicha = null, tituloLinha = null }) {
+    Object.assign(this, { quem, corpo, lista: linha, dia, posicao, elementoFicha, tituloLinha });
     this.itens = new Map();
     this.linhaDoTempo = null;
     this.suave = true;
+    this.aoClicar = () => {};
+    this.aoAcompanhar = null;
+    this.filtro = { modo: "", valor: "" };
   }
 
   nomeDe(chave) {
@@ -98,38 +102,70 @@ export class Hud {
 
   montar(linhaDoTempo, aoClicar) {
     this.linhaDoTempo = linhaDoTempo;
-    this._montarLinha(linhaDoTempo.batidas || [], aoClicar);
+    this.aoClicar = aoClicar;
+    this.filtrar(linhaDoTempo.batidas || [], this.filtro);
   }
 
-  _montarLinha(batidas, aoClicar) {
+  // Monta a lista lateral só com as batidas visíveis. O rótulo omite o que o modo já fixa (o caso, o processo
+  // ou a pessoa acompanhada) e, com uma entidade escolhida, mostra a mudança de estado de cada ação.
+  _montarLinha(batidas) {
     this.lista.replaceChildren();
     this.itens.clear();
+    const modo = this.filtro.valor ? this.filtro.modo : "";
     let diaAnterior = "";
+    const ultimoEstado = new Map();
     for (const batida of batidas) {
       if (batida.dia !== diaAnterior) {
         diaAnterior = batida.dia;
         this.lista.append(el("li", { classe: "dia", texto: formatarDia(batida.dia) }));
       }
-      const quem = batida.ator === "mundo" ? this.nomeDe(batida.para) : this.nomeDe(batida.ator);
-      const item = el("li", {
-        classe: batida.ok === false ? "falha" : "",
-        texto: `${iconeDe(batida)} ${batida.caso ? batida.caso + " " : ""}${quem ? quem + ": " : ""}` +
-          `${batida.narrativa ? batida.narrativa.fazendo.replace(/ \(([^)]*)\)$/, "") : batida.titulo}`,
-      });
+      const chaveQuem = batida.ator === "mundo" ? batida.para : batida.ator;
+      const quem = this.nomeDe(chaveQuem);
+      const fazendo = batida.narrativa ? batida.narrativa.fazendo.replace(/ \(([^)]*)\)$/, "") : batida.titulo;
+      const prefixo = batida.caso && modo !== "caso" && modo !== "processo" ? batida.caso + " " : "";
+      const pessoa = modo === "pessoa" && chaveQuem === this.filtro.valor ? "" : quem;
+      let rotulo = `${iconeDe(batida)} ${prefixo}${pessoa ? pessoa + ": " : ""}${fazendo}`;
+      // Só quando o estado do item muda em relação ao último visto na lista.
+      if (modo && batida.tipo === "acao" && batida.estado_depois) {
+        const anterior = ultimoEstado.get(batida.ref) || batida.estado_antes;
+        if (batida.estado_depois !== anterior) rotulo += ` ⇒ ${estadoLegivel(batida.estado_depois)}`;
+        ultimoEstado.set(batida.ref, batida.estado_depois);
+      }
+      if (modo === "pessoa" && batida.entrega && batida.entrega.para === this.filtro.valor && batida.ator !== this.filtro.valor) {
+        rotulo += " (pasta chega)";
+      }
+      const item = el("li", { classe: batida.ok === false ? "falha" : "", texto: rotulo });
       item.dataset.i = String(batida.i);
-      item.addEventListener("click", () => aoClicar(batida.i));
+      item.addEventListener("click", () => this.aoClicar(batida.i));
       this.itens.set(batida.i, item);
       this.lista.append(item);
     }
   }
 
-  filtrar(visiveis) {
-    const mostrar = new Set(visiveis.map((b) => b.i));
-    const diasVisiveis = new Set(visiveis.map((b) => formatarDia(b.dia)));
-    for (const item of this.lista.children) {
-      item.hidden = item.classList.contains("dia") ? !diasVisiveis.has(item.textContent)
-        : !mostrar.has(Number(item.dataset.i));
+  filtrar(visiveis, filtro = this.filtro) {
+    this.filtro = { modo: (filtro && filtro.modo) || "", valor: (filtro && filtro.valor) || "" };
+    this._montarLinha(visiveis);
+    this._ficha(visiveis);
+  }
+
+  _ficha(visiveis) {
+    const dados = this.linhaDoTempo ? ficha(this.linhaDoTempo, this.filtro, visiveis) : null;
+    if (this.tituloLinha) {
+      const modo = MODOS.find((m) => m.valor === this.filtro.modo);
+      this.tituloLinha.textContent = dados ? `Tramitação · ${modo ? modo.rotulo : ""}` : "Linha do tempo";
     }
+    if (!this.elementoFicha) return;
+    this.elementoFicha.hidden = !dados;
+    if (!dados) {
+      this.elementoFicha.replaceChildren();
+      return;
+    }
+    const par = ([rotulo, valor]) => el("div", {}, el("span", { classe: "rotulo", texto: rotulo + ": " }),
+      document.createTextNode(String(valor)));
+    const trajeto = dados.trajeto.length
+      ? el("details", {}, el("summary", { texto: "Trajeto completo" }), ...dados.trajeto.map(par)) : null;
+    this.elementoFicha.replaceChildren(el("div", { classe: "ficha-titulo", texto: dados.titulo }),
+      ...dados.linhas.map(par), ...(trajeto ? [trajeto] : []));
   }
 
   mostrar(batida, posicao, total) {
@@ -222,8 +258,31 @@ export class Hud {
       adicionar("Motivo", d.motivo_parada);
       linhas.push(this._placar());
     }
+    const atalhos = this._atalhos(batida);
+    if (atalhos) linhas.push(atalhos);
     this.corpo.replaceChildren(...linhas);
     if (this.corpo.parentElement) this.corpo.parentElement.scrollTop = 0;
+  }
+
+  // Botões "Acompanhar": fixam o caso, o processo ou a pessoa desta batida e recomeçam do início dela.
+  _atalhos(batida) {
+    if (!this.aoAcompanhar) return null;
+    const opcoes = [];
+    if (batida.ref) opcoes.push(["processo", batida.ref, rotuloDoRef(batida.ref)]);
+    if (batida.caso) opcoes.push(["caso", batida.caso, batida.caso]);
+    for (const chave of [batida.ator, batida.para, batida.entrega && batida.entrega.para]) {
+      const pessoa = (this.linhaDoTempo.elenco || []).find((p) => p.chave === chave);
+      if (pessoa && !opcoes.some(([, valor]) => valor === chave)) opcoes.push(["pessoa", chave, pessoa.nome]);
+    }
+    const novas = opcoes.filter(([modo, valor]) => modo !== this.filtro.modo || valor !== this.filtro.valor);
+    if (!novas.length) return null;
+    const botoes = novas.map(([modo, valor, rotulo]) => {
+      const botao = el("button", { classe: "atalho", texto: rotulo, titulo: `Acompanhar ${rotulo} do início` });
+      botao.type = "button";
+      botao.addEventListener("click", () => this.aoAcompanhar({ modo, valor }));
+      return botao;
+    });
+    return el("div", { classe: "atalhos" }, el("span", { classe: "rotulo", texto: "Acompanhar: " }), ...botoes);
   }
 
   _placar() {

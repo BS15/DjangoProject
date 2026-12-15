@@ -1,4 +1,6 @@
 // Início do visualizador: lista de rodadas, upload, ligação entre reprodutor e HUD, atalhos de teclado.
+import { MODOS, opcoesDeAcompanhamento } from "./acompanhar.js";
+import { Leitura } from "./leitura_tela.js";
 import { carregarPlanta, carregarRodada, enviarArquivos, listarRodadas } from "./dados.js";
 import { Hud } from "./hud.js";
 import { Palco } from "./palco.js";
@@ -7,9 +9,14 @@ import { INTERVALO_BASE_MS, Reprodutor } from "./reprodutor.js";
 const $ = (id) => document.getElementById(id);
 const reprodutor = new Reprodutor();
 const hud = new Hud({ quem: $("dialogo-quem"), corpo: $("dialogo-corpo"), linha: $("linha"),
-  dia: $("dia"), posicao: $("posicao") });
+  dia: $("dia"), posicao: $("posicao"), ficha: $("ficha"), tituloLinha: $("titulo-linha") });
 let planta = {};
 let palco = null;
+let opcoes = { caso: [], processo: [], pessoa: [] };
+const leitura = new Leitura($("leitura-corpo"), (i) => {
+  reprodutor.pausar();
+  reprodutor.irParaBatida(i);
+});
 
 function avisar(mensagens) {
   const aviso = $("aviso");
@@ -24,18 +31,57 @@ function opcao(valor, rotulo) {
   return elemento;
 }
 
+// Filtro pedido na URL: ?caso=C02, ?processo=processo:5 ou ?pessoa=elisa_souza.
+function filtroDaUrl() {
+  const parametros = new URLSearchParams(location.search);
+  for (const modo of ["processo", "caso", "pessoa"]) {
+    const valor = parametros.get(modo);
+    if (valor && opcoes[modo].some((o) => o.valor === valor)) return { modo, valor };
+  }
+  return { modo: "", valor: "" };
+}
+
+function gravarNaUrl(filtro) {
+  const url = new URL(location.href);
+  for (const modo of ["processo", "caso", "pessoa"]) url.searchParams.delete(modo);
+  if (filtro.modo && filtro.valor) url.searchParams.set(filtro.modo, filtro.valor);
+  history.replaceState(null, "", url);
+}
+
+// Preenche os dois seletores (modo e entidade) conforme o filtro.
+function mostrarSeletores(filtro) {
+  $("modo").value = filtro.modo;
+  const lista = opcoes[filtro.modo] || [];
+  $("alvo").replaceChildren(opcao("", lista.length ? "(escolha)" : "(nenhum nesta rodada)"),
+    ...lista.map((o) => opcao(o.valor, o.rotulo)));
+  $("alvo").value = filtro.valor;
+  $("alvo").hidden = !filtro.modo;
+}
+
+// Aplica o acompanhamento. Ao fixar uma entidade, o playback volta para a primeira batida dela;
+// ao voltar para a esteira, continua de onde estava.
+function acompanhar(filtro) {
+  const novo = { modo: filtro.modo || "", valor: filtro.valor || "" };
+  mostrarSeletores(novo);
+  reprodutor.pausar();
+  reprodutor.filtrar(novo, Boolean(novo.valor));
+  if (palco) palco.filtrar(novo);
+  gravarNaUrl(novo);
+}
+
 function abrir(linha) {
-  const casos = Object.entries(linha.casos || {});
-  $("caso").replaceChildren(opcao("", "todos"), ...casos.map(([id, c]) => opcao(id, `${id} ${c.titulo || ""}`)));
-  const pedido = new URLSearchParams(location.search).get("caso") || "";
-  $("caso").value = linha.casos && linha.casos[pedido] ? pedido : "";
+  opcoes = opcoesDeAcompanhamento(linha);
+  const filtro = filtroDaUrl();
+  mostrarSeletores(filtro);
+  reprodutor.filtro = filtro;
+  hud.filtro = filtro;
   hud.montar(linha, (i) => {
     reprodutor.pausar();
     reprodutor.irParaBatida(i);
   });
   if (palco) {
     palco.montar(linha);
-    palco.filtrarCaso($("caso").value);
+    palco.filtrar(filtro);
   }
   const r = linha.rodada || {};
   avisar([
@@ -43,7 +89,7 @@ function abrir(linha) {
     ...(r.avisos || []),
     r.com_ia ? `Com agentes Claude, US$ ${Number(r.usd || 0).toFixed(2)}` : "",
   ]);
-  reprodutor.caso = $("caso").value;
+  leitura.montar(linha);
   reprodutor.carregar(linha);
 }
 
@@ -69,9 +115,13 @@ async function enviar(arquivos) {
 }
 
 reprodutor.addEventListener("mudou", (evento) => {
-  if (evento.detail === "filtro") hud.filtrar(reprodutor.visiveis);
+  if (evento.detail === "filtro") {
+    hud.filtrar(reprodutor.visiveis, reprodutor.filtro);
+    leitura.filtrar(reprodutor.visiveis, reprodutor.filtro);
+  }
   if (evento.detail !== "estado") {
     hud.mostrar(reprodutor.atual, reprodutor.pos, reprodutor.visiveis.length);
+    leitura.mostrar(reprodutor.atual, hud.suave);
     if (palco) palco.mostrar(reprodutor.atual);
   }
   $("tocar").textContent = reprodutor.tocando ? "⏸" : "▶";
@@ -88,14 +138,34 @@ $("velocidade").addEventListener("change", (e) => {
   reprodutor.definirVelocidade(e.target.value);
   if (palco) palco.definirDuracao(INTERVALO_BASE_MS * 0.9 / reprodutor.velocidade);
 });
-$("caso").addEventListener("change", (e) => {
-  reprodutor.filtrar(e.target.value);
-  if (palco) palco.filtrarCaso(e.target.value);
-  const url = new URL(location.href);
-  if (e.target.value) url.searchParams.set("caso", e.target.value);
-  else url.searchParams.delete("caso");
-  history.replaceState(null, "", url);
+$("modo").replaceChildren(...MODOS.map((m) => opcao(m.valor, m.rotulo)));
+$("modo").addEventListener("change", (e) => {
+  const modo = e.target.value;
+  const lista = opcoes[modo] || [];
+  // Com uma só entidade no modo, ela já fica escolhida.
+  acompanhar({ modo, valor: lista.length === 1 ? lista[0].valor : "" });
+  if (modo && lista.length > 1) $("alvo").focus();
 });
+$("alvo").addEventListener("change", (e) => acompanhar({ modo: $("modo").value, valor: e.target.value }));
+hud.aoAcompanhar = acompanhar;
+
+// Vista: escritório animado (palco + observações) ou leitura (registro em texto). Também ?vista=leitura.
+function mostrarVista(vista) {
+  const lendo = vista === "leitura";
+  $("vista").value = lendo ? "leitura" : "escritorio";
+  $("palco").hidden = lendo;
+  $("dialogo").hidden = lendo;
+  $("leitura").hidden = !lendo;
+  leitura.ativa = lendo;
+  if (lendo) leitura.mostrar(reprodutor.atual, false);
+  const url = new URL(location.href);
+  if (lendo) url.searchParams.set("vista", "leitura");
+  else url.searchParams.delete("vista");
+  history.replaceState(null, "", url);
+}
+$("vista").addEventListener("change", (e) => mostrarVista(e.target.value));
+mostrarVista(new URLSearchParams(location.search).get("vista"));
+$("baixar").addEventListener("click", () => leitura.baixar());
 
 const movimentoReduzido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 $("reduzir").checked = movimentoReduzido;

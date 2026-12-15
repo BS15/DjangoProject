@@ -28,7 +28,8 @@ escritório em pixel-art (Canvas) e animação completa.
 - Fim da rodada: placar com os casos por situação e o custo.
 - Comportamento da tela:
   - a animação acompanha a velocidade escolhida;
-  - o filtro por caso esconde as pastas dos outros casos;
+  - no acompanhamento por caso ou por processo, só ficam as pastas da entidade escolhida; por funcionário,
+    a mesa da pessoa ganha moldura tracejada;
   - "Reduzir animações" mostra só o quadro final, sem deslocamento.
 - A tela de animação tem tamanho fixo (960 × 504 px), e a caixa de observações rola por dentro.
 - Clicar numa mesa leva à próxima ação daquela pessoa.
@@ -46,8 +47,42 @@ No Codespaces, a porta aparece em "Portas" com "Abrir no navegador" (fica privad
 arrastar `trace.jsonl`, `resumo.json`, `agentes.jsonl` e `cena.json` para a página, ou usar "Abrir
 arquivos…": o texto vai ao servidor só para normalizar, nada é gravado.
 
-Controles: espaço (tocar/pausar), ← → (passo), ↓ (próximo dia), Home/End, velocidade, filtro por caso
-(também `?caso=C02` na URL), clique na linha do tempo para pular.
+Controles: espaço (tocar/pausar), ← → (passo), ↓ (próximo dia), Home/End, velocidade, acompanhamento,
+clique na linha do tempo para pular.
+
+## Acompanhamento (caso, processo ou funcionário)
+
+Sem escolha, a rodada toca como esteira: todas as ações do dia, pessoa por pessoa, misturando casos. O
+seletor "Acompanhar" reduz o playback às batidas de uma entidade, na ordem em que aconteceram:
+
+| Modo | Batidas incluídas |
+|---|---|
+| caso | todas as do caso, de todos os itens (diária, processo, suprimento etc.) |
+| processo | as do item escolhido e as do mesmo caso sem item (chegada dos documentos, achados do caso) |
+| funcionário | as em que a pessoa age, recebe documentos ou recebe a pasta |
+
+O fim da rodada fica sempre visível, com o placar. Ao escolher uma entidade, o playback volta para a
+primeira batida dela; ao voltar para "tudo", continua do ponto atual.
+
+- Acima da linha do tempo, uma ficha resume a entidade: caso, estado final, período e número de ações; no
+  modo processo, "Trajeto completo" lista os estados e as pessoas por que a pasta passou.
+- Na linha do tempo, cada ação que muda o estado do item mostra o novo estado (⇒).
+- Na caixa de observações, os botões "Acompanhar" fixam o processo, o caso ou a pessoa da batida atual.
+- Na URL: `?caso=C02`, `?processo=processo:4` ou `?pessoa=elisa_souza`.
+## Vista de leitura
+
+"Ver: leitura" troca o escritório e a caixa de observações por um registro formal em texto das batidas
+visíveis (a rodada inteira ou a entidade acompanhada): atos numerados, agrupados por dia, cada um com autor,
+caso e item, resultado, mudança de estado (só quando muda) e encaminhamento. Chegadas trazem o conteúdo e
+quem recebeu; observações, itens parados e o fim da rodada também entram. As conversas internas dos agentes
+de IA ficam de fora. O ato atual do playback fica destacado; clicar num ato leva o playback até ele.
+"Baixar texto" gera o mesmo registro em `.txt`. Na URL: `?vista=leitura`. Regras em `static/js/leitura.js`
+(sem DOM), tela em `static/js/leitura_tela.js`, testes em `tests/simulacao/test_visualizador_leitura.py`.
+
+## Regras do acompanhamento
+
+- Regras em `static/js/acompanhar.js` (sem DOM), testadas no Node em
+  `tests/simulacao/test_visualizador_acompanhar.py`.
 
 Linha do tempo em JSON, sem servidor:
 
@@ -66,7 +101,7 @@ Não importa Django: lê os arquivos da rodada e o YAML do acervo.
 | `narrativa.py` | Frase de cada ação, chegada e evento: fazendo, resultado (ou motivo da falha) e encaminhamento |
 | `normalizar.py` | Junta os artefatos numa lista de batidas ordenada, com chegadas, conversas, achados, entregas entre mesas e o fim da rodada |
 | `servidor.py` | Servidor stdlib: página, `/api/rodadas`, `/api/rodadas/<id>`, `POST /api/normalizar`; CSP e caminhos restritos |
-| `static/` | `index.html`, `estilo.css` e `js/` (`dados.js`, `reprodutor.js`, `hud.js`, `principal.js`, `palco.js`, `animacoes.js`, `mapa.js`, `sprites.js`); texto sempre por `textContent` ou `fillText` |
+| `static/` | `index.html`, `estilo.css` e `js/` (`dados.js`, `reprodutor.js`, `hud.js`, `principal.js`, `acompanhar.js`, `leitura.js`, `leitura_tela.js`, `palco.js`, `animacoes.js`, `mapa.js`, `sprites.js`); texto sempre por `textContent` ou `fillText` |
 | `static/sprites/sprites.json` | Pixel-art em texto: paleta e sprites de 16 × 16 (pessoa, mesa, objetos). Letras de `variaveis` mudam por pessoa |
 | `planta.json` | Zonas, mesas, objetos, mesa de cada pessoa e zona por grupo do GeCap |
 

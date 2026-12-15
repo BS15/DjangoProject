@@ -30,7 +30,13 @@
           <option value="4">4×</option><option value="8">8×</option>
         </select>
       </label>
-      <label>Caso <select id="caso"><option value="">todos</option></select></label>
+      <label title="Acompanhar um caso, um processo ou um funcionário do início ao fim">Acompanhar
+        <select id="modo"></select>
+      </label>
+      <select id="alvo" aria-label="Entidade acompanhada" hidden></select>
+      <label title="Escritório animado ou registro em texto">Ver
+        <select id="vista"><option value="escritorio">escritório</option><option value="leitura">leitura</option></select>
+      </label>
       <label><input id="reduzir" type="checkbox"> reduzir animações</label>
     </div>
     <div class="grupo relogio"><span id="dia">—</span> <span id="posicao"></span></div>
@@ -41,13 +47,18 @@
   <main class="principal">
     <section class="centro">
       <div id="palco" class="palco" aria-label="Mesas do escritório"></div>
+      <article id="leitura" class="leitura" aria-label="Registro de tramitação" hidden>
+        <div class="leitura-barra"><button id="baixar" type="button" title="Baixar o registro em .txt">Baixar texto</button></div>
+        <div id="leitura-corpo"></div>
+      </article>
       <div id="dialogo" class="dialogo" aria-live="polite">
         <div class="dialogo-quem" id="dialogo-quem"></div>
         <div class="dialogo-corpo" id="dialogo-corpo">Escolha uma rodada ou abra os arquivos de uma.</div>
       </div>
     </section>
     <aside class="lateral">
-      <h2>Linha do tempo</h2>
+      <div id="ficha" class="ficha" aria-live="polite" hidden></div>
+      <h2 id="titulo-linha">Linha do tempo</h2>
       <ol id="linha" class="linha"></ol>
     </aside>
   </main>
