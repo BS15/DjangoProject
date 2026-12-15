@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import permission_required
 from django.http import HttpRequest, HttpResponse
 from django.views.decorators.http import require_GET
 
+from apps.pagamentos import pendencias
 from apps.pagamentos.domain_models import Pendencia
 from apps.pagamentos.filters import PendenciaFilter
 from apps.pagamentos.views.shared import render_filtered_list
@@ -14,7 +15,7 @@ from apps.pagamentos.views.shared import render_filtered_list
 def painel_pendencias_view(request: HttpRequest) -> HttpResponse:
     """Painel de pendências vinculadas a processos."""
     queryset_base = Pendencia.objects.select_related(
-        "processo", "status", "tipo", "processo__credor"
+        "processo", "tipo", "processo__credor"
     ).all().order_by("-id")
     return render_filtered_list(
         request,
@@ -27,13 +28,14 @@ def painel_pendencias_view(request: HttpRequest) -> HttpResponse:
             "processo": "processo__id",
             "descricao": "descricao",
             "responsavel": "responsavel__username",
-            "status": "status__opcao_status",
+            "estado": "estado",
         },
         default_ordem="id",
         default_direcao="desc",
         tie_breaker="-id",
         extra_context={
             "pode_interagir": request.user.has_perm("pagamentos.operador_contas_a_pagar"),
+            "estados_abertos": pendencias.estados_abertos(),
         },
     )
 

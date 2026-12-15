@@ -55,7 +55,7 @@ def alternar_ateste_nota_action(request: HttpRequest, pk: int) -> HttpResponse:
         if nota.atestada != estado_alvo:
             nota.atestada = estado_alvo
             nota.save(update_fields=["atestada"])
-            _atualizar_pendencia_ateste(nota.processo, nota)
+            _atualizar_pendencia_ateste(nota.processo, request.user)
             logger.info("mutation=alternar_ateste_nota nota_id=%s user_id=%s atestada=%s", nota.pk, request.user.pk, nota.atestada)
 
     if nota.atestada == estado_alvo:

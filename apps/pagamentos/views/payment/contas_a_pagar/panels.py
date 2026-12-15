@@ -4,6 +4,7 @@ from django.db.models import Exists, OuterRef
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
+from apps.pagamentos import pendencias
 from apps.pagamentos.domain_models import (
     PendenciaProcessual,
     Processo,
@@ -43,7 +44,7 @@ def contas_a_pagar(request):
     qs_filtrada = _aplicar_filtros_contas_a_pagar(processos_base, request.GET)
 
     lista_processos = qs_filtrada.annotate(
-        has_pendencias=Exists(PendenciaProcessual.objects.filter(processo=OuterRef("pk"))),
+        has_pendencias=Exists(pendencias.abertas(PendenciaProcessual.objects.filter(processo=OuterRef("pk")))),
         has_retencoes=Exists(RetencaoImposto.objects.filter(nota_fiscal__processo=OuterRef("pk"))),
     ).select_related("credor", "tipo_pagamento").order_by(order_field)
 

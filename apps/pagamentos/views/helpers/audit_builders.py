@@ -57,7 +57,7 @@ def _serializar_documentos_processo_auditoria(processo):
 
 def _serializar_pendencias_processo_auditoria(processo):
     """Serializa pendências do processo para visualização operacional."""
-    pendencias_qs = processo.pendencias.select_related("status", "tipo").all()
+    pendencias_qs = processo.pendencias.select_related("tipo").all()
     return [
         {
             "tipo": str(p.tipo),

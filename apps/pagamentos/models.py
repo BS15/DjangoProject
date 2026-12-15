@@ -27,7 +27,6 @@ from apps.pagamentos.domain_models import (
     Processo,
     RegistroAcessoArquivoProcessual,
     ReuniaoConselhoFiscal,
-    StatusOpcoesPendencia,
     StatusReuniaoConselho,
     SubtiposPagamento,
     TiposDocumento,
@@ -45,7 +44,6 @@ Pendencia = PendenciaProcessual
 RegistroAcessoArquivo = RegistroAcessoArquivoProcessual
 ReuniaoConselho = ReuniaoConselhoFiscal
 ReuniaoConselhoStatus = StatusReuniaoConselho
-StatusChoicesPendencias = StatusOpcoesPendencia
 TagChoices = OpcoesEtiqueta
 FormasDePagamento = FormasPagamento
 TiposDePagamento = TiposPagamento
@@ -95,8 +93,6 @@ __all__ = [
     "ReuniaoConselho",
     "ReuniaoConselhoFiscal",
     "ReuniaoConselhoStatus",
-    "StatusChoicesPendencias",
-    "StatusOpcoesPendencia",
     "StatusReuniaoConselho",
     "SubtiposDePagamento",
     "SubtiposPagamento",

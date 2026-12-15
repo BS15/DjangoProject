@@ -23,7 +23,7 @@
 							{% for pendencia in processo_pendencias %}
 							<li class="list-group-item px-0 small d-flex justify-content-between gap-2">
 								<span class="text-break">{{ pendencia.descricao|default:pendencia.tipo|truncatechars:70 }}</span>
-								{% if pendencia.status %}<span class="badge bg-warning text-dark align-self-start">{{ pendencia.status.opcao_status }}</span>{% endif %}
+								<span class="badge bg-{{ pendencia.estado_def.cor|default:'secondary' }} align-self-start">{{ pendencia.rotulo_estado }}</span>
 							</li>
 							{% empty %}
 							<li class="list-group-item px-0 small text-muted">Sem pendências.</li>

@@ -13,6 +13,7 @@ from simple_history.models import HistoricalRecords
 
 from commons.shared.file_validators import validar_arquivo_seguro
 from commons.shared.storage_utils import _delete_file
+from commons.workflow.models import ObjetoComWorkflow
 
 STATUS_CONTINGENCIA = [
     ("PENDENTE_SUPERVISOR", "Pendente Supervisor"),
@@ -25,10 +26,16 @@ STATUS_CONTINGENCIA = [
 
 
 
-class PendenciaProcessual(models.Model):
-    """Pendência operacional ou documental atrelada ao processo."""
+class PendenciaProcessual(ObjetoComWorkflow):
+    """Pendência operacional ou documental atrelada ao processo (``workflows/pendencia.yaml``).
+
+    Nasce A RESOLVER e termina resolvida ou dispensada, sempre pelo motor; nunca é apagada.
+    """
+
+    WORKFLOW = "pendencia"
+    INICIAR_AO_CRIAR = True
+
     processo = models.ForeignKey("pagamentos.Processo", on_delete=models.CASCADE, related_name="pendencias")
-    status = models.ForeignKey("pagamentos.StatusOpcoesPendencia", on_delete=models.PROTECT, blank=True, null=True)
     tipo = models.ForeignKey("pagamentos.TiposPendencia", on_delete=models.PROTECT)
     descricao = models.CharField(max_length=200, blank=True, null=True)
     history = HistoricalRecords()

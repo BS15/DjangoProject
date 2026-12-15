@@ -18,13 +18,12 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from apps.cadastros.models import Credor
-from apps.pagamentos import fluxo
+from apps.pagamentos import fluxo, pendencias
 from apps.pagamentos.domain_models import (
     Boleto_Bancario,
     DocumentoProcesso,
     Pendencia,
     Processo,
-    StatusChoicesPendencias,
     TiposDePendencias,
 )
 from apps.retencoes.models import (
@@ -49,10 +48,7 @@ from .helpers import obter_contexto_edicao
 
 logger = logging.getLogger(__name__)
 
-PENDENCIA_ACAO_STATUS = {
-    "resolver": "RESOLVIDO",
-    "excluir": "EXCLUÍDO",
-}
+ACOES_PENDENCIA_TELA = {pendencias.ACAO_RESOLVER, pendencias.ACAO_DISPENSAR}
 
 
 def _mensagens_validacao_formset_documentos(documento_formset: DocumentoFormSet) -> list[str]:
@@ -84,16 +80,6 @@ def _status_bloqueia_gestao_fiscal(processo):
         return False
 
     return fluxo.esta_selado(processo)
-
-
-def _atualizar_status_pendencia(pendencia: Pendencia, status_destino: str) -> None:
-    """Atualiza o status da pendência com criação lazy do catálogo quando necessário."""
-    status_obj, _ = StatusChoicesPendencias.objects.get_or_create(
-        opcao_status__iexact=status_destino,
-        defaults={"opcao_status": status_destino},
-    )
-    pendencia.status = status_obj
-    pendencia.save(update_fields=["status"])
 
 
 def _parse_bool(value, default=False):
@@ -332,25 +318,25 @@ def editar_processo_pendencias_action(request: HttpRequest, pk: int) -> HttpResp
 
     row_action = (request.POST.get("pendencia_action") or "").strip().lower()
     pendencia_id = request.POST.get("pendencia_id")
+    if request.POST.get("resolver_pendencia"):  # botão "Resolver" de uma linha da tela de edição
+        row_action, pendencia_id = pendencias.ACAO_RESOLVER, request.POST["resolver_pendencia"]
 
-    if row_action in PENDENCIA_ACAO_STATUS and not pendencia_id:
+    if row_action in ACOES_PENDENCIA_TELA and not pendencia_id:
         messages.error(request, "Não foi possível identificar a pendência selecionada.")
         return redirect("pagamentos:processo_pendencias_detail", pk=pk)
 
-    if row_action in PENDENCIA_ACAO_STATUS and pendencia_id:
+    if row_action in ACOES_PENDENCIA_TELA and pendencia_id:
         pendencia = get_object_or_404(Pendencia, id=pendencia_id, processo=processo)
-        status_destino = PENDENCIA_ACAO_STATUS[row_action]
-
-        try:
-            _atualizar_status_pendencia(pendencia, status_destino)
-            messages.success(request, f"Pendência #{pendencia.id} marcada como {status_destino}.")
-        except (DatabaseError, TypeError, ValueError):
-            logger.exception("Erro ao atualizar status da pendência %s do processo %s", pendencia_id, pk)
-            messages.error(request, "Erro interno ao atualizar o status da pendência.")
-
+        justificativa = (request.POST.get("justificativa") or "").strip()
+        feitas, recusas = pendencias.executar_em_lote([pendencia], row_action, request.user, justificativa)
+        if feitas:
+            messages.success(request, f"Pendência #{pendencia.id}: {pendencia.rotulo_estado}.")
+        for erros in recusas.values():
+            messages.error(request, " ".join(erros))
         return redirect("pagamentos:processo_pendencias_detail", pk=pk)
 
     pendencia_formset = PendenciaFormSet(request.POST, instance=processo, prefix="pendencia")
+    pendencia_formset.usuario = request.user
     next_url = request.POST.get("next") or ""
 
     if not pendencia_formset.is_valid():
@@ -485,7 +471,7 @@ def salvar_nota_fiscal_action(request, processo_pk, nota_pk):
                 raise _ErroGestaoFiscal(erro)
 
             _sincronizar_totais_processo_fiscal(processo)
-            _atualizar_pendencia_ateste(processo, nota)
+            _atualizar_pendencia_ateste(processo, request.user)
     except _ErroGestaoFiscal as exc:
         # Nada do que foi alterado antes do erro (nota, liquidação) é persistido.
         return exc.resposta
@@ -616,29 +602,13 @@ def _sincronizar_totais_processo_fiscal(processo):
     processo.save(update_fields=["valor_bruto", "valor_liquido"])
 
 
-def _atualizar_pendencia_ateste(processo, nota):
-    """Cria ou remove a pendência de ateste de liquidação conforme o estado da nota."""
+def _atualizar_pendencia_ateste(processo, usuario=None):
+    """Abre a pendência de ateste de liquidação ou dá baixa nela conforme as notas do processo."""
     tipo_pendencia, _ = TiposDePendencias.objects.get_or_create(
-        tipo_pendencia__iexact="ATESTE DE LIQUIDAÇÃO",
-        defaults={"tipo_pendencia": "ATESTE DE LIQUIDAÇÃO"},
+        tipo_pendencia__iexact=pendencias.TIPO_ATESTE,
+        defaults={"tipo_pendencia": pendencias.TIPO_ATESTE},
     )
-
-    if not nota.atestada:
-        status_pendencia, _ = StatusChoicesPendencias.objects.get_or_create(
-            opcao_status__iexact="A RESOLVER",
-            defaults={"opcao_status": "A RESOLVER"},
-        )
-        if not processo.pendencias.filter(tipo=tipo_pendencia).exists():
-            Pendencia.objects.create(
-                processo=processo,
-                tipo=tipo_pendencia,
-                descricao="DOCUMENTO PENDENTE DE ATESTE DE FISCAL DE CONTRATO",
-                status=status_pendencia,
-            )
-    else:
-        outras_nao_atestadas = processo.notas_fiscais.filter(atestada=False).exclude(id=nota.id).exists()
-        if not outras_nao_atestadas:
-            processo.pendencias.filter(tipo=tipo_pendencia).delete()
+    pendencias.sincronizar_pendencia_ateste(processo, tipo_pendencia, usuario)
 
 
 __all__ = [

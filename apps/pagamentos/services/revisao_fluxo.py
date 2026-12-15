@@ -6,7 +6,6 @@ from django.db.models import Q
 
 from apps.pagamentos.domain_models import (
     Processo,
-    StatusChoicesPendencias,
     TiposDeDocumento,
 )
 
@@ -67,11 +66,7 @@ def registrar_recusa_processo(*, request_user, processo, form, transicao, valida
             validar(processo_lock)
         pendencia = form.save(commit=False)
         pendencia.processo = processo_lock
-        status_pendencia, _ = StatusChoicesPendencias.objects.get_or_create(
-            opcao_status__iexact="A RESOLVER",
-            defaults={"opcao_status": "A RESOLVER"},
-        )
-        pendencia.status = status_pendencia
+        pendencia._usuario_workflow = request_user
         pendencia.save()
         justificativa = " - ".join(p for p in (str(pendencia.tipo or ""), pendencia.descricao or "") if p)
         processo_lock.transicionar(transicao, request_user, justificativa=justificativa or "Recusa")

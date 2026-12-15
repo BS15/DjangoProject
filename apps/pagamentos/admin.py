@@ -16,7 +16,6 @@ from .models import (
     Processo,
     RegistroAcessoArquivoProcessual,
     ReuniaoConselhoFiscal,
-    StatusOpcoesPendencia,
     SubtiposPagamento,
     TiposDocumento,
     TiposPagamento,
@@ -86,7 +85,6 @@ admin.site.register(BoletoBancario, SimpleHistoryAdmin)
 admin.site.register(DocumentoProcesso, SimpleHistoryAdmin)
 admin.site.register(DocumentoOrcamentarioProcessual, SimpleHistoryAdmin)
 admin.site.register(PendenciaProcessual, SimpleHistoryAdmin)
-admin.site.register(StatusOpcoesPendencia)
 admin.site.register(TiposPendencia)
 admin.site.register(DevolucaoProcessual, SimpleHistoryAdmin)
 admin.site.register(AssinaturaEletronica, SimpleHistoryAdmin)

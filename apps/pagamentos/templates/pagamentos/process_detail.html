@@ -177,7 +177,7 @@
 				{% for pend in pendencias_page %}
 				<tr>
 					<td>{{ pend.descricao|truncatechars:60 }}</td>
-					<td>{% if pend.status %}<span class="badge bg-warning text-dark">{{ pend.status.opcao_status }}</span>{% else %}-{% endif %}</td>
+					<td><span class="badge bg-{{ pend.estado_def.cor|default:'secondary' }}">{{ pend.rotulo_estado|default:"-" }}</span></td>
 				</tr>
 				{% empty %}
 				<tr><td colspan="2" class="text-center text-muted py-2">Sem pendências.</td></tr>

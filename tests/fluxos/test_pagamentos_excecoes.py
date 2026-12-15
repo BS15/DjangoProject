@@ -60,7 +60,7 @@ class TestRecusas:
             reverse("pagamentos:recusar_autorizacao_action", args=[processo.pk]), dados_pendencia
         )
         assert status_de(processo) == S.A_PAGAR_PENDENTE_AUTORIZACAO
-        assert Pendencia.objects.filter(processo=processo, status__opcao_status="A RESOLVER").exists()
+        assert Pendencia.objects.filter(processo=processo, estado="a_resolver").exists()
         _sem_erro_servidor(resposta)
 
     def test_desfazer_lancamento_volta_para_autorizado(self, builder, personas):
@@ -803,20 +803,32 @@ class TestAtesteContextual:
         assert not nota.atestada
 
 
-@pytest.mark.parametrize("acao", ["resolver", "excluir"])
-def test_acao_de_pendencias_em_lote(builder, personas, dados_pendencia, acao):
+@pytest.mark.parametrize("acao,destino", [("resolver", "resolvida"), ("dispensar", "dispensada")])
+def test_acao_de_pendencias_em_lote(builder, personas, dados_pendencia, acao, destino):
     processo = builder.em_status(S.A_EMPENHAR, com_lastro=False)
     pendencia = Pendencia.objects.create(
         processo=processo, tipo=TiposDePendencias.objects.get(pk=dados_pendencia["tipo"]), descricao="x"
     )
     resposta = personas["operador"].post(
         reverse("pagamentos:atualizar_pendencias_lote_action"),
-        {"acao_lote": acao, "pendencias_selecionadas": [pendencia.pk]},
+        {"acao_lote": acao, "pendencias_selecionadas": [pendencia.pk], "justificativa": "Não se aplica."},
     )
     _sem_erro_servidor(resposta)
     pendencia.refresh_from_db()
-    assert pendencia.status is not None
-    assert pendencia.status.opcao_status == {"resolver": "RESOLVIDO", "excluir": "EXCLUÍDO"}[acao]
+    assert pendencia.estado == destino
+
+
+def test_dispensar_pendencia_exige_justificativa(builder, personas, dados_pendencia):
+    processo = builder.em_status(S.A_EMPENHAR, com_lastro=False)
+    pendencia = Pendencia.objects.create(
+        processo=processo, tipo=TiposDePendencias.objects.get(pk=dados_pendencia["tipo"]), descricao="x"
+    )
+    personas["operador"].post(
+        reverse("pagamentos:atualizar_pendencias_lote_action"),
+        {"acao_lote": "dispensar", "pendencias_selecionadas": [pendencia.pk]},
+    )
+    pendencia.refresh_from_db()
+    assert pendencia.estado == "a_resolver"
 
 
 def test_painel_de_pendencias_resolve_pela_propria_tela(builder, personas, dados_pendencia):
@@ -834,4 +846,4 @@ def test_painel_de_pendencias_resolve_pela_propria_tela(builder, personas, dados
                   {"pendencia_id": pendencia.pk, "acao_lote": "resolver"})
 
     pendencia.refresh_from_db()
-    assert pendencia.status.opcao_status == "RESOLVIDO"
+    assert pendencia.estado == "resolvida"

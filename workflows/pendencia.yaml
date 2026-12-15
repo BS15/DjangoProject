@@ -1,0 +1,69 @@
+# Workflow da pendência do processo — versão 1.
+#
+# PendenciaProcessual herda ObjetoComWorkflow (WORKFLOW = "pendencia", INICIAR_AO_CRIAR): toda
+# pendência nasce A RESOLVER, seja aberta à mão (edição do processo), por uma recusa (autorização,
+# contabilização, conselho) ou pelo sistema (nota sem ateste de liquidação).
+#
+# A pendência informa; não bloqueia nenhuma etapa do processo. Ela termina:
+#   resolvida   o problema foi corrigido (à mão, ou pelo sistema quando a causa some, ex.: ateste);
+#   dispensada  não será corrigida, com justificativa registrada (substitui a antiga exclusão).
+# Pendência fechada nunca é apagada: a trilha mostra quem a abriu, resolveu ou dispensou.
+#
+# O código NÃO depende dos códigos de estado (ver apps/pagamentos/pendencias.py):
+# * chama as transições pela ``acao``: resolver, dispensar; automática: baixar;
+# * agrupa estados pela etiqueta ``aberta`` (conta como pendência em aberto nas telas e contagens).
+# * a lista fica no painel cuja ``url`` é pagamentos:pendencias_list.
+
+workflow: pendencia
+versao: 1
+modelo: pagamentos.PendenciaProcessual
+
+papeis:
+  gestor_pendencias:
+    descricao: Acompanha as pendências dos processos e as dá como resolvidas ou dispensadas.
+    permissoes: [pagamentos.operador_contas_a_pagar]
+
+paineis:
+  pendencias:
+    titulo: Pendências
+    estados: [a_resolver]
+    papel: gestor_pendencias
+    url: pagamentos:pendencias_list
+    icone: bi-cone-striped
+    menu: false  # link próprio na barra lateral
+
+estados:
+  a_resolver:
+    rotulo: A RESOLVER
+    inicial: true
+    etiquetas: [aberta]
+    cor: warning
+  resolvida:
+    rotulo: RESOLVIDA
+    final: true
+    cor: success
+  dispensada:
+    rotulo: DISPENSADA
+    final: true
+    cor: secondary
+
+transicoes:
+  resolver:
+    de: a_resolver
+    para: resolvida
+    papel: gestor_pendencias
+    rotulo: Resolver
+    em_lote: true
+  dispensar:
+    de: a_resolver
+    para: dispensada
+    papel: gestor_pendencias
+    rotulo: Dispensar (justificar)
+    exige_justificativa: true
+    em_lote: true
+  baixar:
+    # O sistema dá a pendência como resolvida quando a causa some (ex.: todas as notas atestadas).
+    de: a_resolver
+    para: resolvida
+    rotulo: Baixa automática
+    automatica: true

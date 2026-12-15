@@ -121,9 +121,11 @@ def _forcar_campos_canonicos_processo_verbas(processo):
 def _instanciar_formularios_processo_verbas(request, processo):
     """Constroi formulários de edição do processo de verbas conforme o método."""
     if request.method == "POST":
+        pendencia_formset = PendenciaFormSet(request.POST, instance=processo, prefix="pendencia")
+        pendencia_formset.usuario = request.user
         return (
             ProcessoForm(request.POST, request.FILES, instance=processo, prefix="processo"),
-            PendenciaFormSet(request.POST, instance=processo, prefix="pendencia"),
+            pendencia_formset,
         )
 
     return (

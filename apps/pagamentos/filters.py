@@ -57,15 +57,22 @@ class ProcessoFilter(BaseStyledFilterSet):
         return queryset.distinct()
 
 
+def _escolhas_estado_pendencia():
+    from apps.pagamentos.pendencias import escolhas_de_estado
+
+    return escolhas_de_estado()
+
+
 class PendenciaFilter(BaseStyledFilterSet):
     """Filtro de pendências por processo, credor e classificação."""
 
     processo__id = django_filters.NumberFilter(label="ID do Processo")
     processo__credor__nome = icontains_filter(label="Credor")
+    estado = django_filters.ChoiceFilter(label="Situação", choices=_escolhas_estado_pendencia)
 
     class Meta:
         model = Pendencia
-        fields = ['tipo', 'status']
+        fields = ['tipo', 'estado']
 
 
 class ContingenciaFilter(BaseStyledFilterSet):
