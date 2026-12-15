@@ -247,12 +247,14 @@ class TestEtapasHTTP:
         nota.refresh_from_db()
         assert nota.atestada
 
-        assert not processo.pendencias.filter(tipo__tipo_pendencia="ATESTE DE LIQUIDAÇÃO").exists()
+        ateste = processo.pendencias.filter(tipo__tipo_pendencia="ATESTE DE LIQUIDAÇÃO")
+        # Com todas as notas atestadas, a pendência recebe baixa automática (fica na trilha).
+        assert not ateste.filter(estado="a_resolver").exists()
 
         operador.post(url, {"estado_alvo": "false"})
         nota.refresh_from_db()
         assert not nota.atestada
-        assert processo.pendencias.filter(tipo__tipo_pendencia="ATESTE DE LIQUIDAÇÃO").exists()
+        assert ateste.filter(estado="a_resolver").exists()
 
     def test_fiscal_do_contrato_atesta_somente_as_proprias_notas(self, builder, persona_factory):
         """controle_acesso_contextual.md: o fiscal designado atesta; outro fiscal recebe 403."""

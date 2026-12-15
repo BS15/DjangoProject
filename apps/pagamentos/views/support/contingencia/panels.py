@@ -5,53 +5,48 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
+from apps.pagamentos import contingencias
 from apps.pagamentos.domain_models import Contingencia
 from apps.pagamentos.filters import ContingenciaFilter
-from apps.pagamentos.views.shared import render_filtered_list
 from apps.pagamentos.views.support.contingencia.actions import (
-    _PERMISSAO_POR_STATUS_CONTINGENCIA,
     PERMISSOES_ANALISE_CONTINGENCIA,
 )
 from commons.shared.access_utils import any_permission_required
+from commons.shared.query_tools import resolver_parametros_ordenacao
 
 
 @require_GET
 @any_permission_required(*PERMISSOES_ANALISE_CONTINGENCIA)
 def painel_contingencias_view(request: HttpRequest) -> HttpResponse:
-    """Lista todas as contingencias com filtros e ordenacao."""
-    queryset = Contingencia.objects.select_related(
-        "processo",
-        "solicitante",
-        "aprovado_por_supervisor",
-        "aprovado_por_ordenador",
-        "aprovado_por_conselho",
-        "revisado_por_contadora",
-    ).order_by("-data_solicitacao")
-    return render_filtered_list(
+    """Contingências de processos e diárias, com a etapa da vez e o que o usuário pode fazer em cada uma."""
+    queryset = Contingencia.objects.select_related("processo", "solicitante", "content_type")
+    filterset = ContingenciaFilter(request.GET, queryset=queryset)
+    ordem, direcao, order_field = resolver_parametros_ordenacao(
         request,
-        queryset=queryset,
-        filter_class=ContingenciaFilter,
-        template_name="pagamentos/painel_contingencias.html",
-        items_key="contingencias",
-        filter_key="filter",
-        sort_fields={
+        campos_permitidos={
             "id": "id",
             "processo": "processo__id",
             "solicitante": "solicitante__username",
             "data_solicitacao": "data_solicitacao",
             "justificativa": "justificativa",
-            "status": "status",
+            "estado": "estado",
         },
         default_ordem="data_solicitacao",
         default_direcao="desc",
-        tie_breaker="-id",
-        extra_context={
-            # Etapas em que o usuário pode decidir: a tela só mostra os botões dessas (BUG-056).
-            "etapas_permitidas": [
-                status for status, perm in _PERMISSAO_POR_STATUS_CONTINGENCIA.items() if request.user.has_perm(perm)
-            ],
-        },
     )
+    itens = list(filterset.qs.order_by(order_field, "-id"))
+    for c in itens:
+        etapa = contingencias.etapa_da_vez(c)
+        c.etapa_da_vez_rotulo = c.workflow.definicao.transicoes[etapa].rotulo if etapa else ""
+        c.cadeia_rotulos = contingencias.cadeia(c)
+        c.pode_decidir = contingencias.pode_decidir(c, request.user)
+        c.pode_encerrar = contingencias.pode_encerrar_correcao(c, request.user)
+    return render(request, "pagamentos/painel_contingencias.html", {
+        "filter": filterset,
+        "contingencias": itens,
+        "ordem": ordem,
+        "direcao": direcao,
+    })
 
 
 @require_GET

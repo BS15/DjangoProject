@@ -319,19 +319,22 @@ def aplicar_ajuste_por_contingencia(valor_a_receber: ValorAReceber, ajuste: dict
 
 
 def abrir_contingencia_de_ajuste(valor_a_receber: ValorAReceber, *, ajuste: dict, justificativa: str, usuario):
-    """Abre a contingência que ajusta o valor a receber (mesma cadeia de aprovação do processo)."""
-    from apps.pagamentos.views.helpers.contingencias import (
-        PREFIXO_VALOR_A_RECEBER,
-        abrir_contingencia,
-    )
+    """Abre a contingência que ajusta o valor a receber (sobre o processo de origem, mesma cadeia dele).
+
+    Retorna ``(contingencia, cadeia)``: a cadeia são os rótulos das aprovações exigidas.
+    """
+    from apps.pagamentos import contingencias
+    from apps.pagamentos.views.helpers.contingencias import PREFIXO_VALOR_A_RECEBER
 
     _exigir_segregacao(usuario, valor_a_receber)
     dados = {f"{PREFIXO_VALOR_A_RECEBER}{c}": v for c, v in ajuste.items()
              if c in CAMPOS_AJUSTAVEIS_POR_CONTINGENCIA and v not in (None, "")}
     if not dados:
         raise ValidationError("Informe ao menos um campo a ajustar.")
-    return abrir_contingencia(processo=valor_a_receber.processo_origem, usuario=usuario, justificativa=justificativa,
-                              dados_propostos=dados, valor_a_receber=valor_a_receber)
+    contingencia = contingencias.abrir(alvo=valor_a_receber.processo_origem, usuario=usuario,
+                                       justificativa=justificativa, dados_propostos=dados,
+                                       valor_a_receber=valor_a_receber)
+    return contingencia, contingencias.cadeia(contingencia)
 
 
 def _verificar(obj, acao, usuario):

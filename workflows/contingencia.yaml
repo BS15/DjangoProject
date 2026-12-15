@@ -1,0 +1,164 @@
+# Workflow da contingência — versão 1.
+#
+# Contingência é a válvula de escape do sistema: a correção formal de um registro que o fluxo normal
+# não permite mais mudar (dados do processo, de uma diária, de um valor a receber), com justificativa,
+# trilha e aprovações. ContingenciaProcessual herda ObjetoComWorkflow (WORKFLOW = "contingencia") e
+# aponta para o objeto corrigido (``alvo``: processo ou diária) e para o processo afetado.
+#
+# Cadeia de aprovação: a correção passa de novo por todas as instâncias que o registro já passou, na
+# mesma ordem do fluxo dele, até a mais alta alcançada. A supervisão aprova sempre; as demais só
+# quando o registro (ou o processo dele) já está num estado com a etiqueta indicada no ``quando``:
+#   autorizado        ordenador de despesa      (processo autorizado / diária autorizada)
+#   contabilizado     contador                  (processo contabilizado)
+#   aprovado_conselho conselho fiscal           (processo aprovado pelo conselho)
+# A cadeia é avaliada a cada aprovação: se o registro avançar enquanto a contingência tramita, a nova
+# instância entra na cadeia. Cada aprovação é uma auto-transição (em_analise → em_analise) registrada
+# na trilha com o parecer; a guarda ``etapa_da_vez`` impõe a ordem de ``etapas``. Quando todas as
+# etapas aplicáveis estão registradas, o sistema conclui sozinho (``concluir``) e aplica a correção.
+#
+# Liberação de edição: a contingência pode pedir, além (ou no lugar) dos campos propostos, que o
+# processo seja liberado para edição nas telas normais (notas, retenções, documentos). A liberação só
+# vale depois de aprovada (estado ``em_correcao``, etiqueta ``libera_edicao``) e termina quando quem
+# corrige encerra a correção. Enquanto a contingência só tramita, nada do processo fica liberado.
+#
+# Segregação: quem abriu a contingência não a aprova (guarda ``aprovador_nao_e_solicitante``), se a
+# instalação ligar CONTINGENCIA_APROVADOR_DIFERENTE_DO_SOLICITANTE (CRECI-SC: ligada).
+#
+# O código NÃO depende dos códigos de estado (ver apps/pagamentos/contingencias.py):
+# * chama as transições pela ``acao``: aprovar_* (as de ``etapas``), rejeitar, encerrar_correcao;
+#   automáticas: concluir, concluir_liberando_edicao;
+# * agrupa estados por etiquetas: ativa (em tramitação ou correção), libera_edicao.
+# * a lista fica no painel cuja ``url`` é pagamentos:contingencias_list.
+
+workflow: contingencia
+versao: 1
+modelo: pagamentos.ContingenciaProcessual
+
+papeis:
+  solicitante_contingencia:
+    descricao: Abre a contingência e, liberada a edição, faz a correção e a encerra.
+    permissoes: [pagamentos.operador_contas_a_pagar]
+  supervisor_contingencia:
+    descricao: Primeira aprovação de toda contingência (supervisão/gerência).
+    permissoes: [pagamentos.pode_aprovar_contingencia_supervisor]
+  ordenador_contingencia:
+    descricao: Aprova a contingência de registro já autorizado.
+    permissoes: [pagamentos.pode_aprovar_contingencia_ordenador]
+  contador_contingencia:
+    descricao: Aprova a contingência de processo já contabilizado.
+    permissoes: [pagamentos.pode_revisar_contingencia_contadora]
+  conselho_contingencia:
+    descricao: Aprova a contingência de processo já aprovado pelo conselho fiscal.
+    permissoes: [pagamentos.pode_aprovar_contingencia_conselho]
+  analista_contingencia:
+    descricao: Qualquer aprovador; rejeita a contingência na etapa que lhe cabe.
+    permissoes:
+      - pagamentos.pode_aprovar_contingencia_supervisor
+      - pagamentos.pode_aprovar_contingencia_ordenador
+      - pagamentos.pode_revisar_contingencia_contadora
+      - pagamentos.pode_aprovar_contingencia_conselho
+
+paineis:
+  contingencias:
+    titulo: Contingências
+    estados: [em_analise, em_correcao]
+    papel: analista_contingencia
+    url: pagamentos:contingencias_list
+    icone: bi-shield-fill-exclamation
+    menu: false  # link próprio na barra lateral
+
+estados:
+  em_analise:
+    rotulo: EM ANÁLISE
+    inicial: true
+    etiquetas: [ativa]
+    cor: warning
+  em_correcao:
+    rotulo: APROVADA - EDIÇÃO LIBERADA
+    etiquetas: [ativa, libera_edicao]
+    cor: info
+  aprovada:
+    rotulo: APROVADA E APLICADA
+    final: true
+    cor: success
+  rejeitada:
+    rotulo: REJEITADA
+    final: true
+    cor: danger
+
+transicoes:
+  aprovar_supervisor:
+    de: em_analise
+    para: em_analise
+    papel: supervisor_contingencia
+    rotulo: Aprovar (supervisão)
+    guardas:
+      - etapa_da_vez: {etapa: aprovar_supervisor, etapas: [aprovar_supervisor, aprovar_ordenador, aprovar_contador, aprovar_conselho]}
+      - aprovador_nao_e_solicitante: {ligada_por: CONTINGENCIA_APROVADOR_DIFERENTE_DO_SOLICITANTE}
+  aprovar_ordenador:
+    de: em_analise
+    para: em_analise
+    papel: ordenador_contingencia
+    rotulo: Aprovar (ordenador de despesa)
+    quando:
+      - alvo_alcancou: {etiqueta: autorizado}
+    guardas:
+      - etapa_da_vez: {etapa: aprovar_ordenador, etapas: [aprovar_supervisor, aprovar_ordenador, aprovar_contador, aprovar_conselho]}
+      - aprovador_nao_e_solicitante: {ligada_por: CONTINGENCIA_APROVADOR_DIFERENTE_DO_SOLICITANTE}
+  aprovar_contador:
+    de: em_analise
+    para: em_analise
+    papel: contador_contingencia
+    rotulo: Aprovar (contador)
+    quando:
+      - alvo_alcancou: {etiqueta: contabilizado}
+    guardas:
+      - etapa_da_vez: {etapa: aprovar_contador, etapas: [aprovar_supervisor, aprovar_ordenador, aprovar_contador, aprovar_conselho]}
+      - aprovador_nao_e_solicitante: {ligada_por: CONTINGENCIA_APROVADOR_DIFERENTE_DO_SOLICITANTE}
+  aprovar_conselho:
+    de: em_analise
+    para: em_analise
+    papel: conselho_contingencia
+    rotulo: Aprovar (conselho fiscal)
+    quando:
+      - alvo_alcancou: {etiqueta: aprovado_conselho}
+    guardas:
+      - etapa_da_vez: {etapa: aprovar_conselho, etapas: [aprovar_supervisor, aprovar_ordenador, aprovar_contador, aprovar_conselho]}
+      - aprovador_nao_e_solicitante: {ligada_por: CONTINGENCIA_APROVADOR_DIFERENTE_DO_SOLICITANTE}
+  rejeitar:
+    de: em_analise
+    para: rejeitada
+    papel: analista_contingencia
+    rotulo: Rejeitar
+    exige_justificativa: true
+    guardas:
+      - usuario_da_etapa_da_vez: {etapas: [aprovar_supervisor, aprovar_ordenador, aprovar_contador, aprovar_conselho]}
+  concluir:
+    de: em_analise
+    para: aprovada
+    rotulo: Aplicar a correção aprovada
+    automatica: true
+    quando:
+      - campo_igual: {campo: liberar_edicao, valor: false}
+    guardas:
+      - etapas_concluidas: {etapas: [aprovar_supervisor, aprovar_ordenador, aprovar_contador, aprovar_conselho]}
+    efeitos:
+      - aplicar_contingencia: {}
+  concluir_liberando_edicao:
+    de: em_analise
+    para: em_correcao
+    rotulo: Aplicar a correção e liberar a edição do processo
+    automatica: true
+    quando:
+      - campo_igual: {campo: liberar_edicao, valor: true}
+    guardas:
+      - etapas_concluidas: {etapas: [aprovar_supervisor, aprovar_ordenador, aprovar_contador, aprovar_conselho]}
+    efeitos:
+      - aplicar_contingencia: {}
+  encerrar_correcao:
+    de: em_correcao
+    para: aprovada
+    papel: solicitante_contingencia
+    rotulo: Encerrar a correção (volta a selar o processo)
+    efeitos:
+      - sincronizar_processo_em_contingencia: {}

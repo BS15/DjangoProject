@@ -57,17 +57,17 @@ def test_jeton_pago_cancelado_com_devolucao(jeton_pago, gestor_jetons):
     # Verba paga permanece no processo (o total mantém o valor debitado); o processo não é anulado.
     assert jeton_pago.processo_id is not None
     assert status_de(jeton_pago.processo) == EstadoProcesso.PAGO_EM_CONFERENCIA
-    assert CancelamentoProcessual.objects.get(jeton=jeton_pago).processo_id == jeton_pago.processo_id
+    assert CancelamentoProcessual.do_objeto(jeton_pago).get().processo_id == jeton_pago.processo_id
     devolucao = DevolucaoProcessual.objects.get(processo=jeton_pago.processo)
     assert devolucao.motivo == "Sessão cancelada"
-    assert CancelamentoProcessual.objects.get(jeton=jeton_pago).tipo == CancelamentoProcessual.TIPO_JETON
+    assert CancelamentoProcessual.do_objeto(jeton_pago).get().alvo == jeton_pago
 
 
 def test_jeton_pago_sem_devolucao_e_recusado(jeton_pago, gestor_jetons):
     _cancelar(gestor_jetons, jeton_pago)
     jeton_pago.refresh_from_db()
     assert jeton_pago.estado == EstadoVerba.PAGA
-    assert not CancelamentoProcessual.objects.filter(jeton=jeton_pago).exists()
+    assert not CancelamentoProcessual.do_objeto(jeton_pago).all().exists()
 
 
 
@@ -111,7 +111,7 @@ def test_jeton_nao_pago_e_desvinculado_e_o_processo_segue(builder, gestor_jetons
     assert processo.valor_bruto == processo.valor_liquido == Decimal("300.00")
     mantido.refresh_from_db()
     assert mantido.processo_id == processo.pk
-    assert CancelamentoProcessual.objects.get(jeton=cancelado).processo_id == processo.pk
+    assert CancelamentoProcessual.do_objeto(cancelado).get().processo_id == processo.pk
 
 
 def test_cancelar_o_ultimo_jeton_cancela_o_processo_vazio(builder, gestor_jetons):
@@ -131,7 +131,7 @@ def test_jeton_em_processo_autorizado_nao_pago_nao_pode_ser_cancelado(builder, g
     assert jeton.processo_id == processo.pk
     assert jeton.estado == EstadoVerba.REVISADA
     assert status_de(processo) == status_processo
-    assert not CancelamentoProcessual.objects.filter(jeton=jeton).exists()
+    assert not CancelamentoProcessual.do_objeto(jeton).all().exists()
 
 
 def test_jeton_rejeitado_nao_pode_ser_cancelado(builder, gestor_jetons):
@@ -139,7 +139,7 @@ def test_jeton_rejeitado_nao_pode_ser_cancelado(builder, gestor_jetons):
     _cancelar(gestor_jetons, jeton)
     jeton.refresh_from_db()
     assert jeton.estado == EstadoVerba.REJEITADA
-    assert not CancelamentoProcessual.objects.filter(jeton=jeton).exists()
+    assert not CancelamentoProcessual.do_objeto(jeton).all().exists()
 
 
 def test_verba_cancelada_apos_pagamento_nao_volta_a_paga(jeton_pago, gestor_jetons):

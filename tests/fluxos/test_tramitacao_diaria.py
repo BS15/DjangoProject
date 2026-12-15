@@ -313,7 +313,7 @@ class TestQuemNaoTemOPapelEBarrado:
             ("get", "sincronizar_diarias_list", []), ("post", "sincronizar_diarias_action", []),
             ("get", "reembolso_create", []), ("get", "jeton_create", []), ("get", "auxilio_create", []),
             ("get", "cancelar_diaria_spoke", [diaria.pk]), ("post", "cancelar_diaria_action", [diaria.pk]),
-            ("get", "contingencias_diarias_list", []), ("get", "contingencia_diaria_create", [diaria.pk]),
+            ("get", "contingencia_diaria_create", [diaria.pk]),
         ]
         for metodo, nome, args in rotas:
             url = reverse(f"verbas_indenizatorias:{nome}", args=args)

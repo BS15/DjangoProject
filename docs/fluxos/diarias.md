@@ -302,15 +302,13 @@ Requisitos de trilha e evidência de mudança: [Trilha de Auditoria](../governan
 
 ## 8. Contingência
 
-**Views:** `painel_contingencias_diarias_view` / `add_contingencia_diaria_view`  
-**Actions:** `add_contingencia_diaria_action` / `analisar_contingencia_diaria_action`
-
-### Ciclo de vida
-
-```
-PENDENTE_SUPERVISOR → APROVADA (campo aplicado à diária)
-                   → REJEITADA (sem efeito na diária)
-```
+A contingência de diária usa o mesmo fluxo da contingência de processo (workflow `contingencia`,
+modelo `ContingenciaProcessual` com alvo = diária), aberta no painel de contingências
+(`pagamentos:contingencias_list`). A cadeia de aprovação repassa as etapas que a diária já
+percorreu: supervisor sempre; ordenador se a diária já foi autorizada (etiqueta `autorizado` no
+workflow `verba_indenizatoria`); contador e conselho conforme as etiquetas do processo de pagamento
+em que está. Ciclo completo: [Pagamentos](pagamentos.md) (seção Contingência) e
+[Workflows](workflows.md#contingencia).
 
 ### Campos permitidos para retificação via contingência
 
@@ -318,7 +316,9 @@ PENDENTE_SUPERVISOR → APROVADA (campo aplicado à diária)
 
 ### Aplicação
 
-Ao aprovar, `_aplicar_contingencia_diaria` usa `_bypass_domain_seal = True` para permitir a mutação do campo específico mesmo com processo selado. O bypass é garantidamente removido após o `save()` via bloco `try/finally`.
+Concluída a cadeia, o efeito `aplicar_contingencia` chama `aplicar_contingencia_diaria`
+(`apps/verbas_indenizatorias/services/contingencia.py`), que grava os campos com o selo de domínio
+suspenso só durante o `save()`.
 
 ---
 

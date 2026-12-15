@@ -36,7 +36,9 @@ instalação.
 <!-- workflow-doc:indice -->
 | Workflow | Modelo(s) | Arquivo | Estados | Transições | Overlays |
 |---|---|---|---|---|---|
+| [`contingencia`](#contingencia) | `pagamentos.ContingenciaProcessual` | `workflows/contingencia.yaml` | 4 | 8 | — |
 | [`demanda_entrada`](#demanda_entrada) | `demandas.Demanda` | `workflows/demanda_entrada.yaml` | 6 | 6 | — |
+| [`pendencia`](#pendencia) | `pagamentos.PendenciaProcessual` | `workflows/pendencia.yaml` | 3 | 3 | — |
 | [`prestacao_contas`](#prestacao_contas) | `verbas_indenizatorias.PrestacaoContasDiaria` | `workflows/prestacao_contas.yaml` | 3 | 3 | — |
 | [`prestacao_suprimento`](#prestacao_suprimento) | `suprimentos.PrestacaoContasSuprimento` | `workflows/prestacao_suprimento.yaml` | 3 | 3 | — |
 | [`processo_pagamento`](#processo_pagamento) | `pagamentos.Processo` | `workflows/processo_pagamento.yaml` | 12 | 18 | `creci_sc` |
@@ -61,6 +63,9 @@ flowchart TB
     PCD["prestacao_contas"] -.->|aceita libera conferência| PROC
     SUP -.->|encerrado libera conferência| PROC
     RET -.->|recolhida libera conferência| PROC
+    CONT["contingencia"] -->|aplicada: altera dados| PROC
+    CONT -->|aplicada: altera dados| VERBA
+    PEND["pendencia"] -.->|anotada no| PROC
 ```
 
 Setas cheias: um fluxo cria registros ou dispara transições em outro. Setas tracejadas: uma
@@ -93,8 +98,8 @@ apreciação do Conselho Fiscal e arquivamento. Guia operacional por tela: [Paga
   do suprimento) partem de qualquer estado não final. Depois do pagamento, o cancelamento exige a
   devolução, registrada como valor a receber já recebido ([Cancelamento](cancelamento.md)).
 - **Etiquetas usadas pelo código:** `pre_autorizacao` (aceita vincular e desvincular verbas),
-  `aceita_retencao_tardia`, `entrada_pagamento` e `aprovado_conselho` (contingência passa também pelo
-  conselho).
+  `aceita_retencao_tardia`, `entrada_pagamento`; `autorizado`, `contabilizado` e `aprovado_conselho`
+  definem as etapas que a contingência repassa (ordenador, contador, conselho).
 - **CRECI-SC.** O overlay acrescenta a autorização conjunta: `autorizar` é a primeira assinatura e
   leva a `A PAGAR - AGUARDANDO 2ª ASSINATURA`; a segunda, por outro ordenador, conclui a
   autorização e regenera o termo com as duas assinaturas.
@@ -156,13 +161,13 @@ stateDiagram-v2
 | `aguardando_liquidacao` | AGUARDANDO LIQUIDAÇÃO | — | `pre_autorizacao`, `aceita_retencao_tardia` | `liquidacoes` |
 | `a_pagar_pendente_autorizacao` | A PAGAR - PENDENTE AUTORIZAÇÃO | entrada | `pre_autorizacao`, `aceita_retencao_tardia`, `entrada_pagamento` | `contas_a_pagar` |
 | `a_pagar_enviado_autorizacao` | A PAGAR - ENVIADO PARA AUTORIZAÇÃO | bloqueio: somente_documentos | `pre_autorizacao` | `contas_a_pagar`, `autorizacao` |
-| `a_pagar_autorizado` | A PAGAR - AUTORIZADO | bloqueio: somente_documentos | — | `contas_a_pagar`, `lancamento_bancario` |
-| `lancado_aguardando_comprovante` | LANÇADO - AGUARDANDO COMPROVANTE | bloqueio: somente_documentos | — | `contas_a_pagar`, `lancamento_bancario`, `comprovantes` |
-| `pago_em_conferencia` | PAGO - EM CONFERÊNCIA | selado, bloqueio: somente_documentos | — | `conferencia` |
-| `pago_a_contabilizar` | PAGO - A CONTABILIZAR | selado, bloqueio: formulario | — | `contabilizacao` |
-| `contabilizado_conselho` | CONTABILIZADO - PARA APRECIAÇÃO DE CONSELHO FISCAL | selado, bloqueio: total | — | `conselho` |
-| `aprovado_pendente_arquivamento` | APROVADO - PENDENTE ARQUIVAMENTO | selado, bloqueio: total | `aprovado_conselho` | `arquivamento` |
-| `arquivado` | ARQUIVADO | final, selado, bloqueio: total | `aprovado_conselho` | — |
+| `a_pagar_autorizado` | A PAGAR - AUTORIZADO | bloqueio: somente_documentos | `autorizado` | `contas_a_pagar`, `lancamento_bancario` |
+| `lancado_aguardando_comprovante` | LANÇADO - AGUARDANDO COMPROVANTE | bloqueio: somente_documentos | `autorizado` | `contas_a_pagar`, `lancamento_bancario`, `comprovantes` |
+| `pago_em_conferencia` | PAGO - EM CONFERÊNCIA | selado, bloqueio: somente_documentos | `autorizado` | `conferencia` |
+| `pago_a_contabilizar` | PAGO - A CONTABILIZAR | selado, bloqueio: formulario | `autorizado` | `contabilizacao` |
+| `contabilizado_conselho` | CONTABILIZADO - PARA APRECIAÇÃO DE CONSELHO FISCAL | selado, bloqueio: total | `autorizado`, `contabilizado` | `conselho` |
+| `aprovado_pendente_arquivamento` | APROVADO - PENDENTE ARQUIVAMENTO | selado, bloqueio: total | `aprovado_conselho`, `autorizado`, `contabilizado` | `arquivamento` |
+| `arquivado` | ARQUIVADO | final, selado, bloqueio: total | `aprovado_conselho`, `autorizado`, `contabilizado` | — |
 | `cancelado_anulado` | CANCELADO / ANULADO | final, bloqueio: total | — | — |
 
 **Transições**
@@ -342,10 +347,10 @@ stateDiagram-v2
 |---|---|---|---|---|
 | `rascunho` | RASCUNHO | inicial | — | — |
 | `solicitada` | SOLICITADA | entrada | — | — |
-| `aprovada` | APROVADA | entrada | — | — |
-| `revisada` | REVISADA | — | — | — |
-| `enviada_pagamento` | ENVIADA PARA PAGAMENTO | — | — | — |
-| `paga` | PAGA | — | — | — |
+| `aprovada` | APROVADA | entrada | `autorizado` | — |
+| `revisada` | REVISADA | — | `autorizado` | — |
+| `enviada_pagamento` | ENVIADA PARA PAGAMENTO | — | `autorizado` | — |
+| `paga` | PAGA | — | `autorizado` | — |
 | `rejeitada` | REJEITADA | final | — | — |
 | `cancelado` | CANCELADO / ANULADO | final | — | — |
 
@@ -780,15 +785,158 @@ stateDiagram-v2
 
 ---
 
-## Fora do motor (Fase 5 em andamento)
+<a id="pendencia"></a>
 
-Contingências, pendências e cancelamentos ainda usam mecanismos próprios (status em `CharField` ou
-catálogo, e serviços específicos); a migração para o motor é a Fase 5 do
-[Plano de Reestruturação](../arquitetura/plano_reestruturacao_workflow.md). O cancelamento já
-executa as transições `cancelar` de cada workflow acima; o registro formal
-(`CancelamentoProcessual`) e a devolução ainda são feitos pelo serviço
-`apps/pagamentos/services/cancelamentos.py`. Até a migração, os fluxos de contingência estão em
-[Pagamentos](pagamentos.md) (seção Contingência) e [Diárias](diarias.md) (seção Contingência).
+## Pendência (`pendencia`)
+
+Pendência anotada em um processo (documento faltando, ateste, dado a corrigir). Não bloqueia
+tramitação: serve de lembrete e de filtro nos painéis. Nasce `A RESOLVER`; termina `RESOLVIDA`
+(pelo operador ou, no caso da pendência de ateste, automaticamente quando todas as notas são
+atestadas) ou `DISPENSADA`, com justificativa obrigatória. Detalhes: [Pagamentos](pagamentos.md)
+(seção Pendências).
+
+- Etiqueta `aberta`: a pendência conta nos painéis e no indicador do processo.
+
+<!-- workflow-doc:referencia pendencia -->
+Arquivo `workflows/pendencia.yaml` · versão 1 · modelo(s) `pagamentos.PendenciaProcessual`
+
+```mermaid
+stateDiagram-v2
+    state "A RESOLVER" as a_resolver
+    state "RESOLVIDA" as resolvida
+    state "DISPENSADA" as dispensada
+    [*] --> a_resolver
+    a_resolver --> resolvida : Resolver
+    a_resolver --> dispensada : Dispensar (justificar)
+    a_resolver --> resolvida : Baixa automática (automática)
+    resolvida --> [*]
+    dispensada --> [*]
+    classDef selado fill:#fff3cd,stroke:#b58900
+    classDef final fill:#e9ecef,stroke:#495057,stroke-width:2px
+    classDef varias_origens fill:#ffffff,stroke:#6c757d,stroke-dasharray:4 3
+    class resolvida,dispensada final
+```
+
+**Estados**
+
+| Estado (código) | Rótulo | Propriedades | Etiquetas | Painéis |
+|---|---|---|---|---|
+| `a_resolver` | A RESOLVER | inicial | `aberta` | `pendencias` |
+| `resolvida` | RESOLVIDA | final | — | — |
+| `dispensada` | DISPENSADA | final | — | — |
+
+**Transições**
+
+| Transição (ação) | De → Para | Quem | Condições e guardas | Efeitos | Opções |
+|---|---|---|---|---|---|
+| `resolver`<br>Resolver | A RESOLVER → RESOLVIDA | `gestor_pendencias` | — | — | em lote |
+| `dispensar`<br>Dispensar (justificar) | A RESOLVER → DISPENSADA | `gestor_pendencias` | — | — | em lote, justificativa |
+| `baixar`<br>Baixa automática | A RESOLVER → RESOLVIDA | sistema (automática) | — | — | — |
+
+**Papéis**
+
+| Papel | Quem tem | Descrição |
+|---|---|---|
+| `gestor_pendencias` | permissão `pagamentos.operador_contas_a_pagar` | Acompanha as pendências dos processos e as dá como resolvidas ou dispensadas. |
+
+**Painéis**
+
+| Painel | Título | Estados | Papel | Tela (rota) |
+|---|---|---|---|---|
+| `pendencias` | Pendências | A RESOLVER | `gestor_pendencias` | `pagamentos:pendencias_list` (fora do menu) |
+<!-- /workflow-doc -->
+
+---
+
+<a id="contingencia"></a>
+
+## Contingência (`contingencia`)
+
+Alteração excepcional de dados de um processo ou de uma diária já em estado selado. Um único
+modelo (`ContingenciaProcessual`) aponta para o alvo (processo ou diária). A cadeia de aprovação
+repassa cada etapa que o alvo já percorreu, até a mais alta alcançada: supervisor sempre, ordenador
+se o alvo tem a etiqueta `autorizado`, contador se tem `contabilizado`, conselho se tem
+`aprovado_conselho`. As aprovações são autotransições de `EM ANÁLISE`, executadas na ordem da
+cadeia (guarda `etapa_da_vez`). Concluída a cadeia, a contingência aplica os dados propostos e vai a
+`APROVADA E APLICADA`, ou, se pedida a liberação de edição, a `EM CORREÇÃO`: o alvo fica editável
+até `encerrar_correcao`. Detalhes: [Pagamentos](pagamentos.md) (seção Contingência).
+
+- Etiqueta `ativa`: contingência ainda aberta (painéis, indicador no processo).
+- Etiqueta `libera_edicao`: enquanto houver contingência nesse estado, o processo fica
+  `em_contingencia` e aceita edição dos dados selados.
+- Ligada por `CONTINGENCIA_APROVADOR_DIFERENTE_DO_SOLICITANTE`: quem solicitou não aprova a própria
+  contingência (CRECI-SC: ligada).
+
+<!-- workflow-doc:referencia contingencia -->
+Arquivo `workflows/contingencia.yaml` · versão 1 · modelo(s) `pagamentos.ContingenciaProcessual`
+
+```mermaid
+stateDiagram-v2
+    state "EM ANÁLISE" as em_analise
+    state "APROVADA - EDIÇÃO LIBERADA" as em_correcao
+    state "APROVADA E APLICADA" as aprovada
+    state "REJEITADA" as rejeitada
+    [*] --> em_analise
+    em_analise --> rejeitada : Rejeitar
+    em_analise --> aprovada : Aplicar a correção aprovada (automática)
+    em_analise --> em_correcao : Aplicar a correção e liberar a edição do processo (automática)
+    em_correcao --> aprovada : Encerrar a correção (volta a selar o processo)
+    aprovada --> [*]
+    rejeitada --> [*]
+    classDef selado fill:#fff3cd,stroke:#b58900
+    classDef final fill:#e9ecef,stroke:#495057,stroke-width:2px
+    classDef varias_origens fill:#ffffff,stroke:#6c757d,stroke-dasharray:4 3
+    class aprovada,rejeitada final
+```
+
+**Estados**
+
+| Estado (código) | Rótulo | Propriedades | Etiquetas | Painéis |
+|---|---|---|---|---|
+| `em_analise` | EM ANÁLISE | inicial | `ativa` | `contingencias` |
+| `em_correcao` | APROVADA - EDIÇÃO LIBERADA | — | `ativa`, `libera_edicao` | `contingencias` |
+| `aprovada` | APROVADA E APLICADA | final | — | — |
+| `rejeitada` | REJEITADA | final | — | — |
+
+**Transições**
+
+| Transição (ação) | De → Para | Quem | Condições e guardas | Efeitos | Opções |
+|---|---|---|---|---|---|
+| `aprovar_supervisor`<br>Aprovar (supervisão) | EM ANÁLISE → EM ANÁLISE | `supervisor_contingencia` | `etapa_da_vez` (etapa: aprovar_supervisor, etapas: [aprovar_supervisor, aprovar_ordenador, aprovar_contador, aprovar_conselho])<br>`aprovador_nao_e_solicitante`, ligada por `CONTINGENCIA_APROVADOR_DIFERENTE_DO_SOLICITANTE` | — | — |
+| `aprovar_ordenador`<br>Aprovar (ordenador de despesa) | EM ANÁLISE → EM ANÁLISE | `ordenador_contingencia` | quando `alvo_alcancou` (etiqueta: autorizado)<br>`etapa_da_vez` (etapa: aprovar_ordenador, etapas: [aprovar_supervisor, aprovar_ordenador, aprovar_contador, aprovar_conselho])<br>`aprovador_nao_e_solicitante`, ligada por `CONTINGENCIA_APROVADOR_DIFERENTE_DO_SOLICITANTE` | — | — |
+| `aprovar_contador`<br>Aprovar (contador) | EM ANÁLISE → EM ANÁLISE | `contador_contingencia` | quando `alvo_alcancou` (etiqueta: contabilizado)<br>`etapa_da_vez` (etapa: aprovar_contador, etapas: [aprovar_supervisor, aprovar_ordenador, aprovar_contador, aprovar_conselho])<br>`aprovador_nao_e_solicitante`, ligada por `CONTINGENCIA_APROVADOR_DIFERENTE_DO_SOLICITANTE` | — | — |
+| `aprovar_conselho`<br>Aprovar (conselho fiscal) | EM ANÁLISE → EM ANÁLISE | `conselho_contingencia` | quando `alvo_alcancou` (etiqueta: aprovado_conselho)<br>`etapa_da_vez` (etapa: aprovar_conselho, etapas: [aprovar_supervisor, aprovar_ordenador, aprovar_contador, aprovar_conselho])<br>`aprovador_nao_e_solicitante`, ligada por `CONTINGENCIA_APROVADOR_DIFERENTE_DO_SOLICITANTE` | — | — |
+| `rejeitar`<br>Rejeitar | EM ANÁLISE → REJEITADA | `analista_contingencia` | `usuario_da_etapa_da_vez` (etapas: [aprovar_supervisor, aprovar_ordenador, aprovar_contador, aprovar_conselho]) | — | justificativa |
+| `concluir`<br>Aplicar a correção aprovada | EM ANÁLISE → APROVADA E APLICADA | sistema (automática) | quando `campo_igual` (campo: liberar_edicao, valor: false)<br>`etapas_concluidas` (etapas: [aprovar_supervisor, aprovar_ordenador, aprovar_contador, aprovar_conselho]) | `aplicar_contingencia` | — |
+| `concluir_liberando_edicao`<br>Aplicar a correção e liberar a edição do processo | EM ANÁLISE → APROVADA - EDIÇÃO LIBERADA | sistema (automática) | quando `campo_igual` (campo: liberar_edicao, valor: true)<br>`etapas_concluidas` (etapas: [aprovar_supervisor, aprovar_ordenador, aprovar_contador, aprovar_conselho]) | `aplicar_contingencia` | — |
+| `encerrar_correcao`<br>Encerrar a correção (volta a selar o processo) | APROVADA - EDIÇÃO LIBERADA → APROVADA E APLICADA | `solicitante_contingencia` | — | `sincronizar_processo_em_contingencia` | — |
+
+**Papéis**
+
+| Papel | Quem tem | Descrição |
+|---|---|---|
+| `solicitante_contingencia` | permissão `pagamentos.operador_contas_a_pagar` | Abre a contingência e, liberada a edição, faz a correção e a encerra. |
+| `supervisor_contingencia` | permissão `pagamentos.pode_aprovar_contingencia_supervisor` | Primeira aprovação de toda contingência (supervisão/gerência). |
+| `ordenador_contingencia` | permissão `pagamentos.pode_aprovar_contingencia_ordenador` | Aprova a contingência de registro já autorizado. |
+| `contador_contingencia` | permissão `pagamentos.pode_revisar_contingencia_contadora` | Aprova a contingência de processo já contabilizado. |
+| `conselho_contingencia` | permissão `pagamentos.pode_aprovar_contingencia_conselho` | Aprova a contingência de processo já aprovado pelo conselho fiscal. |
+| `analista_contingencia` | permissão `pagamentos.pode_aprovar_contingencia_supervisor`, `pagamentos.pode_aprovar_contingencia_ordenador`, `pagamentos.pode_revisar_contingencia_contadora`, `pagamentos.pode_aprovar_contingencia_conselho` | Qualquer aprovador; rejeita a contingência na etapa que lhe cabe. |
+
+**Painéis**
+
+| Painel | Título | Estados | Papel | Tela (rota) |
+|---|---|---|---|---|
+| `contingencias` | Contingências | EM ANÁLISE, APROVADA - EDIÇÃO LIBERADA | `analista_contingencia` | `pagamentos:contingencias_list` (fora do menu) |
+<!-- /workflow-doc -->
+
+---
+
+## Cancelamentos (registro)
+
+O cancelamento executa as transições `cancelar` de cada workflow acima. O registro formal
+(`CancelamentoProcessual`, com alvo genérico: processo, diária, reembolso, jeton, auxílio ou
+suprimento) e a devolução são feitos pelo serviço `apps/pagamentos/services/cancelamentos.py`.
+Detalhes: [Cancelamento](cancelamento.md).
 
 ---
 
@@ -803,6 +951,7 @@ transições que os usam (`workflow.transição`).
 | Nome | O que faz | Módulo | Usado em |
 |---|---|---|---|
 | `analise_conselho_registrada` | O relator registrou a análise do processo na reunião (ligada por configuração). | `apps.pagamentos.workflow_regras` | `processo_pagamento.aprovar_conselho`, `processo_pagamento.recusar_conselho` |
+| `aprovador_nao_e_solicitante` | Quem abriu a contingência não a aprova (ligada por configuração). | `apps.pagamentos.contingencia_regras` | `contingencia.aprovar_conselho`, `contingencia.aprovar_contador`, `contingencia.aprovar_ordenador`, `contingencia.aprovar_supervisor` |
 | `campo_preenchido` | O campo precisa ter valor. | `commons.workflow.guardas.campos` | — |
 | `comprovantes_somam_valor_liquido` | Soma dos comprovantes de pagamento igual ao valor líquido. | `apps.pagamentos.workflow_regras` | `processo_pagamento.registrar_comprovante` |
 | `contraditorio_dispensavel` | A instalação permite cobrar irregularidade sem contraditório (VALORES_RECEBER_CONTRADITORIO_OBRIGATORIO desligada). | `apps.valores_receber.workflow_regras` | `valor_a_receber.dispensar_contraditorio` |
@@ -814,6 +963,8 @@ transições que os usam (`workflow.transição`).
 | `documento_fora_da_jurisdicao` | Diária fora da jurisdição tem o documento de autorização que a instalação exige (setting VERBAS_DOCUMENTO_EXIGIDO_FORA_JURISDICAO; vazio = sem exigência). | `apps.verbas_indenizatorias.workflow_regras` | `verba_indenizatoria.revisar`, `verba_indenizatoria.solicitar` |
 | `documento_orcamentario_valido` | Documento orçamentário anexado, existente, legível e não vazio. | `apps.pagamentos.workflow_regras` | `processo_pagamento.empenhar` |
 | `empenho_ate_o_pagamento` | Empenho (data do SISCAC) não posterior ao pagamento (data informada ou hoje). | `apps.pagamentos.workflow_regras` | `processo_pagamento.lancar`, `processo_pagamento.registrar_comprovante` |
+| `etapa_da_vez` | As aprovações seguem a ordem de ``etapas``; cada uma uma vez. | `apps.pagamentos.contingencia_regras` | `contingencia.aprovar_conselho`, `contingencia.aprovar_contador`, `contingencia.aprovar_ordenador`, `contingencia.aprovar_supervisor` |
+| `etapas_concluidas` | Todas as aprovações aplicáveis à contingência foram registradas. | `apps.pagamentos.contingencia_regras` | `contingencia.concluir`, `contingencia.concluir_liberando_edicao` |
 | `executor_diferente` | Quem executou certas etapas do registro não executa esta (ligada por configuração). | `apps.pagamentos.workflow_regras` | `processo_pagamento.conferir`, `processo_pagamento.segunda_assinatura` |
 | `exige_documento_do_tipo` | Ao menos um documento anexado do tipo informado. | `apps.pagamentos.workflow_regras` | `processo_pagamento.registrar_comprovante` |
 | `exige_relacao` | A relação precisa ter ao menos ``minimo`` itens. | `commons.workflow.guardas.relacoes` | — |
@@ -838,6 +989,7 @@ transições que os usam (`workflow.transição`).
 | `termo_fidedignidade_assinado` | O suprido aceitou o termo de fidedignidade da prestação. | `apps.suprimentos.workflow_regras` | `prestacao_suprimento.enviar` |
 | `todos_verdadeiros` | Todos os itens da relação precisam ter ``campo`` verdadeiro. | `commons.workflow.guardas.relacoes` | — |
 | `transicao_registrada` | Exige que as transições informadas tenham ocorrido desde a entrada no estado atual. | `commons.workflow.guardas.trilha` | — |
+| `usuario_da_etapa_da_vez` | Quem age tem o papel da aprovação pendente (rejeição na sua etapa). | `apps.pagamentos.contingencia_regras` | `contingencia.rejeitar` |
 | `valor_positivo` | O campo numérico precisa ser maior que zero. | `commons.workflow.guardas.campos` | `processo_pagamento.enviar_para_autorizacao` |
 | `valores_positivos` | Em todos os itens da relação, os ``campos`` precisam ser maiores que zero. | `commons.workflow.guardas.relacoes` | — |
 | `verba_com_valor` | A verba tem valor maior que zero. | `apps.verbas_indenizatorias.workflow_regras` | `verba_indenizatoria.revisar` |
@@ -847,9 +999,10 @@ transições que os usam (`workflow.transição`).
 
 | Nome | O que faz | Módulo | Usado em |
 |---|---|---|---|
+| `alvo_alcancou` | O registro corrigido (ou o processo dele) já está num estado com a etiqueta. | `apps.pagamentos.contingencia_regras` | `contingencia.aprovar_conselho`, `contingencia.aprovar_contador`, `contingencia.aprovar_ordenador` |
 | `campo_contem` | Verdadeiro se o texto do campo contiver ``texto`` (sem diferenciar maiúsculas). | `commons.workflow.guardas.campos` | `processo_pagamento.avancar_para_pagamento`, `processo_pagamento.registrar_comprovante` |
 | `campo_diferente` | Complemento de ``campo_igual``. | `commons.workflow.guardas.campos` | — |
-| `campo_igual` | Verdadeiro se o campo for igual a ``valor``. | `commons.workflow.guardas.campos` | — |
+| `campo_igual` | Verdadeiro se o campo for igual a ``valor``. | `commons.workflow.guardas.campos` | `contingencia.concluir`, `contingencia.concluir_liberando_edicao` |
 | `campo_maior_que` | Verdadeiro se o campo numérico for maior que ``limite``. | `commons.workflow.guardas.campos` | — |
 | `campo_menor_ou_igual` | Complemento de ``campo_maior_que`` (campo vazio conta como zero): permite desvio exclusivo. | `commons.workflow.guardas.campos` | — |
 | `campo_nao_contem` | Complemento de ``campo_contem``. | `commons.workflow.guardas.campos` | — |
@@ -862,6 +1015,7 @@ transições que os usam (`workflow.transição`).
 |---|---|---|---|
 | `acompanhar_reembolsos_da_diaria` | A diária leva junto o pedido de reembolso de combustível: o reembolso que está em `de` executa a mesma ação. | `apps.verbas_indenizatorias.workflow_regras` | `verba_indenizatoria.autorizar`, `verba_indenizatoria.solicitar` |
 | `anexar_prestacao_ao_processo` | Anexa ao processo do suprimento o relatório da prestação aprovada e o arquivo de cada despesa. | `apps.suprimentos.workflow_regras` | `prestacao_suprimento.aprovar` |
+| `aplicar_contingencia` | Aplica ao registro corrigido os dados propostos na contingência. | `apps.pagamentos.contingencia_regras` | `contingencia.concluir`, `contingencia.concluir_liberando_edicao` |
 | `avisar_origem` | Demanda do sistema de processos: enfileira o aviso de aceite, apenso ou devolução. | `apps.demandas.workflow_regras` | `demanda_entrada.aceitar`, `demanda_entrada.devolver` |
 | `comprovante_para_o_recolhimento` | Liga o comprovante da baixa ao recolhimento de impostos do processo. | `apps.pagamentos.workflow_regras` | `processo_pagamento.registrar_comprovante` |
 | `congelar_destino_pagamento` | Grava o destino do pagamento (PIX, conta, código de barras) autorizado. | `apps.pagamentos.workflow_regras` | `processo_pagamento.autorizar` |
@@ -872,4 +1026,5 @@ transições que os usam (`workflow.transição`).
 | `pagar_verbas_vinculadas` | Processo pago: as verbas indenizatórias vinculadas passam a PAGA (transição automática). | `apps.verbas_indenizatorias.workflow_regras` | `processo_pagamento.conferir`, `processo_pagamento.recusar_conselho`, `processo_pagamento.recusar_contabilizacao`, `processo_pagamento.registrar_comprovante` |
 | `registrar_devolucao_saldo_suprimento` | Registra nos valores a receber (já recebidos) o saldo devolvido e as glosas, com os comprovantes da prestação. | `apps.suprimentos.workflow_regras` | `prestacao_suprimento.aprovar` |
 | `registrar_no_sistema_processos` | Enfileira o registro do processo no sistema de processos (ou o complemento, se já registrado). | `apps.pagamentos.workflow_regras` | `processo_pagamento.cancelar`, `processo_pagamento.cancelar_por_vinculo`, `processo_pagamento.contabilizar` |
+| `sincronizar_processo_em_contingencia` | Atualiza a liberação de edição do processo afetado. | `apps.pagamentos.contingencia_regras` | `contingencia.encerrar_correcao` |
 <!-- /workflow-doc -->

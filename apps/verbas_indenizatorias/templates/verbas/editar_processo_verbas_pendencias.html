@@ -18,7 +18,7 @@
             <tr>
                 <th style="width: 260px;">Tipo</th>
                 <th>Descrição</th>
-                <th style="width: 120px;">Excluir</th>
+                <th style="width: 140px;">Situação</th>
             </tr>
         </thead>
         <tbody id="pendencias-rows">
@@ -27,7 +27,7 @@
                 {% for hidden in pen_f.hidden_fields %}{{ hidden }}{% endfor %}
                 <td>{{ pen_f.tipo }}</td>
                 <td>{{ pen_f.descricao }}</td>
-                <td class="text-center">{{ pen_f.DELETE }}</td>
+                <td class="text-center">{% if pen_f.instance.pk %}<span class="badge bg-{{ pen_f.instance.estado_def.cor|default:'secondary' }}">{{ pen_f.instance.rotulo_estado }}</span>{% else %}<span class="text-muted small">nova</span>{% endif %}</td>
             </tr>
             {% endfor %}
         </tbody>
@@ -44,7 +44,7 @@
             {% for hidden in empty_form.hidden_fields %}{{ hidden }}{% endfor %}
             <td>{{ empty_form.tipo }}</td>
             <td>{{ empty_form.descricao }}</td>
-            <td class="text-center">{{ empty_form.DELETE }}</td>
+            <td class="text-center"><span class="text-muted small">nova</span></td>
         {% endwith %}
     </tr>
 </template>

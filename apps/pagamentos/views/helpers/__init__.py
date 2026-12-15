@@ -13,13 +13,8 @@ from .audit_builders import (
     _get_unified_history,
 )
 from .contingencias import (
-    abrir_contingencia,
-    determinar_requisitos_contingencia,
     normalizar_dados_propostos_contingencia,
-    processar_aprovacao_contingencia,
-    processar_revisao_contadora_contingencia,
     serializar_dados_propostos_contingencia,
-    sincronizar_flag_contingencia_processo,
 )
 from .errors import ArquivamentoDefinitivoError, ArquivamentoSemDocumentosError
 from .payment_builders import (
@@ -61,11 +56,6 @@ __all__ = [
     "_processar_acao_lote",
     "_processo_fila_detalhe_view",
     "_recusar_processo_view",
-    "abrir_contingencia",
-    "determinar_requisitos_contingencia",
     "normalizar_dados_propostos_contingencia",
-    "processar_aprovacao_contingencia",
-    "processar_revisao_contadora_contingencia",
     "serializar_dados_propostos_contingencia",
-    "sincronizar_flag_contingencia_processo",
 ]

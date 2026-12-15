@@ -6,7 +6,7 @@ from django.core.paginator import Paginator
 from django.db.models import Max
 from django.shortcuts import get_object_or_404, redirect, render
 
-from apps.pagamentos import fluxo
+from apps.pagamentos import fluxo, pendencias
 from apps.pagamentos.domain_models import Processo
 from apps.pagamentos.filters import ProcessoFilter
 from apps.pagamentos.views.acesso_fluxo import exige_ver_processos, pode_ver_processos
@@ -99,7 +99,7 @@ def process_detail_view(request, pk):
         Processo.objects.select_related("credor", "tipo_pagamento"), id=pk
     )
     documentos_qs = processo.documentos.select_related("tipo").all().order_by("ordem", "id")
-    pendencias_qs = processo.pendencias.select_related("tipo", "status").all().order_by("id")
+    pendencias_qs = processo.pendencias.select_related("tipo").all().order_by("id")
     liquidacoes_qs = DocumentoFiscal.objects.select_related("nome_emitente").filter(
         processo=processo
     ).order_by("-data_emissao", "-id")
@@ -124,7 +124,7 @@ def process_detail_view(request, pk):
         .exclude(situacao__in=["enviado", "desistido"]).exists(),
         "spokes": _montar_spokes_hub(request.user, processo),
         "notas_nao_atestadas": liquidacoes_qs.filter(atestada=False).count(),
-        "pendencias_abertas": pendencias_qs.filter(status__opcao_status__iexact="A RESOLVER").count(),
+        "pendencias_abertas": pendencias.abertas(pendencias_qs).count(),
         "documentos_page": documentos_page,
         "pendencias_page": pendencias_page,
         "liquidacoes_page": liquidacoes_page,

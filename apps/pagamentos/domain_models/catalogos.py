@@ -7,14 +7,6 @@ Inclui tabelas de status, tipos de pagamento, documentos e pendências utilizada
 from django.db import models
 
 
-class StatusOpcoesPendencia(models.Model):
-    """Catálogo de status aplicáveis às pendências."""
-    opcao_status = models.CharField(max_length=100, unique=True)
-    ativo = models.BooleanField(default=True)
-    def __str__(self):
-        """Retorna o nome do status."""
-        return f"{self.opcao_status}"
-
 class OpcoesEtiqueta(models.Model):
     """Etiquetas administrativas usadas para classificação de processos."""
     opcao_etiqueta = models.CharField(max_length=100, unique=True)

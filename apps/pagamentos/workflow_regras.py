@@ -16,7 +16,11 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date
 from pypdf import PdfReader
 
+from apps.pagamentos import (
+    contingencia_regras,  # noqa: F401 (registra os blocos do workflow contingencia)
+)
 from apps.pagamentos.fluxo import ACOES_USADAS, PROCESSO_PAGAMENTO, ROTAS_USADAS
+from apps.pagamentos.pendencias import ACOES_PENDENCIA, PENDENCIA
 from commons.shared.text_tools import format_brl_currency
 from commons.workflow.registro import efeito, guarda, registrar_uso
 
@@ -24,6 +28,7 @@ logger = logging.getLogger(__name__)
 
 # Ações e telas que apps/pagamentos usa: o system check avisa se a definição vigente não as tem.
 registrar_uso(PROCESSO_PAGAMENTO, acoes=ACOES_USADAS, rotas=ROTAS_USADAS)
+registrar_uso(PENDENCIA, acoes=ACOES_PENDENCIA, rotas={"pagamentos:pendencias_list"})
 
 
 # ---------------------------------------------------------------------------- guardas

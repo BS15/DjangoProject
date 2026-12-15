@@ -284,8 +284,8 @@ class TestCancelamentoDiaria:
         assert diaria.autorizada is False
         assert diaria.processo_id is None
         assert status_de(processo) == EstadoProcesso.CANCELADO_ANULADO
-        registro = CancelamentoProcessual.objects.get(diaria=diaria)
-        assert registro.tipo == CancelamentoProcessual.TIPO_DIARIA
+        registro = CancelamentoProcessual.do_objeto(diaria).get()
+        assert registro.alvo == diaria
         assert registro.processo_id == processo.pk
 
     def test_cancelamento_exige_justificativa(self, nova_diaria, gestor, builder):
@@ -316,15 +316,15 @@ class TestCancelamentoDiaria:
         diaria = nova_diaria(origem)
         self._cancelar(gestor, diaria, justificativa="Viagem cancelada")
         assert _status(diaria) == STATUS_VERBA_CANCELADA
-        registro = CancelamentoProcessual.objects.get(diaria=diaria)
+        registro = CancelamentoProcessual.do_objeto(diaria).get()
         assert registro.processo_id is None
-        assert registro.tipo == CancelamentoProcessual.TIPO_DIARIA
+        assert registro.alvo == diaria
 
     def test_diaria_cancelada_nao_gera_segundo_cancelamento(self, nova_diaria, gestor):
         diaria = nova_diaria(STATUS_VERBA_RASCUNHO)
         self._cancelar(gestor, diaria, justificativa="primeiro")
         resposta = self._cancelar(gestor, diaria, justificativa="segundo")
-        assert CancelamentoProcessual.objects.filter(diaria=diaria).count() == 1
+        assert CancelamentoProcessual.do_objeto(diaria).all().count() == 1
         assert resposta.status_code == 302
 
     def test_solicitar_autorizacao_a_partir_de_rascunho(self, nova_diaria, gestor):
@@ -627,7 +627,7 @@ class TestCancelamentoSemAnularProcesso:
         resposta = self._cancelar(gestor, diaria)
         assert resposta.status_code == 302
         assert _status(diaria) == STATUS_VERBA_REJEITADA
-        assert not CancelamentoProcessual.objects.filter(diaria=diaria).exists()
+        assert not CancelamentoProcessual.do_objeto(diaria).all().exists()
 
     def test_nao_paga_e_desvinculada_e_o_processo_segue(self, nova_diaria, gestor, builder):
         processo, (cancelada, mantida) = _processo_com_diarias(nova_diaria, builder, ["450.00", "300.00"])
@@ -643,7 +643,7 @@ class TestCancelamentoSemAnularProcesso:
         assert status_de(processo) == EstadoProcesso.A_PAGAR_PENDENTE_AUTORIZACAO
         assert processo.valor_bruto == processo.valor_liquido == Decimal("300.00")
         assert _status(mantida) == STATUS_DIARIA_ENVIADA
-        assert CancelamentoProcessual.objects.get(diaria=cancelada).processo_id == processo.pk
+        assert CancelamentoProcessual.do_objeto(cancelada).get().processo_id == processo.pk
 
     @pytest.mark.parametrize(
         "status_processo", [EstadoProcesso.A_PAGAR_AUTORIZADO, EstadoProcesso.LANCADO_AGUARDANDO_COMPROVANTE]
@@ -656,7 +656,7 @@ class TestCancelamentoSemAnularProcesso:
         assert diaria.processo_id == processo.pk
         assert _status(diaria) == STATUS_DIARIA_ENVIADA
         assert status_de(processo) == status_processo
-        assert not CancelamentoProcessual.objects.filter(diaria=diaria).exists()
+        assert not CancelamentoProcessual.do_objeto(diaria).all().exists()
 
     def test_paga_exige_devolucao(self, nova_diaria, gestor, builder):
         _, (diaria, _outra) = _processo_com_diarias(
@@ -665,7 +665,7 @@ class TestCancelamentoSemAnularProcesso:
         )
         self._cancelar(gestor, diaria)
         assert _status(diaria) == STATUS_VERBA_PAGA
-        assert not CancelamentoProcessual.objects.filter(diaria=diaria).exists()
+        assert not CancelamentoProcessual.do_objeto(diaria).all().exists()
 
     def test_paga_fica_no_processo_com_devolucao_e_total_preservado(self, nova_diaria, gestor, builder):
         from apps.pagamentos.domain_models import DevolucaoProcessual
@@ -692,7 +692,7 @@ class TestCancelamentoSemAnularProcesso:
         assert _status(outra) == STATUS_VERBA_PAGA
         devolucao = DevolucaoProcessual.objects.get(processo=processo)
         assert devolucao.valor_devolvido == Decimal("450.00")
-        assert CancelamentoProcessual.objects.get(diaria=diaria).processo_id == processo.pk
+        assert CancelamentoProcessual.do_objeto(diaria).get().processo_id == processo.pk
 
     def test_hub_do_processo_mostra_cancelamentos_e_devolucoes(self, nova_diaria, gestor, builder, persona_factory):
         from tests.conftest import pdf_upload

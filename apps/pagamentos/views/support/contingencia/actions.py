@@ -6,24 +6,19 @@ import logging
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
 from django.core.exceptions import ValidationError
-from django.db import transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
 
+from apps.pagamentos import contingencias
 from apps.pagamentos.domain_models import Contingencia, Processo
-from apps.pagamentos.views.helpers import (
-    abrir_contingencia,
-    processar_aprovacao_contingencia,
-    processar_revisao_contadora_contingencia,
-    sincronizar_flag_contingencia_processo,
-)
 from commons.shared.access_utils import any_permission_required
+from commons.workflow.excecoes import TransicaoBloqueada
 
 logger = logging.getLogger(__name__)
 
-# Quem pode abrir o painel e agir na análise: o backoffice e cada aprovador canônico
-# (pagamentos.md §5). A permissão específica da etapa é conferida dentro da action.
+# Quem pode abrir o painel e agir: o backoffice e cada aprovador (papéis de workflows/contingencia.yaml).
+# Quem decide em cada etapa é o motor (papel da etapa da vez, ordem e segregação).
 PERMISSOES_ANALISE_CONTINGENCIA = (
     "pagamentos.operador_contas_a_pagar",
     "pagamentos.pode_aprovar_contingencia_supervisor",
@@ -33,6 +28,10 @@ PERMISSOES_ANALISE_CONTINGENCIA = (
 )
 
 
+def _mensagens(exc) -> str:
+    return " ".join(getattr(exc, "erros", None) or getattr(exc, "messages", None) or [str(exc)])
+
+
 @require_POST
 @permission_required("pagamentos.operador_contas_a_pagar", raise_exception=True)
 def add_contingencia_action(request: HttpRequest) -> HttpResponse:
@@ -40,6 +39,7 @@ def add_contingencia_action(request: HttpRequest) -> HttpResponse:
     processo_id = (request.POST.get("processo_id", "") or "").strip()
     justificativa = (request.POST.get("justificativa", "") or "").strip()
     dados_propostos_raw = (request.POST.get("dados_propostos", "{}") or "{}").strip()
+    liberar_edicao = request.POST.get("liberar_edicao") in {"on", "true", "1"}
 
     if not processo_id or not justificativa:
         messages.error(request, "Processo e justificativa são obrigatórios.")
@@ -58,98 +58,54 @@ def add_contingencia_action(request: HttpRequest) -> HttpResponse:
         dados_propostos = {}
 
     try:
-        contingencia, cadeia = abrir_contingencia(
-            processo=processo, usuario=request.user, justificativa=justificativa, dados_propostos=dados_propostos,
+        contingencia = contingencias.abrir(
+            alvo=processo, usuario=request.user, justificativa=justificativa, dados_propostos=dados_propostos,
+            liberar_edicao=liberar_edicao,
         )
-    except ValidationError:
-        logger.exception(
-            "ValidationError ao normalizar dados de contingência: processo_id=%s",
-            processo_id,
-        )
-        messages.error(request, "Dados propostos inválidos. Verifique o formato e tente novamente.")
+    except (ValidationError, TransicaoBloqueada) as exc:
+        logger.info("evento=contingencia_recusada processo_id=%s motivo=%s", processo_id, _mensagens(exc))
+        messages.error(request, f"Dados propostos inválidos: {_mensagens(exc)}")
         return redirect("pagamentos:contingencia_create")
 
     messages.success(
         request,
         f"Contingência #{contingencia.pk} aberta com sucesso para o Processo #{processo.pk}. "
-        f"Fluxo exigido: {' -> '.join(cadeia)}.",
+        f"Fluxo exigido: {' -> '.join(contingencias.cadeia(contingencia))}.",
     )
     return redirect("pagamentos:home_detail")
-
-
-
-_PERMISSAO_POR_STATUS_CONTINGENCIA = {
-    "PENDENTE_SUPERVISOR": "pagamentos.pode_aprovar_contingencia_supervisor",
-    "PENDENTE_ORDENADOR": "pagamentos.pode_aprovar_contingencia_ordenador",
-    "PENDENTE_CONSELHO": "pagamentos.pode_aprovar_contingencia_conselho",
-    "PENDENTE_CONTADOR": "pagamentos.pode_revisar_contingencia_contadora",
-}
 
 
 @require_POST
 @any_permission_required(*PERMISSOES_ANALISE_CONTINGENCIA)
 def analisar_contingencia_action(request: HttpRequest, pk: int) -> HttpResponse:
-    """Aprova ou rejeita uma contingencia pendente."""
+    """Aprova ou rejeita a etapa da vez, ou encerra a correção liberada."""
     acao = (request.POST.get("action", "")).strip()
     parecer = (request.POST.get("parecer", "")).strip()
-
     contingencia = get_object_or_404(Contingencia, pk=pk)
 
-    if contingencia.status in {"APROVADA", "REJEITADA"}:
-        messages.error(request, "Esta contingência já foi finalizada e não pode ser alterada.")
-        return redirect("pagamentos:contingencias_list")
-
-    permissao_etapa = _PERMISSAO_POR_STATUS_CONTINGENCIA.get(contingencia.status)
-    if permissao_etapa and not request.user.has_perm(permissao_etapa):
-        messages.error(
-            request,
-            f"Você não tem permissão para agir nesta etapa da contingência ({contingencia.get_status_display()}).",
-        )
-        return redirect("pagamentos:contingencias_list")
-
-    if acao == "aprovar":
-        sucesso, msg_erro = processar_aprovacao_contingencia(contingencia, request.user, parecer)
-        if not sucesso:
-            messages.error(request, msg_erro)
-        else:
-            novo_status = contingencia.status
-            if novo_status == "PENDENTE_CONTADOR":
-                messages.success(request, f"Contingência #{contingencia.pk} aprovada e enviada para revisão da Contadora.")
-            elif novo_status == "APROVADA":
-                messages.success(request, f"Contingência #{contingencia.pk} aprovada e aplicada ao processo.")
+    try:
+        if acao == "aprovar":
+            contingencias.aprovar(contingencia, request.user, parecer)
+            if contingencias.etapa_da_vez(contingencia):
+                proxima = contingencia.workflow.definicao.transicoes[contingencias.etapa_da_vez(contingencia)].rotulo
+                messages.success(request, f"Contingência #{contingencia.pk} aprovada. Próxima etapa: {proxima}.")
             else:
-                messages.success(request, f"Contingência #{contingencia.pk} aprovada. Próxima etapa: {novo_status}.")
-            logger.info(
-                "mutation=aprovar_contingencia contingencia_id=%s user_id=%s novo_status=%s",
-                contingencia.pk, request.user.pk, novo_status,
-            )
-    elif acao == "rejeitar":
-        with transaction.atomic():
-            contingencia.status = "REJEITADA"
-            contingencia._history_user = request.user
-            contingencia.save(update_fields=["status"])
-            sincronizar_flag_contingencia_processo(contingencia.processo)
-        messages.success(request, f"Contingência #{contingencia.pk} rejeitada.")
-        logger.info(
-            "mutation=rejeitar_contingencia contingencia_id=%s user_id=%s",
-            contingencia.pk, request.user.pk,
-        )
-    elif acao == "revisar_contadora":
-        if contingencia.status != "PENDENTE_CONTADOR":
-            messages.error(request, "A revisão contábil só pode ser feita quando a contingência estiver pendente da contadora.")
-            return redirect("pagamentos:contingencias_list")
-        sucesso, msg_erro = processar_revisao_contadora_contingencia(contingencia, request.user, parecer)
-        if not sucesso:
-            messages.error(request, msg_erro)
+                messages.success(request, f"Contingência #{contingencia.pk} aprovada: {contingencia.rotulo_estado}.")
+        elif acao == "rejeitar":
+            contingencias.rejeitar(contingencia, request.user, parecer)
+            messages.success(request, f"Contingência #{contingencia.pk} rejeitada.")
+        elif acao == "encerrar_correcao":
+            contingencias.encerrar_correcao(contingencia, request.user, parecer)
+            messages.success(request, f"Contingência #{contingencia.pk}: correção encerrada, processo selado de novo.")
         else:
-            messages.success(request, f"Contingência #{contingencia.pk} revisada pela contadora e aplicada ao processo.")
-            logger.info(
-                "mutation=revisar_contingencia_contadora contingencia_id=%s user_id=%s",
-                contingencia.pk, request.user.pk,
-            )
-    else:
-        messages.error(request, "Ação inválida.")
+            messages.error(request, "Ação inválida.")
+            return redirect("pagamentos:contingencias_list")
+    except (TransicaoBloqueada, ValidationError) as exc:
+        messages.error(request, _mensagens(exc))
+        return redirect("pagamentos:contingencias_list")
 
+    logger.info("mutation=analisar_contingencia contingencia_id=%s acao=%s user_id=%s estado=%s",
+                contingencia.pk, acao, request.user.pk, contingencia.estado)
     return redirect("pagamentos:contingencias_list")
 
 

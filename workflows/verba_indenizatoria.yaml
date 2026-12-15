@@ -7,6 +7,8 @@
 #     que a lista mostre que ela já está num processo;
 #   - jeton, reembolso e auxílio também podem ser vinculados ao processo pelo próprio cadastro, em
 #     qualquer etapa, e por isso são pagos a partir de qualquer estado anterior ao pagamento.
+# Etiqueta ``autorizado``: a verba já passou pela autorização (contingência sobre ela passa também
+# pelo ordenador de despesa; ver workflows/contingencia.yaml).
 # Os blocos de domínio estão em apps/verbas_indenizatorias/workflow_regras.py.
 
 workflow: verba_indenizatoria
@@ -60,15 +62,19 @@ estados:
   aprovada:
     rotulo: APROVADA
     entrada: true  # diária com solicitação já assinada e importação (modo já assinada)
+    etiquetas: [autorizado]
     cor: info
   revisada:
     rotulo: REVISADA
+    etiquetas: [autorizado]
     cor: primary
   enviada_pagamento:
     rotulo: ENVIADA PARA PAGAMENTO
+    etiquetas: [autorizado]
     cor: primary
   paga:
     rotulo: PAGA
+    etiquetas: [autorizado]
     cor: success
   rejeitada:
     rotulo: REJEITADA

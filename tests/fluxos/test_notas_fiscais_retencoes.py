@@ -99,7 +99,8 @@ def _payload(builder, *, codigo=None, retencoes=(), **campos):
 
 
 def _tem_pendencia_ateste(processo):
-    return processo.pendencias.filter(tipo__tipo_pendencia=PENDENCIA_ATESTE).exists()
+    """Pendência de ateste em aberto (a pendência resolvida fica na trilha, não é apagada)."""
+    return processo.pendencias.filter(tipo__tipo_pendencia=PENDENCIA_ATESTE, estado="a_resolver").exists()
 
 
 # --------------------------------------------------------------------------- tela

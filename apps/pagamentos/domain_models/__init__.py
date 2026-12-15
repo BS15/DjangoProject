@@ -7,7 +7,6 @@ Este módulo expõe os principais modelos de domínio relacionados a processos, 
 from .catalogos import (
     FormasPagamento,
     OpcoesEtiqueta,
-    StatusOpcoesPendencia,
     SubtiposPagamento,
     TiposDocumento,
     TiposPagamento,
@@ -33,7 +32,6 @@ from .processos import (
     StatusReuniaoConselho,
 )
 from .suporte import (
-    STATUS_CONTINGENCIA,
     AssinaturaEletronica,
     CancelamentoProcessual,
     ContingenciaProcessual,
@@ -51,7 +49,6 @@ Pendencia = PendenciaProcessual
 RegistroAcessoArquivo = RegistroAcessoArquivoProcessual
 ReuniaoConselho = ReuniaoConselhoFiscal
 ReuniaoConselhoStatus = StatusReuniaoConselho
-StatusChoicesPendencias = StatusOpcoesPendencia
 TagChoices = OpcoesEtiqueta
 FormasDePagamento = FormasPagamento
 TiposDePagamento = TiposPagamento
@@ -68,7 +65,6 @@ __all__ = [
     "ESTADOS_PROCESSO_PAGOS",
     "ESTADOS_PROCESSO_PAGOS_E_POSTERIORES",
     "ESTADOS_PROCESSO_PRE_AUTORIZACAO",
-    "STATUS_CONTINGENCIA",
     "AnaliseConselho",
     "AssinaturaAutentique",
     "AssinaturaEletronica",
@@ -101,8 +97,6 @@ __all__ = [
     "ReuniaoConselho",
     "ReuniaoConselhoFiscal",
     "ReuniaoConselhoStatus",
-    "StatusChoicesPendencias",
-    "StatusOpcoesPendencia",
     "StatusReuniaoConselho",
     "SubtiposDePagamento",
     "SubtiposPagamento",

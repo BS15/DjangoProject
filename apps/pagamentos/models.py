@@ -6,7 +6,6 @@ from apps.pagamentos.domain_models import (
     ESTADOS_PROCESSO_PAGOS,
     ESTADOS_PROCESSO_PAGOS_E_POSTERIORES,
     ESTADOS_PROCESSO_PRE_AUTORIZACAO,
-    STATUS_CONTINGENCIA,
     AnaliseConselho,
     AssinaturaEletronica,
     BoletoBancario,
@@ -27,7 +26,6 @@ from apps.pagamentos.domain_models import (
     Processo,
     RegistroAcessoArquivoProcessual,
     ReuniaoConselhoFiscal,
-    StatusOpcoesPendencia,
     StatusReuniaoConselho,
     SubtiposPagamento,
     TiposDocumento,
@@ -45,7 +43,6 @@ Pendencia = PendenciaProcessual
 RegistroAcessoArquivo = RegistroAcessoArquivoProcessual
 ReuniaoConselho = ReuniaoConselhoFiscal
 ReuniaoConselhoStatus = StatusReuniaoConselho
-StatusChoicesPendencias = StatusOpcoesPendencia
 TagChoices = OpcoesEtiqueta
 FormasDePagamento = FormasPagamento
 TiposDePagamento = TiposPagamento
@@ -62,7 +59,6 @@ __all__ = [
     "ESTADOS_PROCESSO_PAGOS",
     "ESTADOS_PROCESSO_PAGOS_E_POSTERIORES",
     "ESTADOS_PROCESSO_PRE_AUTORIZACAO",
-    "STATUS_CONTINGENCIA",
     "AnaliseConselho",
     "AssinaturaAutentique",
     "AssinaturaEletronica",
@@ -95,8 +91,6 @@ __all__ = [
     "ReuniaoConselho",
     "ReuniaoConselhoFiscal",
     "ReuniaoConselhoStatus",
-    "StatusChoicesPendencias",
-    "StatusOpcoesPendencia",
     "StatusReuniaoConselho",
     "SubtiposDePagamento",
     "SubtiposPagamento",

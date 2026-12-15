@@ -9,6 +9,21 @@ from __future__ import annotations
 from commons.workflow.registro import condicao, efeito, guarda
 
 
+def _registrar_contingencia_diaria():
+    """Diária é corrigível por contingência (workflows/contingencia.yaml)."""
+    from apps.pagamentos import contingencias
+    from apps.verbas_indenizatorias.models import Diaria
+    from apps.verbas_indenizatorias.services.contingencia import (
+        aplicar_contingencia_diaria,
+        preparar_contingencia_diaria,
+    )
+
+    contingencias.registrar_aplicador(Diaria, preparar=preparar_contingencia_diaria, aplicar=aplicar_contingencia_diaria)
+
+
+_registrar_contingencia_diaria()
+
+
 def _e_diaria(obj) -> bool:
     return obj._meta.model_name == "diaria"
 

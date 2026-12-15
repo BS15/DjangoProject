@@ -557,7 +557,7 @@ class TestCancelamentoSuprimento:
         self._cancelar(operador, suprimento, justificativa="Concessão em duplicidade")
         assert _status_suprimento(suprimento) == EstadoProcesso.CANCELADO_ANULADO.label
         assert status_de(suprimento.processo) == EstadoProcesso.CANCELADO_ANULADO
-        assert CancelamentoProcessual.objects.get(suprimento=suprimento).tipo == CancelamentoProcessual.TIPO_SUPRIMENTO
+        assert CancelamentoProcessual.do_objeto(suprimento).get().alvo == suprimento
 
     def test_cancelamento_exige_justificativa(self, novo_suprimento, operador):
         suprimento = novo_suprimento(estado=EstadoProcesso.A_EMPENHAR)
@@ -588,7 +588,7 @@ class TestCancelamentoSuprimento:
         self._cancelar(operador, suprimento, justificativa="Duplicidade")
         resposta = self._cancelar(operador, suprimento, justificativa="De novo")
         assert resposta.status_code < 500
-        assert CancelamentoProcessual.objects.filter(suprimento=suprimento).count() == 1
+        assert CancelamentoProcessual.do_objeto(suprimento).all().count() == 1
         hub = _hub(operador, suprimento).content.decode()
         assert reverse("suprimentos:cancelar_suprimento_spoke", args=[suprimento.pk]) not in hub
 

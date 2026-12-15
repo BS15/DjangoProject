@@ -13,7 +13,9 @@
 #     pre_autorizacao        aceita vincular/desvincular verbas;
 #     aceita_retencao_tardia aceita retenção de imposto sem guia/comprovante ainda;
 #     entrada_pagamento      estado de entrada do processo sem empenho e do de impostos;
-#     aprovado_conselho      contingência passa também pelo conselho fiscal.
+#     autorizado             passou pela autorização do ordenador (contingência: aprovação dele);
+#     contabilizado          passou pela contabilização (contingência: aprovação do contador);
+#     aprovado_conselho      passou pelo conselho fiscal (contingência: aprovação do conselho).
 # * painel sem `url` abre na tela genérica de painel; o Hub lista as transições disponíveis.
 
 workflow: processo_pagamento
@@ -67,36 +69,41 @@ estados:
     cor: info
   a_pagar_autorizado:
     rotulo: A PAGAR - AUTORIZADO
+    etiquetas: [autorizado]
     bloqueio: somente_documentos
     cor: primary
   lancado_aguardando_comprovante:
     rotulo: LANÇADO - AGUARDANDO COMPROVANTE
+    etiquetas: [autorizado]
     bloqueio: somente_documentos
     cor: primary
   pago_em_conferencia:
     rotulo: PAGO - EM CONFERÊNCIA
+    etiquetas: [autorizado]
     selado: true  # pós-pagamento: dados financeiros só mudam por contingência
     bloqueio: somente_documentos
     cor: info
   pago_a_contabilizar:
     rotulo: PAGO - A CONTABILIZAR
+    etiquetas: [autorizado]
     selado: true  # pós-pagamento: dados financeiros só mudam por contingência
     bloqueio: formulario
     cor: info
   contabilizado_conselho:
     rotulo: CONTABILIZADO - PARA APRECIAÇÃO DE CONSELHO FISCAL
+    etiquetas: [autorizado, contabilizado]
     selado: true  # pós-pagamento: dados financeiros só mudam por contingência
     bloqueio: total
     cor: info
   aprovado_pendente_arquivamento:
     rotulo: APROVADO - PENDENTE ARQUIVAMENTO
-    etiquetas: [aprovado_conselho]
+    etiquetas: [aprovado_conselho, autorizado, contabilizado]
     selado: true  # pós-pagamento: dados financeiros só mudam por contingência
     bloqueio: total
     cor: success
   arquivado:
     rotulo: ARQUIVADO
-    etiquetas: [aprovado_conselho]
+    etiquetas: [aprovado_conselho, autorizado, contabilizado]
     final: true
     bloqueio: total
     selado: true

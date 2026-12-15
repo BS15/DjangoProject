@@ -13,22 +13,19 @@ from simple_history.models import HistoricalRecords
 
 from commons.shared.file_validators import validar_arquivo_seguro
 from commons.shared.storage_utils import _delete_file
-
-STATUS_CONTINGENCIA = [
-    ("PENDENTE_SUPERVISOR", "Pendente Supervisor"),
-    ("PENDENTE_ORDENADOR", "Pendente Ordenador de Despesa"),
-    ("PENDENTE_CONSELHO", "Pendente Conselho Fiscal"),
-    ("PENDENTE_CONTADOR", "Pendente Revisão da Contadora"),
-    ("APROVADA", "Aprovada"),
-    ("REJEITADA", "Rejeitada"),
-]
+from commons.workflow.models import ObjetoComWorkflow
 
 
+class PendenciaProcessual(ObjetoComWorkflow):
+    """Pendência operacional ou documental atrelada ao processo (``workflows/pendencia.yaml``).
 
-class PendenciaProcessual(models.Model):
-    """Pendência operacional ou documental atrelada ao processo."""
+    Nasce A RESOLVER e termina resolvida ou dispensada, sempre pelo motor; nunca é apagada.
+    """
+
+    WORKFLOW = "pendencia"
+    INICIAR_AO_CRIAR = True
+
     processo = models.ForeignKey("pagamentos.Processo", on_delete=models.CASCADE, related_name="pendencias")
-    status = models.ForeignKey("pagamentos.StatusOpcoesPendencia", on_delete=models.PROTECT, blank=True, null=True)
     tipo = models.ForeignKey("pagamentos.TiposPendencia", on_delete=models.PROTECT)
     descricao = models.CharField(max_length=200, blank=True, null=True)
     history = HistoricalRecords()
@@ -37,9 +34,22 @@ class PendenciaProcessual(models.Model):
 
 
 
-class ContingenciaProcessual(models.Model):
-    """Solicitação formal de retificação com trilha de aprovação multi-etapa."""
-    processo = models.ForeignKey("pagamentos.Processo", on_delete=models.CASCADE, related_name="contingencias")
+class ContingenciaProcessual(ObjetoComWorkflow):
+    """Correção formal de um registro fora do fluxo normal (``workflows/contingencia.yaml``).
+
+    ``alvo`` é o registro corrigido (processo ou diária); ``processo`` é o processo afetado (o próprio
+    alvo, ou o processo da diária; vazio para diária ainda sem processo). Pareceres e aprovadores são
+    as transições ``aprovar_*`` na trilha do motor (``TransicaoRegistro``).
+    """
+
+    WORKFLOW = "contingencia"
+
+    processo = models.ForeignKey(
+        "pagamentos.Processo", on_delete=models.CASCADE, related_name="contingencias", null=True, blank=True,
+    )
+    content_type = models.ForeignKey(ContentType, on_delete=models.PROTECT)
+    object_id = models.PositiveBigIntegerField()
+    alvo = GenericForeignKey("content_type", "object_id")
     # Contingência que ajusta um valor a receber (devedor, valor, natureza...) do processo.
     valor_a_receber = models.ForeignKey(
         "valores_receber.ValorAReceber", on_delete=models.PROTECT, null=True, blank=True,
@@ -49,56 +59,45 @@ class ContingenciaProcessual(models.Model):
     data_solicitacao = models.DateTimeField(auto_now_add=True)
     justificativa = models.TextField(help_text="Motivo detalhado para a quebra de fluxo/retificação.")
     dados_propostos = models.JSONField(
-        default=dict,
-        help_text="Dicionário JSON contendo o estado exato dos campos que serão alterados no Processo (ex: {'credor_id': 5}).",
+        default=dict, blank=True,
+        help_text="Campos do alvo a alterar e seus novos valores (ex.: {'credor_id': 5}).",
     )
-    status = models.CharField(max_length=30, choices=STATUS_CONTINGENCIA, default="PENDENTE_SUPERVISOR")
-    exige_aprovacao_ordenador = models.BooleanField(default=False)
-    exige_aprovacao_conselho = models.BooleanField(default=False)
-    exige_revisao_contadora = models.BooleanField(default=True)
-    parecer_supervisor = models.TextField(blank=True, null=True)
-    aprovado_por_supervisor = models.ForeignKey(
-        User,
-        on_delete=models.PROTECT,
-        related_name="cont_supervisionadas",
-        null=True,
-        blank=True,
+    dados_anteriores = models.JSONField(
+        default=dict, blank=True, help_text="Valores dos mesmos campos quando a contingência foi aberta.",
     )
-    data_aprovacao_supervisor = models.DateTimeField(null=True, blank=True)
-    parecer_ordenador = models.TextField(blank=True, null=True)
-    aprovado_por_ordenador = models.ForeignKey(
-        User,
-        on_delete=models.PROTECT,
-        related_name="cont_ordenadas",
-        null=True,
-        blank=True,
+    liberar_edicao = models.BooleanField(
+        "Liberar edição do processo após a aprovação", default=False,
+        help_text="Aprovada, a contingência libera o processo para correção nas telas normais até ser encerrada.",
     )
-    data_aprovacao_ordenador = models.DateTimeField(null=True, blank=True)
-    parecer_conselho = models.TextField(blank=True, null=True)
-    aprovado_por_conselho = models.ForeignKey(
-        User,
-        on_delete=models.PROTECT,
-        related_name="cont_conselho",
-        null=True,
-        blank=True,
-    )
-    data_aprovacao_conselho = models.DateTimeField(null=True, blank=True)
-    parecer_contadora = models.TextField(blank=True, null=True)
-    revisado_por_contadora = models.ForeignKey(
-        User,
-        on_delete=models.PROTECT,
-        related_name="cont_revisadas_contadora",
-        null=True,
-        blank=True,
-    )
-    data_revisao_contadora = models.DateTimeField(null=True, blank=True)
     history = HistoricalRecords()
+
     class Meta:
         verbose_name = "Contingência"
         verbose_name_plural = "Contingências"
         ordering = ["-data_solicitacao"]
+        indexes = [models.Index(fields=["content_type", "object_id"])]
+
     def __str__(self):
-        return f"Contingência #{self.pk} - Processo {self.processo} [{self.get_status_display()}]"
+        return f"Contingência #{self.pk} - {self.alvo_rotulo} [{self.rotulo_estado}]"
+
+    @property
+    def alvo_rotulo(self) -> str:
+        """Ex.: "Processo #12", "Diária #7"."""
+        if not self.content_type_id:
+            return ""
+        nome = str(self.content_type.model_class()._meta.verbose_name).capitalize()
+        return f"{nome} #{self.object_id}"
+
+    @property
+    def pareceres(self):
+        """Aprovações e rejeição registradas na trilha, em ordem: ``TransicaoRegistro`` com usuário e parecer."""
+        from commons.workflow.models import TransicaoRegistro
+
+        transicoes = self.workflow.definicao.transicoes
+        registros = list(TransicaoRegistro.do_objeto(self).exclude(transicao__startswith="__").select_related("usuario"))
+        for r in registros:
+            r.rotulo = transicoes[r.transicao].rotulo if r.transicao in transicoes else r.transicao
+        return registros
 
 
 
@@ -176,22 +175,12 @@ class DevolucaoProcessual(models.Model):
 
 
 class CancelamentoProcessual(models.Model):
-    """Registro formal de cancelamentos de processo, verbas e suprimentos."""
+    """Registro formal de um cancelamento: o que foi cancelado (qualquer objeto) e em que processo.
 
-    TIPO_PROCESSO = "PROCESSO"
-    TIPO_DIARIA = "DIARIA"
-    TIPO_REEMBOLSO = "REEMBOLSO"
-    TIPO_JETON = "JETON"
-    TIPO_AUXILIO = "AUXILIO"
-    TIPO_SUPRIMENTO = "SUPRIMENTO"
-    TIPO_CHOICES = [
-        (TIPO_PROCESSO, "Processo"),
-        (TIPO_DIARIA, "Diária"),
-        (TIPO_REEMBOLSO, "Reembolso"),
-        (TIPO_JETON, "Jeton"),
-        (TIPO_AUXILIO, "Auxílio"),
-        (TIPO_SUPRIMENTO, "Suprimento de Fundos"),
-    ]
+    O alvo é genérico (processo, diária, reembolso, jeton, auxílio, suprimento ou outro objeto com
+    workflow). A transição ``cancelar`` do workflow do alvo fica na trilha do motor; este registro
+    guarda o vínculo com o processo, que some do alvo quando a verba é desvinculada antes do pagamento.
+    """
 
     # Opcional: verbas canceladas antes do vínculo (RASCUNHO/SOLICITADA/APROVADA) não têm processo.
     processo = models.ForeignKey(
@@ -201,44 +190,11 @@ class CancelamentoProcessual(models.Model):
         null=True,
         blank=True,
     )
-    tipo = models.CharField(max_length=20, choices=TIPO_CHOICES)
+    content_type = models.ForeignKey(ContentType, on_delete=models.PROTECT)
+    object_id = models.PositiveBigIntegerField()
+    alvo = GenericForeignKey("content_type", "object_id")
     justificativa = models.TextField("Justificativa")
     registrado_por = models.ForeignKey(User, on_delete=models.PROTECT, related_name="cancelamentos_registrados")
-    diaria = models.ForeignKey(
-        "verbas_indenizatorias.Diaria",
-        on_delete=models.PROTECT,
-        related_name="cancelamentos",
-        null=True,
-        blank=True,
-    )
-    reembolso = models.ForeignKey(
-        "verbas_indenizatorias.ReembolsoCombustivel",
-        on_delete=models.PROTECT,
-        related_name="cancelamentos",
-        null=True,
-        blank=True,
-    )
-    jeton = models.ForeignKey(
-        "verbas_indenizatorias.Jeton",
-        on_delete=models.PROTECT,
-        related_name="cancelamentos",
-        null=True,
-        blank=True,
-    )
-    auxilio = models.ForeignKey(
-        "verbas_indenizatorias.AuxilioRepresentacao",
-        on_delete=models.PROTECT,
-        related_name="cancelamentos",
-        null=True,
-        blank=True,
-    )
-    suprimento = models.ForeignKey(
-        "suprimentos.SuprimentoDeFundos",
-        on_delete=models.PROTECT,
-        related_name="cancelamentos",
-        null=True,
-        blank=True,
-    )
     criado_em = models.DateTimeField(auto_now_add=True)
     history = HistoricalRecords()
 
@@ -246,33 +202,27 @@ class CancelamentoProcessual(models.Model):
         verbose_name = "Cancelamento"
         verbose_name_plural = "Cancelamentos"
         ordering = ["-criado_em"]
+        indexes = [models.Index(fields=["content_type", "object_id"])]
 
-    def clean(self):
-        """Valida consistência entre tipo de cancelamento e entidade vinculada."""
-        alvo_por_tipo = {
-            self.TIPO_PROCESSO: None,
-            self.TIPO_DIARIA: self.diaria_id,
-            self.TIPO_REEMBOLSO: self.reembolso_id,
-            self.TIPO_JETON: self.jeton_id,
-            self.TIPO_AUXILIO: self.auxilio_id,
-            self.TIPO_SUPRIMENTO: self.suprimento_id,
-        }
-        alvo_esperado = alvo_por_tipo.get(self.tipo)
-        if self.tipo != self.TIPO_PROCESSO and not alvo_esperado:
-            raise ValidationError("Tipo de cancelamento exige vínculo com a entidade cancelada.")
+    @classmethod
+    def registrar(cls, alvo, *, processo, justificativa: str, usuario):
+        return cls.objects.create(
+            processo=processo, content_type=ContentType.objects.get_for_model(alvo), object_id=alvo.pk,
+            justificativa=justificativa.strip(), registrado_por=usuario,
+        )
 
-        alvos_preenchidos = [
-            bool(self.diaria_id),
-            bool(self.reembolso_id),
-            bool(self.jeton_id),
-            bool(self.auxilio_id),
-            bool(self.suprimento_id),
-        ]
-        if sum(alvos_preenchidos) > 1:
-            raise ValidationError("Informe apenas uma entidade cancelada por registro.")
+    @classmethod
+    def do_objeto(cls, obj):
+        """Cancelamentos registrados para ``obj``."""
+        return cls.objects.filter(content_type=ContentType.objects.get_for_model(obj), object_id=obj.pk)
+
+    @property
+    def tipo_rotulo(self) -> str:
+        """Nome do tipo do objeto cancelado (ex.: "Diária", "Processo")."""
+        return str(self.content_type.model_class()._meta.verbose_name).capitalize() if self.content_type_id else ""
 
     def __str__(self):
-        return f"Cancelamento #{self.pk} - {self.get_tipo_display()} - Processo {self.processo_id}"
+        return f"Cancelamento #{self.pk} - {self.tipo_rotulo} - Processo {self.processo_id}"
 
 
 

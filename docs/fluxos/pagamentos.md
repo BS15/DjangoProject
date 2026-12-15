@@ -164,51 +164,52 @@ como recebimento (`DevolucaoProcessual`).
 
 ## 5. [Contingência](/negocio/glossario_conselho.md#contingencia)
 
-!!! note "Fora do motor"
-    A contingência ainda tem status próprio (`STATUS_CONTINGENCIA`); a migração para o motor de
-    workflow é a Fase 5 do [Plano de Reestruturação](../arquitetura/plano_reestruturacao_workflow.md),
-    em andamento.
+Correção formal de um registro fora do fluxo normal (dados do processo, de uma diária, de um valor a
+receber), com justificativa, trilha e aprovações. Definição: `workflows/contingencia.yaml`; código:
+`apps/pagamentos/contingencias.py`. O registro corrigido (`alvo`) permanece no seu estado enquanto a
+contingência tramita.
 
-Fluxo de aprovação multi-etapa para retificações formais em dados do processo. O processo permanece no seu estado atual enquanto a contingência tramita. Após aprovação final, os `dados_propostos` são aplicados atomicamente.
+**Cadeia de aprovação.** A correção passa de novo por todas as instâncias que o registro já passou, na
+mesma ordem do fluxo dele, até a mais alta alcançada. A supervisão aprova sempre; as demais entram
+conforme a etiqueta do estado do registro (ou do processo dele):
+
+| Etiqueta alcançada | Etapa | Permissão |
+|--------------------|-------|-----------|
+| (sempre) | Supervisão | `pode_aprovar_contingencia_supervisor` |
+| `autorizado` | Ordenador de despesa | `pode_aprovar_contingencia_ordenador` |
+| `contabilizado` | Contador | `pode_revisar_contingencia_contadora` |
+| `aprovado_conselho` | Conselho fiscal | `pode_aprovar_contingencia_conselho` |
 
 ```mermaid
 stateDiagram-v2
     direction TB
-    [*] --> PENDENTE_SUPERVISOR : Solicitação criada pelo operador
-
-    PENDENTE_SUPERVISOR --> PENDENTE_ORDENADOR : Supervisor aprova\n(se exige_aprovacao_ordenador)
-    PENDENTE_SUPERVISOR --> PENDENTE_CONTADOR : Supervisor aprova\n(sem ordenador nem conselho)
-    PENDENTE_SUPERVISOR --> REJEITADA : Supervisor recusa
-
-    PENDENTE_ORDENADOR --> PENDENTE_CONSELHO : Ordenador aprova\n(se exige_aprovacao_conselho)
-    PENDENTE_ORDENADOR --> PENDENTE_CONTADOR : Ordenador aprova\n(sem conselho)
-    PENDENTE_ORDENADOR --> REJEITADA : Ordenador recusa
-
-    PENDENTE_CONSELHO --> PENDENTE_CONTADOR : Conselho aprova
-    PENDENTE_CONSELHO --> REJEITADA : Conselho recusa
-
-    PENDENTE_CONTADOR --> APROVADA : Contadora aprova\n(dados_propostos aplicados ao Processo)
-    PENDENTE_CONTADOR --> REJEITADA : Contadora recusa
-
-    APROVADA --> [*]
-    REJEITADA --> [*]
+    [*] --> em_analise : aberta (contas a pagar)
+    em_analise --> em_analise : aprovar_* (etapa da vez, com parecer)
+    em_analise --> rejeitada : rejeitar (aprovador da etapa da vez, com parecer)
+    em_analise --> aprovada : concluir (automática, cadeia completa; aplica os dados)
+    em_analise --> em_correcao : concluir_liberando_edicao (automática; aplica e libera o processo)
+    em_correcao --> aprovada : encerrar_correcao (sela de novo)
+    aprovada --> [*]
+    rejeitada --> [*]
 ```
 
-| Etapa | Permissão necessária |
-|-------|----------------------|
-| Supervisão | `pode_aprovar_contingencia_supervisor` |
-| Ordenador | `pode_aprovar_contingencia_ordenador` |
-| Conselho Fiscal | `pode_aprovar_contingencia_conselho` |
-| Revisão Contadora | `pode_revisar_contingencia_contadora` |
-
-- O painel `contingencias_list` e a action `analisar_contingencia_action` aceitam o backoffice
-  (`operador_contas_a_pagar`) e qualquer aprovador acima; a permissão da etapa atual é conferida na action.
-- A contadora revisa sempre, inclusive em contingências abertas antes da autorização.
-- A aprovação final (parecer + avanço para `APROVADA` + aplicação dos `dados_propostos`) é uma única
-  transação: se a aplicação for recusada (ex.: valor líquido ≠ soma dos comprovantes), nada é gravado e a
-  contingência permanece na etapa em que estava.
-- Valores monetários e datas propostos são gravados como texto em `dados_propostos` (JSON) e convertidos
-  de volta no momento da aplicação.
+- A ordem das etapas é imposta (guarda `etapa_da_vez`); cada aprovação fica na trilha do motor com
+  usuário, data e parecer. A cadeia é reavaliada a cada aprovação: se o registro avançar enquanto a
+  contingência tramita, a nova instância entra.
+- A conclusão (aplicação dos `dados_propostos`) roda na mesma transação da última aprovação: se a
+  aplicação for recusada (ex.: valor líquido ≠ soma dos comprovantes), nada é gravado e a etapa continua
+  pendente.
+- **Liberação de edição**: a contingência pode pedir que o processo seja liberado para correção nas
+  telas normais (notas, retenções, documentos). O processo só fica editável depois da cadeia completa
+  (`em_correcao`) e volta a ser selado quando a correção é encerrada. Enquanto a contingência tramita,
+  nada fica liberado.
+- **Segregação** (configurável): com `CONTINGENCIA_APROVADOR_DIFERENTE_DO_SOLICITANTE=True`, quem abriu a
+  contingência não a aprova em nenhuma etapa. CRECI-SC: ligada.
+- Alvos corrigíveis: processo (`apps/pagamentos/views/helpers/contingencias.py`) e diária
+  (`apps/verbas_indenizatorias/services/contingencia.py`). Outro tipo entra com
+  `contingencias.registrar_aplicador`.
+- Valores monetários e datas propostos são gravados como texto em `dados_propostos` (JSON), com os
+  valores da abertura em `dados_anteriores`, e convertidos de volta na aplicação.
 
 ---
 
@@ -277,7 +278,7 @@ para o Hub, mantendo a exigência de `pode_editar_processos_pagamento`.
 
 - O Fiscal de Contrato visualiza somente suas NFs; o backoffice vê todas.
 - Spoke `documentos_fiscais_view`: associa documento à nota fiscal, informa dados da NF e registra retenções.
-- `alternar_ateste_nota_action` (POST `/liquidacoes/atestar/<pk>/`, botão "Atestar"/"Revogar ateste" no painel): alterna `nota.atestada`; cria/remove pendência de ateste de liquidação. Bloqueado após o pagamento; nota sem fiscal designado só é atestada pelo backoffice.
+- `alternar_ateste_nota_action` (POST `/liquidacoes/atestar/<pk>/`, botão "Atestar"/"Revogar ateste" no painel): alterna `nota.atestada`; abre a pendência de ateste de liquidação ou dá baixa automática nela quando todas as notas estão atestadas. Bloqueado após o pagamento; nota sem fiscal designado só é atestada pelo backoffice.
 - Transição: `AGUARDANDO LIQUIDAÇÃO → A PAGAR - PENDENTE AUTORIZAÇÃO` (botão "Avançar para pagamento" no hub `process_detail`, para o backoffice → `avancar_para_pagamento_action`; o turnpike recusa se houver nota não atestada).
 - Turnpike: todas as NFs do processo devem estar atestadas e valores devem ser consistentes.
 
@@ -415,16 +416,23 @@ Consulte o [Fluxo de Cancelamento](cancelamento.md) para a especificação compl
 
 ---
 
+## Pendências
+
+Definição `workflows/pendencia.yaml`; código `apps/pagamentos/pendencias.py`. A pendência informa e não
+bloqueia nenhuma etapa. Nasce `A RESOLVER` (aberta à mão, por uma recusa ou pelo sistema) e termina
+`RESOLVIDA` ou `DISPENSADA` (com justificativa). Não é apagada: a trilha mostra quem abriu, resolveu ou
+dispensou. A pendência de ateste de liquidação recebe baixa automática quando todas as notas do processo
+estão atestadas.
+
+## Cancelamentos (registro)
+
+`CancelamentoProcessual` aponta para o objeto cancelado por vínculo genérico (`alvo`: processo, verba,
+suprimento) e guarda o processo afetado. A transição `cancelar` do workflow do alvo fica na trilha do motor.
+
 ## 19. Contingência
 
-**Serviço:** `apps/pagamentos/services/contingencias.py`  
-**Permissões:** `pode_aprovar_contingencia_supervisor`, `_ordenador`, `_conselho`, `pode_revisar_contingencia_contadora`
-
-- Solicitação formal de retificação de dados do processo após sua criação.
-- A aprovação é multi-etapa e configurável: supervisor → (ordenador opcional) → (conselho opcional) → contadora.
-- O processo permanece no seu estado atual enquanto a contingência tramita.
-- Após aprovação final pela contadora, os `dados_propostos` são aplicados atomicamente ao `Processo`.
-- Em caso de rejeição em qualquer etapa, a contingência é encerrada sem alterar o processo.
+Ver §5. Definição `workflows/contingencia.yaml`; serviço `apps/pagamentos/contingencias.py`; painel único
+`pagamentos:contingencias_list` para processos e diárias.
 
 ---
 

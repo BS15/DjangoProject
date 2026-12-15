@@ -1,136 +1,59 @@
-"""State machine e regras de negócio para contingências de diárias."""
+"""Contingência sobre a diária: campos corrigíveis e aplicação dos dados propostos.
+
+O ciclo de vida (abrir, aprovar, rejeitar, concluir) é o geral, em ``apps/pagamentos/contingencias.py``
+(``workflows/contingencia.yaml``). Registrado como aplicador em ``workflow_regras`` deste app.
+"""
 
 import logging
 
 from django.core.exceptions import ValidationError
-from django.db import transaction
-from django.utils import timezone
 
-from apps.verbas_indenizatorias.models import (
-    _CAMPOS_PERMITIDOS_CONTINGENCIA_DIARIA,
-    ContingenciaDiaria,
-)
+from apps.verbas_indenizatorias.models import _CAMPOS_PERMITIDOS_CONTINGENCIA_DIARIA
 
 logger = logging.getLogger(__name__)
 
 
-def criar_contingencia_diaria(diaria, solicitante, campo_corrigido, valor_proposto, justificativa, valor_anterior=""):
-    """Abre uma contingência de retificação para a diária, exigindo aprovação posterior."""
-    if campo_corrigido not in _CAMPOS_PERMITIDOS_CONTINGENCIA_DIARIA:
+def _normalizar(diaria, campo, valor):
+    if campo not in _CAMPOS_PERMITIDOS_CONTINGENCIA_DIARIA:
         raise ValidationError(
-            f"O campo '{campo_corrigido}' não pode ser retificado via contingência. "
+            f"O campo '{campo}' não pode ser retificado via contingência. "
             f"Campos permitidos: {', '.join(sorted(_CAMPOS_PERMITIDOS_CONTINGENCIA_DIARIA))}."
         )
-
-    with transaction.atomic():
-        contingencia = ContingenciaDiaria.objects.create(
-            diaria=diaria,
-            solicitante=solicitante,
-            justificativa=justificativa,
-            campo_corrigido=campo_corrigido,
-            valor_anterior=valor_anterior,
-            valor_proposto=valor_proposto,
-            status="PENDENTE_SUPERVISOR",
-        )
-
-    logger.info(
-        "mutation=criar_contingencia_diaria diaria_id=%s contingencia_id=%s campo=%s user_id=%s",
-        diaria.pk,
-        contingencia.pk,
-        campo_corrigido,
-        solicitante.pk,
-    )
-    return contingencia
+    valor = str(valor).strip() if valor is not None else ""
+    if not campo.endswith("_id"):
+        return valor
+    # Chave estrangeira: o valor proposto precisa apontar para um registro existente.
+    relacionado = diaria._meta.get_field(campo[:-3]).related_model
+    try:
+        valor = int(valor)
+    except (TypeError, ValueError):
+        raise ValidationError(f"Valor proposto inválido para '{campo}': informe o código numérico do registro.")
+    if not relacionado._default_manager.filter(pk=valor).exists():
+        raise ValidationError(f"Valor proposto inválido para '{campo}': registro #{valor} não encontrado.")
+    return valor
 
 
-def _aplicar_contingencia_diaria(contingencia):
-    """Aplica o campo proposto à diária, contornando o domain seal de forma controlada."""
-    diaria = contingencia.diaria
-    campo = contingencia.campo_corrigido
-    valor = contingencia.valor_proposto
-
-    if campo not in _CAMPOS_PERMITIDOS_CONTINGENCIA_DIARIA:
-        return False, f"Campo '{campo}' não está na lista de campos permitidos."
-
-    if not hasattr(diaria, campo):
-        return False, f"A diária não possui o atributo '{campo}'."
-
-    if campo.endswith("_id"):
-        # Chave estrangeira: o valor proposto precisa apontar para um registro existente.
-        relacionado = diaria._meta.get_field(campo[:-3]).related_model
-        try:
-            valor = int(str(valor).strip())
-        except (TypeError, ValueError):
-            return False, f"Valor proposto inválido para '{campo}': informe o código numérico do registro."
-        if not relacionado._default_manager.filter(pk=valor).exists():
-            return False, f"Valor proposto inválido para '{campo}': registro #{valor} não encontrado."
-
-    with transaction.atomic():
-        setattr(diaria, campo, valor)
-        diaria._bypass_domain_seal = True
-        try:
-            diaria.save(update_fields=[campo])
-        finally:
-            diaria._bypass_domain_seal = False
-
-    return True, None
+def preparar_contingencia_diaria(diaria, dados_propostos):
+    """Valida os campos propostos e guarda os valores atuais da diária."""
+    dados = {campo: _normalizar(diaria, campo, valor) for campo, valor in dados_propostos.items()}
+    anteriores = {campo: getattr(diaria, campo, None) for campo in dados}
+    return dados, {c: (v if isinstance(v, (int, type(None))) else str(v)) for c, v in anteriores.items()}
 
 
-def aprovar_contingencia_diaria(contingencia, aprovador, parecer=""):
-    """Aprova a contingência e aplica a correção à diária.
-
-    Retorna (sucesso: bool, mensagem_erro: str | None).
-    """
-    if contingencia.status != "PENDENTE_SUPERVISOR":
-        return False, "Esta contingência não está pendente de aprovação."
-
-    sucesso, msg_erro = _aplicar_contingencia_diaria(contingencia)
-    if not sucesso:
-        return False, msg_erro
-
-    with transaction.atomic():
-        contingencia.status = "APROVADA"
-        contingencia.aprovado_por = aprovador
-        contingencia.data_aprovacao = timezone.now()
-        contingencia.parecer = parecer
-        contingencia.save(update_fields=["status", "aprovado_por", "data_aprovacao", "parecer"])
-
-    logger.info(
-        "mutation=aprovar_contingencia_diaria contingencia_id=%s diaria_id=%s campo=%s user_id=%s",
-        contingencia.pk,
-        contingencia.diaria_id,
-        contingencia.campo_corrigido,
-        aprovador.pk,
-    )
-    return True, None
+def aplicar_contingencia_diaria(contingencia):
+    """Aplica os campos aprovados à diária, contornando o selo de forma controlada."""
+    diaria = contingencia.alvo
+    campos = []
+    for campo, valor in contingencia.dados_propostos.items():
+        setattr(diaria, campo, _normalizar(diaria, campo, valor))
+        campos.append(campo)
+    diaria._bypass_domain_seal = True
+    try:
+        diaria.save(update_fields=campos)
+    finally:
+        diaria._bypass_domain_seal = False
+    logger.info("mutation=aplicar_contingencia_diaria contingencia_id=%s diaria_id=%s campos=%s",
+                contingencia.pk, diaria.pk, ",".join(campos))
 
 
-def rejeitar_contingencia_diaria(contingencia, aprovador, parecer=""):
-    """Rejeita a contingência sem aplicar qualquer alteração à diária.
-
-    Retorna (sucesso: bool, mensagem_erro: str | None).
-    """
-    if contingencia.status != "PENDENTE_SUPERVISOR":
-        return False, "Esta contingência não está pendente de análise."
-
-    with transaction.atomic():
-        contingencia.status = "REJEITADA"
-        contingencia.aprovado_por = aprovador
-        contingencia.data_aprovacao = timezone.now()
-        contingencia.parecer = parecer
-        contingencia.save(update_fields=["status", "aprovado_por", "data_aprovacao", "parecer"])
-
-    logger.info(
-        "mutation=rejeitar_contingencia_diaria contingencia_id=%s diaria_id=%s user_id=%s",
-        contingencia.pk,
-        contingencia.diaria_id,
-        aprovador.pk,
-    )
-    return True, None
-
-
-__all__ = [
-    "aprovar_contingencia_diaria",
-    "criar_contingencia_diaria",
-    "rejeitar_contingencia_diaria",
-]
+__all__ = ["aplicar_contingencia_diaria", "preparar_contingencia_diaria"]

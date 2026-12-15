@@ -154,7 +154,7 @@ def _processo_fila_detalhe_view(request, pk, *, permission, fila: FilaRevisao, t
         return redirect(request.resolver_match.view_name, pk=pk)
     _, queue, current_index, next_pk, prev_pk = nav_result
 
-    processo_pendencias = list(processo.pendencias.select_related("tipo", "status").order_by("-id")[:5])
+    processo_pendencias = list(processo.pendencias.select_related("tipo").order_by("-id")[:5])
     processo_retencoes = list(
         RetencaoImposto.objects.select_related("nota_fiscal", "codigo", "beneficiario")
         .filter(nota_fiscal__processo=processo)
@@ -162,7 +162,7 @@ def _processo_fila_detalhe_view(request, pk, *, permission, fila: FilaRevisao, t
     )
     processo_devolucoes = list(Devolucao.objects.filter(processo=processo).order_by("-data_devolucao", "-id")[:5])
     contingencias = Contingencia.objects.filter(processo=processo).select_related(
-        "solicitante", "aprovado_por_supervisor", "aprovado_por_ordenador", "aprovado_por_conselho"
+        "solicitante", "content_type"
     ).order_by("-data_solicitacao")
 
     context = {

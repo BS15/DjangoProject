@@ -15,7 +15,6 @@ from apps.pagamentos.models import (
     DocumentoProcesso,
     Pendencia,
     Processo,
-    StatusChoicesPendencias,
     SubtiposDePagamento,
     TiposDePagamento,
 )
@@ -80,7 +79,9 @@ class ProcessoForm(forms.ModelForm):
         # verbas, suprimento, recolhimento de impostos); a data de pagamento é definida ao vincular
         # o comprovante. Nenhum dos três é informado na capa do processo.
         # estado/workflow_versao só mudam pelo motor de workflow, nunca por formulário.
-        exclude = ['estado', 'workflow_versao', 'reuniao_conselho', 'valor_bruto', 'valor_liquido', 'data_pagamento']
+        # em_contingencia: só a contingência aprovada (workflows/contingencia.yaml) libera o processo.
+        exclude = ['estado', 'workflow_versao', 'reuniao_conselho', 'valor_bruto', 'valor_liquido', 'data_pagamento',
+                   'em_contingencia']
         widgets = {
             'extraorcamentario': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'credor': forms.Select(attrs={'class': 'form-select'}),
@@ -271,7 +272,6 @@ class ProcessoCapaEdicaoForm(ProcessoForm):
     class Meta(ProcessoForm.Meta):
         exclude = ProcessoForm.Meta.exclude + [
             'n_pagamento_siscac',
-            'em_contingencia',
             'arquivo_final',
         ]
 
@@ -368,7 +368,7 @@ ComprovanteDePagamentoFormSet = inlineformset_factory(
 
 
 class PendenciaForm(forms.ModelForm):
-    """Formulário de pendência que injeta status padrão na criação."""
+    """Formulário de pendência (tipo e descrição); o estado inicial vem do workflow ``pendencia``."""
 
     class Meta:
         model = Pendencia
@@ -378,27 +378,28 @@ class PendenciaForm(forms.ModelForm):
             'descricao': forms.TextInput(attrs={'class': 'form-control form-control-sm', 'placeholder': 'Descreva a pendência detalhadamente...', 'maxlength': 200}),
         }
 
-    def save(self, commit=True):
-        """Salva pendência e garante status inicial ``A RESOLVER`` quando ausente."""
-        pendencia = super().save(commit=False)
 
-        if not pendencia.status:
-            status_obj, _ = StatusChoicesPendencias.objects.get_or_create(
-                opcao_status__iexact='A RESOLVER',
-                defaults={'opcao_status': 'A RESOLVER'}
-            )
-            pendencia.status = status_obj
 
+class _PendenciaBaseFormSet(forms.BaseInlineFormSet):
+    """Pendência nova entra no workflow com o autor na trilha (atributo ``usuario`` do formset)."""
+
+    usuario = None
+
+    def save_new(self, form, commit=True):
+        pendencia = super().save_new(form, commit=False)
+        pendencia._usuario_workflow = self.usuario
         if commit:
             pendencia.save()
         return pendencia
 
 
+# Pendência não é apagada: termina resolvida ou dispensada (com justificativa) pelo motor.
 PendenciaFormSet = inlineformset_factory(
     Processo, Pendencia,
     form=PendenciaForm,
+    formset=_PendenciaBaseFormSet,
     extra=1,
-    can_delete=True
+    can_delete=False
 )
 
 

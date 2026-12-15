@@ -841,6 +841,25 @@ Suprimento de fundos concluído (retenções: ver o resultado abaixo).
 **Critério de aceite:** fluxos de contingência e cancelamento verdes; painéis de contingência
 renderizados a partir de `fila`.
 
+#### Resultado da Fase 5
+
+- `workflows/pendencia.yaml`: a resolver → resolvida / dispensada (com justificativa); baixa automática
+  da pendência de ateste. Catálogo `StatusOpcoesPendencia` removido; pendência não é mais apagada.
+- `CancelamentoProcessual`: cinco FKs e `tipo` → vínculo genérico `alvo` (migração leva os registros).
+- `workflows/contingencia.yaml`: um modelo (`ContingenciaProcessual`, alvo genérico) para processo e
+  diária; `ContingenciaDiaria` removida. A cadeia não é mais calculada em Python: cada aprovação é uma
+  auto-transição com `quando: alvo_alcancou {etiqueta}` (etiquetas `autorizado`, `contabilizado`,
+  `aprovado_conselho` nos workflows do processo e das verbas) e a guarda `etapa_da_vez` impõe a ordem;
+  a conclusão é automática. Pareceres e aprovadores são `TransicaoRegistro`.
+- Decisões (2026-12-15): a contingência passa de novo por todas as instâncias que o registro já passou,
+  até a mais alta (a contadora deixa de revisar sempre); segregação solicitante ≠ aprovador por
+  configuração (`CONTINGENCIA_APROVADOR_DIFERENTE_DO_SOLICITANTE`, CRECI-SC ligada).
+- Correção de risco: `em_contingencia` deixava o processo inteiro editável enquanto qualquer contingência
+  tramitava (e o campo estava no `ProcessoForm`). Agora só a contingência aprovada com liberação de edição
+  (`em_correcao`) libera, até ser encerrada; o campo saiu do formulário.
+- Módulo `commons/workflow/consultas.py` com as consultas genéricas por workflow (antes em
+  `apps/suprimentos/fluxo.py`).
+
 ### Fase 6: Papéis, permissões e UI genérica (ver 4.10 e 4.11)
 
 - `deploy/crecisc/papeis.yaml` (ou o identificador da instalação atual) como mapeamento padrão.

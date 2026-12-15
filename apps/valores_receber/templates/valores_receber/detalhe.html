@@ -211,7 +211,7 @@
         <div class="card-header bg-white fw-bold">Contingências</div>
         <ul class="list-group list-group-flush small">
             {% for c in contingencias %}
-            <li class="list-group-item">#{{ c.pk }} — {{ c.get_status_display }} — {{ c.justificativa|truncatechars:80 }}</li>
+            <li class="list-group-item">#{{ c.pk }} — {{ c.rotulo_estado }} — {{ c.justificativa|truncatechars:80 }}</li>
             {% endfor %}
         </ul>
     </div>

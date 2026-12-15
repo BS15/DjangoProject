@@ -10,6 +10,7 @@ versao: 1
 adicionar_estados:
   a_pagar_aguardando_segunda_assinatura:
     rotulo: A PAGAR - AGUARDANDO 2ª ASSINATURA
+    etiquetas: [autorizado]  # um ordenador já assinou: contingência passa por ordenador
     bloqueio: somente_documentos
     cor: info
 

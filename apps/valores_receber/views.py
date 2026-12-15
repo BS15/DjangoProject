@@ -17,6 +17,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
 
+from apps.pagamentos import contingencias
 from apps.pagamentos.models import Processo
 from apps.valores_receber import fluxo, services
 from apps.valores_receber.filters import ValorAReceberFilter
@@ -175,7 +176,7 @@ def detalhe_view(request, pk):
         "dispensar": gerir and fluxo.usuario_pode(user, obj, fluxo.ACAO_DISPENSAR_CONTRADITORIO)
         and not getattr(settings, "VALORES_RECEBER_CONTRADITORIO_OBRIGATORIO", False),
         "contingencia": gerir and user.has_perm("pagamentos.operador_contas_a_pagar")
-        and not obj.contingencias.exclude(status__in=("APROVADA", "REJEITADA")).exists(),
+        and not contingencias.ativas(obj.contingencias.all()).exists(),
         "defesa": gerir and fluxo.usuario_pode(user, obj, fluxo.ACAO_REGISTRAR_DEFESA),
         "decidir": decidir and fluxo.usuario_pode(user, obj, fluxo.ACAO_REJEITAR_DEFESA),
         "acolher": decidir and fluxo.usuario_pode(user, obj, fluxo.ACAO_ACOLHER_DEFESA),

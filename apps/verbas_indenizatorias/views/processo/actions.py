@@ -167,6 +167,7 @@ def editar_processo_verbas_pendencias_action(request, pk):
     if not _pode_gerenciar_processo_verbas_da_entidade(request.user, processo):
         raise PermissionDenied("Acesso negado para edição deste processo de verbas.")
     pendencia_formset = PendenciaFormSet(request.POST, instance=processo, prefix="pendencia")
+    pendencia_formset.usuario = request.user
 
     if not pendencia_formset.is_valid():
         messages.error(request, "Verifique os erros nas pendências.")

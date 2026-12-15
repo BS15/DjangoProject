@@ -189,12 +189,11 @@ Django-simple-history cria automaticamente um registro de histórico da entidade
 Quando uma operação falha ou precisa ser "desfeita", não se deleta. Usa-se modelos de exceção:
 
 ```python
-class ContingenciaDiaria(models.Model):
-    """Quando uma diária autorizada é cancelada antes de ser paga"""
-    diaria = ForeignKey(Diaria, on_delete=PROTECT)
-    motivo = TextField()
-    data_contingencia = DateTimeField(auto_now_add=True)
-    autorizado_por = ForeignKey(User, on_delete=PROTECT)
+class ContingenciaProcessual(ObjetoComWorkflow):
+    """Alteração excepcional de dados selados de um processo ou diária (workflow `contingencia`)"""
+    alvo = GenericForeignKey("content_type", "object_id")
+    justificativa = TextField()
+    dados_propostos = JSONField()
     
 class DevolucaoSuprimento(models.Model):
     """Quando um suprimento de fundos é devolvido antes de pago"""
@@ -207,7 +206,7 @@ class DevolucaoSuprimento(models.Model):
 Fluxo:
 1. Diária criada (status: EMITIDA)
 2. Beneficiário faz prestação (status: PRESTACAO)
-3. Se houver problema: criar `ContingenciaDiaria` em vez de deletar
+3. Se houver problema: abrir contingência (`ContingenciaProcessual` com alvo = diária) em vez de deletar
 4. Histórico preservado; auditoria rastreável
 
 ## 4. Security: RBAC com `@permission_required`

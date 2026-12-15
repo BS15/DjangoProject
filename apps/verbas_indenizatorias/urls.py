@@ -133,10 +133,8 @@ urlpatterns = [
     path('solicitacoes/<str:tipo_verba>/<int:pk>/aprovar-revisao/', verbas_solicitacoes_actions.aprovar_revisao_solicitacao_action, name='aprovar_revisao_solicitacao_action'),
 
     # Contingências de Diárias
-    path('diarias/contingencias/', contingencia_panels.painel_contingencias_diarias_view, name='contingencias_diarias_list'),
     path('diarias/<int:pk>/contingencia/nova/', contingencia_panels.add_contingencia_diaria_view, name='contingencia_diaria_create'),
     path('diarias/<int:pk>/contingencia/nova/action/', contingencia_actions.add_contingencia_diaria_action, name='add_contingencia_diaria_action'),
-    path('contingencias/<int:pk>/analisar/', contingencia_actions.analisar_contingencia_diaria_action, name='analisar_contingencia_diaria_action'),
 
 
     # Reembolsos

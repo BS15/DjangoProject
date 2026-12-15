@@ -13,7 +13,7 @@ from django.urls import reverse
 
 from apps.pagamentos.domain_models import Processo
 from apps.pagamentos.forms import PendenciaFormSet, ProcessoForm
-from apps.pagamentos.models import CancelamentoProcessual, TiposDePagamento
+from apps.pagamentos.models import TiposDePagamento
 from apps.verbas_indenizatorias.models import (
     AuxilioRepresentacao,
     Diaria,
@@ -24,13 +24,13 @@ from apps.verbas_indenizatorias.services.vinculos_diaria import TIPO_PAGAMENTO_V
 
 from ..shared.registry import _get_tipos_documento_verbas
 
-# (FK em CancelamentoProcessual, rótulo, rota do hub da verba)
-_VERBAS_CANCELAVEIS = (
-    ("diaria", "Diária", "diaria_detail"),
-    ("reembolso", "Reembolso", "reembolso_detail"),
-    ("jeton", "Jeton", "jeton_detail"),
-    ("auxilio", "Auxílio", "auxilio_detail"),
-)
+# Modelo da verba cancelada → (rótulo, rota do hub da verba)
+_VERBAS_CANCELAVEIS = {
+    Diaria: ("Diária", "diaria_detail"),
+    ReembolsoCombustivel: ("Reembolso", "reembolso_detail"),
+    Jeton: ("Jeton", "jeton_detail"),
+    AuxilioRepresentacao: ("Auxílio", "auxilio_detail"),
+}
 
 logger = logging.getLogger(__name__)
 
@@ -121,9 +121,11 @@ def _forcar_campos_canonicos_processo_verbas(processo):
 def _instanciar_formularios_processo_verbas(request, processo):
     """Constroi formulários de edição do processo de verbas conforme o método."""
     if request.method == "POST":
+        pendencia_formset = PendenciaFormSet(request.POST, instance=processo, prefix="pendencia")
+        pendencia_formset.usuario = request.user
         return (
             ProcessoForm(request.POST, request.FILES, instance=processo, prefix="processo"),
-            PendenciaFormSet(request.POST, instance=processo, prefix="pendencia"),
+            pendencia_formset,
         )
 
     return (
@@ -273,23 +275,20 @@ def _montar_contexto_processo_verbas(processo, *, processo_form=None, pendencia_
 
     cancelamentos_verbas = []
     for cancelamento in (
-        processo.cancelamentos.exclude(tipo=CancelamentoProcessual.TIPO_PROCESSO)
-        .select_related(
-            "registrado_por", "diaria__beneficiario", "reembolso__beneficiario",
-            "jeton__beneficiario", "auxilio__beneficiario",
-        )
+        processo.cancelamentos.select_related("registrado_por", "content_type")
+        .prefetch_related("alvo")
         .order_by("-criado_em")
     ):
-        for campo, rotulo, rota in _VERBAS_CANCELAVEIS:
-            item = getattr(cancelamento, campo)
-            if item is not None:
-                cancelamento.item = item
-                cancelamento.item_rotulo = rotulo
-                cancelamento.item_url = reverse(f"verbas_indenizatorias:{rota}", args=[item.pk])
-                # Verba ainda no processo = cancelada após o pagamento (valor segue no total, com devolução).
-                cancelamento.apos_pagamento = item.processo_id == processo.id
-                cancelamentos_verbas.append(cancelamento)
-                break
+        item = cancelamento.alvo
+        if type(item) not in _VERBAS_CANCELAVEIS:
+            continue  # o próprio processo (ou outro objeto) não é item de verba
+        rotulo, rota = _VERBAS_CANCELAVEIS[type(item)]
+        cancelamento.item = item
+        cancelamento.item_rotulo = rotulo
+        cancelamento.item_url = reverse(f"verbas_indenizatorias:{rota}", args=[item.pk])
+        # Verba ainda no processo = cancelada após o pagamento (valor segue no total, com devolução).
+        cancelamento.apos_pagamento = item.processo_id == processo.id
+        cancelamentos_verbas.append(cancelamento)
     devolucoes_processo = list(processo.devolucoes.all())
 
     return {
