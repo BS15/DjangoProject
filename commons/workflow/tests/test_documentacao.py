@@ -84,3 +84,70 @@ def test_alvo_inexistente_falha():
 
     with pytest.raises(DefinicaoInvalida):
         atualizar_texto("<!-- workflow-doc:diagrama nao_existe -->\n<!-- /workflow-doc -->", carregar_acervo())
+
+
+def test_tabelas_mostram_formulario_grupos_e_confirmacao():
+    from commons.workflow.documentacao import tabela_papeis, tabela_transicoes
+
+    bruto = definicao_bruta()
+    bruto["transicoes"]["arquivar"]["confirmacao"] = "Arquivar?"
+    defn = construir(bruto)
+    transicoes = tabela_transicoes(defn)
+    assert "formulário: parecer, valor_aprovado, modalidade" in transicoes
+    assert "confirmação" in transicoes
+    assert "quando `campo_igual` (campo: urgente, valor: true)" in transicoes
+    papeis = tabela_papeis(defn)
+    assert "grupo `APROVADORES`" in papeis and "assina como Presidente" in papeis
+
+
+def test_diferencas_de_remocao_e_alteracao():
+    base = construir(definicao_bruta())
+    bruto = definicao_bruta()
+    bruto["estados"]["conferido"]["cor"] = "info"
+    del bruto["transicoes"]["aprovar_urgente"]
+    bruto["transicoes"]["cancelar"]["de"] = ["rascunho", "em_conferencia"]
+    bruto["transicoes"]["devolver"]["papel"] = "aprovador"
+    bruto["transicoes"]["enviar"]["guardas"] = []
+    bruto["papeis"]["revisor"] = {"grupos": ["REVISORES"]}
+    bruto["papeis"]["conferente"] = {"grupos": ["OUTRO"]}
+    tabela = tabela_diferencas(base, construir(bruto))
+    assert "| estado `conferido` | alterado |" in tabela
+    assert "| transição `aprovar_urgente` | removida |" in tabela
+    assert "deixa de partir de Conferido" in tabela
+    assert "papel passa a `aprovador`" in tabela
+    assert "guardas alteradas" in tabela
+    assert "| papel `revisor` | acrescentado |" in tabela
+    assert "| papel `conferente` | mapeamento alterado |" in tabela
+
+
+def test_tipo_de_trecho_e_instalacao_desconhecidos_falham():
+    from commons.workflow.documentacao import gerar
+    from commons.workflow.excecoes import DefinicaoInvalida
+
+    acervo = carregar_acervo()
+    with pytest.raises(DefinicaoInvalida):
+        gerar(acervo, "inexistente", None)
+    with pytest.raises(DefinicaoInvalida):
+        gerar(acervo, "diagrama", "processo_pagamento@nao_existe")
+
+
+def test_comando_escreve_e_verifica(tmp_path):
+    import io
+
+    from django.core.management import call_command
+    from django.core.management.base import CommandError
+
+    arquivo = tmp_path / "f.md"
+    arquivo.write_text("<!-- workflow-doc:diagrama retencao_imposto -->\n<!-- /workflow-doc -->\n", encoding="utf-8")
+    with pytest.raises(CommandError, match="desatualizada"):
+        call_command("workflow_documentar", "--verificar", "--docs", str(tmp_path), stdout=io.StringIO())
+    saida = io.StringIO()
+    call_command("workflow_documentar", "--docs", str(tmp_path), stdout=saida)
+    assert "Atualizados: f.md" in saida.getvalue()
+    assert "stateDiagram-v2" in arquivo.read_text(encoding="utf-8")
+    saida = io.StringIO()
+    call_command("workflow_documentar", "--docs", str(tmp_path), stdout=saida)
+    assert "Nada a atualizar" in saida.getvalue()
+    saida = io.StringIO()
+    call_command("workflow_documentar", "--verificar", "--docs", str(tmp_path), stdout=saida)
+    assert "em dia" in saida.getvalue()
