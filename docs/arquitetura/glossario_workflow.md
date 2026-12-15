@@ -5,15 +5,19 @@ Referência dos termos introduzidos pela reestruturação do workflow: o motor
 interface e a interface de configuração.
 
 Fontes: [Plano de Reestruturação](plano_reestruturacao_workflow.md),
-[ADRs 0001–0004](adr/index.md) e [Motor de Workflow](../desenvolvedor/motor_workflow.md).
+[ADRs 0001–0004](adr/index.md) e [Motor de Workflow](../desenvolvedor/motor_workflow.md). Fluxos em
+uso, com diagramas: [Workflows configurados](../fluxos/workflows.md).
 Termos de negócio (empenho, liquidação, credor...) continuam no
 [Glossário do Conselho](../negocio/glossario_conselho.md).
 
 !!! info "Situação de cada termo"
     Cada verbete traz a situação do conceito:
 
-    - **Implementado:** existe em `commons/workflow` (Fase 1). Nenhuma entidade de domínio usa
-      o motor ainda; `Processo` migra na Fase 2.
+    - **Implementado:** existe em `commons/workflow` e está em uso pelos workflows do processo de
+      pagamento, das verbas indenizatórias, das prestações de contas, do suprimento de fundos, da
+      retenção de imposto, do valor a receber e da demanda de entrada (Fases 1–4).
+    - **Implementado, sem uso:** o mecanismo existe e é testado, mas nenhuma definição em uso o
+      aproveita.
     - **Planejado (Fase N):** desenhado no plano, ainda sem código.
     - **Proposto:** em discussão (seção 8 do plano, ADRs com status "Proposto").
 
@@ -74,7 +78,7 @@ Conteúdo de um workflow já carregado, mesclado e validado: estados, transiçõ
 ### Definição base
 Arquivo `workflows/<nome>.yaml`, versionado no repositório, igual para todas as instalações.
 Sobre ela se aplicam o [overlay](#overlay) e o [mapeamento de papéis](#mapeamento-de-papeis).
-**Implementado** (motor); os arquivos de domínio chegam a partir da Fase 2.
+**Implementado.** Definições em uso: [Workflows configurados](../fluxos/workflows.md).
 
 ### Versão do workflow
 Número inteiro (`versao:`) incrementado a cada mudança de estados ou transições. Com overlay,
@@ -89,14 +93,16 @@ objetos novos (`wf.iniciar`). **Implementado.**
 ### Estado
 Situação em que uma entidade se encontra no fluxo. Substitui o antigo
 [Status do Processo](../negocio/glossario_conselho.md#status-do-processo). Declarado em
-`estados:` com propriedades ([marco](#marco), [bloqueio](#bloqueio), [selado](#selado),
-[fila](#fila), [tela](#tela), cor). **Implementado.**
+`estados:` com propriedades ([etiquetas](#etiqueta), [bloqueio](#bloqueio), [selado](#selado),
+[entrada](#estado-de-entrada), [marco](#marco), [fila](#fila), [tela](#tela), cor). **Implementado.**
 
 ### Código de estado
 Identificador técnico do estado (`autorizado`, `aguardando_liquidacao`), gravado na coluna
-`estado` do objeto. Diferente do [rótulo](#rotulo). Pela
-[regra anti-acoplamento](#regra-anti-acoplamento), códigos de estado não devem aparecer no
-código Python. **Implementado.**
+`estado` do objeto. Diferente do [rótulo](#rotulo). Regras de negócio não comparam códigos de
+estado: consultam [etiquetas](#etiqueta), [selado](#selado) e as origens e destinos de uma
+[ação](#acao), para que uma instalação possa renomear ou acrescentar estados no YAML. Os enums de
+códigos (`EstadoProcesso`, `EstadoVerba`) são só catálogos tipados para testes e dados fictícios.
+**Implementado.**
 
 ### Rótulo
 Texto exibido na interface para um estado ou transição (`"Aguardando Liquidação"`). Pode ser
@@ -106,14 +112,37 @@ trocado sem afetar comportamento. **Implementado.**
 O único estado com `inicial: true`. É onde todo objeto começa (`wf.iniciar`). Não pode ser
 removido por overlay. **Implementado.**
 
+### Estado de entrada
+Estado com `entrada: true`: além do inicial, um registro pode nascer nele
+(`wf.iniciar(obj, usuario, estado=...)`). Ex.: processo sem empenho nasce em `A PAGAR - PENDENTE
+AUTORIZAÇÃO`; diária importada nasce em `SOLICITADA`. **Implementado.**
+
 ### Estado final
 Estado com `final: true`. Nenhuma transição pode partir dele. **Implementado.**
+
+### Etiqueta
+Nome livre atribuído a estados (`etiquetas: [pre_autorizacao, aceita_retencao_tardia]`) para que o
+código consulte agrupamentos de negócio sem conhecer os códigos de estado
+(`Definicao.estados_com_etiqueta`). Cada YAML documenta, no cabeçalho, as etiquetas que o código
+usa. **Implementado.**
 
 ### Transição
 Mudança permitida de um estado para outro, declarada em `transicoes:`. Define origem
 (`de`), destino (`para`), [papel](#papel), [condições](#condicao), [guardas](#guarda),
 [efeitos](#efeito), [formulário](#formulario) e opções (`exige_justificativa`, `em_lote`,
-`confirmacao`). **Implementado.**
+`confirmacao`, `automatica`, `acao`). **Implementado.**
+
+### Ação
+Nome pelo qual telas e serviços pedem uma transição (`acao:`; padrão: o código da transição).
+`processo.transicionar("autorizar", usuario)` executa a transição cuja ação é `autorizar` a partir
+do estado atual. Renomear o código no YAML mantendo `acao:` não quebra a tela; duas transições podem
+ter a mesma ação desde que partam de estados diferentes. **Implementado.**
+
+### Transição automática
+Transição com `automatica: true`: só o sistema a executa (`executar(..., automatica=True)`),
+normalmente dentro de um [efeito](#efeito) de outro fluxo; o papel não é conferido. Ex.: `pagar`
+da verba, disparada pela baixa do processo; `encerrar` do suprimento, disparada pela aprovação da
+prestação. **Implementado.**
 
 ### Origem e destino
 `de:` lista os estados de onde a transição pode partir (`"*"` = qualquer estado não final);
@@ -122,9 +151,12 @@ Mudança permitida de um estado para outro, declarada em `transicoes:`. Define o
 
 ### Papel
 Função de quem pode acionar uma transição (`ordenador_despesa`, `operador_contas_a_pagar`).
-Toda transição exige exatamente um papel. O papel é abstrato: o vínculo com grupos e
-permissões Django vem do [mapeamento de papéis](#mapeamento-de-papeis). Superusuário tem todos
-os papéis. **Implementado.**
+Toda transição não automática exige exatamente um papel. O papel é abstrato: o vínculo com
+grupos e permissões Django vem do [mapeamento de papéis](#mapeamento-de-papeis). Superusuário tem
+todos os papéis. Papel com `qualquer_usuario: true` (papel aberto) vale para todo usuário
+autenticado, e a tela decide sobre quais registros ele age (ex.: o beneficiário só alcança a
+própria prestação de contas). As telas aceitam a permissão Django de sempre **ou** o papel do YAML.
+**Implementado.**
 
 ### Mapeamento de papéis
 Ligação de cada papel a grupos, permissões e [cargo de assinatura](#cargo-de-assinatura) de
@@ -133,8 +165,8 @@ da instalação. **Implementado.**
 
 ### Cargo de assinatura
 Cargo impresso em documentos para um papel (`cargo_assinatura: "Presidente"`). Substitui o
-"Presidente" literal nos PDFs de verbas. **Implementado** (campo); uso nos PDFs planejado para
-a Fase 3.
+"Presidente" literal nos PDFs de verbas (`apps/verbas_indenizatorias/pdf_generators.py`).
+**Implementado.**
 
 ---
 
@@ -148,19 +180,21 @@ consultam **marcos**, nunca códigos de estado (ADR-0004).
 Marcos previstos para `processo_pagamento`: `empenhado`, `liquidado`, `autorizado_pagamento`,
 `pago`, `contabilizado`, `arquivado`, `cancelado`.
 
-**Implementado** (campo `marco` e validação); registro dos marcos do Processo na Fase 2.
+**Implementado, sem uso.** Nenhuma definição em uso declara marcos: as regras legais do processo
+de pagamento (empenho antes do pagamento, pagamento até o vencimento, comprovantes) estão como
+[guardas configuradas](#guarda-configurada) no YAML.
 
 ### Marco obrigatório
 Marco que toda definição de um workflow precisa ter em algum estado. Declarado em código com
 `registrar_marcos(..., obrigatorios={...})`. Um overlay que remova o último estado com
-`marco: pago` impede a aplicação de subir. **Implementado.**
+`marco: pago` impede a aplicação de subir. **Implementado, sem uso.**
 
 ### Precedência de marcos
 Regra de ordem entre marcos: nenhum caminho do estado inicial até um estado com marco X pode
 evitar todos os estados com marco Y. Ex.: `pago` exige `liquidado`, que exige `empenhado`
 (Lei 4.320/64, arts. 60, 62 e 63). Verificada em **todo caminho** do grafo no startup.
 Declarada com `registrar_marcos(..., precedencia={"liquidado": ["empenhado"]})`.
-**Implementado.**
+**Implementado, sem uso.**
 
 ### Extraorçamentário
 Workflow que dispensa explicitamente os marcos orçamentários (ex.: cauções). Precisa de
@@ -176,28 +210,25 @@ Grau de edição permitido enquanto o objeto está no estado:
 | `somente_documentos` | Só é possível anexar ou ajustar documentos |
 | `total` | Nenhuma edição |
 
-Substitui as tuplas `STATUS_PROCESSO_BLOQUEADOS_TOTAL`, `..._SOMENTE_DOCUMENTOS` e
-`..._BLOQUEADOS_FORM`. O motor guarda a propriedade; formulários e views a consultam
-(`obj.estado_def.bloqueio`). **Implementado** (propriedade); uso pelas telas a partir da Fase 2.
+Substituiu as tuplas `STATUS_PROCESSO_BLOQUEADOS_*`. O motor guarda a propriedade; formulários
+e views a consultam (`processo.bloqueio`, `regras_edicao_processo`). **Implementado.**
 
 ### Selado
-Estado com `selado: true`: os campos sensíveis do objeto ficam imutáveis. Generaliza a
-[Selagem de Domínio](../negocio/glossario_conselho.md#selagem-de-dominio) e substitui a
-checagem em `_enforce_domain_seal`. A lista de campos continua no modelo (`CAMPOS_SELADOS`),
-porque é propriedade do dado, não do fluxo; exceções ficam em `CAMPOS_LIBERADOS_SELO`.
-Entrar em estado selado exige recolhimentos de retenções completos
-([guarda obrigatória](#guarda-obrigatoria)). **Implementado** (propriedade); imposição sobre
-`CAMPOS_SELADOS` na Fase 2.
+Estado com `selado: true` (no processo: `PAGO - EM CONFERÊNCIA` em diante): os dados
+financeiros do objeto e das verbas e suprimentos vinculados ficam imutáveis, salvo por
+contingência aprovada. Generaliza a
+[Selagem de Domínio](../negocio/glossario_conselho.md#selagem-de-dominio). A lista de campos
+continua no modelo, porque é propriedade do dado, não do fluxo; o código pergunta se o estado é
+selado (`fluxo.esta_selado(processo)`, `Definicao.estados_selados`). **Implementado.**
 
 ### Fila
 Declaração de que o estado aparece como fila de trabalho (`fila: {titulo: "Análise", icone:
-bi-bank}`). Gera painel, link na sidebar e tela de decisão (ver
-[fila genérica](#fila-generica)). **Implementado** (propriedade); interface na Fase 6.
+bi-bank}`). **Implementado, sem uso:** as filas em uso são declaradas como [painéis](#painel).
 
 ### Tela
 Nome de uma [tela registrada](#tela-registrada) que atende o estado
-(`tela: liquidacao`). Sem `tela:`, um estado com fila usa a fila genérica.
-**Implementado** (propriedade); registro de telas na Fase 6.
+(`tela: liquidacao`). **Implementado, sem uso:** as telas especializadas se ligam aos estados
+pela `url` do [painel](#painel); registro de telas na Fase 6.
 
 ---
 
@@ -221,9 +252,16 @@ de bloqueio prontas para o usuário (lista vazia = liberado). Substitui o
 [Turnpike](../negocio/glossario_conselho.md#turnpike) (`verificar_turnpike`).
 
 Guardas genéricas disponíveis: `campo_preenchido`, `valor_positivo`, `exige_relacao`,
-`todos_verdadeiros`, `valores_positivos`, `soma_confere`. Guardas de domínio ficam em
-`<app>/workflow_regras.py` (ex.: `exige_documento`, `recolhimentos_completos`).
-**Implementado** (genéricas); de domínio a partir da Fase 2.
+`todos_verdadeiros`, `valores_positivos`, `soma_confere`, `transicao_registrada`. Guardas de domínio
+ficam em `<app>/workflow_regras.py` (ex.: `notas_fiscais_aptas`, `pagamento_ate_o_vencimento`,
+`recolhimentos_impostos_completos`). Lista completa:
+[Catálogo de blocos](../fluxos/workflows.md#catalogo-de-blocos). Uma guarda que declara o
+parâmetro `usuario` recebe quem executa a transição. **Implementado.**
+
+### Regra ligada por configuração
+Guarda com o parâmetro `ligada_por: <SETTING>`: só vale quando a configuração da instalação está
+ligada (ex.: `executor_diferente` com `PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU`). Mantém
+regras específicas de um órgão fora do código base. **Implementado.**
 
 ### Guarda configurada
 Guarda listada em `guardas:` de uma transição na definição ou acrescentada por overlay
@@ -242,14 +280,19 @@ decide onde atua, normalmente pelo marco ou selo do destino. Previstas (ADR-0004
 | Entrada em estado selado | Recolhimentos de retenções completos |
 | Qualquer estado selado | Imutabilidade de `CAMPOS_SELADOS` |
 
-**Implementado** (mecanismo); as guardas do Processo chegam na Fase 2.
+**Implementado, sem uso:** nenhuma guarda obrigatória está registrada; as regras da tabela estão
+como guardas configuradas no YAML do processo (`documento_orcamentario_valido`,
+`exige_documento_do_tipo`, `comprovantes_somam_valor_liquido`, `recolhimentos_impostos_completos`)
+e a imutabilidade, no `save()` dos modelos.
 
 ### Condição
 Filtro de disponibilidade, declarado em `quando:`. Função `fn(obj, **params) -> bool`. Se falsa, a transição
 simplesmente não aparece para aquele objeto, sem mensagem de erro (diferente da guarda, que
 aparece e explica o bloqueio). Usada para alçadas e caminhos alternativos
 (`quando: [{campo_maior_que: {campo: valor_liquido, limite: 50000}}]`). Condições genéricas:
-`campo_igual`, `campo_maior_que`, `campo_contem`. **Implementado.**
+`campo_igual`, `campo_maior_que`, `campo_contem` e os complementos `campo_diferente`,
+`campo_menor_ou_igual`, `campo_nao_contem` (para desvios exclusivos). De domínio:
+`verba_e_diaria`, `verba_nao_e_diaria`. **Implementado.**
 
 ### Exceção de guarda
 Lista de condições (`exceto_se:`) anexada a uma guarda: se todas valerem, a guarda é pulada. Substitui
@@ -257,11 +300,11 @@ desvios fixos no código, como a detecção de suprimento por substring no turnp
 **Implementado.**
 
 ### Efeito
-Ação executada logo após a mudança de estado, na mesma transação (ex.: `gerar_documento`,
-`propagar_status`, `selar_documentos`, `criar_pendencia`). Função
-`fn(obj, *, contexto, **params) -> None`. Erro em efeito desfaz a transição inteira. Efeitos
-com I/O externo (notificação, Autentique) usam `transaction.on_commit`. **Implementado**
-(mecanismo); efeitos de domínio a partir da Fase 2.
+Ação executada logo após a mudança de estado, na mesma transação (ex.: `gerar_termo_processo`,
+`congelar_destino_pagamento`, `pagar_verbas_vinculadas`, `encerrar_suprimento`,
+`registrar_no_sistema_processos`). Função `fn(obj, *, contexto, **params) -> None`. Erro em efeito
+desfaz a transição inteira. Efeitos com I/O externo usam `transaction.on_commit` ou enfileiram o
+envio. **Implementado.**
 
 ### Contexto
 Objeto entregue aos efeitos com workflow, transição, estado de origem, estado de destino,
@@ -283,8 +326,8 @@ devoluções e recusas). Gravado no `TransicaoRegistro`. **Implementado.**
 **Implementado.**
 
 ### Confirmação
-Texto opcional do modal de confirmação exibido antes de executar a transição.
-**Implementado** (propriedade); exibição na Fase 6.
+Texto opcional do modal de confirmação exibido antes de executar a transição. **Implementado**
+(exibido na tela genérica de painel e nos botões do Hub).
 
 ---
 
@@ -299,10 +342,10 @@ Princípio "um caminho só": nenhum `obj.status = ...` fora dele. **Implementado
 | Operação | O que faz |
 |---|---|
 | `get_workflow(obj)` | Resolve o workflow pela classe do objeto e pela versão gravada nele |
-| `wf.iniciar(obj, usuario)` | Coloca um objeto novo no estado inicial da versão vigente e registra |
+| `wf.iniciar(obj, usuario, estado=None)` | Coloca um objeto novo no estado inicial (ou num [estado de entrada](#estado-de-entrada)) da versão vigente e registra |
 | `wf.transicoes_disponiveis(obj, usuario)` | Transições possíveis agora: origem + papel + `quando` (sem rodar guardas) |
 | `wf.verificar(obj, transicao)` | Roda guardas obrigatórias e configuradas sem executar; devolve as mensagens |
-| `wf.executar(obj, transicao, usuario, justificativa=, dados=)` | Executa de forma transacional |
+| `wf.executar(obj, acao, usuario, justificativa=, dados=, automatica=False)` | Executa de forma transacional |
 | `wf.executar_lote(objs, transicao, usuario)` | Executa item a item; devolve `ResultadoLote` (`executados`, `recusados`) |
 
 Ordem do `executar`: trava a linha (`select_for_update`) → confere origem, papel e condição →
@@ -324,11 +367,24 @@ o django-simple-history, que continua registrando alterações de campos (ADR-00
 Mixin abstrato para modelos governados pelo motor. Adiciona `estado` e `workflow_versao`,
 define `WORKFLOW = "<nome>"` e recusa qualquer mudança de estado fora do motor
 (`save()` com estado alterado levanta `ValidationError`). Atalhos: `obj.workflow`,
-`obj.estado_def`. **Implementado.**
+`obj.estado_def`, `obj.transicionar(acao, usuario)`, `obj.iniciar_fluxo(usuario)`. Com
+`INICIAR_AO_CRIAR = True`, o registro novo salvo sem estado entra no estado inicial.
+**Implementado.**
 
 ### WorkflowQuerySet
-QuerySet que bloqueia `update(estado=...)` e `bulk_update(..., ["estado"])`. Generaliza o
-`SealedMutationQuerySet`, hoje duplicado em verbas e suprimentos. **Implementado.**
+QuerySet que bloqueia `update(estado=...)` e `bulk_update(..., ["estado"])`. A variante
+`DominioSeladoQuerySet` bloqueia toda mutação em massa, para modelos cujos invariantes vivem em
+`save()` (suprimentos, verbas). **Implementado.**
+
+### Aviso reconhecido
+Alerta que não bloqueia a transição, mas exige que o usuário marque "Estou ciente" (ex.: agrupar
+retenções de competência em curso). O reconhecimento é gravado em `AvisoReconhecido`
+(`commons/workflow/avisos.py`). Aplica o princípio de bloquear só o ilegal ou irreversível.
+**Implementado.**
+
+### Carga de estado
+`commons.workflow.carga.posicionar(obj, estado)`: grava um estado sem transição, com trilha
+`__carga__`. Só para fixtures, dados fictícios e testes. **Implementado.**
 
 ---
 
@@ -342,9 +398,11 @@ tem sua instalação.
 Arquivo `<WORKFLOW_OVERLAY_DIR>/<nome>.override.yaml` que ajusta uma definição base para uma
 instalação, sem *fork*. Aponta a base (`base: processo_pagamento@1`) e usa operações
 declarativas: `adicionar_estados`, `alterar_estados`, `remover_estados`,
-`adicionar_transicoes`, `alterar_transicoes`, `remover_transicoes`, `adicionar_guardas` e
-`papeis`. O resultado passa pela mesma validação da base. Não pode remover o estado inicial
-nem guardas obrigatórias. **Implementado.**
+`adicionar_transicoes`, `alterar_transicoes`, `remover_transicoes`, `adicionar_guardas`,
+`adicionar_paineis`, `alterar_paineis`, `remover_paineis` e `papeis`. O resultado passa pela mesma
+validação da base. Não pode remover o estado inicial nem guardas obrigatórias. Em uso:
+`workflows/instalacoes/creci_sc/processo_pagamento.override.yaml` (autorização conjunta).
+**Implementado.**
 
 ### WORKFLOW_OVERLAY_DIR
 Setting (ou variável de ambiente) com o diretório da instalação, onde ficam os overlays e o
@@ -364,19 +422,32 @@ e em CI (`manage.py workflow_validar`):
 - todo estado alcançável a partir do inicial;
 - nenhum **beco sem saída** (estado não final sem transição de saída);
 - nenhuma transição partindo de estado final;
-- marcos obrigatórios presentes e precedência de marcos respeitada.
+- marcos obrigatórios presentes e precedência de marcos respeitada;
+- duas transições com a mesma [ação](#acao) não partem do mesmo estado.
 
 Princípio "falhar cedo": definição inválida impede a aplicação de subir. **Implementado.**
 
+### Uso declarado (W001/W002)
+Cada app declara, com `registrar_uso(workflow, acoes=..., rotas=...)`, as ações e as telas de painel
+que o seu código chama. O system check avisa (`workflow.W001`, `workflow.W002`) quando a definição
+vigente não as tem; a tela correspondente responde "não configurada nesta instalação" em vez de
+falhar. **Implementado.**
+
 ### workflow_diagrama
 Comando `manage.py workflow_diagrama <nome> [--versao N]` que gera o diagrama Mermaid
-(`stateDiagram-v2`) da definição real, para a documentação. **Implementado.**
+(`stateDiagram-v2`) da definição real. **Implementado.**
+
+### workflow_documentar
+Comando `manage.py workflow_documentar [--verificar]` que regenera, a partir dos YAML, os
+diagramas e as tabelas marcados com `<!-- workflow-doc:... -->` em `docs/`. Um teste falha se a
+documentação ficar desatualizada. **Implementado.**
 
 ---
 
 ## 7. Interface montada por configuração
 
-Ver plano, seções 4.10 e 4.11. Tudo nesta seção está **planejado para a Fase 6**.
+Ver plano, seções 4.10 e 4.11. Os [painéis](#painel), a tela genérica de painel e a parte
+gerada da sidebar já existem; o restante desta seção está **planejado para a Fase 6**.
 
 ### Camadas de reuso
 Classificação das telas pelo quanto se adaptam por órgão:
@@ -403,9 +474,12 @@ transições disponíveis + campos do [formulário](#formulario)). Reaproveita h
 (`render_filtered_list`, `FilaRevisao`, `_processar_acao_lote`, `layouts/base_review.html`).
 
 ### Painel
-Agrupamento explícito de vários estados numa mesma tela, em abas (`paineis:` na definição),
-para casos como Contas a Pagar (4 estados). Pode apontar uma tela registrada ou usar a fila
-genérica com abas.
+Fila de trabalho sobre um ou mais estados, declarada em `paineis:` com `titulo`, `estados`,
+`papel`, `url`, `icone`, `secao` e `menu`. A `url` liga o painel a uma tela especializada (a tela
+acha os seus estados pelo painel: `filtro_da_rota`); painel sem `url` abre na tela genérica de
+painel (`processos/fluxo/<painel>/`), com as transições em lote disponíveis. A sidebar mostra os
+painéis que o usuário opera, com contador (`paineis_do_usuario`). **Implementado** para o processo
+de pagamento; os demais workflows usam painéis para as filas das suas telas.
 
 ### Tela registrada
 Tela de código registrada por nome (`@tela_registrada("liquidacao", ...)`) e ligada a um
@@ -447,7 +521,7 @@ parametriza a instalação pode ser editado na interface.**
 
 | Nível | O que é | Quando |
 |---|---|---|
-| 1 | [Console somente leitura](#console-de-configuracao) | Após a Fase 2 |
+| 1 | [Console somente leitura](#console-de-configuracao) | Proposto (a Fase 2 já foi concluída) |
 | 2 | [Parâmetros da instalação](#parametro-da-instalacao) editáveis | Junto da Fase 6 |
 | 3 | [Edição estrutural](#edicao-estrutural) pela interface | Fora de escopo antes da V1 |
 
@@ -478,24 +552,25 @@ o overlay YAML e abre um PR.
 
 ---
 
-## 9. Correspondência com os termos atuais
+## 9. Correspondência com os termos anteriores
 
-| Hoje | No desenho-alvo |
+| Antes da reestruturação | No motor |
 |---|---|
-| Status (`StatusOpcoesProcesso`, `StatusChoices*`, FK) | [Estado](#estado) (`estado`, código do estado) + [rótulo](#rotulo) |
-| Nome de status com semântica legal ("PAGO", "CONTABILIZADO...") | [Marco](#marco) |
-| Turnpike (`verificar_turnpike`, `verificar_turnpike_diaria`) | [Guardas](#guarda) configuradas + [guardas obrigatórias](#guarda-obrigatoria) |
+| Status (`StatusOpcoesProcesso`, `StatusChoices*`, FK; removidos nas Fases 2–4) | [Estado](#estado) (`estado`, código do estado) + [rótulo](#rotulo) |
+| Nome de status com semântica legal ("PAGO", "CONTABILIZADO...") | [Selado](#selado), [etiquetas](#etiqueta) e guardas (marcos previstos, sem uso) |
+| Turnpike (`verificar_turnpike`, `verificar_turnpike_diaria`) | [Guardas](#guarda) configuradas |
 | `avancar_status`, `definir_status`, `_atribuir_status_manual` | `wf.executar(...)` |
 | `definir_status_inicial` | `wf.iniciar(...)` |
 | `exigir_status_origem` na view | Origem conferida pelo motor |
 | `permission_required` nas *actions* de transição | [Papel](#papel) da transição |
 | `STATUS_PROCESSO_BLOQUEADOS_*` | [Bloqueio](#bloqueio) do estado |
 | `_enforce_domain_seal`, Selagem de Domínio | Estado [selado](#selado) + `CAMPOS_SELADOS` |
-| `SealedMutationQuerySet` | [WorkflowQuerySet](#workflowqueryset) |
-| `gerar_documentos_automaticos_processo` | [Efeito](#efeito) `gerar_documento` |
-| `SINCRONIZADORES_POR_TRANSICAO`, `sincronizar_relacoes_apos_transicao` | Efeito `propagar_status` |
+| `SealedMutationQuerySet` | [WorkflowQuerySet](#workflowqueryset) / `DominioSeladoQuerySet` |
+| `gerar_documentos_automaticos_processo` | [Efeito](#efeito) `gerar_termo_processo` |
+| `SINCRONIZADORES_POR_TRANSICAO`, `sincronizar_relacoes_apos_transicao` | Efeitos `integrar_dominios_vinculados` e `pagar_verbas_vinculadas` |
+| Tuplas `STATUS_PROCESSO_*` usadas como regra | [Etiquetas](#etiqueta) e origens/destinos de [ação](#acao) |
 | `'SUPRIMENTO' in tipo_pagamento_nome` | [Exceção de guarda](#excecao-de-guarda) com atributo explícito do tipo |
-| Colunas `aprovado_por_*` / `parecer_*` das contingências | Transições condicionais + `TransicaoRegistro` |
+| Colunas `aprovado_por_*` / `parecer_*` das contingências | Transições condicionais + `TransicaoRegistro` (Fase 5, em andamento) |
 | "Presidente" literal nos PDFs | [Cargo de assinatura](#cargo-de-assinatura) do papel |
 | Grupos fixos em `setup_headstart` | [Mapeamento de papéis](#mapeamento-de-papeis) (`papeis.yaml`) |
-| Uma view e um template por etapa de decisão | [Fila genérica](#fila-generica) |
+| Uma view e um template por etapa de decisão | Tela genérica de [painel](#painel) e botões do Hub (parcial); [fila genérica](#fila-generica) (Fase 6) |

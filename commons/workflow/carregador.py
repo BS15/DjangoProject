@@ -84,10 +84,17 @@ def _dir_overlay() -> Path | None:
     return caminho if caminho.is_absolute() else Path(settings.BASE_DIR) / caminho
 
 
-def carregar(dirs: list[Path] | None = None, dir_overlay: Path | None = None) -> tuple[Repositorio, list[DefinicaoInvalida]]:
-    """Lê, mescla e valida tudo. Retorna o repositório e a lista de falhas (não levanta)."""
+def carregar(dirs: list[Path] | None = None, dir_overlay: Path | None = None, *,
+             sem_overlay: bool = False) -> tuple[Repositorio, list[DefinicaoInvalida]]:
+    """Lê, mescla e valida tudo. Retorna o repositório e a lista de falhas (não levanta).
+
+    ``sem_overlay=True`` ignora o overlay da instalação (definições base puras, para documentação).
+    """
     dirs = _dirs_definicoes() if dirs is None else dirs
-    dir_overlay = _dir_overlay() if dir_overlay is None else dir_overlay
+    if sem_overlay:
+        dir_overlay = None
+    elif dir_overlay is None:
+        dir_overlay = _dir_overlay()
     repo, falhas = Repositorio(), []
 
     brutos: dict[str, dict[str, tuple[dict, str]]] = {}

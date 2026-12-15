@@ -91,6 +91,12 @@ def test_recusa_na_segunda_assinatura_volta_para_pendente(creci_sc, builder, ord
     assert processo.estado == S.A_PAGAR_PENDENTE_AUTORIZACAO
 
 
+def test_aguardando_segunda_assinatura_e_cancelavel_pelos_dois_caminhos(creci_sc):
+    """O estado acrescentado pelo overlay entra nas origens de ``cancelar`` e de ``cancelar_por_vinculo``."""
+    defn = creci_sc.obter("processo_pagamento")
+    for codigo in ("cancelar", "cancelar_por_vinculo"):
+        assert defn.transicoes[codigo].parte_de("a_pagar_aguardando_segunda_assinatura"), codigo
+
 def test_painel_da_segunda_assinatura_lista_o_processo(creci_sc, builder, ordenadores, client):
     presidente, tesoureiro = ordenadores
     processo = builder.em_status(S.A_PAGAR_ENVIADO_PARA_AUTORIZACAO)

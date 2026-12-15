@@ -8,10 +8,12 @@ O módulo `verbas_indenizatorias` cobre processos como [diárias](/negocio/gloss
 - Integração com a esteira de pagamento para execução financeira.
 
 ## Ciclo de vida
-- Cadastro da solicitação.
-- Validação documental e de critérios.
-- Aprovação/recusa.
-- Inclusão na [execução de pagamento](/fluxos/pagamentos.md).
+Diária, reembolso de combustível, jeton e auxílio representação compartilham o workflow
+`verba_indenizatoria` (`workflows/verba_indenizatoria.yaml`): rascunho, solicitação, autorização,
+revisão operacional, vínculo a processo de pagamento e pagamento (automático, pela baixa do
+processo). A prestação de contas da diária tem workflow próprio (`prestacao_contas`). Diagramas e
+tabelas: [Workflows configurados](../fluxos/workflows.md#verba_indenizatoria); operação:
+[Diárias](../fluxos/diarias.md).
 
 ## Controles
 - Rastreabilidade de quem aprovou e quando.

@@ -2,21 +2,89 @@
 
 Guia de uso do motor configurável de estados. Desenho e decisões:
 [Plano de Reestruturação](../arquitetura/plano_reestruturacao_workflow.md) e
-[ADRs 0001–0004](../arquitetura/adr/index.md). Termos (marco, guarda, overlay, papel...):
-[Glossário do Workflow Configurável](../arquitetura/glossario_workflow.md).
+[ADRs 0001–0004](../arquitetura/adr/index.md). Termos (etiqueta, selado, guarda, overlay, papel...):
+[Glossário do Workflow Configurável](../arquitetura/glossario_workflow.md). Diagramas e tabelas de
+cada fluxo em uso: [Workflows configurados](../fluxos/workflows.md).
 
-!!! info "Estado atual"
-    Fase 1 concluída: o motor existe e está testado, mas **nenhuma entidade de domínio usa o
-    motor ainda**. `Processo` migra na Fase 2.
+!!! info "Situação"
+    O motor governa o processo de pagamento, as verbas indenizatórias (diária, reembolso de
+    combustível, jeton, auxílio), a prestação de contas de diárias, o suprimento de fundos e a sua
+    prestação de contas, a retenção de imposto, o valor a receber e a demanda de entrada (Fases 1–4
+    concluídas). Contingências, pendências e cancelamentos migram na Fase 5, em andamento; até lá
+    usam mecanismos próprios.
 
-## Peças
+## Componentes
 
-| Peça | Onde | Quem mexe |
+```mermaid
+flowchart LR
+    subgraph Dados["Política (YAML, revisado por PR)"]
+        Y["workflows/*.yaml<br/>definição base"]
+        O["workflows/instalacoes/&lt;orgao&gt;/<br/>*.override.yaml e papeis.yaml"]
+    end
+    subgraph Motor["commons/workflow"]
+        C["carregador<br/>lê, mescla, valida"]
+        D["definicao<br/>Definicao, Estado, Transicao,<br/>Papel, Painel"]
+        R["registro<br/>catálogo de guardas,<br/>condições e efeitos"]
+        E["engine<br/>Workflow: iniciar, verificar,<br/>executar, executar_lote"]
+        M["models<br/>ObjetoComWorkflow,<br/>TransicaoRegistro, AvisoReconhecido"]
+    end
+    subgraph Apps["Domínio (apps/*)"]
+        WR["workflow_regras.py<br/>blocos de domínio"]
+        F["fluxo.py<br/>consultas por ação, etiqueta, painel"]
+        T["views<br/>telas especializadas e genéricas"]
+    end
+    Y --> C
+    O --> C
+    C --> D
+    R --> C
+    WR --> R
+    D --> E
+    E --> M
+    F --> D
+    T --> F
+    T --> E
+```
+
+| Componente | Onde | Responsabilidade |
 |---|---|---|
-| Definição do fluxo (estados, transições, papéis, guardas) | `workflows/*.yaml` | Implantador / desenvolvedor, via PR |
-| Ajustes por instalação | `$WORKFLOW_OVERLAY_DIR/*.override.yaml` e `papeis.yaml` | Implantador |
-| Guardas, condições e efeitos | `commons/workflow/guardas/` (genéricos) e `<app>/workflow_regras.py` (domínio) | Desenvolvedor |
-| Motor | `commons/workflow/engine.py` | Raramente |
+| Definição base | `workflows/*.yaml` | Estados, transições, papéis, painéis, guardas, condições e efeitos de cada fluxo. Uma definição por arquivo; várias versões do mesmo workflow podem coexistir. |
+| Overlay da instalação | `workflows/instalacoes/<orgao>/` (apontado por `WORKFLOW_OVERLAY_DIR`) | Acrescenta, altera ou remove estados, transições e painéis, e mapeia papéis para grupos e permissões do órgão. O CRECI-SC usa `workflows/instalacoes/creci_sc/`. |
+| Estruturas | `commons/workflow/definicao.py` | `Definicao`, `Estado`, `Transicao`, `Papel`, `Painel`, `CampoFormulario`; leitura (`construir`), mesclagem de overlay (`aplicar_overlay`, `aplicar_papeis`) e validação estrutural (`validar`). Consultas usadas pelo código: `transicao_por_acao`, `origens_da_acao`, `destinos_da_acao`, `estados_com_etiqueta`, `estados_selados`, `estados_de_entrada`, `paineis_da_rota`. |
+| Carregador | `commons/workflow/carregador.py` | Lê `WORKFLOW_DEFINICOES_DIRS` e o overlay, valida e monta o `Repositorio` (por nome e versão; a vigente é a de maior número). Carregado uma vez; em testes, `definir_repositorio(repo)`. |
+| Catálogo de blocos | `commons/workflow/registro.py` | Registro por nome de guardas (`@guarda`), condições (`@condicao`), efeitos (`@efeito`), guardas obrigatórias e marcos (ADR-0004), e das ações e rotas que o código usa (`registrar_uso`). |
+| Blocos genéricos | `commons/workflow/guardas/` | `campo_preenchido`, `valor_positivo`, `exige_relacao`, `todos_verdadeiros`, `valores_positivos`, `soma_confere`, `transicao_registrada` e as condições `campo_*`. |
+| Blocos de domínio | `apps/<app>/workflow_regras.py` | Guardas e efeitos de negócio (ex.: `pagamento_ate_o_vencimento`, `pagar_verbas_vinculadas`). Descobertos no `ready()` do motor. Lista completa: [Catálogo de blocos](../fluxos/workflows.md#catalogo-de-blocos). |
+| Motor | `commons/workflow/engine.py` | `Workflow`: `iniciar`, `transicoes_disponiveis`, `verificar`, `executar`, `executar_lote`, `usuario_tem_papel`. Única forma de mudar estado. |
+| API | `commons/workflow/api.py` | `get_workflow(obj | modelo | nome, versao=None)`: resolve a definição pela versão gravada no objeto. |
+| Modelos | `commons/workflow/models.py` | `ObjetoComWorkflow` (campos `estado` e `workflow_versao`, bloqueio de mudança fora do motor, `transicionar`, `rotulo_estado`, `estado_def`), `WorkflowQuerySet`, `DominioSeladoQuerySet`, `TransicaoRegistro` (trilha) e `AvisoReconhecido`. |
+| Avisos reconhecidos | `commons/workflow/avisos.py` | `registrar_avisos(obj, avisos, usuario)`: grava o "Estou ciente" de um aviso que não bloqueia. |
+| Carga de dados | `commons/workflow/carga.py` | `posicionar(obj, estado)`: grava um estado sem transição, só para fixtures, dados fictícios e testes (trilha `__carga__`). |
+| Verificações | `commons/workflow/checks.py`, comandos | System check `workflow.E001` (definição inválida impede a subida), `W001`/`W002` (ação ou tela usada pelo código ausente na definição vigente); comandos `workflow_validar`, `workflow_diagrama`, `workflow_documentar`. |
+| Consultas por app | `apps/<app>/fluxo.py` | Cada app pergunta à definição por ação, etiqueta, selo e painel, sem fixar códigos de estado (`apps/pagamentos/fluxo.py`, `apps/suprimentos/fluxo.py`, `apps/retencoes/fluxo.py`, `apps/valores_receber/fluxo.py`, `apps/demandas/fluxo.py`). |
+| Ponte com a interface | `commons/ui/fluxo.py` | Painéis do usuário na navegação, filtro de lista por painel ou rota (`filtro_da_rota`), cores e rótulos. |
+| Telas genéricas e acesso | `apps/pagamentos/views/fluxo_generico.py`, `apps/pagamentos/views/acesso_fluxo.py` | Fila genérica para painel sem `url`, botões do Hub para transições sem tela própria; acesso por permissão Django **ou** papel do YAML. |
+
+### Ciclo de uma transição
+
+```mermaid
+sequenceDiagram
+    participant Tela as View / serviço
+    participant WF as Workflow (engine)
+    participant DB as Banco
+    Tela->>WF: executar(obj, "autorizar", usuario, justificativa, dados)
+    WF->>WF: transição pela ação a partir do estado atual
+    WF->>DB: select_for_update(obj)
+    WF->>WF: origem, papel (exceto automática), condições quando
+    WF->>WF: justificativa e formulário
+    WF->>WF: guardas obrigatórias + guardas configuradas (com exceto_se)
+    alt alguma guarda bloqueia
+        WF-->>Tela: TransicaoBloqueada(erros)
+    else liberado
+        WF->>DB: grava estado + TransicaoRegistro
+        WF->>WF: efeitos (erro desfaz tudo)
+        WF-->>Tela: objeto no novo estado
+    end
+```
 
 ## 1. Tornar um modelo governado pelo motor
 
@@ -31,6 +99,11 @@ class Pedido(ObjetoComWorkflow):
 O mixin adiciona `estado` e `workflow_versao` e **bloqueia** qualquer mudança de estado fora do
 motor: `obj.estado = "x"; obj.save()`, `update(estado=...)` e `bulk_update([...], ["estado"])`
 levantam `ValidationError`.
+
+Com `INICIAR_AO_CRIAR = True`, um registro novo salvo sem estado entra no estado inicial (trilha
+`__inicio__`): serve a modelos criados por formulários e serviços que só chamam `save()` (ex.:
+`RetencaoImposto`). Sem a opção, o serviço chama `obj.iniciar_fluxo(usuario, estado=...)`.
+Mudança de estado no código de domínio: `obj.transicionar("acao", usuario, justificativa=...)`.
 
 ## 2. Declarar o fluxo
 
@@ -84,6 +157,17 @@ Validação (no startup, via system check, e em CI com `manage.py workflow_valid
 Outros campos:
 
 - `de: "*"`: todos os estados **não finais** (um estado final nunca é reaberto pelo curinga).
+- `entrada: true` no estado: o registro pode nascer nele (`wf.iniciar(obj, usuario, estado=...)`),
+  além do estado inicial. Ex.: processo sem empenho nasce em `A PAGAR - PENDENTE AUTORIZAÇÃO`.
+- `automatica: true` na transição: só o sistema a executa (`executar(..., automatica=True)`), em
+  geral dentro de um efeito de outro fluxo; o papel não é conferido e a trilha grava
+  `__automatica__`. Ex.: `pagar` da verba, disparada pela baixa do processo.
+- `qualquer_usuario: true` no papel: todo usuário autenticado tem o papel; a tela decide sobre quais
+  registros ele age (ex.: o suprido só alcança a própria prestação).
+- `paineis:` filas de trabalho sobre um ou mais estados, com `papel`, `url` (rota da tela
+  especializada; sem `url`, tela genérica), `icone`, `secao` e `menu`.
+- `cor`, `bloqueio` (`nenhum`, `formulario`, `somente_documentos`, `total`) e `selado` no estado:
+  aparência, o que a interface deixa editar e o selo pós-pagamento.
 - `acao: <nome>` na transição: nome pelo qual o código a chama (padrão: o próprio código).
   Renomear o código no YAML e manter `acao:` não quebra a tela que a aciona.
 - `etiquetas: [..]` no estado: nomes livres que o código consulta em vez de códigos de estado
@@ -152,9 +236,20 @@ registrar_marcos("processo_pagamento",
 Regras:
 
 - Guardas e condições **não** recebem o nome do estado atual e não devem comparar nomes de
-  estado. Use marcos (`destino.marco`) e propriedades (`destino.selado`).
+  estado. Use marcos (`destino.marco`), propriedades (`destino.selado`) e etiquetas.
 - Guarda retorna lista de mensagens prontas para o usuário; lista vazia = liberado.
+- Guarda que declara o parâmetro `usuario` recebe quem executa (ex.: `executor_diferente`,
+  `nao_alterou_o_registro`); `verificar` sem usuário passa `None`.
+- Regra que a instalação liga ou desliga recebe `ligada_por: <SETTING>` e retorna lista vazia
+  quando a configuração está desligada. Regras específicas de um órgão ficam na configuração da
+  instalação, nunca fixas no código base.
 - Efeitos com I/O externo devem usar `transaction.on_commit`.
+- Declare com `registrar_uso(workflow, acoes=..., rotas=...)` as ações e telas que o app chama: o
+  system check avisa quando a definição vigente não as tem.
+
+Hoje nenhum workflow registra marcos nem guardas obrigatórias (o mecanismo existe e é testado em
+`commons/workflow/tests/`); as regras legais do processo de pagamento estão como guardas
+configuradas no YAML.
 
 ## 5. Ajustar por instalação (overlay)
 
@@ -186,9 +281,14 @@ overlay atual, em vez de ficarem sem definição. Não é possível remover o es
 guardas obrigatórias (que vivem em código). Exemplo de erro capturado: redirecionar `enviar` para
 o jurídico deixaria `em_analise` inalcançável, e a aplicação não sobe.
 
+Overlay em uso: `workflows/instalacoes/creci_sc/processo_pagamento.override.yaml` (autorização
+conjunta por dois ordenadores). Diferenças e diagrama:
+[Workflows configurados](../fluxos/workflows.md#processo_pagamento).
+
 ## 5.1 Telas e código do processo de pagamento
 
-`apps/pagamentos` não fixa códigos de estado, transição ou painel (`apps/pagamentos/fluxo.py`):
+`apps/pagamentos` não fixa códigos de estado, transição ou painel (`apps/pagamentos/fluxo.py`). Os
+demais apps seguem o mesmo padrão com o próprio `fluxo.py`:
 
 - **Tela especializada ↔ painel pela `url`.** Cada tela (Contas a Pagar, Autorização…) mostra os
   estados dos painéis cuja `url` é a rota dela (`commons.ui.fluxo.filtro_da_rota`), juntando todas as
@@ -206,7 +306,8 @@ o jurídico deixaria `em_analise` inalcançável, e a aplicação não sobe.
   tela que o código usa.
 
 Exemplos completos (fluxo simplificado, renomeado, condicional, paralelo, v2 e overlay) em
-`tests/workflow_alternativo/definicoes/`.
+`tests/workflow_alternativo/definicoes/` (processo), `definicoes_suprimento/` e
+`definicoes_retencao/`.
 
 ## 6. Comandos
 
@@ -214,7 +315,16 @@ Exemplos completos (fluxo simplificado, renomeado, condicional, paralelo, v2 e o
 python manage.py workflow_validar                 # valida tudo; falha (exit 1) se houver erro
 python manage.py workflow_diagrama pedido         # Mermaid stateDiagram-v2 da versão vigente
 python manage.py workflow_diagrama pedido --versao 1
+python manage.py workflow_documentar              # regenera diagramas e tabelas em docs/
+python manage.py workflow_documentar --verificar  # falha (exit 1) se algum trecho estiver desatualizado
 ```
+
+`workflow_documentar` reescreve os trechos de `docs/` entre `<!-- workflow-doc:<tipo> [alvo] -->` e
+`<!-- /workflow-doc -->` (`commons/workflow/documentacao.py`). Tipos: `diagrama <workflow>`,
+`diagrama <workflow>@<instalacao>`, `referencia <workflow>` (diagrama e tabelas, com as diferenças de
+cada overlay), `indice` e `catalogo`. Ao mudar um YAML, rode o comando e versione o resultado: o
+teste `commons/workflow/tests/test_documentacao.py` falha com documentação desatualizada e com
+workflow carregado sem `referencia` em `docs/`.
 
 ## 7. Testes
 

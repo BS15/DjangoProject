@@ -1,8 +1,8 @@
 # Workflow da prestação de contas — versão 1.
 #
-# Usado por PrestacaoContasDiaria (WORKFLOW = "prestacao_contas"); a Fase 4 reaproveita para a
-# prestação do suprimento de fundos. O beneficiário (ou quem opera em nome dele) encerra a
-# prestação; a análise aceita, anexando os comprovantes ao processo de pagamento.
+# Usado por PrestacaoContasDiaria (WORKFLOW = "prestacao_contas"). A prestação do suprimento de
+# fundos tem fluxo próprio (workflows/prestacao_suprimento.yaml). O beneficiário (ou quem opera em
+# nome dele) encerra a prestação; a análise aceita, anexando os comprovantes ao processo de pagamento.
 
 workflow: prestacao_contas
 versao: 1

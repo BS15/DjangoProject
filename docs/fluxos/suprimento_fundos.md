@@ -14,7 +14,7 @@ renomear estados ou acrescentar etapas no YAML sem mexer no código
 
 ---
 
-## Diagrama de workflow (macro)
+## Visão integrada (suprimento, processo e prestação)
 
 O suprimento é um adiantamento (Lei 4.320, art. 68): o processo é pago **antes** da aplicação dos
 recursos, e a prestação de contas vem depois. A conferência do processo espera a prestação.
@@ -53,7 +53,25 @@ O suprido vê no painel apenas os próprios suprimentos.
 
 ### `SuprimentoDeFundos`
 
-- Workflow `suprimento_fundos`: `aberto` (inicial, etiqueta `aceita_despesas`) → `encerrado`
+<!-- workflow-doc:diagrama suprimento_fundos -->
+```mermaid
+stateDiagram-v2
+    state "ABERTO" as aberto
+    state "ENCERRADO" as encerrado
+    state "CANCELADO / ANULADO" as cancelado
+    [*] --> aberto
+    aberto --> encerrado : Encerrar (prestação aprovada) (automática)
+    aberto --> cancelado : Cancelar suprimento
+    encerrado --> cancelado : Cancelar suprimento
+    cancelado --> [*]
+    classDef selado fill:#fff3cd,stroke:#b58900
+    classDef final fill:#e9ecef,stroke:#495057,stroke-width:2px
+    classDef varias_origens fill:#ffffff,stroke:#6c757d,stroke-dasharray:4 3
+    class cancelado final
+```
+<!-- /workflow-doc -->
+
+- Workflow `suprimento_fundos` ([tabelas](workflows.md#suprimento_fundos)): `aberto` (inicial, etiqueta `aceita_despesas`) → `encerrado`
   (automática, pela aprovação da prestação) e `cancelado` (final). `encerrado` e `cancelado` têm a
   etiqueta `libera_conferencia`. O suprimento salvo pela primeira vez nasce no estado inicial.
 - Mantém vínculo com [Processo](/negocio/glossario_conselho.md#processo) financeiro criado automaticamente.
@@ -61,7 +79,25 @@ O suprido vê no painel apenas os próprios suprimentos.
 ### `PrestacaoContasSuprimento`
 
 - Relacionamento `OneToOne` com `SuprimentoDeFundos`.
-- Workflow `prestacao_suprimento`:
+<!-- workflow-doc:diagrama prestacao_suprimento -->
+```mermaid
+stateDiagram-v2
+    state "ABERTA" as aberta
+    state "AGUARDANDO REVISÃO" as enviada
+    state "ENCERRADA" as encerrada
+    [*] --> aberta
+    aberta --> enviada : Enviar prestação
+    enviada --> aberta : Devolver para correção
+    enviada --> encerrada : Aprovar e encerrar
+    encerrada --> [*]
+    classDef selado fill:#fff3cd,stroke:#b58900
+    classDef final fill:#e9ecef,stroke:#495057,stroke-width:2px
+    classDef varias_origens fill:#ffffff,stroke:#6c757d,stroke-dasharray:4 3
+    class encerrada final
+```
+<!-- /workflow-doc -->
+
+- Workflow `prestacao_suprimento` ([tabelas](workflows.md#prestacao_suprimento)):
   - `aberta` (etiqueta `aceita_despesas`: o suprido lança despesas e envia),
   - `enviada` ("AGUARDANDO REVISÃO", estado do painel da fila de revisão),
   - `encerrada` (final, aprovada).

@@ -1,6 +1,10 @@
 # Plano de Reestruturação: Motor de Workflow Configurável
 
-> **Status:** rascunho para discussão (dezembro/2026, fase Pré-V1).
+> **Status:** em execução. Fases 0–4 concluídas (motor, processo de pagamento, verbas indenizatórias,
+> suprimento de fundos e retenções; também no motor: valor a receber e demanda de entrada). Fase 5
+> (contingências, pendências e cancelamentos) em andamento.
+> **Situação atual dos fluxos:** [Workflows configurados](../fluxos/workflows.md) e
+> [Motor de Workflow](../desenvolvedor/motor_workflow.md).
 > **Documento de origem:** [Avaliação de Escopo e Versatilidade](avaliacao_escopo_versatilidade.md).
 > **Termos:** [Glossário do Workflow Configurável](glossario_workflow.md).
 > **Objetivo em uma frase:** tirar estados, transições, guardas (*turnpikes*), bloqueios e papéis
@@ -39,6 +43,10 @@ concluído, ou ao menos ter as Fases 0–3 entregues, antes da V1.**
    comportamento atual exatamente; os testes existentes são a régua.
 
 ## 3. Inventário do estado atual
+
+!!! note "Registro histórico"
+    Esta seção descreve o código **antes** da reestruturação. Os mecanismos das linhas de `Processo`,
+    verbas, suprimento, prestações e retenções já foram substituídos pelo motor (Fases 2–4).
 
 Levantamento feito sobre o código atual (números aproximados, excluindo migrações):
 

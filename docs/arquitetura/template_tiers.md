@@ -54,7 +54,7 @@ JETONS = ListaSpec(
     nome="jetons",
     colunas=(
         Coluna("numero_sequencial", "Nº Seq.", ordenar_por="numero_sequencial"),
-        Coluna("status", "Status", tipo="status", ordenar_por="status__status_choice"),
+        Coluna("rotulo_estado", "Status", tipo="status", ordenar_por="estado"),
         Coluna("valor_total", "Valor Total", tipo="moeda", ordenar_por="valor_total"),
         Coluna("processo", "Processo", tipo="template", template="verbas/listas/_processo.html"),
     ),

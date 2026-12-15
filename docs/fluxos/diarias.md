@@ -8,29 +8,58 @@ Para o padrão arquitetural aplicado nas views deste fluxo, consulte [Padrão Ma
 
 ## Diagrama de workflow (visão macro)
 
+<!-- workflow-doc:diagrama verba_indenizatoria -->
 ```mermaid
 stateDiagram-v2
-    [*] --> RASCUNHO : add_diaria_action
-    [*] --> SOLICITADA : importação em lote (modo padrão)
-    [*] --> APROVADA : add_diaria_assinada_action / importação (modo já assinada)
-    RASCUNHO --> SOLICITADA : solicitar_autorizacao_diaria_action
-    SOLICITADA --> APROVADA : autorizar_diaria_action (proponente)
-    APROVADA --> REVISADA : aprovar_revisao_solicitacao_action (emite PCD → assinatura do beneficiário)
-    REVISADA --> ENVIADA_PARA_PAGAMENTO : agrupar_verbas_view (cria processo) / vincular_diaria_processo_action
-    ENVIADA_PARA_PAGAMENTO --> REVISADA : desvincular_diaria_processo_action
-    ENVIADA_PARA_PAGAMENTO --> PAGA : processo entra em PAGO*
-    RASCUNHO --> CANCELADO_ANULADO : cancelar_diaria_action
-    SOLICITADA --> CANCELADO_ANULADO : cancelar_diaria_action
-    APROVADA --> CANCELADO_ANULADO : cancelar_diaria_action
-    REVISADA --> CANCELADO_ANULADO : cancelar_diaria_action
-    ENVIADA_PARA_PAGAMENTO --> CANCELADO_ANULADO : cancelar_diaria_action (desvincula do processo)
-    PAGA --> CANCELADO_ANULADO : cancelar_diaria_action (com devolução; segue no processo)
-    PAGA --> [*]
-    CANCELADO_ANULADO --> [*]
+    state "RASCUNHO" as rascunho
+    state "SOLICITADA" as solicitada
+    state "APROVADA" as aprovada
+    state "REVISADA" as revisada
+    state "ENVIADA PARA PAGAMENTO" as enviada_pagamento
+    state "PAGA" as paga
+    state "REJEITADA" as rejeitada
+    state "CANCELADO / ANULADO" as cancelado
+    [*] --> rascunho
+    [*] --> solicitada : entrada direta
+    [*] --> aprovada : entrada direta
+    rascunho --> solicitada : Solicitar autorização
+    solicitada --> aprovada : Autorizar
+    solicitada --> rejeitada : Rejeitar
+    aprovada --> revisada : Aprovar revisão operacional
+    revisada --> enviada_pagamento : Vincular a processo de pagamento
+    enviada_pagamento --> revisada : Desvincular do processo
+    enviada_pagamento --> paga : Marcar como paga (automática)
+    state "4 estados" as origens_pagar_vinculo_direto
+    origens_pagar_vinculo_direto --> paga : Marcar como paga (vínculo pelo cadastro) (automática)
+    state "Qualquer estado não final" as origens_cancelar
+    origens_cancelar --> cancelado : Cancelar
+    rejeitada --> [*]
+    cancelado --> [*]
+    classDef selado fill:#fff3cd,stroke:#b58900
+    classDef final fill:#e9ecef,stroke:#495057,stroke-width:2px
+    classDef varias_origens fill:#ffffff,stroke:#6c757d,stroke-dasharray:4 3
+    class rejeitada,cancelado final
+    class origens_pagar_vinculo_direto,origens_cancelar varias_origens
 ```
+<!-- /workflow-doc -->
 
-O grafo acima é o de `workflows/verba_indenizatoria.yaml`, compartilhado com reembolso, jeton e
-auxílio: o estado gravado em `Diaria.estado` é o código (`rascunho`, `solicitada`, `aprovada`,
+Telas e actions que disparam cada transição:
+
+| Transição | Tela / action |
+|---|---|
+| nascimento em `RASCUNHO` | `add_diaria_action` |
+| nascimento em `SOLICITADA` | importação em lote (modo padrão) |
+| nascimento em `APROVADA` | `add_diaria_assinada_action`, importação (modo já assinada) |
+| `solicitar` | `solicitar_autorizacao_diaria_action` |
+| `autorizar` | `autorizar_diaria_action` (proponente) |
+| `revisar` | `aprovar_revisao_solicitacao_action` (emite a PCD para assinatura do beneficiário) |
+| `enviar_para_pagamento` | `agrupar_verbas_view` (cria processo), `vincular_diaria_processo_action` |
+| `retornar_para_revisada` | `desvincular_diaria_processo_action` |
+| `pagar` (automática) | processo registra o comprovante (efeito `pagar_verbas_vinculadas`) |
+| `cancelar` | `cancelar_diaria_action` (em `ENVIADA PARA PAGAMENTO`, desvincula do processo; em `PAGA`, exige devolução e a diária segue no processo) |
+
+O diagrama é gerado de `workflows/verba_indenizatoria.yaml`, compartilhado com reembolso, jeton e
+auxílio (tabelas completas em [Workflows configurados](workflows.md#verba_indenizatoria)): o estado gravado em `Diaria.estado` é o código (`rascunho`, `solicitada`, `aprovada`,
 `revisada`, `enviada_pagamento`, `paga`, `rejeitada`, `cancelado`; ver `EstadoVerba`). Toda mudança
 passa pelo motor (`diaria.transicionar("solicitar", usuario)`), que confere a origem, o papel e as
 condições, e registra a transição na trilha (`TransicaoRegistro`). Saltos, como
@@ -187,9 +216,34 @@ Regras:
 
 ## 5. Prestação de contas
 
+Workflow `prestacao_contas` (`workflows/prestacao_contas.yaml`; tabelas em
+[Workflows configurados](workflows.md#prestacao_contas)):
+
+<!-- workflow-doc:diagrama prestacao_contas -->
+```mermaid
+stateDiagram-v2
+    state "ABERTA" as aberta
+    state "ENCERRADA" as encerrada
+    state "ACEITA" as aceita
+    [*] --> aberta
+    aberta --> encerrada : Encerrar prestação
+    encerrada --> aberta : Devolver para correção
+    aberta --> aceita : Aceitar prestação
+    encerrada --> aceita : Aceitar prestação
+    aceita --> [*]
+    classDef selado fill:#fff3cd,stroke:#b58900
+    classDef final fill:#e9ecef,stroke:#495057,stroke-width:2px
+    classDef varias_origens fill:#ffffff,stroke:#6c757d,stroke-dasharray:4 3
+    class aceita final
+```
+<!-- /workflow-doc -->
+
+A conferência do processo que pagou a diária espera a prestação aceita (guarda
+`prestacoes_das_diarias_aceitas`).
+
 ### Ciclo do beneficiário
 
-A prestação não depende do status da diária nem do vínculo com processo: o beneficiário pode
+A prestação não depende do estado da diária nem do vínculo com processo: o beneficiário pode
 reunir comprovantes e encerrá-la a qualquer momento. O vínculo com processo só é exigido no
 **aceite** pela equipe interna (abaixo), porque é ali que os comprovantes são copiados para o processo.
 
@@ -248,15 +302,13 @@ Requisitos de trilha e evidência de mudança: [Trilha de Auditoria](../governan
 
 ## 8. Contingência
 
-**Views:** `painel_contingencias_diarias_view` / `add_contingencia_diaria_view`  
-**Actions:** `add_contingencia_diaria_action` / `analisar_contingencia_diaria_action`
-
-### Ciclo de vida
-
-```
-PENDENTE_SUPERVISOR → APROVADA (campo aplicado à diária)
-                   → REJEITADA (sem efeito na diária)
-```
+A contingência de diária usa o mesmo fluxo da contingência de processo (workflow `contingencia`,
+modelo `ContingenciaProcessual` com alvo = diária), aberta no painel de contingências
+(`pagamentos:contingencias_list`). A cadeia de aprovação repassa as etapas que a diária já
+percorreu: supervisor sempre; ordenador se a diária já foi autorizada (etiqueta `autorizado` no
+workflow `verba_indenizatoria`); contador e conselho conforme as etiquetas do processo de pagamento
+em que está. Ciclo completo: [Pagamentos](pagamentos.md) (seção Contingência) e
+[Workflows](workflows.md#contingencia).
 
 ### Campos permitidos para retificação via contingência
 
@@ -264,7 +316,9 @@ PENDENTE_SUPERVISOR → APROVADA (campo aplicado à diária)
 
 ### Aplicação
 
-Ao aprovar, `_aplicar_contingencia_diaria` usa `_bypass_domain_seal = True` para permitir a mutação do campo específico mesmo com processo selado. O bypass é garantidamente removido após o `save()` via bloco `try/finally`.
+Concluída a cadeia, o efeito `aplicar_contingencia` chama `aplicar_contingencia_diaria`
+(`apps/verbas_indenizatorias/services/contingencia.py`), que grava os campos com o selo de domínio
+suspenso só durante o `save()`.
 
 ---
 

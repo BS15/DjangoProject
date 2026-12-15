@@ -32,7 +32,7 @@ flowchart TD
 
 | Action | Worker/helper/service acionado | Efeito principal |
 |---|---|---|
-| `add_process_action` | `_salvar_processo_completo` + `definir_status_inicial(...)` | cria a capa inicial do processo e decide status de entrada |
+| `add_process_action` | `_salvar_processo_completo` + `processo.iniciar_fluxo(usuario, estado=...)` | cria a capa inicial do processo e decide o estado de entrada (`A EMPENHAR` ou o estado com a etiqueta `entrada_pagamento`) |
 | `editar_processo_capa_action` | `_salvar_processo_completo` + `converter_para_extraorcamentario(...)` | atualiza capa e, quando aplicável, converte o processo |
 | `editar_processo_documentos_action` | `_salvar_formsets_em_transacao` | persiste anexos e documentos orçamentários |
 | `editar_processo_pendencias_action` | `_atualizar_status_pendencia` ou `_salvar_formsets_em_transacao` | atualiza uma pendência pontual ou salva o formset inteiro |
