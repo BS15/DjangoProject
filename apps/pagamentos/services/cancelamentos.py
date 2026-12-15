@@ -100,12 +100,7 @@ def registrar_cancelamento_processo(processo, justificativa: str, usuario, dados
                 usuario=usuario, devedor=processo.credor,
             )
         _set_processo_cancelado(processo, usuario, justificativa)
-        CancelamentoProcessual.objects.create(
-            processo=processo,
-            tipo=CancelamentoProcessual.TIPO_PROCESSO,
-            justificativa=justificativa.strip(),
-            registrado_por=usuario,
-        )
+        CancelamentoProcessual.registrar(processo, processo=processo, justificativa=justificativa, usuario=usuario)
 
 
 def verba_esta_paga(verba) -> bool:
@@ -116,8 +111,8 @@ def verba_esta_paga(verba) -> bool:
     return verba.estado == EstadoVerba.PAGA or (processo is not None and _processo_pago_ou_posterior(processo))
 
 
-def _tipo_e_campo_cancelamento(verba):
-    """Retorna (tipo de CancelamentoProcessual, nome do FK) para a verba."""
+def _validar_tipo_de_verba(verba):
+    """Só as verbas indenizatórias passam por ``cancelar_verba`` (suprimento e processo têm o seu)."""
     from apps.verbas_indenizatorias.models import (
         AuxilioRepresentacao,
         Diaria,
@@ -125,16 +120,8 @@ def _tipo_e_campo_cancelamento(verba):
         ReembolsoCombustivel,
     )
 
-    mapa = (
-        (Diaria, CancelamentoProcessual.TIPO_DIARIA, "diaria"),
-        (ReembolsoCombustivel, CancelamentoProcessual.TIPO_REEMBOLSO, "reembolso"),
-        (Jeton, CancelamentoProcessual.TIPO_JETON, "jeton"),
-        (AuxilioRepresentacao, CancelamentoProcessual.TIPO_AUXILIO, "auxilio"),
-    )
-    for modelo, tipo, campo in mapa:
-        if isinstance(verba, modelo):
-            return tipo, campo
-    raise ValidationError("Tipo de verba não suportado para cancelamento.")
+    if not isinstance(verba, (Diaria, ReembolsoCombustivel, Jeton, AuxilioRepresentacao)):
+        raise ValidationError("Tipo de verba não suportado para cancelamento.")
 
 
 def _validar_status_cancelavel(verba):
@@ -201,7 +188,7 @@ def cancelar_verba(verba, justificativa: str, usuario, dados_devolucao: dict | N
     )
 
     _validar_justificativa(justificativa)
-    tipo_cancelamento, campo_verba = _tipo_e_campo_cancelamento(verba)
+    _validar_tipo_de_verba(verba)
 
     _validar_status_cancelavel(verba)
     _validar_diaria_sem_reembolso_ativo(verba)
@@ -238,13 +225,7 @@ def cancelar_verba(verba, justificativa: str, usuario, dados_devolucao: dict | N
                     _set_processo_cancelado(processo, usuario, justificativa, transicao="cancelar_por_vinculo")
             _definir_status_cancelado(verba, usuario, justificativa, autorizada=False)
 
-        CancelamentoProcessual.objects.create(
-            processo=processo,
-            tipo=tipo_cancelamento,
-            justificativa=justificativa.strip(),
-            registrado_por=usuario,
-            **{campo_verba: verba},
-        )
+        CancelamentoProcessual.registrar(verba, processo=processo, justificativa=justificativa, usuario=usuario)
 
 
 def suprimento_pago(suprimento) -> bool:
@@ -288,10 +269,4 @@ def cancelar_suprimento(suprimento, justificativa: str, usuario, dados_devolucao
         except TransicaoBloqueada as exc:
             raise ValidationError(exc.erros) from exc
         _set_processo_cancelado(processo, usuario, justificativa, transicao="cancelar_por_vinculo")
-        CancelamentoProcessual.objects.create(
-            processo=processo,
-            tipo=CancelamentoProcessual.TIPO_SUPRIMENTO,
-            justificativa=justificativa.strip(),
-            registrado_por=usuario,
-            suprimento=suprimento,
-        )
+        CancelamentoProcessual.registrar(suprimento, processo=processo, justificativa=justificativa, usuario=usuario)

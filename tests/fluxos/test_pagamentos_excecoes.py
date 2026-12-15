@@ -515,7 +515,7 @@ class TestCancelamento:
         resposta = _post_cancelar(personas["operador"], processo, justificativa="Duplicidade de cobrança")
         assert status_de(processo) == S.CANCELADO_ANULADO
         cancelamento = CancelamentoProcessual.objects.get(processo=processo)
-        assert cancelamento.tipo == CancelamentoProcessual.TIPO_PROCESSO
+        assert cancelamento.alvo == processo
         assert cancelamento.registrado_por == personas["operador"].user
         assert not DevolucaoProcessual.objects.filter(processo=processo).exists()
         assert resposta.status_code == 302
