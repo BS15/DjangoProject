@@ -458,12 +458,6 @@ class DocumentoComprovacao(DocumentoBase):
     history = HistoricalRecords()
 
 
-STATUS_CONTINGENCIA_DIARIA = [
-    ("PENDENTE_SUPERVISOR", "Pendente Supervisor"),
-    ("APROVADA", "Aprovada"),
-    ("REJEITADA", "Rejeitada"),
-]
-
 _CAMPOS_PERMITIDOS_CONTINGENCIA_DIARIA = {
     "numero_siscac",
     "cidade_origem",
@@ -472,41 +466,6 @@ _CAMPOS_PERMITIDOS_CONTINGENCIA_DIARIA = {
     "proponente_id",
     "meio_de_transporte_id",
 }
-
-
-class ContingenciaDiaria(models.Model):
-    """Solicitação formal de retificação de diária com aprovação hierárquica."""
-
-    diaria = models.ForeignKey('Diaria', on_delete=models.PROTECT, related_name='contingencias')
-    solicitante = models.ForeignKey(
-        User, on_delete=models.PROTECT, related_name='contingencias_diaria_solicitadas'
-    )
-    justificativa = models.TextField("Justificativa")
-    campo_corrigido = models.CharField("Campo Corrigido", max_length=100)
-    valor_anterior = models.TextField("Valor Anterior", blank=True)
-    valor_proposto = models.TextField("Valor Proposto")
-    status = models.CharField(
-        max_length=25, choices=STATUS_CONTINGENCIA_DIARIA, default="PENDENTE_SUPERVISOR"
-    )
-    aprovado_por = models.ForeignKey(
-        User,
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        related_name='contingencias_diaria_aprovadas',
-    )
-    data_aprovacao = models.DateTimeField(null=True, blank=True)
-    parecer = models.TextField("Parecer", null=True, blank=True)
-    criado_em = models.DateTimeField(auto_now_add=True)
-    history = HistoricalRecords()
-
-    class Meta:
-        verbose_name = "Contingência de Diária"
-        verbose_name_plural = "Contingências de Diárias"
-        ordering = ["-criado_em"]
-
-    def __str__(self):
-        return f"Contingência #{self.pk} – Diária #{self.diaria_id} [{self.get_status_display()}]"
 
 
 # Estados da diária que ainda admitem cadastrar reembolso de combustível para ela.

@@ -1,16 +1,17 @@
-"""Contingência de diária: retificação de campo fora do fluxo, com análise e trilha.
+"""Contingência de diária: retificação de campo fora do fluxo, pela contingência geral.
 
-Código: ``apps/verbas_indenizatorias/services/contingencia.py`` e
-``apps/verbas_indenizatorias/views/diarias/support/contingencia/actions.py``.
+Código: ``apps/pagamentos/contingencias.py`` (ciclo, ``workflows/contingencia.yaml``),
+``apps/verbas_indenizatorias/services/contingencia.py`` (campos da diária) e
+``apps/verbas_indenizatorias/views/diarias/support/contingencia/actions.py`` (abertura).
 """
 
 import pytest
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 
+from apps.pagamentos import contingencias
+from apps.pagamentos.domain_models import Contingencia
 from apps.verbas_indenizatorias.constants import EstadoVerba
-from apps.verbas_indenizatorias.models import ContingenciaDiaria
-from apps.verbas_indenizatorias.services import contingencia as servico
 from tests.conftest import mensagens
 from tests.fabricas_verbas import diaria_veiculo_proprio
 
@@ -36,9 +37,7 @@ def _abrir(operador, diaria, **extra):
     }
     dados.update(extra)
     return operador.post(
-        reverse(
-            "verbas_indenizatorias:add_contingencia_diaria_action", args=[diaria.pk]
-        ),
+        reverse("verbas_indenizatorias:add_contingencia_diaria_action", args=[diaria.pk]),
         dados,
         follow=True,
     )
@@ -46,100 +45,81 @@ def _abrir(operador, diaria, **extra):
 
 def _analisar(cliente, contingencia, **dados):
     return cliente.post(
-        reverse(
-            "verbas_indenizatorias:analisar_contingencia_diaria_action",
-            args=[contingencia.pk],
-        ),
-        dados,
-        follow=True,
+        reverse("pagamentos:analisar_contingencia_action", args=[contingencia.pk]), dados, follow=True,
     )
 
 
-def test_abrir_e_aprovar_aplica_a_correcao_em_diaria_paga(operador, personas, diaria):
+def _da_diaria(diaria):
+    return Contingencia.objects.get(object_id=diaria.pk, content_type__model="diaria")
+
+
+def test_diaria_paga_passa_por_supervisao_e_ordenador_e_a_correcao_e_aplicada(operador, personas, diaria):
     msgs = mensagens(_abrir(operador, diaria))
-    contingencia = ContingenciaDiaria.objects.get(diaria=diaria)
-    assert contingencia.status == "PENDENTE_SUPERVISOR"
-    assert any(f"Contingencia #{contingencia.pk} aberta" in m for m in msgs)
-    diaria.refresh_from_db()
-    assert diaria.cidade_destino == "CHAPECO"  # nada muda antes da aprovação
+    contingencia = _da_diaria(diaria)
+    assert contingencia.estado == "em_analise"
+    assert contingencia.dados_propostos == {"cidade_destino": "XANXERE"}
+    assert contingencia.dados_anteriores == {"cidade_destino": "CHAPECO"}
+    assert any(f"Contingência #{contingencia.pk} aberta" in m for m in msgs)
+    assert contingencias.etapas_aplicaveis(contingencia) == ["aprovar_supervisor", "aprovar_ordenador"]
 
-    msgs = mensagens(
-        _analisar(personas["supervisor"], contingencia, action="aprovar", parecer="ok")
-    )
-    assert any("aprovada e aplicada" in m for m in msgs)
+    _analisar(personas["supervisor"], contingencia, action="aprovar", parecer="ok")
+    diaria.refresh_from_db()
+    assert diaria.cidade_destino == "CHAPECO"  # nada muda antes da cadeia completa
+
+    _analisar(personas["ordenador"], contingencia, action="aprovar", parecer="ok")
     contingencia.refresh_from_db()
     diaria.refresh_from_db()
-    assert (
-        contingencia.status == "APROVADA"
-        and contingencia.aprovado_por == personas["supervisor"].user
-    )
+    assert contingencia.estado == "aprovada"
+    assert diaria.cidade_destino == "XANXERE"
+    assert contingencia.pareceres[0].usuario == personas["supervisor"].user
+
+
+def test_diaria_nao_autorizada_so_passa_pela_supervisao(operador, personas, builder):
+    diaria = diaria_veiculo_proprio(builder.credor(tipo="PF"), estado=EstadoVerba.SOLICITADA)
+    _abrir(operador, diaria)
+    contingencia = _da_diaria(diaria)
+    assert contingencias.etapas_aplicaveis(contingencia) == ["aprovar_supervisor"]
+    _analisar(personas["supervisor"], contingencia, action="aprovar")
+    diaria.refresh_from_db()
     assert diaria.cidade_destino == "XANXERE"
 
 
 def test_campo_fora_da_lista_e_recusado(operador, diaria):
-    msgs = mensagens(
-        _abrir(operador, diaria, campo_corrigido="valor_total", valor_proposto="1")
-    )
-    assert msgs and not ContingenciaDiaria.objects.exists()
+    msgs = mensagens(_abrir(operador, diaria, campo_corrigido="valor_total", valor_proposto="1"))
+    assert msgs and not Contingencia.objects.exists()
     with pytest.raises(ValidationError, match="não pode ser retificado"):
-        servico.criar_contingencia_diaria(
-            diaria, operador.user, "valor_total", "1", "x"
-        )
+        contingencias.abrir(alvo=diaria, usuario=operador.user, justificativa="x",
+                            dados_propostos={"valor_total": "1"})
 
 
 def test_rejeitar_exige_parecer_e_nao_altera_a_diaria(operador, personas, diaria):
     _abrir(operador, diaria)
-    contingencia = ContingenciaDiaria.objects.get()
+    contingencia = _da_diaria(diaria)
     msgs = mensagens(_analisar(personas["supervisor"], contingencia, action="rejeitar"))
-    assert any("parecer e obrigatorio" in m for m in msgs)
+    assert any("justificativa" in m for m in msgs)
     contingencia.refresh_from_db()
-    assert contingencia.status == "PENDENTE_SUPERVISOR"
+    assert contingencia.estado == "em_analise"
 
-    _analisar(
-        personas["supervisor"], contingencia, action="rejeitar", parecer="Sem lastro."
-    )
+    _analisar(personas["supervisor"], contingencia, action="rejeitar", parecer="Sem lastro.")
     contingencia.refresh_from_db()
     diaria.refresh_from_db()
-    assert contingencia.status == "REJEITADA" and diaria.cidade_destino == "CHAPECO"
+    assert contingencia.estado == "rejeitada" and diaria.cidade_destino == "CHAPECO"
 
 
 def test_contingencia_finalizada_nao_e_reanalisada(operador, personas, diaria):
     _abrir(operador, diaria)
-    contingencia = ContingenciaDiaria.objects.get()
-    _analisar(personas["supervisor"], contingencia, action="aprovar")
-    msgs = mensagens(
-        _analisar(personas["supervisor"], contingencia, action="rejeitar", parecer="x")
-    )
-    assert any("ja foi finalizada" in m for m in msgs)
+    contingencia = _da_diaria(diaria)
+    _analisar(personas["supervisor"], contingencia, action="rejeitar", parecer="Não.")
+    msgs = mensagens(_analisar(personas["supervisor"], contingencia, action="aprovar"))
+    assert any("Não há aprovação pendente" in m for m in msgs)
     contingencia.refresh_from_db()
-    assert contingencia.status == "APROVADA"
-    assert servico.aprovar_contingencia_diaria(contingencia, operador.user) == (
-        False,
-        "Esta contingência não está pendente de aprovação.",
-    )
-    assert servico.rejeitar_contingencia_diaria(contingencia, operador.user)[0] is False
+    assert contingencia.estado == "rejeitada"
 
 
 def test_acao_desconhecida(operador, personas, diaria):
     _abrir(operador, diaria)
-    msgs = mensagens(
-        _analisar(
-            personas["supervisor"], ContingenciaDiaria.objects.get(), action="apagar"
-        )
-    )
-    assert any("Acao invalida" in m for m in msgs)
-
-
-def test_aplicacao_recusa_campo_que_saiu_da_lista(operador, diaria):
-    contingencia = servico.criar_contingencia_diaria(
-        diaria, operador.user, "objetivo", "Novo objetivo", "x"
-    )
-    ContingenciaDiaria.objects.filter(pk=contingencia.pk).update(
-        campo_corrigido="valor_total"
-    )
-    contingencia.refresh_from_db()
-    sucesso, erro = servico.aprovar_contingencia_diaria(contingencia, operador.user)
-    assert not sucesso and "não está na lista" in erro
+    msgs = mensagens(_analisar(personas["supervisor"], _da_diaria(diaria), action="apagar"))
+    assert any("Ação inválida" in m for m in msgs)
 
 
 @pytest.mark.parametrize(
@@ -149,37 +129,24 @@ def test_aplicacao_recusa_campo_que_saiu_da_lista(operador, diaria):
         ("meio_de_transporte_id", "999999", "não encontrado"),
     ],
 )
-def test_chave_estrangeira_invalida_e_recusada_sem_500(
-    operador, personas, diaria, campo, valor, trecho
-):
-    _abrir(operador, diaria, campo_corrigido=campo, valor_proposto=valor)
-    contingencia = ContingenciaDiaria.objects.get()
-    resposta = _analisar(personas["supervisor"], contingencia, action="aprovar")
+def test_chave_estrangeira_invalida_e_recusada_na_abertura(operador, diaria, campo, valor, trecho):
+    resposta = _abrir(operador, diaria, campo_corrigido=campo, valor_proposto=valor)
     assert resposta.status_code == 200
     assert any(trecho in m for m in mensagens(resposta))
-    contingencia.refresh_from_db()
-    assert contingencia.status == "PENDENTE_SUPERVISOR"
+    assert not Contingencia.objects.exists()
 
 
 def test_chave_estrangeira_valida_e_aplicada(operador, personas, diaria):
-    _abrir(
-        operador,
-        diaria,
-        campo_corrigido="proponente_id",
-        valor_proposto=str(personas["operador"].user.pk),
-    )
-    _analisar(
-        personas["supervisor"], ContingenciaDiaria.objects.get(), action="aprovar"
-    )
+    _abrir(operador, diaria, campo_corrigido="proponente_id", valor_proposto=str(personas["operador"].user.pk))
+    contingencia = _da_diaria(diaria)
+    _analisar(personas["supervisor"], contingencia, action="aprovar")
+    _analisar(personas["ordenador"], contingencia, action="aprovar")
     diaria.refresh_from_db()
     assert diaria.proponente_id == personas["operador"].user.pk
 
 
 def test_sem_permissao_nao_abre(personas, diaria):
     resposta = personas["sem_permissao"].post(
-        reverse(
-            "verbas_indenizatorias:add_contingencia_diaria_action", args=[diaria.pk]
-        ),
-        {},
+        reverse("verbas_indenizatorias:add_contingencia_diaria_action", args=[diaria.pk]), {},
     )
     assert resposta.status_code == 403

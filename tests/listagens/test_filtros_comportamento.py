@@ -13,6 +13,7 @@ import pytest
 
 from apps.cadastros.filters import CredorFilter
 from apps.cadastros.models import Credor
+from apps.pagamentos import contingencias
 from apps.pagamentos.domain_models import Contingencia, EstadoProcesso, Processo
 from apps.pagamentos.filters import (
     AEmpenharFilter,
@@ -157,19 +158,18 @@ def test_contingencia_filter_por_status_e_solicitante(builder, persona_factory):
     ana = persona_factory("ana").user
     bruno = persona_factory("bruno").user
     processo = builder.criar()
-    pendente = Contingencia.objects.create(processo=processo, solicitante=ana, justificativa="x",
-                                           dados_propostos={}, status="PENDENTE_SUPERVISOR")
-    aprovada = Contingencia.objects.create(processo=processo, solicitante=bruno, justificativa="y",
-                                           dados_propostos={}, status="APROVADA")
+    pendente = contingencias.abrir(alvo=processo, usuario=ana, justificativa="x", dados_propostos={"observacao": "a"})
+    aprovada = contingencias.abrir(alvo=processo, usuario=bruno, justificativa="y", dados_propostos={"observacao": "b"})
+    contingencias.aprovar(aprovada, persona_factory("sup", perms=["pagamentos.pode_aprovar_contingencia_supervisor"]).user)
     qs = Contingencia.objects.all()
 
-    assert _filtrar(ContingenciaFilter, {"status": "APROVADA"}, qs) == [aprovada.pk]
+    assert _filtrar(ContingenciaFilter, {"estado": "aprovada"}, qs) == [aprovada.pk]
     assert _filtrar(ContingenciaFilter, {"solicitante__username": "ana_"}, qs) == [pendente.pk]
     assert _filtrar(ContingenciaFilter, {"processo__id": processo.pk}, qs) == _ids([pendente, aprovada])
 
 
 def test_contingencia_filter_rejeita_status_fora_do_catalogo(db):
-    filtro = ContingenciaFilter({"status": "INEXISTENTE"}, queryset=Contingencia.objects.none())
+    filtro = ContingenciaFilter({"estado": "INEXISTENTE"}, queryset=Contingencia.objects.none())
 
     assert not filtro.is_valid()
 
@@ -312,8 +312,7 @@ def test_contingencia_filter_por_data_ignora_hora(builder, persona_factory):
 
     ana = persona_factory("ana").user
     processo = builder.criar()
-    c = Contingencia.objects.create(processo=processo, solicitante=ana, justificativa="x",
-                                    dados_propostos={}, status="PENDENTE_SUPERVISOR")
+    c = contingencias.abrir(alvo=processo, usuario=ana, justificativa="x", dados_propostos={"observacao": "a"})
     hoje = timezone.localdate(c.data_solicitacao)
     qs = Contingencia.objects.all()
 

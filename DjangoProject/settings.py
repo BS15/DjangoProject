@@ -330,6 +330,11 @@ PAGAMENTOS_CONFERENTE_DIFERENTE_DE_QUEM_PAGOU = os.getenv(
 PAGAMENTOS_AUTORIZADOR_NAO_EDITOU_PROCESSO = os.getenv(
     'PAGAMENTOS_AUTORIZADOR_NAO_EDITOU_PROCESSO', 'False'
 ).lower() in ('true', '1', 'yes')
+# Segregação de funções na contingência (guarda aprovador_nao_e_solicitante de workflows/contingencia.yaml):
+# quem abriu a contingência não a aprova em nenhuma etapa. Desligada por padrão; CRECI-SC: ligada.
+CONTINGENCIA_APROVADOR_DIFERENTE_DO_SOLICITANTE = os.getenv(
+    'CONTINGENCIA_APROVADOR_DIFERENTE_DO_SOLICITANTE', 'False'
+).lower() in ('true', '1', 'yes')
 # Superusuário recebe todos os papéis dos workflows. False: superusuário só administra (admin, cadastros
 # de sistema) e opera processos apenas pelos grupos/permissões que tiver. CRECI-SC: False.
 WORKFLOW_SUPERUSUARIO_TEM_PAPEIS = os.getenv('WORKFLOW_SUPERUSUARIO_TEM_PAPEIS', 'True').lower() in ('true', '1', 'yes')

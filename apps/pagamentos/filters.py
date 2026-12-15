@@ -7,7 +7,6 @@ import django_filters
 
 from apps.pagamentos import fluxo
 from apps.pagamentos.models import (
-    STATUS_CONTINGENCIA,
     Contingencia,
     Pendencia,
     Processo,
@@ -75,12 +74,19 @@ class PendenciaFilter(BaseStyledFilterSet):
         fields = ['tipo', 'estado']
 
 
+def _escolhas_estado_contingencia():
+    from apps.pagamentos.contingencias import escolhas_de_estado
+
+    return escolhas_de_estado()
+
+
 class ContingenciaFilter(BaseStyledFilterSet):
     """Filtro para acompanhamento de solicitações de contingência."""
 
     processo__id = django_filters.NumberFilter(label="Nº do Processo")
     solicitante__username = icontains_filter(label="Solicitante")
-    status = django_filters.ChoiceFilter(choices=STATUS_CONTINGENCIA, label="Status", empty_label="Todos os Status")
+    estado = django_filters.ChoiceFilter(choices=_escolhas_estado_contingencia, label="Situação",
+                                         empty_label="Todas")
 
     class Meta:
         model = Contingencia

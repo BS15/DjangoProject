@@ -17,6 +17,7 @@ from django.core.files.storage import default_storage
 from django.test import RequestFactory
 from django.urls import reverse
 
+from apps.pagamentos import contingencias
 from apps.pagamentos.domain_models import (
     CancelamentoProcessual,
     Contingencia,
@@ -26,6 +27,7 @@ from apps.pagamentos.domain_models import (
     ReuniaoConselhoStatus,
     TiposDePendencias,
 )
+from commons.shared.processo_guards import is_processo_selado
 from tests.conftest import (
     avancar,
     mensagens,
@@ -587,155 +589,167 @@ def _analisar(persona, contingencia, acao="aprovar", parecer="De acordo"):
 
 
 class TestContingencia:
-    def test_abertura_marca_processo_em_contingencia_sem_mudar_status(self, builder, personas):
-        processo = builder.em_status(S.A_PAGAR_PENDENTE_AUTORIZACAO)
-        _abrir_contingencia(personas["operador"], processo)
-        contingencia = Contingencia.objects.get(processo=processo)
-        assert contingencia.status == "PENDENTE_SUPERVISOR"
-        processo.refresh_from_db()
-        assert processo.em_contingencia is True
-        assert status_de(processo) == S.A_PAGAR_PENDENTE_AUTORIZACAO
+    """workflows/contingencia.yaml: a correção passa de novo por todas as instâncias que o processo já passou."""
 
-    def test_supervisor_aprova_e_segue_para_contadora(self, builder, personas):
-        """pagamentos.md §5: sem ordenador nem conselho, Supervisor → PENDENTE_CONTADOR (contadora sempre revisa)."""
-        processo = builder.em_status(S.A_PAGAR_PENDENTE_AUTORIZACAO)
-        _abrir_contingencia(personas["operador"], processo)
-        contingencia = Contingencia.objects.get(processo=processo)
-        _analisar(personas["supervisor"], contingencia)
-        contingencia.refresh_from_db()
-        assert contingencia.status == "PENDENTE_CONTADOR"
+    def _cont(self, processo):
+        return Contingencia.objects.get(processo=processo)
 
-    def test_cadeia_completa_pos_pagamento_aplica_dados_propostos(self, builder, personas):
+    def test_abertura_nao_libera_o_processo_nem_muda_o_estado(self, builder, personas):
         processo = builder.em_status(S.PAGO_A_CONTABILIZAR)
         _abrir_contingencia(personas["operador"], processo)
-        contingencia = Contingencia.objects.get(processo=processo)
-        assert contingencia.exige_aprovacao_ordenador is True
-
-        _analisar(personas["supervisor"], contingencia)
-        contingencia.refresh_from_db()
-        assert contingencia.status == "PENDENTE_ORDENADOR"
-
-        _analisar(personas["ordenador"], contingencia)  # perfil canônico ORDENADOR(A) DE DESPESA
-        contingencia.refresh_from_db()
-        assert contingencia.status == "PENDENTE_CONTADOR"
-
-        _analisar(personas["contador"], contingencia, acao="revisar_contadora")  # perfil canônico CONTADOR(A)
-        contingencia.refresh_from_db()
+        contingencia = self._cont(processo)
+        assert contingencia.estado == "em_analise"
+        assert contingencia.alvo == processo
         processo.refresh_from_db()
-        assert contingencia.status == "APROVADA"
-        assert processo.observacao == "Observação corrigida"
-        assert processo.em_contingencia is False
+        assert processo.em_contingencia is False  # tramitando, nada fica liberado
         assert status_de(processo) == S.PAGO_A_CONTABILIZAR
 
-    def test_etapa_exige_permissao_do_aprovador_correto(self, builder, personas):
+    @pytest.mark.parametrize("estado,etapas", [
+        (S.A_PAGAR_PENDENTE_AUTORIZACAO, ["aprovar_supervisor"]),
+        (S.PAGO_A_CONTABILIZAR, ["aprovar_supervisor", "aprovar_ordenador"]),
+        (S.CONTABILIZADO_CONSELHO, ["aprovar_supervisor", "aprovar_ordenador", "aprovar_contador"]),
+        (S.APROVADO_PENDENTE_ARQUIVAMENTO,
+         ["aprovar_supervisor", "aprovar_ordenador", "aprovar_contador", "aprovar_conselho"]),
+    ])
+    def test_cadeia_vai_ate_a_instancia_mais_alta_alcancada(self, builder, personas, estado, etapas):
+        processo = builder.em_status(estado)
+        _abrir_contingencia(personas["operador"], processo)
+        assert contingencias.etapas_aplicaveis(self._cont(processo)) == etapas
+
+    def test_cadeia_completa_aplica_dados_propostos(self, builder, personas):
+        processo = builder.em_status(S.APROVADO_PENDENTE_ARQUIVAMENTO)
+        _abrir_contingencia(personas["operador"], processo)
+        contingencia = self._cont(processo)
+        for perfil in ("supervisor", "ordenador", "contador", "conselheiro"):
+            _sem_erro_servidor(_analisar(personas[perfil], contingencia, parecer=f"De acordo ({perfil})"))
+            contingencia.refresh_from_db()
+        processo.refresh_from_db()
+        assert contingencia.estado == "aprovada"
+        assert processo.observacao == "Observação corrigida"
+        assert processo.em_contingencia is False
+        assert status_de(processo) == S.APROVADO_PENDENTE_ARQUIVAMENTO
+        assert [r.transicao for r in contingencia.pareceres] == [
+            "aprovar_supervisor", "aprovar_ordenador", "aprovar_contador", "aprovar_conselho", "concluir",
+        ]
+
+    def test_ordem_das_etapas_e_imposta(self, builder, personas):
+        processo = builder.em_status(S.PAGO_A_CONTABILIZAR)
+        _abrir_contingencia(personas["operador"], processo)
+        contingencia = self._cont(processo)
+        _analisar(personas["ordenador"], contingencia)  # supervisão ainda não aprovou
+        assert contingencias.etapas_pendentes(contingencia) == ["aprovar_supervisor", "aprovar_ordenador"]
+
+    def test_etapa_exige_o_papel_do_aprovador(self, builder, personas):
         processo = builder.em_status(S.A_PAGAR_PENDENTE_AUTORIZACAO)
         _abrir_contingencia(personas["operador"], processo)
-        contingencia = Contingencia.objects.get(processo=processo)
+        contingencia = self._cont(processo)
         _analisar(personas["operador"], contingencia)  # operador não é supervisor
         contingencia.refresh_from_db()
-        assert contingencia.status == "PENDENTE_SUPERVISOR"
+        assert contingencia.estado == "em_analise"
 
     def test_rejeicao_encerra_sem_alterar_processo(self, builder, personas):
         processo = builder.em_status(S.A_PAGAR_PENDENTE_AUTORIZACAO)
         _abrir_contingencia(personas["operador"], processo)
-        contingencia = Contingencia.objects.get(processo=processo)
-        _analisar(personas["supervisor"], contingencia, acao="rejeitar")
+        contingencia = self._cont(processo)
+        _analisar(personas["supervisor"], contingencia, acao="rejeitar", parecer="Sem base")
         contingencia.refresh_from_db()
         processo.refresh_from_db()
-        assert contingencia.status == "REJEITADA"
+        assert contingencia.estado == "rejeitada"
         assert processo.observacao is None
-        assert processo.em_contingencia is False
+
+    def test_rejeicao_exige_parecer_e_cabe_so_a_etapa_da_vez(self, builder, personas):
+        processo = builder.em_status(S.PAGO_A_CONTABILIZAR)
+        _abrir_contingencia(personas["operador"], processo)
+        contingencia = self._cont(processo)
+        _analisar(personas["supervisor"], contingencia, acao="rejeitar", parecer="")
+        _analisar(personas["ordenador"], contingencia, acao="rejeitar", parecer="Não é minha vez")
+        contingencia.refresh_from_db()
+        assert contingencia.estado == "em_analise"
 
     def test_contingencia_finalizada_nao_pode_ser_reaberta(self, builder, personas):
         processo = builder.em_status(S.A_PAGAR_PENDENTE_AUTORIZACAO)
         _abrir_contingencia(personas["operador"], processo)
-        contingencia = Contingencia.objects.get(processo=processo)
-        _analisar(personas["supervisor"], contingencia, acao="rejeitar")
+        contingencia = self._cont(processo)
+        _analisar(personas["supervisor"], contingencia, acao="rejeitar", parecer="Não")
         _analisar(personas["supervisor"], contingencia, acao="aprovar")
         contingencia.refresh_from_db()
-        assert contingencia.status == "REJEITADA"
+        assert contingencia.estado == "rejeitada"
 
     def test_abertura_propondo_novo_valor_liquido(self, builder, personas):
         """Retificação de valor é o caso de uso central da contingência (pagamentos.md §19)."""
         processo = builder.em_status(S.PAGO_A_CONTABILIZAR)
         resposta = _abrir_contingencia(personas["operador"], processo, {"valor_liquido": "900,00"})
         _sem_erro_servidor(resposta)
-        assert Contingencia.objects.filter(processo=processo).exists()
+        assert self._cont(processo).dados_anteriores == {"valor_liquido": "1000.00"}
 
-    def test_aprovacao_que_falha_na_aplicacao_nao_deixa_contingencia_aprovada(self, builder, personas):
-        """Aplicação recusada (valor líquido ≠ comprovantes) não pode marcar a contingência como APROVADA."""
+    def test_aplicacao_que_falha_desfaz_a_ultima_aprovacao(self, builder, personas):
+        """Valor líquido ≠ comprovantes: a contingência não fica aprovada e o último parecer não fica gravado."""
         processo = builder.em_status(S.PAGO_A_CONTABILIZAR)
-        contingencia = Contingencia.objects.create(
-            processo=processo, solicitante=personas["operador"].user, justificativa="x",
-            dados_propostos={"valor_liquido": "900.00"}, status="PENDENTE_ORDENADOR",
-            exige_aprovacao_ordenador=True, exige_revisao_contadora=False,
-        )
-        from apps.pagamentos.views.helpers import processar_aprovacao_contingencia
-
-        sucesso, _ = processar_aprovacao_contingencia(contingencia, personas["ordenador"].user, "ok")
-        contingencia.refresh_from_db()
-        processo.refresh_from_db()
-        assert sucesso is False
-        assert processo.valor_liquido == Decimal("1000.00")
-        assert contingencia.status != "APROVADA", "Contingência ficou APROVADA sem que os dados fossem aplicados."
-
-    def test_cadeia_pre_autorizacao_supervisor_e_contadora_aplica_dados(self, builder, personas):
-        processo = builder.em_status(S.A_PAGAR_PENDENTE_AUTORIZACAO)
-        _abrir_contingencia(personas["operador"], processo)
-        contingencia = Contingencia.objects.get(processo=processo)
-        assert (contingencia.exige_aprovacao_ordenador, contingencia.exige_revisao_contadora) == (False, True)
-
+        _abrir_contingencia(personas["operador"], processo, {"valor_liquido": "900.00"})
+        contingencia = self._cont(processo)
         _analisar(personas["supervisor"], contingencia)
-        _analisar(personas["contador"], contingencia, acao="revisar_contadora")
+        _sem_erro_servidor(_analisar(personas["ordenador"], contingencia, parecer="ok"))
         contingencia.refresh_from_db()
         processo.refresh_from_db()
-        assert contingencia.status == "APROVADA"
-        assert processo.observacao == "Observação corrigida"
-        assert processo.em_contingencia is False
+        assert contingencia.estado == "em_analise"
+        assert contingencias.etapas_pendentes(contingencia) == ["aprovar_ordenador"]
+        assert processo.valor_liquido == Decimal("1000.00")
 
     def test_proposta_com_data_e_gravada_e_aplicada(self, builder, personas):
         processo = builder.em_status(S.A_PAGAR_PENDENTE_AUTORIZACAO)
         resposta = _abrir_contingencia(personas["operador"], processo, {"data_vencimento": "15/04/2026"})
         _sem_erro_servidor(resposta)
-        contingencia = Contingencia.objects.get(processo=processo)
+        contingencia = self._cont(processo)
         assert contingencia.dados_propostos == {"data_vencimento": "2026-04-15"}
 
         _analisar(personas["supervisor"], contingencia)
-        _analisar(personas["contador"], contingencia, acao="revisar_contadora")
         processo.refresh_from_db()
         assert str(processo.data_vencimento) == "2026-04-15"
 
-    def test_revisao_contadora_que_falha_nao_grava_parecer_nem_aprova(self, builder, personas):
+    def test_liberacao_de_edicao_so_vale_depois_de_aprovada_e_ate_encerrar(self, builder, personas):
         processo = builder.em_status(S.PAGO_A_CONTABILIZAR)
-        contingencia = Contingencia.objects.create(
-            processo=processo, solicitante=personas["operador"].user, justificativa="x",
-            dados_propostos={"valor_liquido": "900.00"}, status="PENDENTE_CONTADOR",
-            exige_aprovacao_ordenador=True, exige_revisao_contadora=True,
-        )
-        _analisar(personas["contador"], contingencia, acao="revisar_contadora", parecer="Conferido")
+        personas["operador"].post(reverse("pagamentos:add_contingencia_action"), {
+            "processo_id": processo.pk, "justificativa": "Nota com CNPJ errado", "dados_propostos": "{}",
+            "liberar_edicao": "on",
+        })
+        contingencia = self._cont(processo)
+        assert is_processo_selado(processo)
+        _analisar(personas["supervisor"], contingencia)
+        processo.refresh_from_db()
+        assert is_processo_selado(processo), "Liberou a edição antes da cadeia completa."
+
+        _analisar(personas["ordenador"], contingencia)
         contingencia.refresh_from_db()
         processo.refresh_from_db()
-        assert contingencia.status == "PENDENTE_CONTADOR"
-        assert not contingencia.parecer_contadora
-        assert processo.valor_liquido == Decimal("1000.00")
+        assert contingencia.estado == "em_correcao"
+        assert processo.em_contingencia is True and not is_processo_selado(processo)
 
-    def test_aprovacao_que_falha_mantem_etapa_e_descarta_parecer(self, builder, personas):
-        processo = builder.em_status(S.PAGO_A_CONTABILIZAR)
-        contingencia = Contingencia.objects.create(
-            processo=processo, solicitante=personas["operador"].user, justificativa="x",
-            dados_propostos={"valor_liquido": "900.00"}, status="PENDENTE_ORDENADOR",
-            exige_aprovacao_ordenador=True, exige_revisao_contadora=False,
-        )
-        _analisar(personas["ordenador"], contingencia, parecer="ok")
+        _analisar(personas["operador"], contingencia, acao="encerrar_correcao", parecer="Nota corrigida")
         contingencia.refresh_from_db()
-        assert contingencia.status == "PENDENTE_ORDENADOR"
-        assert contingencia.aprovado_por_ordenador is None
+        processo.refresh_from_db()
+        assert contingencia.estado == "aprovada"
+        assert processo.em_contingencia is False and is_processo_selado(processo)
+
+    def test_segregacao_quem_abre_nao_aprova(self, builder, personas, settings):
+        settings.CONTINGENCIA_APROVADOR_DIFERENTE_DO_SOLICITANTE = True
+        processo = builder.em_status(S.A_PAGAR_PENDENTE_AUTORIZACAO)
+        supervisor = personas["supervisor"]
+        contingencia = contingencias.abrir(alvo=processo, usuario=supervisor.user, justificativa="x",
+                                           dados_propostos={"observacao": "y"})
+        _analisar(supervisor, contingencia)
+        contingencia.refresh_from_db()
+        assert contingencia.estado == "em_analise"
+
+        settings.CONTINGENCIA_APROVADOR_DIFERENTE_DO_SOLICITANTE = False
+        _analisar(supervisor, contingencia)
+        contingencia.refresh_from_db()
+        assert contingencia.estado == "aprovada"
 
     def test_painel_lista_e_analisa_pela_tela(self, builder, personas):
         """O painel com contingências abre (antes: NoReverseMatch → 500) e a decisão sai do modal (BUG-056)."""
-        processo = builder.em_status(S.A_PAGAR_PENDENTE_AUTORIZACAO)
+        processo = builder.em_status(S.PAGO_A_CONTABILIZAR)
         _abrir_contingencia(personas["operador"], processo)
-        contingencia = Contingencia.objects.get(processo=processo)
+        contingencia = self._cont(processo)
         submeter_formulario(
             personas["supervisor"],
             reverse("pagamentos:contingencias_list"),
@@ -744,13 +758,13 @@ class TestContingencia:
             botao="aprovar",
         )
         contingencia.refresh_from_db()
-        assert contingencia.status == "PENDENTE_CONTADOR"
-        assert contingencia.parecer_supervisor == "De acordo"
+        assert contingencias.etapas_pendentes(contingencia) == ["aprovar_ordenador"]
+        assert contingencia.pareceres[0].justificativa == "De acordo"
 
     def test_painel_so_oferece_decisao_da_etapa_do_usuario(self, builder, personas):
         processo = builder.em_status(S.A_PAGAR_PENDENTE_AUTORIZACAO)
         _abrir_contingencia(personas["operador"], processo)
-        contingencia = Contingencia.objects.get(processo=processo)
+        contingencia = self._cont(processo)
         url_acao = reverse("pagamentos:analisar_contingencia_action", args=[contingencia.pk])
         assert url_acao in personas["supervisor"].get(reverse("pagamentos:contingencias_list")).content.decode()
         assert url_acao not in personas["contador"].get(reverse("pagamentos:contingencias_list")).content.decode()

@@ -259,18 +259,18 @@ def test_acesso_por_papel(personas, operador, processo_pago):
 # Contingência: ajuste fora do fluxo, com aprovação e trilha
 # ---------------------------------------------------------------------------------------------------
 def _aprovar_contingencia(contingencia, personas):
-    from apps.pagamentos.views.helpers.contingencias import (
-        processar_aprovacao_contingencia,
-        processar_revisao_contadora_contingencia,
-    )
+    """Aprova cada etapa da cadeia com o aprovador dela; devolve a mensagem de erro da aplicação, se houver."""
+    from django.core.exceptions import ValidationError
 
-    while contingencia.status not in ("APROVADA", "REJEITADA"):
-        if contingencia.status == "PENDENTE_CONTADOR":
-            ok, erro = processar_revisao_contadora_contingencia(contingencia, personas["contador"].user, "ok")
-        else:
-            ok, erro = processar_aprovacao_contingencia(contingencia, personas["supervisor"].user, "ok")
-        if not ok:
-            return erro
+    from apps.pagamentos import contingencias
+
+    por_etapa = {"aprovar_supervisor": "supervisor", "aprovar_ordenador": "ordenador",
+                 "aprovar_contador": "contador", "aprovar_conselho": "conselheiro"}
+    while (etapa := contingencias.etapa_da_vez(contingencia)) is not None:
+        try:
+            contingencias.aprovar(contingencia, personas[por_etapa[etapa]].user, "ok")
+        except ValidationError as exc:
+            return " ".join(exc.messages)
     return None
 
 

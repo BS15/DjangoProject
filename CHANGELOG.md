@@ -13,6 +13,13 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e o 
 _Mudanças em desenvolvimento ativo que ainda não foram versionadas._
 
 ### Adicionado
+- Workflow fase 5: pendências (`workflows/pendencia.yaml`) e contingências (`workflows/contingencia.yaml`)
+  no motor. A contingência passa de novo por todas as instâncias que o registro já passou (supervisão,
+  ordenador, contador, conselho), em ordem, e aplica a correção ao fim da cadeia; um painel único para
+  processo e diária. Liberação de edição do processo só depois de aprovada, até ser encerrada.
+  Segregação solicitante ≠ aprovador por `CONTINGENCIA_APROVADOR_DIFERENTE_DO_SOLICITANTE` (CRECI-SC: ligada).
+  **[CLEAN SLATE]** contingências antigas são descartadas na migração; `ContingenciaDiaria` e
+  `StatusOpcoesPendencia` removidos; `CancelamentoProcessual` passa a ter alvo genérico.
 - Subtipos de pagamento (`SubtiposPagamento`): o processo pode ter um subtipo opcional, coerente com o seu
   tipo, e cada subtipo pode ter documentos próprios. A capa oferece só os subtipos do tipo escolhido, e o
   hub de documentos passa a oferecer os documentos gerais, os do tipo e os do subtipo. O `setup_headstart`

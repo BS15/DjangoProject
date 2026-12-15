@@ -5,7 +5,7 @@ from django.core.exceptions import ValidationError
 
 from apps.pagamentos.domain_models import Contingencia, EstadoProcesso
 from apps.pagamentos.views.helpers.contingencias import (
-    aplicar_aprovacao_contingencia,
+    aplicar_contingencia_processo,
     normalizar_dados_propostos_contingencia,
 )
 from apps.pagamentos.views.pre_payment.cadastro.actions import (
@@ -54,16 +54,15 @@ def test_contingencia_aprovada_requer_coerencia_com_comprovantes(
     processo.save(update_fields=["valor_liquido"])
     add_comprovante(processo, valor_pago=Decimal("100.00"))
 
-    contingencia = Contingencia.objects.create(
-        processo=processo,
+    contingencia = Contingencia(
+        processo=processo, alvo=processo,
         solicitante=user_factory("solicitante"),
         justificativa="Ajuste regular",
         dados_propostos={"valor_liquido": "120,00"},
     )
 
-    ok, erro = aplicar_aprovacao_contingencia(contingencia)
-    assert ok is False
-    assert erro is not None
+    with pytest.raises(ValidationError):
+        aplicar_contingencia_processo(contingencia)
 
 
 @pytest.mark.django_db
@@ -77,16 +76,15 @@ def test_contingencia_agressiva_aborta_na_raiz_quando_novo_valor_nao_fecha_com_c
     processo.save(update_fields=["valor_liquido"])
     add_comprovante(processo, valor_pago=Decimal("100.00"))
 
-    contingencia = Contingencia.objects.create(
-        processo=processo,
+    contingencia = Contingencia(
+        processo=processo, alvo=processo,
         solicitante=user_factory("solicitante2"),
         justificativa="Ajuste para baixo",
         dados_propostos={"valor_liquido": "90,00"},
     )
 
-    ok, erro = aplicar_aprovacao_contingencia(contingencia)
-    assert ok is False
-    assert erro is not None
+    with pytest.raises(ValidationError):
+        aplicar_contingencia_processo(contingencia)
 
 
 @pytest.mark.django_db

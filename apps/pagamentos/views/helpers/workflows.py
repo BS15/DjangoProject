@@ -162,7 +162,7 @@ def _processo_fila_detalhe_view(request, pk, *, permission, fila: FilaRevisao, t
     )
     processo_devolucoes = list(Devolucao.objects.filter(processo=processo).order_by("-data_devolucao", "-id")[:5])
     contingencias = Contingencia.objects.filter(processo=processo).select_related(
-        "solicitante", "aprovado_por_supervisor", "aprovado_por_ordenador", "aprovado_por_conselho"
+        "solicitante", "content_type"
     ).order_by("-data_solicitacao")
 
     context = {

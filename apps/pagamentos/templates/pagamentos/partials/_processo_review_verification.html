@@ -78,7 +78,7 @@
 							{% for contingencia in contingencias|slice:":5" %}
 							<li class="list-group-item px-0 small d-flex justify-content-between gap-2">
 								<span class="text-break">{{ contingencia.justificativa|truncatechars:70 }}</span>
-								<span class="badge bg-warning text-dark align-self-start">{{ contingencia.get_status_display }}</span>
+								<span class="badge bg-{{ contingencia.estado_def.cor|default:'secondary' }} align-self-start">{{ contingencia.rotulo_estado }}</span>
 							</li>
 							{% empty %}
 							<li class="list-group-item px-0 small text-muted">Sem contingências.</li>

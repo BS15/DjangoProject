@@ -8,7 +8,7 @@
 
 {% block page_subtitle %}
 Solicite uma retificação formal em dados da Diária #{{ diaria.pk }} — {{ diaria.beneficiario.nome|upper }}.
-A alteração somente será aplicada após aprovação do supervisor.
+A alteração só é aplicada depois da cadeia de aprovação (supervisão e, se a diária já foi autorizada ou paga, as instâncias por que ela passou).
 {% endblock %}
 
 {% block page_actions %}

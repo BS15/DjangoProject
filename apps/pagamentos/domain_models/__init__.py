@@ -32,7 +32,6 @@ from .processos import (
     StatusReuniaoConselho,
 )
 from .suporte import (
-    STATUS_CONTINGENCIA,
     AssinaturaEletronica,
     CancelamentoProcessual,
     ContingenciaProcessual,
@@ -66,7 +65,6 @@ __all__ = [
     "ESTADOS_PROCESSO_PAGOS",
     "ESTADOS_PROCESSO_PAGOS_E_POSTERIORES",
     "ESTADOS_PROCESSO_PRE_AUTORIZACAO",
-    "STATUS_CONTINGENCIA",
     "AnaliseConselho",
     "AssinaturaAutentique",
     "AssinaturaEletronica",

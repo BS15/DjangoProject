@@ -391,9 +391,7 @@ class ConselhoFiscalDocument(BasePDFDocument):
             c.drawString(margin_left, y, "CONTINGÊNCIAS E RETIFICAÇÕES EXCEPCIONAIS:")
             y -= 16
 
-            contingencias = processo.contingencias.all().select_related(
-                'solicitante', 'aprovado_por_supervisor', 'aprovado_por_ordenador', 'aprovado_por_conselho'
-            )
+            contingencias = processo.contingencias.all().select_related('solicitante', 'content_type')
 
             if contingencias.exists():
                 for cont in contingencias:
@@ -401,7 +399,7 @@ class ConselhoFiscalDocument(BasePDFDocument):
                         break
                     solicitante_str = cont.solicitante.get_full_name() or cont.solicitante.username
                     data_str = cont.data_solicitacao.strftime('%d/%m/%Y')
-                    status_display = cont.get_status_display()
+                    status_display = cont.rotulo_estado
 
                     cont_header = (
                         f"• Contingência #{cont.pk} [{status_display}] — "
@@ -419,26 +417,12 @@ class ConselhoFiscalDocument(BasePDFDocument):
                             font_name="Helvetica", font_size=10, leading=13,
                         )
 
-                    if cont.aprovado_por_supervisor and y > y_min:
-                        aprov = cont.aprovado_por_supervisor
+                    for registro in cont.pareceres:
+                        if y <= y_min:
+                            break
+                        quem = registro.usuario.get_full_name() or registro.usuario.username if registro.usuario else "sistema"
                         y = _draw_wrapped_text(
-                            c, f"  Supervisor: Aprovado por {aprov.get_full_name() or aprov.username}",
-                            margin_left, y, text_width,
-                            font_name="Helvetica", font_size=10, leading=13,
-                        )
-
-                    if cont.aprovado_por_ordenador and y > y_min:
-                        aprov = cont.aprovado_por_ordenador
-                        y = _draw_wrapped_text(
-                            c, f"  Ordenador: Aprovado por {aprov.get_full_name() or aprov.username}",
-                            margin_left, y, text_width,
-                            font_name="Helvetica", font_size=10, leading=13,
-                        )
-
-                    if cont.aprovado_por_conselho and y > y_min:
-                        aprov = cont.aprovado_por_conselho
-                        y = _draw_wrapped_text(
-                            c, f"  Conselho: Aprovado por {aprov.get_full_name() or aprov.username}",
+                            c, f"  {registro.rotulo}: {quem}",
                             margin_left, y, text_width,
                             font_name="Helvetica", font_size=10, leading=13,
                         )
@@ -553,7 +537,7 @@ class TermoAuditoriaDocument(BasePDFDocument):
                 y -= 12
                 c.setFont("Helvetica", 9)
                 for cont in contingencias:
-                    status_display = cont.get_status_display() if hasattr(cont, 'get_status_display') else cont.status
+                    status_display = cont.rotulo_estado
                     cont_text = f"• #{cont.pk}: {status_display} - {cont.justificativa}"
                     y = _draw_wrapped_text(
                         c, cont_text, margin_left + 10, y, text_width - 10,

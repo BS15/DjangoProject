@@ -16,6 +16,9 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date
 from pypdf import PdfReader
 
+from apps.pagamentos import (
+    contingencia_regras,  # noqa: F401 (registra os blocos do workflow contingencia)
+)
 from apps.pagamentos.fluxo import ACOES_USADAS, PROCESSO_PAGAMENTO, ROTAS_USADAS
 from apps.pagamentos.pendencias import ACOES_PENDENCIA, PENDENCIA
 from commons.shared.text_tools import format_brl_currency

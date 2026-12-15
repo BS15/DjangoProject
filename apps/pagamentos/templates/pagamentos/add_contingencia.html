@@ -22,7 +22,13 @@
     <textarea name="justificativa" class="form-control" rows="4" required></textarea>
 </div>
 <div class="mb-3">
-    <label class="fw-bold text-secondary small mb-1">Dados Propostos (JSON) <span class="text-danger">*</span></label>
-    <textarea name="dados_propostos" class="form-control text-monospace" rows="6" placeholder='{"valor_liquido": "1500.00"}' required>{}</textarea>
+    <label class="fw-bold text-secondary small mb-1">Dados Propostos (JSON)</label>
+    <textarea name="dados_propostos" class="form-control text-monospace" rows="6" placeholder='{"valor_liquido": "1500.00"}'>{}</textarea>
+    <div class="form-text">Campos do processo a corrigir, aplicados quando a cadeia de aprovação terminar.</div>
+</div>
+<div class="form-check mb-3">
+    <input class="form-check-input" type="checkbox" name="liberar_edicao" id="liberar_edicao">
+    <label class="form-check-label" for="liberar_edicao">Liberar a edição do processo (notas, retenções, documentos) depois da aprovação</label>
+    <div class="form-text">O processo só fica editável depois de aprovada a contingência, até a correção ser encerrada.</div>
 </div>
 {% endblock %}

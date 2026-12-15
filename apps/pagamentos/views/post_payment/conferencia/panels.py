@@ -4,6 +4,7 @@ from django.db.models import Exists, OuterRef
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
 
+from apps.pagamentos import contingencias
 from apps.pagamentos.domain_models import Contingencia, Processo
 from apps.pagamentos.ui import CONFERENCIA
 from apps.pagamentos.views.acesso_fluxo import pode_operar_tela, tela_de_painel
@@ -22,7 +23,7 @@ from commons.ui.fluxo import PROCESSO_PAGAMENTO, filtro_da_rota
 def painel_conferencia_view(request):
     """Exibe o painel de conferencia de processos pagos."""
     processos_pagos = Processo.objects.filter(filtro_da_rota(PROCESSO_PAGAMENTO, "pagamentos:conferencia_list")).annotate(
-        tem_pendencia=Exists(Contingencia.objects.filter(processo=OuterRef("pk"))),
+        tem_pendencia=Exists(contingencias.ativas(Contingencia.objects.filter(processo=OuterRef("pk")))),
         tem_retencao=Exists(
             RetencaoImposto.objects.filter(nota_fiscal__processo=OuterRef("pk")).exclude(
                 estado__in=fluxo_retencao.estados_com_etiqueta(fluxo_retencao.RECOLHIDA)

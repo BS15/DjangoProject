@@ -79,7 +79,9 @@ class ProcessoForm(forms.ModelForm):
         # verbas, suprimento, recolhimento de impostos); a data de pagamento é definida ao vincular
         # o comprovante. Nenhum dos três é informado na capa do processo.
         # estado/workflow_versao só mudam pelo motor de workflow, nunca por formulário.
-        exclude = ['estado', 'workflow_versao', 'reuniao_conselho', 'valor_bruto', 'valor_liquido', 'data_pagamento']
+        # em_contingencia: só a contingência aprovada (workflows/contingencia.yaml) libera o processo.
+        exclude = ['estado', 'workflow_versao', 'reuniao_conselho', 'valor_bruto', 'valor_liquido', 'data_pagamento',
+                   'em_contingencia']
         widgets = {
             'extraorcamentario': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'credor': forms.Select(attrs={'class': 'form-select'}),
@@ -270,7 +272,6 @@ class ProcessoCapaEdicaoForm(ProcessoForm):
     class Meta(ProcessoForm.Meta):
         exclude = ProcessoForm.Meta.exclude + [
             'n_pagamento_siscac',
-            'em_contingencia',
             'arquivo_final',
         ]
 

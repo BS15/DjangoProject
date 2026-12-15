@@ -20,7 +20,7 @@
 	{% if contingencias %}
 	<div class="alert alert-warning mt-3 mb-0">
 		<strong><i class="bi bi-exclamation-triangle-fill"></i> Contingências:</strong>
-		{% for c in contingencias %}<span class="badge bg-warning text-dark me-1">{{ c.get_status_display }}</span>{% endfor %}
+		{% for c in contingencias %}<span class="badge bg-{{ c.estado_def.cor|default:'secondary' }} me-1">{{ c.rotulo_estado }}</span>{% endfor %}
 	</div>
 	{% endif %}
 </div>

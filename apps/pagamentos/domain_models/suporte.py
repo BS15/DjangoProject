@@ -15,16 +15,6 @@ from commons.shared.file_validators import validar_arquivo_seguro
 from commons.shared.storage_utils import _delete_file
 from commons.workflow.models import ObjetoComWorkflow
 
-STATUS_CONTINGENCIA = [
-    ("PENDENTE_SUPERVISOR", "Pendente Supervisor"),
-    ("PENDENTE_ORDENADOR", "Pendente Ordenador de Despesa"),
-    ("PENDENTE_CONSELHO", "Pendente Conselho Fiscal"),
-    ("PENDENTE_CONTADOR", "Pendente Revisão da Contadora"),
-    ("APROVADA", "Aprovada"),
-    ("REJEITADA", "Rejeitada"),
-]
-
-
 
 class PendenciaProcessual(ObjetoComWorkflow):
     """Pendência operacional ou documental atrelada ao processo (``workflows/pendencia.yaml``).
@@ -44,9 +34,22 @@ class PendenciaProcessual(ObjetoComWorkflow):
 
 
 
-class ContingenciaProcessual(models.Model):
-    """Solicitação formal de retificação com trilha de aprovação multi-etapa."""
-    processo = models.ForeignKey("pagamentos.Processo", on_delete=models.CASCADE, related_name="contingencias")
+class ContingenciaProcessual(ObjetoComWorkflow):
+    """Correção formal de um registro fora do fluxo normal (``workflows/contingencia.yaml``).
+
+    ``alvo`` é o registro corrigido (processo ou diária); ``processo`` é o processo afetado (o próprio
+    alvo, ou o processo da diária; vazio para diária ainda sem processo). Pareceres e aprovadores são
+    as transições ``aprovar_*`` na trilha do motor (``TransicaoRegistro``).
+    """
+
+    WORKFLOW = "contingencia"
+
+    processo = models.ForeignKey(
+        "pagamentos.Processo", on_delete=models.CASCADE, related_name="contingencias", null=True, blank=True,
+    )
+    content_type = models.ForeignKey(ContentType, on_delete=models.PROTECT)
+    object_id = models.PositiveBigIntegerField()
+    alvo = GenericForeignKey("content_type", "object_id")
     # Contingência que ajusta um valor a receber (devedor, valor, natureza...) do processo.
     valor_a_receber = models.ForeignKey(
         "valores_receber.ValorAReceber", on_delete=models.PROTECT, null=True, blank=True,
@@ -56,56 +59,45 @@ class ContingenciaProcessual(models.Model):
     data_solicitacao = models.DateTimeField(auto_now_add=True)
     justificativa = models.TextField(help_text="Motivo detalhado para a quebra de fluxo/retificação.")
     dados_propostos = models.JSONField(
-        default=dict,
-        help_text="Dicionário JSON contendo o estado exato dos campos que serão alterados no Processo (ex: {'credor_id': 5}).",
+        default=dict, blank=True,
+        help_text="Campos do alvo a alterar e seus novos valores (ex.: {'credor_id': 5}).",
     )
-    status = models.CharField(max_length=30, choices=STATUS_CONTINGENCIA, default="PENDENTE_SUPERVISOR")
-    exige_aprovacao_ordenador = models.BooleanField(default=False)
-    exige_aprovacao_conselho = models.BooleanField(default=False)
-    exige_revisao_contadora = models.BooleanField(default=True)
-    parecer_supervisor = models.TextField(blank=True, null=True)
-    aprovado_por_supervisor = models.ForeignKey(
-        User,
-        on_delete=models.PROTECT,
-        related_name="cont_supervisionadas",
-        null=True,
-        blank=True,
+    dados_anteriores = models.JSONField(
+        default=dict, blank=True, help_text="Valores dos mesmos campos quando a contingência foi aberta.",
     )
-    data_aprovacao_supervisor = models.DateTimeField(null=True, blank=True)
-    parecer_ordenador = models.TextField(blank=True, null=True)
-    aprovado_por_ordenador = models.ForeignKey(
-        User,
-        on_delete=models.PROTECT,
-        related_name="cont_ordenadas",
-        null=True,
-        blank=True,
+    liberar_edicao = models.BooleanField(
+        "Liberar edição do processo após a aprovação", default=False,
+        help_text="Aprovada, a contingência libera o processo para correção nas telas normais até ser encerrada.",
     )
-    data_aprovacao_ordenador = models.DateTimeField(null=True, blank=True)
-    parecer_conselho = models.TextField(blank=True, null=True)
-    aprovado_por_conselho = models.ForeignKey(
-        User,
-        on_delete=models.PROTECT,
-        related_name="cont_conselho",
-        null=True,
-        blank=True,
-    )
-    data_aprovacao_conselho = models.DateTimeField(null=True, blank=True)
-    parecer_contadora = models.TextField(blank=True, null=True)
-    revisado_por_contadora = models.ForeignKey(
-        User,
-        on_delete=models.PROTECT,
-        related_name="cont_revisadas_contadora",
-        null=True,
-        blank=True,
-    )
-    data_revisao_contadora = models.DateTimeField(null=True, blank=True)
     history = HistoricalRecords()
+
     class Meta:
         verbose_name = "Contingência"
         verbose_name_plural = "Contingências"
         ordering = ["-data_solicitacao"]
+        indexes = [models.Index(fields=["content_type", "object_id"])]
+
     def __str__(self):
-        return f"Contingência #{self.pk} - Processo {self.processo} [{self.get_status_display()}]"
+        return f"Contingência #{self.pk} - {self.alvo_rotulo} [{self.rotulo_estado}]"
+
+    @property
+    def alvo_rotulo(self) -> str:
+        """Ex.: "Processo #12", "Diária #7"."""
+        if not self.content_type_id:
+            return ""
+        nome = str(self.content_type.model_class()._meta.verbose_name).capitalize()
+        return f"{nome} #{self.object_id}"
+
+    @property
+    def pareceres(self):
+        """Aprovações e rejeição registradas na trilha, em ordem: ``TransicaoRegistro`` com usuário e parecer."""
+        from commons.workflow.models import TransicaoRegistro
+
+        transicoes = self.workflow.definicao.transicoes
+        registros = list(TransicaoRegistro.do_objeto(self).exclude(transicao__startswith="__").select_related("usuario"))
+        for r in registros:
+            r.rotulo = transicoes[r.transicao].rotulo if r.transicao in transicoes else r.transicao
+        return registros
 
 
 
