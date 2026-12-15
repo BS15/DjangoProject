@@ -6,20 +6,35 @@ Este documento descreve o fluxo canônico de [retenções de impostos](/negocio/
 
 ## Diagrama de workflow (visão macro)
 
+<!-- workflow-doc:diagrama retencao_imposto -->
 ```mermaid
 stateDiagram-v2
-    [*] --> a_reter : salvar_nota_fiscal_action
-    a_reter --> agrupada : agrupar (agrupar_retencoes_action, 1 processo por código × competência)
-    agrupada --> recolhida : registrar_recolhimento (anexar_documentos_retencoes_action, guia + comprovante)
-    recolhida --> [*] : turnpike do processo de IMPOSTOS satisfeito
+    state "A RETER" as a_reter
+    state "AGRUPADA" as agrupada
+    state "RECOLHIDA" as recolhida
+    [*] --> a_reter
+    a_reter --> agrupada : Agrupar em processo de recolhimento
+    agrupada --> recolhida : Registrar recolhimento (guia e comprovante)
+    recolhida --> [*]
+    classDef selado fill:#fff3cd,stroke:#b58900
+    classDef final fill:#e9ecef,stroke:#495057,stroke-width:2px
+    classDef varias_origens fill:#ffffff,stroke:#6c757d,stroke-dasharray:4 3
+    class recolhida final
 ```
+<!-- /workflow-doc -->
+
+A retenção nasce em `A RETER` ao salvar a nota fiscal (`salvar_nota_fiscal_action`); `agrupar` é
+executada por `agrupar_retencoes_action` (um processo de recolhimento por código × competência) e
+`registrar_recolhimento` por `anexar_documentos_retencoes_action` (guia e comprovante). Tabelas
+completas: [Workflows configurados](workflows.md#retencao_imposto).
 
 **Motor de workflow:** `RetencaoImposto` é `ObjetoComWorkflow` com a definição
 `workflows/retencao_imposto.yaml` (rótulos `A RETER`, `AGRUPADA`, `RECOLHIDA`). O estado só muda
 pelo motor, com trilha em `TransicaoRegistro`. O código chama as ações `agrupar` e
 `registrar_recolhimento` e consulta as etiquetas `agrupavel` (pode ser agrupada) e `recolhida` (não
 segura a conferência do processo que reteve), nunca os códigos de estado (`apps/retencoes/fluxo.py`).
-Guardas: `vinculada_a_processo_de_recolhimento` e `guia_e_comprovante_do_recolhimento`
+Guardas: `vinculada_a_processo_de_recolhimento`, `processo_de_origem_nao_encerrado_sem_pagamento`
+e `guia_e_comprovante_do_recolhimento`
 (`apps/retencoes/workflow_regras.py`). Acesso às ações: permissão Django de sempre **ou** o papel do
 YAML (`apps/retencoes/views/acesso.py`). Uma etapa a mais no YAML (ex.: conferência da guia pelo
 controle interno) não quebra as telas (`tests/workflow_alternativo/test_configurabilidade_retencao.py`).

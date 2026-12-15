@@ -67,7 +67,10 @@ jobs:
       - name: 3b. Workflow Definitions Check
         env:
           DJANGO_SETTINGS_MODULE: DjangoProject.settings
-        run: python manage.py workflow_validar
+        run: |
+          python manage.py workflow_validar
+          # Diagramas e tabelas de docs/ gerados dos YAML (python manage.py workflow_documentar).
+          python manage.py workflow_documentar --verificar
 
       - name: 4. Business Logic & Action Tests (with Coverage)
         env:

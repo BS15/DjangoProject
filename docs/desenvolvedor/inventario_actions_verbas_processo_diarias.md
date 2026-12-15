@@ -43,8 +43,8 @@ flowchart TD
     add_diaria_assinada_action --> anexar_solicitacao_assinada_diaria
     add_diaria_assinada_action --> gerar_e_anexar_pcd_diaria
 
-    solicitar_autorizacao_diaria_action -. mutacao de status .-> definir_status_solicitada[diaria.definir_status SOLICITADA]
-    autorizar_diaria_action -. mutacao de status .-> definir_status_aprovada[diaria.definir_status APROVADA]
+    solicitar_autorizacao_diaria_action -. mutacao de status .-> transicao_solicitar["diaria.transicionar('solicitar')"]
+    autorizar_diaria_action -. mutacao de status .-> transicao_autorizar["diaria.transicionar('autorizar')"]
 
     registrar_comprovante_action --> obter_ou_criar_prestacao
     registrar_comprovante_action --> ComprovanteDiariaFormSet_save[ComprovanteDiariaFormSet.save]

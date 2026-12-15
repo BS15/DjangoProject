@@ -17,8 +17,8 @@ Este recorte cobre reembolsos, jetons, auxílios e a revisão operacional de sol
 ```mermaid
 flowchart TD
     add_reembolso_action --> ReembolsoForm_save[ReembolsoForm.save]
-    solicitar_autorizacao_reembolso_action -. mutacao de status .-> reembolso_solicitado[reembolso.definir_status]
-    autorizar_reembolso_action -. mutacao de status .-> reembolso_autorizado[reembolso.definir_status]
+    solicitar_autorizacao_reembolso_action -. mutacao de status .-> reembolso_solicitado["reembolso.transicionar('solicitar')"]
+    autorizar_reembolso_action -. mutacao de status .-> reembolso_autorizado["reembolso.transicionar('autorizar')"]
     cancelar_reembolso_action --> cancelar_verba
     reembolso_documentos_action --> reordenar_documentos
 ```
@@ -36,8 +36,8 @@ flowchart TD
 ```mermaid
 flowchart TD
     add_jeton_action --> JetonForm_save[JetonForm.save]
-    solicitar_autorizacao_jeton_action -. mutacao de status .-> jeton_solicitado[jeton.definir_status]
-    autorizar_jeton_action -. mutacao de status .-> jeton_autorizado[jeton.definir_status]
+    solicitar_autorizacao_jeton_action -. mutacao de status .-> jeton_solicitado["jeton.transicionar('solicitar')"]
+    autorizar_jeton_action -. mutacao de status .-> jeton_autorizado["jeton.transicionar('autorizar')"]
     cancelar_jeton_action --> cancelar_verba
     jeton_documentos_action --> reordenar_documentos
 ```
@@ -55,8 +55,8 @@ flowchart TD
 ```mermaid
 flowchart TD
     add_auxilio_action --> AuxilioForm_save[AuxilioForm.save]
-    solicitar_autorizacao_auxilio_action -. mutacao de status .-> auxilio_solicitado[auxilio.definir_status]
-    autorizar_auxilio_action -. mutacao de status .-> auxilio_autorizado[auxilio.definir_status]
+    solicitar_autorizacao_auxilio_action -. mutacao de status .-> auxilio_solicitado["auxilio.transicionar('solicitar')"]
+    autorizar_auxilio_action -. mutacao de status .-> auxilio_autorizado["auxilio.transicionar('autorizar')"]
     cancelar_auxilio_action --> cancelar_verba
     auxilio_documentos_action --> reordenar_documentos
 ```
@@ -76,7 +76,7 @@ flowchart TD
     aprovar_revisao_solicitacao_action --> _emitir_pcd_e_enviar_para_assinatura_beneficiario
     _emitir_pcd_e_enviar_para_assinatura_beneficiario --> gerar_e_anexar_pcd_diaria
     _emitir_pcd_e_enviar_para_assinatura_beneficiario --> enviar_documento_para_assinatura
-    aprovar_revisao_solicitacao_action -. mutacao de status .-> definir_status_revisada[solicitacao.definir_status REVISADA]
+    aprovar_revisao_solicitacao_action -. mutacao de status .-> transicao_revisar["verba.transicionar('revisar')"]
 ```
 
 | Action | Worker/helper/service acionado | Efeito principal |

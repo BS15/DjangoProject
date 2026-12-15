@@ -25,6 +25,9 @@ O módulo `fiscal` centraliza [retenções](/negocio/glossario_conselho.md#reten
 
 A etapa fiscal atua como gate para progressão segura até [pagamento](/fluxos/pagamentos.md) e contabilização.
 
+Cada retenção segue o workflow `retencao_imposto` (`A RETER` → `AGRUPADA` → `RECOLHIDA`); ver
+[Workflows configurados](../fluxos/workflows.md#retencao_imposto) e [Retenções](../fluxos/retencoes.md).
+
 ## Controles e validações
 
 - Obrigatório informar [retenções](/negocio/glossario_conselho.md#retencao-de-imposto) selecionadas.
