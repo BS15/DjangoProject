@@ -1,5 +1,6 @@
 // Início do visualizador: lista de rodadas, upload, ligação entre reprodutor e HUD, atalhos de teclado.
 import { MODOS, opcoesDeAcompanhamento } from "./acompanhar.js";
+import { Leitura } from "./leitura_tela.js";
 import { carregarPlanta, carregarRodada, enviarArquivos, listarRodadas } from "./dados.js";
 import { Hud } from "./hud.js";
 import { Palco } from "./palco.js";
@@ -12,6 +13,10 @@ const hud = new Hud({ quem: $("dialogo-quem"), corpo: $("dialogo-corpo"), linha:
 let planta = {};
 let palco = null;
 let opcoes = { caso: [], processo: [], pessoa: [] };
+const leitura = new Leitura($("leitura-corpo"), (i) => {
+  reprodutor.pausar();
+  reprodutor.irParaBatida(i);
+});
 
 function avisar(mensagens) {
   const aviso = $("aviso");
@@ -84,6 +89,7 @@ function abrir(linha) {
     ...(r.avisos || []),
     r.com_ia ? `Com agentes Claude, US$ ${Number(r.usd || 0).toFixed(2)}` : "",
   ]);
+  leitura.montar(linha);
   reprodutor.carregar(linha);
 }
 
@@ -109,9 +115,13 @@ async function enviar(arquivos) {
 }
 
 reprodutor.addEventListener("mudou", (evento) => {
-  if (evento.detail === "filtro") hud.filtrar(reprodutor.visiveis, reprodutor.filtro);
+  if (evento.detail === "filtro") {
+    hud.filtrar(reprodutor.visiveis, reprodutor.filtro);
+    leitura.filtrar(reprodutor.visiveis, reprodutor.filtro);
+  }
   if (evento.detail !== "estado") {
     hud.mostrar(reprodutor.atual, reprodutor.pos, reprodutor.visiveis.length);
+    leitura.mostrar(reprodutor.atual, hud.suave);
     if (palco) palco.mostrar(reprodutor.atual);
   }
   $("tocar").textContent = reprodutor.tocando ? "⏸" : "▶";
@@ -138,6 +148,24 @@ $("modo").addEventListener("change", (e) => {
 });
 $("alvo").addEventListener("change", (e) => acompanhar({ modo: $("modo").value, valor: e.target.value }));
 hud.aoAcompanhar = acompanhar;
+
+// Vista: escritório animado (palco + observações) ou leitura (registro em texto). Também ?vista=leitura.
+function mostrarVista(vista) {
+  const lendo = vista === "leitura";
+  $("vista").value = lendo ? "leitura" : "escritorio";
+  $("palco").hidden = lendo;
+  $("dialogo").hidden = lendo;
+  $("leitura").hidden = !lendo;
+  leitura.ativa = lendo;
+  if (lendo) leitura.mostrar(reprodutor.atual, false);
+  const url = new URL(location.href);
+  if (lendo) url.searchParams.set("vista", "leitura");
+  else url.searchParams.delete("vista");
+  history.replaceState(null, "", url);
+}
+$("vista").addEventListener("change", (e) => mostrarVista(e.target.value));
+mostrarVista(new URLSearchParams(location.search).get("vista"));
+$("baixar").addEventListener("click", () => leitura.baixar());
 
 const movimentoReduzido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 $("reduzir").checked = movimentoReduzido;

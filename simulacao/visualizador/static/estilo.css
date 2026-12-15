@@ -53,3 +53,18 @@ select { background: var(--painel); color: var(--texto); border: 2px solid var(-
 .atalhos { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .atalhos .atalho { font-size: 0.85em; border-color: #c77dff; }
 #alvo[hidden] { display: none; }
+/* Vista de leitura: registro formal em texto, no lugar do escritório e da caixa de observações. */
+.leitura { flex: 1 1 0; min-height: 0; width: 966px; max-width: 100%; align-self: center; overflow-y: auto; background: #f7f1e3; color: #1a1423; border: 3px solid var(--borda); border-radius: 6px; padding: 16px 24px; font-family: Georgia, "Times New Roman", serif; line-height: 1.45; }
+.leitura[hidden], .palco[hidden], .dialogo[hidden] { display: none; }
+.leitura-barra { display: flex; justify-content: flex-end; }
+.leitura h1 { font-size: 1.25em; margin: 0 0 8px; }
+.leitura .identificacao { margin: 0 0 12px; font-size: 0.92em; }
+.leitura .identificacao .rotulo, .leitura .referencia { color: #5b5470; }
+.leitura h2 { font-size: 1em; margin: 16px 0 6px; border-bottom: 1px solid #b9b0cc; }
+.leitura ol { margin: 0; padding-left: 0; list-style: none; }
+.leitura li { padding: 4px 8px; border-radius: 4px; cursor: pointer; margin-bottom: 4px; }
+.leitura li:hover { background: #ece3cf; }
+.leitura li.atual { background: #ffe9a8; outline: 2px solid #c99a00; }
+.leitura .autor { font-weight: bold; }
+.leitura li.falha .autor::after { content: " · falha"; color: #c62828; }
+.leitura .frase { margin-left: 1.6em; }
