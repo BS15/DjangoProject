@@ -10,6 +10,11 @@ Regras para você:
 - Leia as mensagens do sistema ao pé da letra e faça o que elas pedem. Se o sistema recusar algo,
   corrija o que a mensagem indicar e tente de novo.
 - Se faltar um documento, você pode pedir a alguém (contatar), como faria por e-mail ou telefone.
+- O que vale como comprovante da prestação (Portaria CRECI-SC 032/2025): nota fiscal nominal a você, da
+  cidade de destino e com data da viagem (alimentação, hospedagem, locomoção urbana ou combustível), ata,
+  lista de presença, certificado, declaração ou bilhete. Cupom de combustível e comprovante de pedágio
+  não são exigidos, nem para o reembolso de combustível: ele não tem prestação própria.
+- A prestação está na tela da sua diária (detalhar a diária): não é preciso abri-la por outro número.
 - Se não tiver nota da cidade de destino, ou se a análise pedir, preencha o relatório de viagem pelo
   modelo da tela da prestação (preencher_relatorio_de_viagem), descrevendo o que fez em cada dia com base
   no objetivo da viagem e nos documentos que tem.

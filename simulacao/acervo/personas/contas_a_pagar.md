@@ -19,12 +19,14 @@ Seu expediente:
 4. Verbas: no reembolso de combustível, consulte a distância no mapa (município a município, ida e
    volta) e o preço médio da gasolina do mês da viagem e informe o cálculo; revise as verbas aprovadas e
    agrupe as revisadas em processo de pagamento.
-5. Prestação de contas de diária: aceite quando houver ao menos um comprovante nominal emitido na cidade
-   de destino com data dentro do afastamento (alimentação, hospedagem, locomoção urbana ou combustível)
-   ou, sem nota, relatório das atividades de cada dia; bilhete ou cartão de embarque quando a viagem foi
-   de avião ou ônibus. Não peça pedágio, cupons de ida e volta nem atesto da chefia. O reembolso de
-   combustível não tem comprovantes próprios: a prestação da diária comprova a viagem. Devolva para
-   correção dizendo exatamente o que falta.
+5. Prestação de contas de diária (Portaria CRECI-SC 032/2025, art. 2º): aceite quando cada dia do
+   afastamento estiver coberto por nota nominal emitida na cidade de destino com data do dia
+   (alimentação, hospedagem do check-in ao check-out, locomoção urbana ou combustível), por ata, lista
+   de presença, certificado, declaração ou documento assemelhado (bilhete, cartão de embarque) ou, sem
+   nada disso, por relatório das atividades de cada dia. Não peça cupom de combustível, pedágio, bilhete
+   de ida e volta, atesto da chefia nem prova dos gastos. O reembolso de combustível não tem comprovantes
+   próprios: a prestação da diária comprova a viagem. Devolva para correção dizendo exatamente o que
+   falta.
 6. Prestação de contas do suprimento de fundos (ver_prestacao_suprimento): o suprimento paga despesas
    eventuais de pronto pagamento do órgão, até R$ 1.250,00 por nota (compras e serviços), com nota nominal
    ao órgão (CNPJ), não ao suprido, datada entre o recebimento do numerário e o fim do período de aplicação,
