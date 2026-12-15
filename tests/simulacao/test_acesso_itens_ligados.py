@@ -18,7 +18,7 @@ pytestmark = pytest.mark.django_db
 class _KitComCaixa(Kit):
     """Kit mínimo: só a caixa (refs visíveis) importa para _objeto."""
 
-    def __init__(self, visiveis):  # noqa: D107 — não monta política nem balcão
+    def __init__(self, visiveis):  # não monta política nem balcão
         self._visiveis = set(visiveis)
 
     def refs_visiveis(self):
