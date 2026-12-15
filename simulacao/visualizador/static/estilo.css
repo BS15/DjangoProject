@@ -45,3 +45,11 @@ select { background: var(--painel); color: var(--texto); border: 2px solid var(-
 .soltar[hidden], .aviso[hidden] { display: none; }
 @media (max-width: 900px) { body { height: auto; overflow: auto; } .principal { grid-template-columns: 1fr; } .lateral { border-left: none; border-top: 3px solid var(--borda); max-height: 40vh; } }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+/* Acompanhamento: ficha da entidade escolhida (caso, processo ou funcionário) acima da linha do tempo. */
+.ficha { border: 2px solid #c77dff; border-radius: 6px; padding: 6px 8px; margin-bottom: 10px; font-size: 0.85em; background: var(--painel); overflow-wrap: anywhere; }
+.ficha[hidden] { display: none; }
+.ficha .ficha-titulo { color: #c77dff; font-weight: bold; margin-bottom: 4px; }
+.ficha .rotulo { color: var(--fraco); }
+.atalhos { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.atalhos .atalho { font-size: 0.85em; border-color: #c77dff; }
+#alvo[hidden] { display: none; }

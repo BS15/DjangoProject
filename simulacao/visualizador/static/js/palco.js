@@ -2,13 +2,15 @@
 // nomes e placas em texto nítido por cima. Mesas, avatares (respiração leve), pastas sobre as mesas e no Arquivo,
 // destaque de quem age e de quem recebe, animação da categoria (animacoes.js), balão com a narrativa e placar
 // no fim. O texto vem dos dados por fillText.
+import { mostraPasta } from "./acompanhar.js";
 import { animar, deslocamentoDoAtor, pastaEmTransito, posicoesDasPastas } from "./animacoes.js";
 import { desenharFundo, posicaoDe } from "./mapa.js";
 import { iconeDe, linhasDaBatida } from "./hud.js";
 import { Sprites } from "./sprites.js";
 
 const ESCALA = 3;
-const CORES = { ativo: "#ffd166", destino: "#6cb4ee", falha: "#ff6b6b", texto: "#f7f1e3", sombra: "#1a1423" };
+const CORES = { ativo: "#ffd166", destino: "#6cb4ee", falha: "#ff6b6b", texto: "#f7f1e3", sombra: "#1a1423",
+  seguida: "#c77dff" };
 const DESLOCAMENTO_PESSOA = 8; // a pessoa senta atrás da mesa: o corpo entra 8 px no bloco da mesa
 const LUGARES = { mundo: "caixa_postal", arquivo: "arquivo", banco: "banco", receita: "receita", telefone: "telefone",
   balcao: "balcao" };
@@ -34,7 +36,7 @@ export class Palco {
     this.batida = null;
     this.linhaDoTempo = { batidas: [], casos: {}, rodada: {} };
     this.pastas = new Map();
-    this.caso = "";
+    this.filtro = { modo: "", valor: "" };
     this.duracao = 630;
     this.inicio = 0;
     this.reduzido = false;
@@ -74,13 +76,15 @@ export class Palco {
     this.duracao = Math.max(80, Number(ms) || 630);
   }
 
-  filtrarCaso(caso) {
-    this.caso = caso || "";
+  // Acompanhamento: no modo caso/processo só ficam as pastas da entidade; no modo pessoa, a mesa dela ganha moldura.
+  filtrar(filtro) {
+    this.filtro = { modo: (filtro && filtro.modo) || "", valor: (filtro && filtro.valor) || "" };
     this.desenhar();
   }
 
+  // Usado pelas animações: a batida do caso acompanhado (ou de qualquer caso fora do modo caso) anima.
   mostraCaso(caso) {
-    return !this.caso || !caso || caso === this.caso;
+    return this.filtro.modo !== "caso" || !this.filtro.valor || !caso || caso === this.filtro.valor;
   }
 
   get progresso() {
@@ -184,6 +188,16 @@ export class Palco {
       ctx.globalAlpha = 1;
     }
 
+    // Moldura fixa na mesa da pessoa acompanhada.
+    const seguida = this.filtro.modo === "pessoa" ? this.lugarDe(this.filtro.valor) : null;
+    if (seguida) {
+      ctx.strokeStyle = CORES.seguida;
+      ctx.lineWidth = 2 * S;
+      ctx.setLineDash([4 * S, 3 * S]);
+      ctx.strokeRect((seguida.x * bloco - 4) * S, ((seguida.y - 1) * bloco - 1) * S, (bloco + 8) * S, (bloco * 2 + 4) * S);
+      ctx.setLineDash([]);
+    }
+
     // Pessoas atrás das mesas, de cima para baixo.
     const t = this.progresso;
     for (const pessoa of this.pessoas) {
@@ -209,7 +223,7 @@ export class Palco {
     const transito = t < 1 ? pastaEmTransito(this.batida) : null;
     const porLugar = new Map();
     for (const pasta of this.pastas.values()) {
-      if (!this.mostraCaso(pasta.caso) || (transito && transito.ref === pasta.ref)) continue;
+      if (!mostraPasta(this.filtro, pasta) || (transito && transito.ref === pasta.ref)) continue;
       if (!porLugar.has(pasta.com)) porLugar.set(pasta.com, []);
       porLugar.get(pasta.com).push(pasta);
     }

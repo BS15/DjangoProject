@@ -30,7 +30,10 @@
           <option value="4">4×</option><option value="8">8×</option>
         </select>
       </label>
-      <label>Caso <select id="caso"><option value="">todos</option></select></label>
+      <label title="Acompanhar um caso, um processo ou um funcionário do início ao fim">Acompanhar
+        <select id="modo"></select>
+      </label>
+      <select id="alvo" aria-label="Entidade acompanhada" hidden></select>
       <label><input id="reduzir" type="checkbox"> reduzir animações</label>
     </div>
     <div class="grupo relogio"><span id="dia">—</span> <span id="posicao"></span></div>
@@ -47,7 +50,8 @@
       </div>
     </section>
     <aside class="lateral">
-      <h2>Linha do tempo</h2>
+      <div id="ficha" class="ficha" aria-live="polite" hidden></div>
+      <h2 id="titulo-linha">Linha do tempo</h2>
       <ol id="linha" class="linha"></ol>
     </aside>
   </main>

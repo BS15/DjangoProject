@@ -1,4 +1,7 @@
-// Relógio do playback: posição na lista de batidas visíveis, tocar/pausar, passo, velocidade e filtro por caso.
+// Relógio do playback: posição na lista de batidas visíveis, tocar/pausar, passo, velocidade e acompanhamento
+// (caso, processo ou pessoa; ver acompanhar.js).
+import { filtrarBatidas } from "./acompanhar.js";
+
 export const INTERVALO_BASE_MS = 700;
 
 export class Reprodutor extends EventTarget {
@@ -9,7 +12,7 @@ export class Reprodutor extends EventTarget {
     this.pos = -1;
     this.tocando = false;
     this.velocidade = 1;
-    this.caso = "";
+    this.filtro = { modo: "", valor: "" };
     this.timer = null;
   }
 
@@ -17,17 +20,18 @@ export class Reprodutor extends EventTarget {
     this.pausar();
     this.batidas = linha.batidas || [];
     this.pos = -1;
-    this.filtrar(this.caso, true);
+    this.filtrar(this.filtro, true);
   }
 
   get atual() {
     return this.visiveis[this.pos] || null;
   }
 
-  filtrar(caso, recomecar = false) {
+  // Ao trocar de entidade a posição recomeça do início dela; sem entidade, mantém o ponto atual da esteira.
+  filtrar(filtro, recomecar = false) {
     const referencia = recomecar || !this.atual ? -1 : this.atual.i;
-    this.caso = caso || "";
-    this.visiveis = this.batidas.filter((b) => !this.caso || b.caso === this.caso || b.tipo === "parada");
+    this.filtro = { modo: (filtro && filtro.modo) || "", valor: (filtro && filtro.valor) || "" };
+    this.visiveis = filtrarBatidas(this.batidas, this.filtro);
     if (referencia < 0) {
       this.pos = this.visiveis.length ? 0 : -1;
     } else {
