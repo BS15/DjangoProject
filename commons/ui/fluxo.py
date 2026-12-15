@@ -1,8 +1,8 @@
-"""Ponte entre a interface e as definições de workflow (fase ponte do plano de reestruturação).
+"""Ponte entre a interface e as definições de workflow.
 
-Enquanto os modelos ainda gravam o status como rótulo (FK de status), a interface consulta a
-definição pelo rótulo: quais estados cada painel mostra, que cor tem cada estado, quais painéis
-o usuário opera. Quando o modelo passar a usar o motor (Fase 2), só esta camada muda.
+A interface consulta a definição para saber quais estados cada painel mostra (``filtro_painel``,
+``filtro_da_rota``: telas especializadas acham seus estados pelo painel cuja ``url`` é a rota), que
+cor e rótulo tem cada estado e quais painéis o usuário opera (``paineis_do_usuario``, sidebar).
 
 Falha de carga não derruba a tela: o system check ``workflow.E001`` já impede a aplicação de subir
 com definição inválida; aqui, sem definição, as funções devolvem vazio e a interface usa os

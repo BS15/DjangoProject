@@ -179,10 +179,10 @@ O painel pessoal do credor exibe exclusivamente as diárias onde ele figura como
 **Arquivo:** `apps/verbas_indenizatorias/services/autorizacao_diarias.py` → `listar_diarias_pendentes_para_proponente(usuario)`
 
 ```python
-Diaria.objects.filter(proponente=usuario, status__status_choice__iexact=STATUS_VERBA_SOLICITADA)
+Diaria.objects.filter(proponente=usuario, estado=EstadoVerba.SOLICITADA)
 ```
 
-O painel de autorização exibe apenas as diárias em que o usuário logado é o proponente e que estão no status `SOLICITADA`. Diárias de outros proponentes nunca aparecem, mesmo que o usuário possua permissões operacionais.
+O painel de autorização exibe apenas as diárias em que o usuário logado é o proponente e que estão no estado `SOLICITADA`. Diárias de outros proponentes nunca aparecem, mesmo que o usuário possua permissões operacionais.
 
 ### 8.4 Minhas assinaturas eletrônicas
 

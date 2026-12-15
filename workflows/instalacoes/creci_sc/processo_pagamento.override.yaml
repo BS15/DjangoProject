@@ -16,10 +16,14 @@ adicionar_estados:
 alterar_transicoes:
   autorizar:
     para: a_pagar_aguardando_segunda_assinatura
+  # O estado novo também é cancelável, pelo operador e pelo cancelamento da última verba ou do suprimento.
   cancelar:
-    de: [a_empenhar, aguardando_liquidacao, a_pagar_pendente_autorizacao, a_pagar_enviado_autorizacao,
-         a_pagar_aguardando_segunda_assinatura, a_pagar_autorizado, lancado_aguardando_comprovante,
-         pago_em_conferencia, pago_a_contabilizar, contabilizado_conselho, aprovado_pendente_arquivamento]
+    de: &cancelaveis
+      [a_empenhar, aguardando_liquidacao, a_pagar_pendente_autorizacao, a_pagar_enviado_autorizacao,
+       a_pagar_aguardando_segunda_assinatura, a_pagar_autorizado, lancado_aguardando_comprovante,
+       pago_em_conferencia, pago_a_contabilizar, contabilizado_conselho, aprovado_pendente_arquivamento]
+  cancelar_por_vinculo:
+    de: *cancelaveis
 
 adicionar_transicoes:
   segunda_assinatura:

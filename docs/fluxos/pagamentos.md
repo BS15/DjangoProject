@@ -1,93 +1,175 @@
 # Fluxo: Pagamentos
 
-Este documento descreve a esteira completa de um [processo de pagamento](/negocio/glossario_conselho.md#processo) no GeCap — da criação até o arquivamento — incluindo as filas operacionais, transições de status e pontos de controle ([turnpikes](/negocio/glossario_conselho.md#turnpike)).
+Este documento descreve a esteira completa de um [processo de pagamento](/negocio/glossario_conselho.md#processo) no GeCap, da criação até o arquivamento: filas operacionais, transições de estado e pontos de controle ([guardas](../arquitetura/glossario_workflow.md#guarda), antes chamadas *turnpikes*).
 
 !!! tip "Atalho para operação diária"
     Se você atua como **Operador de Contas a Pagar**, use primeiro o guia de interface orientado por tela e ação: [Pagamentos (Operador Contas a Pagar)](pagamentos_operador_contas_pagar.md).
 
 ---
 
-## 1. Fluxo feliz (Happy Flow)
+## 1. Estados e transições
 
-Caminho principal sem interrupções, do nascimento ao arquivamento. Os estados e as transições estão em `workflows/processo_pagamento.yaml`. Em Python, os códigos dos estados ficam em `EstadoProcesso` (`apps/pagamentos/domain_models/processos.py`), e um teste de integridade mantém esse enum igual ao YAML. Os nomes nos diagramas são os rótulos dos estados.
+Os estados, as transições, quem executa cada uma e as regras que bloqueiam o avanço estão em
+`workflows/processo_pagamento.yaml`, executado pelo [motor de workflow](../desenvolvedor/motor_workflow.md).
+O diagrama abaixo é gerado desse arquivo; as tabelas completas (guardas, efeitos, papéis e painéis)
+estão em [Workflows configurados](workflows.md#processo_pagamento). Em Python, `EstadoProcesso`
+(`apps/pagamentos/domain_models/processos.py`) é só o catálogo tipado dos códigos, mantido igual ao
+YAML por `tests/integridade/test_workflow_processo.py`; nenhuma regra depende dele.
 
+<!-- workflow-doc:diagrama processo_pagamento -->
 ```mermaid
 stateDiagram-v2
-    direction TB
-    [*] --> A_EMPENHAR : Criado com trigger
-    [*] --> A_PAGAR_PENDENTE_AUTORIZACAO : Criado sem trigger
-
-    A_EMPENHAR --> AGUARDANDO_LIQUIDACAO : Empenho SISCAC registrado
-    AGUARDANDO_LIQUIDACAO --> A_PAGAR_PENDENTE_AUTORIZACAO : Todas as [Notas Fiscais](/negocio/glossario_conselho.md#nota-fiscal) atestadas
-    A_PAGAR_PENDENTE_AUTORIZACAO --> A_PAGAR_ENVIADO_PARA_AUTORIZACAO : Envio para autorização
-    A_PAGAR_ENVIADO_PARA_AUTORIZACAO --> A_PAGAR_AUTORIZADO : Aprovação do ordenador
-    A_PAGAR_AUTORIZADO --> LANCADO_AGUARDANDO_COMPROVANTE : Marcação como lançado
-    LANCADO_AGUARDANDO_COMPROVANTE --> PAGO_EM_CONFERENCIA : Upload do comprovante bancário
-    PAGO_EM_CONFERENCIA --> PAGO_A_CONTABILIZAR : Revisão aprovada pelo operador
-    PAGO_A_CONTABILIZAR --> CONTABILIZADO_CONSELHO : Aprovação pela Contabilidade
-    CONTABILIZADO_CONSELHO --> APROVADO_PENDENTE_ARQUIVAMENTO : Aprovação em reunião do Conselho
-    APROVADO_PENDENTE_ARQUIVAMENTO --> ARQUIVADO : Arquivamento definitivo
-    ARQUIVADO --> [*]
+    state "A EMPENHAR" as a_empenhar
+    state "AGUARDANDO LIQUIDAÇÃO" as aguardando_liquidacao
+    state "A PAGAR - PENDENTE AUTORIZAÇÃO" as a_pagar_pendente_autorizacao
+    state "A PAGAR - ENVIADO PARA AUTORIZAÇÃO" as a_pagar_enviado_autorizacao
+    state "A PAGAR - AUTORIZADO" as a_pagar_autorizado
+    state "LANÇADO - AGUARDANDO COMPROVANTE" as lancado_aguardando_comprovante
+    state "PAGO - EM CONFERÊNCIA" as pago_em_conferencia
+    state "PAGO - A CONTABILIZAR" as pago_a_contabilizar
+    state "CONTABILIZADO - PARA APRECIAÇÃO DE CONSELHO FISCAL" as contabilizado_conselho
+    state "APROVADO - PENDENTE ARQUIVAMENTO" as aprovado_pendente_arquivamento
+    state "ARQUIVADO" as arquivado
+    state "CANCELADO / ANULADO" as cancelado_anulado
+    [*] --> a_empenhar
+    [*] --> a_pagar_pendente_autorizacao : entrada direta
+    a_empenhar --> aguardando_liquidacao : Empenhar
+    a_empenhar --> a_pagar_pendente_autorizacao : Converter em extraorçamentário
+    aguardando_liquidacao --> a_pagar_pendente_autorizacao : Avançar para pagamento
+    a_pagar_pendente_autorizacao --> a_pagar_enviado_autorizacao : Enviar para autorização
+    a_pagar_enviado_autorizacao --> a_pagar_autorizado : Autorizar
+    a_pagar_enviado_autorizacao --> a_pagar_pendente_autorizacao : Recusar autorização
+    a_pagar_autorizado --> a_pagar_pendente_autorizacao : Revogar envio (nova autorização)
+    a_pagar_autorizado --> lancado_aguardando_comprovante : Lançar
+    lancado_aguardando_comprovante --> a_pagar_autorizado : Desfazer lançamento
+    lancado_aguardando_comprovante --> pago_em_conferencia : Registrar comprovante
+    pago_em_conferencia --> pago_a_contabilizar : Conferir
+    pago_a_contabilizar --> contabilizado_conselho : Contabilizar
+    pago_a_contabilizar --> pago_em_conferencia : Recusar contabilização
+    contabilizado_conselho --> aprovado_pendente_arquivamento : Aprovar (Conselho Fiscal)
+    contabilizado_conselho --> pago_a_contabilizar : Recusar (Conselho Fiscal)
+    aprovado_pendente_arquivamento --> arquivado : Arquivar
+    state "Qualquer estado não final" as origens_cancelar
+    origens_cancelar --> cancelado_anulado : Cancelar
+    state "Qualquer estado não final" as origens_cancelar_por_vinculo
+    origens_cancelar_por_vinculo --> cancelado_anulado : Cancelar (verba ou suprimento cancelado)
+    arquivado --> [*]
+    cancelado_anulado --> [*]
+    classDef selado fill:#fff3cd,stroke:#b58900
+    classDef final fill:#e9ecef,stroke:#495057,stroke-width:2px
+    classDef varias_origens fill:#ffffff,stroke:#6c757d,stroke-dasharray:4 3
+    class pago_em_conferencia,pago_a_contabilizar,contabilizado_conselho,aprovado_pendente_arquivamento selado
+    class arquivado,cancelado_anulado final
+    class origens_cancelar,origens_cancelar_por_vinculo varias_origens
 ```
+<!-- /workflow-doc -->
+
+Caminho principal: `A EMPENHAR → AGUARDANDO LIQUIDAÇÃO → A PAGAR - PENDENTE AUTORIZAÇÃO → A PAGAR -
+ENVIADO PARA AUTORIZAÇÃO → A PAGAR - AUTORIZADO → LANÇADO - AGUARDANDO COMPROVANTE → PAGO - EM
+CONFERÊNCIA → PAGO - A CONTABILIZAR → CONTABILIZADO - PARA APRECIAÇÃO DE CONSELHO FISCAL →
+APROVADO - PENDENTE ARQUIVAMENTO → ARQUIVADO`. Processo sem empenho (extraorçamentário, agrupamento
+de verbas, recolhimento de impostos) nasce em `A PAGAR - PENDENTE AUTORIZAÇÃO`.
+
+### Autorização conjunta (CRECI-SC)
+
+Na instalação CRECI-SC (`WORKFLOW_OVERLAY_DIR=workflows/instalacoes/creci_sc`), o pagamento é
+autorizado por dois ordenadores distintos (Presidente e Diretor(a) Tesoureiro(a), em qualquer
+ordem). A primeira assinatura leva a `A PAGAR - AGUARDANDO 2ª ASSINATURA`; a segunda, por outra
+pessoa, conclui a autorização e regenera o termo com as duas assinaturas.
+
+<!-- workflow-doc:diagrama processo_pagamento@creci_sc -->
+```mermaid
+stateDiagram-v2
+    state "A EMPENHAR" as a_empenhar
+    state "AGUARDANDO LIQUIDAÇÃO" as aguardando_liquidacao
+    state "A PAGAR - PENDENTE AUTORIZAÇÃO" as a_pagar_pendente_autorizacao
+    state "A PAGAR - ENVIADO PARA AUTORIZAÇÃO" as a_pagar_enviado_autorizacao
+    state "A PAGAR - AUTORIZADO" as a_pagar_autorizado
+    state "LANÇADO - AGUARDANDO COMPROVANTE" as lancado_aguardando_comprovante
+    state "PAGO - EM CONFERÊNCIA" as pago_em_conferencia
+    state "PAGO - A CONTABILIZAR" as pago_a_contabilizar
+    state "CONTABILIZADO - PARA APRECIAÇÃO DE CONSELHO FISCAL" as contabilizado_conselho
+    state "APROVADO - PENDENTE ARQUIVAMENTO" as aprovado_pendente_arquivamento
+    state "ARQUIVADO" as arquivado
+    state "CANCELADO / ANULADO" as cancelado_anulado
+    state "A PAGAR - AGUARDANDO 2ª ASSINATURA" as a_pagar_aguardando_segunda_assinatura
+    [*] --> a_empenhar
+    [*] --> a_pagar_pendente_autorizacao : entrada direta
+    a_empenhar --> aguardando_liquidacao : Empenhar
+    a_empenhar --> a_pagar_pendente_autorizacao : Converter em extraorçamentário
+    aguardando_liquidacao --> a_pagar_pendente_autorizacao : Avançar para pagamento
+    a_pagar_pendente_autorizacao --> a_pagar_enviado_autorizacao : Enviar para autorização
+    a_pagar_enviado_autorizacao --> a_pagar_aguardando_segunda_assinatura : Autorizar
+    a_pagar_enviado_autorizacao --> a_pagar_pendente_autorizacao : Recusar autorização
+    a_pagar_autorizado --> a_pagar_pendente_autorizacao : Revogar envio (nova autorização)
+    a_pagar_autorizado --> lancado_aguardando_comprovante : Lançar
+    lancado_aguardando_comprovante --> a_pagar_autorizado : Desfazer lançamento
+    lancado_aguardando_comprovante --> pago_em_conferencia : Registrar comprovante
+    pago_em_conferencia --> pago_a_contabilizar : Conferir
+    pago_a_contabilizar --> contabilizado_conselho : Contabilizar
+    pago_a_contabilizar --> pago_em_conferencia : Recusar contabilização
+    contabilizado_conselho --> aprovado_pendente_arquivamento : Aprovar (Conselho Fiscal)
+    contabilizado_conselho --> pago_a_contabilizar : Recusar (Conselho Fiscal)
+    aprovado_pendente_arquivamento --> arquivado : Arquivar
+    a_pagar_aguardando_segunda_assinatura --> a_pagar_autorizado : Autorizar (2ª assinatura)
+    a_pagar_aguardando_segunda_assinatura --> a_pagar_pendente_autorizacao : Recusar autorização
+    state "Qualquer estado não final" as origens_cancelar
+    origens_cancelar --> cancelado_anulado : Cancelar
+    state "Qualquer estado não final" as origens_cancelar_por_vinculo
+    origens_cancelar_por_vinculo --> cancelado_anulado : Cancelar (verba ou suprimento cancelado)
+    arquivado --> [*]
+    cancelado_anulado --> [*]
+    classDef selado fill:#fff3cd,stroke:#b58900
+    classDef final fill:#e9ecef,stroke:#495057,stroke-width:2px
+    classDef varias_origens fill:#ffffff,stroke:#6c757d,stroke-dasharray:4 3
+    class pago_em_conferencia,pago_a_contabilizar,contabilizado_conselho,aprovado_pendente_arquivamento selado
+    class arquivado,cancelado_anulado final
+    class origens_cancelar,origens_cancelar_por_vinculo varias_origens
+```
+<!-- /workflow-doc -->
 
 ---
 
-## 2. Exceções e devoluções de etapa
+## 2. Retornos de etapa
 
-Desvios do fluxo principal causados por recusa de aprovadores. O processo retorna a um status anterior sem cancelamento.
+Desvios que devolvem o processo a uma etapa anterior, sem cancelamento:
 
-```mermaid
-stateDiagram-v2
-    direction TB
-    A_PAGAR_ENVIADO_PARA_AUTORIZACAO --> A_PAGAR_PENDENTE_AUTORIZACAO : Autorização recusada (pendência registrada)
-    LANCADO_AGUARDANDO_COMPROVANTE --> A_PAGAR_AUTORIZADO : Desfazer lançamento
-    PAGO_A_CONTABILIZAR --> PAGO_EM_CONFERENCIA : Contabilização recusada
-    CONTABILIZADO_CONSELHO --> PAGO_A_CONTABILIZAR : Conselho recusou
-```
-
-| Etapa de recusa | Status de retorno |
-|-----------------|-------------------|
-| Autorização recusada | `A PAGAR - PENDENTE AUTORIZAÇÃO` |
-| Lançamento desfeito | `A PAGAR - AUTORIZADO` |
-| Contabilização recusada | `PAGO - EM CONFERÊNCIA` |
-| Conselho recusado | `PAGO - A CONTABILIZAR` |
+| Transição | De → Para | Quem |
+|---|---|---|
+| Recusar autorização | `A PAGAR - ENVIADO PARA AUTORIZAÇÃO` → `A PAGAR - PENDENTE AUTORIZAÇÃO` | Ordenador, com justificativa (pendência registrada) |
+| Recusar autorização (CRECI-SC) | `A PAGAR - AGUARDANDO 2ª ASSINATURA` → `A PAGAR - PENDENTE AUTORIZAÇÃO` | Segundo ordenador, com justificativa |
+| Revogar envio (nova autorização) | `A PAGAR - AUTORIZADO` → `A PAGAR - PENDENTE AUTORIZAÇÃO` | Contas a pagar, com justificativa: autorizar é permissão para pagar, não obrigação |
+| Desfazer lançamento | `LANÇADO - AGUARDANDO COMPROVANTE` → `A PAGAR - AUTORIZADO` | Contas a pagar |
+| Recusar contabilização | `PAGO - A CONTABILIZAR` → `PAGO - EM CONFERÊNCIA` | Contador, com justificativa |
+| Recusar (Conselho Fiscal) | `CONTABILIZADO - PARA APRECIAÇÃO DE CONSELHO FISCAL` → `PAGO - A CONTABILIZAR` | Conselho Fiscal, com justificativa |
 
 ---
 
 ## 3. [Cancelamento](/negocio/glossario_conselho.md#cancelamento)
 
-Acionado pelo operador via `cancelar_processo_action`. Disponível enquanto o processo não estiver arquivado. Consulte o [Fluxo de Cancelamento](cancelamento.md) para a especificação completa.
-
-```mermaid
-stateDiagram-v2
-    direction TB
-    A_EMPENHAR --> CANCELADO_ANULADO : Cancelar processo
-    AGUARDANDO_LIQUIDACAO --> CANCELADO_ANULADO : Cancelar processo
-    A_PAGAR_PENDENTE_AUTORIZACAO --> CANCELADO_ANULADO : Cancelar processo
-    PAGO_EM_CONFERENCIA --> CANCELADO_ANULADO : Cancelar processo\n(+ exige devolução)
-    PAGO_A_CONTABILIZAR --> CANCELADO_ANULADO : Cancelar processo\n(+ exige devolução)
-```
+Transição `cancelar`, do operador, com justificativa, a partir de qualquer estado não final. A
+transição `cancelar_por_vinculo` faz o mesmo quando o cancelamento da última verba (ou do
+suprimento) deixa o processo sem itens. Especificação completa: [Fluxo de Cancelamento](cancelamento.md).
 
 ---
 
-## 4. [Devolução](/negocio/glossario_conselho.md#devolucao) processual
+## 4. [Devolução](/negocio/glossario_conselho.md#devolucao) no cancelamento após o pagamento
 
-Quando o processo já foi pago e o cancelamento é necessário, o operador deve informar os dados da devolução junto com o cancelamento. A `DevolucaoProcessual` é criada atomicamente na mesma transação.
-
-```mermaid
-stateDiagram-v2
-    direction TB
-    PAGO_EM_CONFERENCIA --> CANCELADO_ANULADO : cancelar_processo_action\n+ DevolucaoProcessual criada
-    PAGO_A_CONTABILIZAR --> CANCELADO_ANULADO : cancelar_processo_action\n+ DevolucaoProcessual criada
-```
-
-Campos obrigatórios na devolução: **valor devolvido**, **data da devolução** e **comprovante de devolução**.
+Com o processo em estado selado (pago ou posterior), o cancelamento exige os dados da devolução
+(valor, data e comprovante). Na mesma transação, a devolução é registrada como
+[valor a receber](workflows.md#valor_a_receber) já recebido (acerto regular), com o comprovante
+como recebimento (`DevolucaoProcessual`).
 
 ---
 
 ## 5. [Contingência](/negocio/glossario_conselho.md#contingencia)
 
-Fluxo de aprovação multi-etapa para retificações formais em dados do processo. O processo permanece no seu status atual enquanto a contingência tramita. Após aprovação final, os `dados_propostos` são aplicados atomicamente.
+!!! note "Fora do motor"
+    A contingência ainda tem status próprio (`STATUS_CONTINGENCIA`); a migração para o motor de
+    workflow é a Fase 5 do [Plano de Reestruturação](../arquitetura/plano_reestruturacao_workflow.md),
+    em andamento.
+
+Fluxo de aprovação multi-etapa para retificações formais em dados do processo. O processo permanece no seu estado atual enquanto a contingência tramita. Após aprovação final, os `dados_propostos` são aplicados atomicamente.
 
 ```mermaid
 stateDiagram-v2
@@ -143,7 +225,7 @@ stateDiagram-v2
   (gestão fiscal) e são exibidos como "—" enquanto não apurados. A data de pagamento é definida
   ao vincular o comprovante (`vincular_comprovantes_action`).
 - `A PAGAR - PENDENTE AUTORIZAÇÃO` → `A PAGAR - ENVIADO PARA AUTORIZAÇÃO` exige valor líquido > 0.
-- O campo `trigger_a_empenhar` define o status inicial:
+- O campo `trigger_a_empenhar` define o estado em que o processo nasce:
   - Com trigger ✓ → `A EMPENHAR`
   - Sem trigger → `A PAGAR - PENDENTE AUTORIZAÇÃO`
 - Processo criado via `_salvar_processo_completo` dentro de transação atômica.
@@ -160,13 +242,13 @@ O Hub é o **Command Center somente-leitura** único do processo. Consolida indi
 (documentos, notas fiscais não atestadas, pendências abertas) e tabelas paginadas de
 documentos, pendências, notas fiscais/liquidações e retenções.
 
-Os cartões de spoke são exibidos conforme a permissão do usuário e o status do processo
+Os cartões de spoke são exibidos conforme a permissão do usuário e o `bloqueio` do estado do processo
 (regras em `regras_edicao_processo`):
 
 | Spoke | Exige | Oculto quando |
 | --- | --- | --- |
-| Capa, Pendências, Liquidações e retenções | `pode_editar_processos_pagamento` | status bloqueado, somente-documentos ou processo de Verbas |
-| Documentos | `pode_editar_processos_pagamento` | status bloqueado ou processo de Verbas |
+| Capa, Pendências, Liquidações e retenções | `pode_editar_processos_pagamento` | estado com bloqueio `total` ou `somente_documentos`, ou processo de Verbas |
+| Documentos | `pode_editar_processos_pagamento` | estado com bloqueio `total` ou processo de Verbas |
 | Editar no módulo de Verbas | `pode_editar_processos_pagamento` | processo não é de Verbas Indenizatórias |
 | Informar Contingência | `operador_contas_a_pagar` | — |
 | Cancelar Processo | `operador_contas_a_pagar` | processo já cancelado/anulado |
@@ -181,7 +263,7 @@ para o Hub, mantendo a exigência de `pode_editar_processos_pagamento`.
 **View:** `a_empenhar_view`  
 **Permissão:** `pagamentos.operador_contas_a_pagar`
 
-- Lista processos no status `A EMPENHAR` com filtros e ordenação.
+- Lista os processos dos estados do painel `a_empenhar` (`A EMPENHAR`) com filtros e ordenação.
 - O operador registra o empenho (número, data, valor) via importação de PDF SISCAC ou manualmente.
 - Turnpike de saída: exige **Documento Orçamentário** (exceto extra-orçamentários).
 - Transição: `A EMPENHAR → AGUARDANDO LIQUIDAÇÃO`.
@@ -221,6 +303,11 @@ Duas filas simultâneas: pendentes de autorização e já autorizados.
 
 - **Autorizar em lote** (caixas de seleção + "Autorizar selecionados" → `autorizar_pagamento_action`): `A PAGAR - ENVIADO PARA AUTORIZAÇÃO → A PAGAR - AUTORIZADO`.
 - **Recusar** (botão por processo, modal com tipo e descrição da pendência → `recusar_autorizacao_action`): devolve para `A PAGAR - PENDENTE AUTORIZAÇÃO` com pendência registrada.
+- Autorizar congela o destino do pagamento (PIX, conta, código de barras); o lançamento recusa
+  destino diferente do autorizado. O contas a pagar pode revogar a autorização (`revogar_autorizacao`)
+  e reenviar o processo.
+- CRECI-SC: a tela de autorização registra a primeira assinatura; a segunda, por outro ordenador,
+  fica no painel "Autorização - 2ª Assinatura" (tela genérica de painel). Ver §1.
 
 ---
 
@@ -321,8 +408,8 @@ Duas filas simultâneas: pendentes de autorização e já autorizados.
 
 - O botão "Cancelar Processo" é exibido no hub `process_detail` para processos que ainda não estão cancelados.
 - Justificativa é sempre obrigatória.
-- **Quando o processo está em status pago ou posterior**, o operador deve também informar os dados de devolução correspondente (valor, data e comprovante). A `DevolucaoProcessual` é criada atomicamente na mesma transação do cancelamento.
-- Status final: `CANCELADO / ANULADO`. O `CancelamentoProcessual` é gravado como trilha formal.
+- **Quando o processo está em estado selado (pago ou posterior)**, o operador deve também informar os dados da devolução (valor, data e comprovante). A devolução é registrada como valor a receber já recebido, na mesma transação do cancelamento.
+- Estado final: `CANCELADO / ANULADO`. O `CancelamentoProcessual` é gravado como trilha formal.
 
 Consulte o [Fluxo de Cancelamento](cancelamento.md) para a especificação completa.
 
@@ -335,7 +422,7 @@ Consulte o [Fluxo de Cancelamento](cancelamento.md) para a especificação compl
 
 - Solicitação formal de retificação de dados do processo após sua criação.
 - A aprovação é multi-etapa e configurável: supervisor → (ordenador opcional) → (conselho opcional) → contadora.
-- O processo permanece no seu status atual enquanto a contingência tramita.
+- O processo permanece no seu estado atual enquanto a contingência tramita.
 - Após aprovação final pela contadora, os `dados_propostos` são aplicados atomicamente ao `Processo`.
 - Em caso de rejeição em qualquer etapa, a contingência é encerrada sem alterar o processo.
 
@@ -343,7 +430,7 @@ Consulte o [Fluxo de Cancelamento](cancelamento.md) para a especificação compl
 
 ## Referências de código
 
-| Cancelamento de código | Localização |
+| Área | Localização |
 |-------|------------|
 | Criação / hub | `apps/pagamentos/views/pre_payment/cadastro/` |
 | Empenho | `apps/pagamentos/views/pre_payment/empenho/` |
@@ -357,4 +444,5 @@ Consulte o [Fluxo de Cancelamento](cancelamento.md) para a especificação compl
 | **Cancelamento** | **`apps/pagamentos/views/support/cancelamento/`** |
 | **Serviço de cancelamento** | **`apps/pagamentos/services/cancelamentos.py`** |
 | Helpers de lote / fila | `apps/pagamentos/views/helpers/payment_builders.py` |
-| Domínio / status | `apps/pagamentos/domain_models/processos.py` |
+| Fluxo (estados, transições, regras) | `workflows/processo_pagamento.yaml`, `apps/pagamentos/workflow_regras.py`, `apps/pagamentos/fluxo.py` |
+| Domínio | `apps/pagamentos/domain_models/processos.py` |

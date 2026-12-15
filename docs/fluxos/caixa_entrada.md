@@ -19,6 +19,40 @@ Fluxo: `workflows/demanda_entrada.yaml`. Código: `apps/demandas/`.
 | ACEITA | Virou processo novo ou foi juntada a um processo existente (final). |
 | DESCARTADA | Duplicada, setor errado ou sem objeto, com justificativa (final). |
 
+<!-- workflow-doc:diagrama demanda_entrada -->
+```mermaid
+stateDiagram-v2
+    state "RECEBIDA" as recebida
+    state "EM TRIAGEM" as em_triagem
+    state "REENVIADA PELO REMETENTE" as reenviada
+    state "DEVOLVIDA AO REMETENTE" as devolvida
+    state "ACEITA" as aceita
+    state "DESCARTADA" as descartada
+    [*] --> recebida
+    recebida --> em_triagem : Assumir a triagem
+    reenviada --> em_triagem : Assumir a triagem
+    recebida --> aceita : Aceitar
+    em_triagem --> aceita : Aceitar
+    reenviada --> aceita : Aceitar
+    recebida --> devolvida : Devolver
+    em_triagem --> devolvida : Devolver
+    reenviada --> devolvida : Devolver
+    devolvida --> reenviada : Registrar reenvio
+    devolvida --> reenviada : Receber reenvio (automática)
+    state "Qualquer estado não final" as origens_descartar
+    origens_descartar --> descartada : Descartar
+    aceita --> [*]
+    descartada --> [*]
+    classDef selado fill:#fff3cd,stroke:#b58900
+    classDef final fill:#e9ecef,stroke:#495057,stroke-width:2px
+    classDef varias_origens fill:#ffffff,stroke:#6c757d,stroke-dasharray:4 3
+    class aceita,descartada final
+    class origens_descartar varias_origens
+```
+<!-- /workflow-doc -->
+
+Tabelas completas: [Workflows configurados](workflows.md#demanda_entrada).
+
 ## Triagem
 
 1. **Registrar** (Caixa de Entrada → Registrar demanda): remetente, assunto, dados informados (credor,

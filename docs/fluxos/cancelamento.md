@@ -1,6 +1,11 @@
 # Fluxo: Cancelamento
 
-Este documento descreve o fluxo formal de [cancelamento](/negocio/glossario_conselho.md#cancelamento) no GeCap — aplicável a [processos de pagamento](/negocio/glossario_conselho.md#processo), [verbas indenizatórias](/negocio/glossario_conselho.md#auxilios) ([diárias](/negocio/glossario_conselho.md#diaria), [reembolsos](/negocio/glossario_conselho.md#reembolso), [jetons](/negocio/glossario_conselho.md#jeton), [auxílios](/negocio/glossario_conselho.md#auxilio)) e [suprimentos de fundos](/negocio/glossario_conselho.md#suprimento-de-fundos) — incluindo a regra de **[devolução](/negocio/glossario_conselho.md#devolucao) obrigatória** quando a entidade já está em status pago.
+Este documento descreve o fluxo formal de [cancelamento](/negocio/glossario_conselho.md#cancelamento) no GeCap — aplicável a [processos de pagamento](/negocio/glossario_conselho.md#processo), [verbas indenizatórias](/negocio/glossario_conselho.md#auxilios) ([diárias](/negocio/glossario_conselho.md#diaria), [reembolsos](/negocio/glossario_conselho.md#reembolso), [jetons](/negocio/glossario_conselho.md#jeton), [auxílios](/negocio/glossario_conselho.md#auxilio)) e [suprimentos de fundos](/negocio/glossario_conselho.md#suprimento-de-fundos) — incluindo a regra de **[devolução](/negocio/glossario_conselho.md#devolucao) obrigatória** quando a entidade já está paga.
+
+!!! note "Fase 5"
+    A migração do registro de cancelamento (`CancelamentoProcessual`) para o motor de workflow faz
+    parte da Fase 5 do [Plano de Reestruturação](../arquitetura/plano_reestruturacao_workflow.md),
+    em andamento. Este documento descreve o funcionamento atual.
 
 ---
 
@@ -9,17 +14,22 @@ Este documento descreve o fluxo formal de [cancelamento](/negocio/glossario_cons
 Qualquer entidade pode ser cancelada a qualquer momento mediante justificativa obrigatória. Há, porém, uma restrição adicional para entidades já pagas:
 
 !!! warning "Entidade paga → devolução obrigatória"
-    Quando o [cancelamento](/negocio/glossario_conselho.md#cancelamento) ocorre sobre uma entidade cujo status indica pagamento efetivado, o operador deve informar, no mesmo formulário, os dados de [devolução](/negocio/glossario_conselho.md#devolucao) correspondente. A `DevolucaoProcessual` é criada atomicamente na mesma transação do cancelamento.
+    Quando o [cancelamento](/negocio/glossario_conselho.md#cancelamento) ocorre sobre uma entidade já paga, o operador deve informar, no mesmo formulário, os dados da [devolução](/negocio/glossario_conselho.md#devolucao) correspondente. A devolução é registrada na mesma transação do cancelamento.
 
 | Entidade | Condição de "pago" |
 |----------|-------------------|
-| Processo | Status em `PAGO - EM CONFERÊNCIA`, `PAGO - A CONTABILIZAR`, `CONTABILIZADO - CONSELHO`, `APROVADO - PENDENTE ARQUIVAMENTO` ou `ARQUIVADO` |
+| Processo | Estado selado (`selado: true` em `workflows/processo_pagamento.yaml`): `PAGO - EM CONFERÊNCIA` em diante |
 | Verba indenizatória (diária, reembolso, jeton, auxílio) | `estado == "paga"` (ou contida em processo já pago) |
-| Suprimento de fundos | `status_choice == "ENCERRADO"` |
+| Suprimento de fundos | Processo do suprimento em estado selado (o numerário já foi creditado ao suprido) |
 
 ---
 
-## Diagrama de estados
+## Fluxo da operação
+
+A mudança de estado é a transição `cancelar` de cada workflow ([processo](workflows.md#processo_pagamento),
+[verbas](workflows.md#verba_indenizatoria), [suprimento](workflows.md#suprimento_fundos)), que parte de
+qualquer estado não final e exige justificativa. O diagrama abaixo mostra a operação do serviço em
+torno da transição.
 
 ```mermaid
 stateDiagram-v2
@@ -57,7 +67,7 @@ O botão "Cancelar Processo" aparece no hub `process_detail` para processos que 
 Passos:
 
 1. Operador acessa a spoke de cancelamento (`/processo/<pk>/cancelar/`).
-2. O painel detecta se o processo está em status pago e sinaliza `processo_pago=True` no contexto.
+2. O painel detecta se o processo está em estado selado (pago ou posterior) e sinaliza `processo_pago=True` no contexto.
 3. Se `processo_pago`, o formulário exibe o card de devolução obrigatória com campos:
    - `valor_devolvido`
    - `data_devolucao`
@@ -68,8 +78,8 @@ Passos:
    - Valida justificativa.
    - Valida dados de devolução (se processo pago).
    - Em transação atômica:
-     - Cria `DevolucaoProcessual` (se processo pago).
-     - Define status do processo como `CANCELADO / ANULADO`.
+     - Registra a devolução como valor a receber já recebido (se processo pago).
+     - Executa a transição `cancelar` do processo (destino `CANCELADO / ANULADO`).
      - Cria `CancelamentoProcessual` (tipo `PROCESSO`).
 6. Redirect para `process_detail`.
 
@@ -96,7 +106,7 @@ ou contida em processo já baixado (`verba_esta_paga`).
 | Sem processo | `CANCELADO / ANULADO`, `autorizada=False` (quando houver) | — | — |
 | Em processo **pré-autorização** | Cancelada e **desvinculada** | Totais recalculados; segue o fluxo. Cancelado só se ficar sem verbas. | — |
 | Em processo **autorizado e não pago** | **Recusado** — a verba não sai do processo nessa etapa | Inalterado | — |
-| **Paga** | Cancelada, **permanece no processo** | Status e totais inalterados (o total mostra o valor debitado) | Obrigatória → `DevolucaoProcessual` no processo |
+| **Paga** | Cancelada, **permanece no processo** | Estado e totais inalterados (o total mostra o valor debitado) | Obrigatória → valor a receber já recebido, com o recebimento no processo |
 
 Regras comuns:
 
@@ -105,7 +115,7 @@ Regras comuns:
 2. Verba já cancelada ou `REJEITADA` não pode ser cancelada: o cancelamento é a transição `cancelar` de `workflows/verba_indenizatoria.yaml`, que registra a justificativa na trilha.
 3. Em transação atômica, `cancelar_verba` aplica a linha da tabela e grava `CancelamentoProcessual`
    (tipo da verba, FK para o objeto e, quando houver, para o processo — o cancelamento consta no processo).
-4. Nas transições `PAGO*` seguintes do processo, verbas canceladas após o pagamento não voltam a `PAGA`.
+4. Nas transições seguintes do processo que levam as verbas a `PAGA` (efeito `pagar_verbas_vinculadas`), verbas canceladas após o pagamento não voltam a `PAGA`.
 5. O hub do processo de verbas exibe o card **Cancelamentos e Devoluções** e o total devolvido ao caixa.
 
 ---
@@ -117,18 +127,19 @@ Regras comuns:
 **Permissão:** `suprimentos.acesso_backoffice`  
 **Serviço:** `cancelar_suprimento` (`apps/pagamentos/services/cancelamentos.py`)
 
-Condição de pago: `status_choice == "ENCERRADO"`.
+Condição de pago: o processo do suprimento está em estado selado (`suprimento_pago`): o numerário
+já foi creditado ao suprido, o que acontece antes da prestação de contas.
 
 Passos:
 
-1. Spoke detecta se `status_choice == "ENCERRADO"` e passa `entidade_paga=True`.
+1. Spoke detecta `suprimento_pago` e passa `entidade_paga=True`.
 2. Formulário exibe campos de devolução quando aplicável.
 3. Na ação POST:
-   - Valida justificativa e dados de devolução (se encerrado).
+   - Valida justificativa e dados de devolução (se pago).
    - Em transação atômica:
-     - Cria `DevolucaoProcessual` no processo vinculado (se encerrado).
-     - Define status do processo como `CANCELADO / ANULADO`.
-     - Define status do suprimento como `CANCELADO / ANULADO`.
+     - Registra a devolução como valor a receber já recebido (se pago).
+     - Executa a transição `cancelar` do suprimento (`ABERTO` ou `ENCERRADO` → `CANCELADO / ANULADO`).
+     - Cancela o processo vinculado (transição `cancelar_por_vinculo`).
      - Cria `CancelamentoProcessual` (tipo `SUPRIMENTO`).
 
 ---
@@ -147,15 +158,21 @@ Registro formal de cancelamento vinculado ao processo e opcionalmente à entidad
 | `registrado_por` | FK User | Quem executou o cancelamento |
 | `diaria` / `reembolso` / `jeton` / `auxilio` / `suprimento` | FK nullable | Referência à entidade cancelada |
 
-### `DevolucaoProcessual` (criada atomicamente quando pago)
+### Devolução (quando pago)
 
-| Campo | Tipo | Descrição |
-|-------|------|-----------|
-| `processo` | FK `Processo` | Processo ao qual pertence a devolução |
-| `valor_devolvido` | DecimalField | Valor efetivamente devolvido |
-| `data_devolucao` | DateField | Data da devolução |
-| `motivo` | TextField | Motivo (gerado automaticamente se não informado) |
-| `comprovante` | FileField | GRU, depósito ou outro comprovante |
+A devolução é registrada como [valor a receber](workflows.md#valor_a_receber) já recebido (acerto
+regular, motivo "cancelamento após o pagamento"), na mesma transação do cancelamento: o
+`ValorAReceber` nasce quitado e o comprovante vira o recebimento (`DevolucaoProcessual`), que fica
+também no processo de origem.
+
+Campos informados no formulário:
+
+| Campo | Descrição |
+|-------|-----------|
+| `valor_devolvido` | Valor efetivamente devolvido |
+| `data_devolucao` | Data da devolução |
+| `motivo_devolucao` | Motivo (gerado automaticamente se não informado) |
+| `comprovante_devolucao` | GRU, depósito ou outro comprovante |
 
 Histórico em `django-simple-history` em ambos os modelos.
 

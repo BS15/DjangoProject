@@ -72,14 +72,14 @@ sequenceDiagram
     Op->>UI: Clica no processo e confirma
     UI->>V: POST JSON {processo_id, comprovantes[]}
     V->>DB: checa status (fora da transação)
-    V->>DB: transaction.atomic: cria documentos, avança status (turnpike + hooks), data_pagamento, competências
+    V->>DB: transaction.atomic: cria documentos, data_pagamento, transição registrar_comprovante (guardas + efeitos), competências
     V->>S: remove arquivos temporários usados
     V-->>UI: sucesso → remove comprovantes e processo das listas
 ```
 
 ## 3. Painel (`painel_comprovantes_view`)
 
-- Consulta `Processo` com `status__opcao_status__iexact = LANÇADO - AGUARDANDO COMPROVANTE`, ordenado por `credor__nome` e `id`.
+- Consulta os processos dos estados do painel ligado à rota `pagamentos:painel_comprovantes` (`filtro_da_rota`; no fluxo padrão, `LANÇADO - AGUARDANDO COMPROVANTE`), ordenados por `credor__nome` e `id`.
 - Serializa para o template apenas `id`, `credor_nome` (`"Sem Credor"` se ausente), `valor_liquido` (string, `"0.00"` se nulo) e `n_nota_empenho` (`"S/N"` se nulo).
 - A tela tem três áreas: upload/lista de comprovantes, pré-visualização do PDF (iframe que só carrega URLs da mesma origem) e lista de processos pendentes com filtro por credor ou empenho.
 

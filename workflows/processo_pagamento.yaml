@@ -190,6 +190,7 @@ transicoes:
     papel: operador_contas_a_pagar
     rotulo: Converter em extraorçamentário
   avancar_para_pagamento:
+    rotulo: Avançar para pagamento
     de: aguardando_liquidacao
     para: a_pagar_pendente_autorizacao
     papel: operador_contas_a_pagar
@@ -200,6 +201,7 @@ transicoes:
         exceto_se:
           - campo_contem: {campo: tipo_pagamento.tipo_pagamento, texto: SUPRIMENTO}
   enviar_para_autorizacao:
+    rotulo: Enviar para autorização
     de: a_pagar_pendente_autorizacao
     para: a_pagar_enviado_autorizacao
     papel: operador_contas_a_pagar
@@ -229,6 +231,7 @@ transicoes:
           arquivo: "Termo_Autorizacao_Proc_{id}.pdf"
           tipo_documento: TERMO DE AUTORIZAÇÃO DE PAGAMENTO
   recusar_autorizacao:
+    rotulo: Recusar autorização
     de: a_pagar_enviado_autorizacao
     para: a_pagar_pendente_autorizacao
     papel: ordenador_despesa
@@ -242,6 +245,7 @@ transicoes:
     papel: operador_contas_a_pagar
     exige_justificativa: true
   lancar:
+    rotulo: Lançar
     de: a_pagar_autorizado
     para: lancado_aguardando_comprovante
     papel: operador_contas_a_pagar
@@ -254,6 +258,7 @@ transicoes:
       # Despesa sem prévio empenho é vedada (Lei 4.320, art. 60); empenho posterior à nota é aceito.
       - empenho_ate_o_pagamento: {data: hoje}
   desfazer_lancamento:
+    rotulo: Desfazer lançamento
     de: lancado_aguardando_comprovante
     para: a_pagar_autorizado
     papel: operador_contas_a_pagar
@@ -315,6 +320,7 @@ transicoes:
       # em outro ponto, mova este efeito para outra transição.
       - registrar_no_sistema_processos: {}
   recusar_contabilizacao:
+    rotulo: Recusar contabilização
     de: pago_a_contabilizar
     para: pago_em_conferencia
     papel: contador
@@ -323,6 +329,7 @@ transicoes:
       - integrar_dominios_vinculados: {}
       - pagar_verbas_vinculadas: {}
   aprovar_conselho:
+    rotulo: Aprovar (Conselho Fiscal)
     de: contabilizado_conselho
     para: aprovado_pendente_arquivamento
     papel: conselho_fiscal
@@ -333,6 +340,7 @@ transicoes:
           situacoes: [sem_ressalvas, com_ressalva]
           ligada_por: CONSELHO_FISCAL_ANALISE_POR_RELATOR
   recusar_conselho:
+    rotulo: Recusar (Conselho Fiscal)
     de: contabilizado_conselho
     para: pago_a_contabilizar
     papel: conselho_fiscal

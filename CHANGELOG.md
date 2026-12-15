@@ -13,6 +13,11 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e o 
 _Mudanças em desenvolvimento ativo que ainda não foram versionadas._
 
 ### Adicionado
+- Documentação gerada dos workflows: `python manage.py workflow_documentar` escreve, a partir dos YAML e
+  dos overlays, o diagrama de estados (Mermaid) e as tabelas de estados, transições, papéis, painéis e
+  diferenças por instalação nos trechos marcados de `docs/`; nova página `docs/fluxos/workflows.md` com
+  todos os workflows e o catálogo de blocos. `--verificar` (CI) e `commons/workflow/tests/test_documentacao.py`
+  falham quando a documentação fica desatualizada.
 - Subtipos de pagamento (`SubtiposPagamento`): o processo pode ter um subtipo opcional, coerente com o seu
   tipo, e cada subtipo pode ter documentos próprios. A capa oferece só os subtipos do tipo escolhido, e o
   hub de documentos passa a oferecer os documentos gerais, os do tipo e os do subtipo. O `setup_headstart`
@@ -27,6 +32,13 @@ _Mudanças em desenvolvimento ativo que ainda não foram versionadas._
   documentos. REMUNERAÇÃO também passa a ter documentos.
 
 ### Alterado
+- Overlay CRECI-SC: `A PAGAR - AGUARDANDO 2ª ASSINATURA` passa a ser origem também de
+  `cancelar_por_vinculo` (antes só de `cancelar`). Rótulos acentuados nas transições do processo de
+  pagamento (`Lançar`, `Enviar para autorização`...).
+- Documentação de workflow atualizada para o motor: diagramas desenhados à mão substituídos pelos
+  gerados, guia do motor com os componentes, glossário com etiqueta, ação, estado de entrada,
+  transição automática, painel e regra ligada por configuração; removidas referências a status
+  antigos (`status_choice`, `opcao_status`, `definir_status`).
 - DOCUMENTOS ORÇAMENTÁRIOS, NOTA FISCAL (NF) e COMPROVANTE DE PAGAMENTO passam a ser documentos gerais (sem
   tipo de pagamento), pois o código os busca pelo nome sem filtrar o tipo. Antes os dois primeiros ficavam
   presos a CONTAS FIXAS. Duplicatas antigas desses nomes são removidas pelo `setup_headstart`.
