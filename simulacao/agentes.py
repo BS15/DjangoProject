@@ -332,6 +332,11 @@ class Kit:
         processo_id = getattr(obj, "processo_id", None)
         if processo_id and f"processo:{processo_id}" in visiveis:
             return obj
+        # A prestação e o reembolso ligados a uma diária visível aparecem na própria tela da diária
+        # (o beneficiário abre a sua prestação; o proponente vê o card do reembolso).
+        diaria_id = getattr(obj, "diaria_id", None)
+        if diaria_id and f"diaria:{diaria_id}" in visiveis:
+            return obj
         raise PermissionError(f"{ref} não aparece para você (itens visíveis: {', '.join(sorted(visiveis)) or 'nenhum'})")
 
     # ----------------------------------------------------------- ferramentas

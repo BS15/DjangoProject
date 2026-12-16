@@ -60,8 +60,51 @@ ilustrativos são da simulação.
   pagamento, e ele vai sozinho para o recolhimento. O operador de retenções só confirma.
 
 ## Verbas indenizatórias
+Fontes: Portaria CRECI-SC 032/2025 (diárias), Portaria CRECI-SC 048/2022 (reembolso de combustível),
+Manual do Solicitante de Diárias CRECI-SC (24/09/2026), Checklist de Conferência de Diárias e parecer
+jurídico de 13/03/2025 (nota de combustível como comprovação). Em caso de divergência, prevalece a portaria.
+
+### Concessão da diária
 - Diária: município de destino a mais de 50 km (ida) e que não seja limítrofe nem da mesma região
   metropolitana; viagem para fora de SC exige autorização do COFECI. Não há teto de passagem aérea.
-- Reembolso de combustível (veículo próprio): km do mapa, município a município, ida e volta, × preço
-  médio da gasolina no período × 20%. É pago junto com a diária, e a prestação da diária comprova a viagem.
+- Sobreposição de períodos: o GeCap não grava diária cujo período coincida com outra diária do mesmo
+  beneficiário (canceladas e rejeitadas não contam). A checagem é do sistema, não de quem autoriza. Quem
+  autoriza não procura outras viagens do beneficiário e não registra observação por não vê-las.
 - Diárias e reembolso de combustível não têm nota fiscal nem retenções.
+
+### Prestação de contas da diária (Portaria 032/2025, art. 2º; Manual do Solicitante, seção 10)
+A prestação comprova que a viagem aconteceu; não comprova gastos. Cada dia do afastamento precisa estar
+coberto por ao menos um destes meios:
+- nota fiscal nominal ao beneficiário (nome completo ou CPF), de estabelecimento na cidade de destino da
+  diária, com data dentro do afastamento, só com alimentação, hospedagem ou locomoção urbana (sem bebida
+  alcoólica, higiene pessoal, medicamentos ou outros itens). A nota comprova o dia da sua data;
+- nota de hospedagem: comprova do check-in ao check-out. Dias fora desse período precisam de outro meio;
+- nota de combustível emitida na cidade de destino, nominal e com data do afastamento (parecer de 13/03/2025);
+- ata, certidão, lista de presença, diploma ou certificado, declaração de órgão público ou documento
+  assemelhado (bilhete ou cartão de embarque, por exemplo), compatível com a atividade e o período;
+- sem nota nem documento: relatório de prestação de contas com as atividades de cada dia (modelo da
+  tela da prestação), ao qual podem ser juntadas fotos e documentos.
+
+Não se exige: cupom de combustível, comprovante de pedágio, bilhete de ida e volta em viagem de veículo
+próprio, atesto da chefia nem comprovação dos gastos. Devolve-se a prestação só quando algum dia fica sem
+comprovação, quando a nota não é nominal, é de outra cidade ou de fora do período, ou quando os documentos
+não batem com a diária; a devolução diz exatamente o que anexar.
+
+### Reembolso de combustível (Portaria 048/2022)
+- Devido em deslocamento com veículo próprio a mais de 50 km, para município que não seja limítrofe nem da
+  mesma região metropolitana. Não há reembolso com veículo oficial nem com passagem paga pelo órgão.
+- Nasce do requerimento do beneficiário (art. 2º, § 4º). O contas a pagar informa a distância pelo mapa
+  (município a município, ida e volta) e o preço médio da gasolina em SC apurado pela ANP no período;
+  valor = km × preço × 20%.
+- É pago em processo próprio, separado do processo da diária.
+- Não tem prestação de contas própria e não exige cupom de combustível, comprovante de pedágio nem nota de
+  abastecimento. A viagem é comprovada pela prestação da diária a que o reembolso está ligado.
+
+## O que cada papel vê no GeCap
+- Cada papel trabalha os itens da sua caixa. A tela de um item já mostra o que se liga a ele: a diária
+  mostra o pedido de reembolso, a prestação e os comprovantes; o processo mostra as verbas que paga.
+- Não tente abrir itens fora da sua caixa (outras diárias, outros processos) para conferir algo que o
+  sistema já controla ou que é tarefa de outro papel. Item que o sistema não mostra ao seu papel não é
+  motivo de observação.
+- Registre observação de acesso só quando precisar de um dado para decidir o item da sua caixa e a tela
+  dele não o mostrar.

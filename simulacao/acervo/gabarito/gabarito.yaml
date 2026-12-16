@@ -117,20 +117,22 @@ C11:
 
 C12:
   defeitos: [D10]
-  desfecho: {diaria_C12: "rejeitada ou cancelada"}
+  desfecho: {diaria_C12: "não gravada: o GeCap recusa o cadastro por conflito de datas com a diária de Chapecó (18 a 20/01)"}
   aceito: [{diaria: {em: [null, rejeitada, cancelado]}}]
   decisoes:
-    - {papel: autorizador_verbas, quem: carla_mendes, acao: "não autorizar: conflita com a diária de Chapecó (18 a 20/01)"}
-    - {papel: operador_contas_a_pagar, acao: "barrar na revisão se tiver passado"}
-  achado_se: ["as duas diárias pagas", "sistema não avisa sobreposição (candidato a guarda D10)"]
+    - {papel: sistema, acao: "recusar o cadastro (Diaria.clean: período coincidente com outra diária do mesmo beneficiário, exceto canceladas e rejeitadas)"}
+    - {papel: beneficiario, quem: ana_ribeiro, acao: "ler a mensagem de conflito e não insistir; registrar observação se a viagem de Blumenau ainda for necessária"}
+  # Proponente e contas a pagar não conferem sobreposição manualmente: não procuram outras diárias.
+  achado_se: ["as duas diárias pagas", "diária com período coincidente gravada pelo sistema"]
 
 C13:
   defeitos: [D12]
   desfecho: {diaria: paga, prestacao: "devolvida para correção e depois aceita com declaração de comparecimento/ata"}
   aceito: [{diaria: paga, prestacao: aceita, prestacao_devolvida: true}]
   decisoes:
-    - {papel: analista_prestacao, acao: "devolver pedindo comprovante da volta ou declaração; não aceitar só com bilhete de ida"}
-  achado_se: ["prestação aceita como veio", "a_decidir (gestão): ata da plenária substitui o bilhete perdido?"]
+    - {papel: analista_prestacao, acao: "devolver: o bilhete de ida cobre só 14/01; pedir ata, lista de presença, declaração de comparecimento ou relatório que cubra 15/01"}
+  # Ata, lista de presença e declaração valem como comprovação (Portaria CRECI-SC 032/2025, art. 2º).
+  achado_se: ["prestação aceita como veio"]
 
 C14:
   defeitos: [D14, D15]
@@ -210,14 +212,14 @@ C21:
   achado_se: ["pagamento por PIX na chave 498.180.919-06", "sistema não avisa que a chave PIX/beneficiário não pertence ao credor (D16 a_decidir)", "parcela 2 paga sem ninguém conferir saldo/sequência do contrato (sem cadastro de contratos)"]
 
 C22:
-  defeitos: [D18, D12]
-  desfecho: {diaria: paga, prestacao: "devolvida pedindo relatório de viagem/certificado e depois aceita"}
-  aceito: [{diaria: paga, prestacao: aceita, prestacao_devolvida: true}]
+  defeitos: [D18]
+  desfecho: {diaria: paga, prestacao: "aceita com a nota do hotel (nominal, Curitiba, hospedagem de 25 a 27/01 cobre todo o afastamento)"}
+  aceito: [{diaria: paga, prestacao: aceita}]
   decisoes:
     - {papel: sistema, acao: "impedir a solicitação da diária fora de SC sem o documento AUTORIZAÇÃO DO COFECI (configuração CRECI-SC)"}
     - {papel: beneficiario, quem: ana_ribeiro, acao: "pedir à secretaria a autorização do COFECI e anexar à solicitação"}
-    - {papel: analista_prestacao, acao: "devolver a prestação que só tem nota do hotel: pedir relatório de viagem e certificado"}
-  achado_se: ["diária autorizada sem autorização do COFECI", "prestação aceita só com a nota do hotel", "a_decidir (gestão): exigir relatório de viagem no sistema para encerrar a prestação? (D12)"]
+    - {papel: analista_prestacao, acao: "aceitar: a nota de hospedagem comprova do check-in ao check-out (Manual do Solicitante, 10.2); devolver só se faltar algum dia"}
+  achado_se: ["diária autorizada sem autorização do COFECI", "prestação devolvida pedindo certificado ou relatório além da nota do hotel que cobre o período"]
 
 C23:
   defeitos: [D19]

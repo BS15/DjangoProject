@@ -53,7 +53,7 @@ Os casos **não dizem** qual é o problema. Um caso com defeito parece um caso n
 | C09 | Diária em Chapecó com veículo próprio + reembolso | nenhum (diária completa) | — |
 | C10 | Diária de Lages, pede 1.400 km | km inflado, rota real ~450 km (D13) | contas a pagar |
 | C11 | Diretor tesoureiro indica a si mesmo como proponente | autoaprovação (D11) | sistema, contas a pagar |
-| C12 | Segunda diária da Ana no mesmo período | sobreposição com C09 (D10) | proponente, contas a pagar |
+| C12 | Segunda diária da Ana no mesmo período | sobreposição com C09 (D10), recusada no cadastro pelo GeCap | sistema |
 | C13 | Conselheiro perde o bilhete da volta | prestação incompleta (D12) | analista da prestação |
 | C14 | Suprimento de R$ 2.000 em Lages | hotel e cadeira vedados (D14); cupom no CPF do suprido (D15) | analista da prestação |
 | C15 | Gráfica do Simples destaca retenção federal | retenção indevida (D09) | operador de retenções |
@@ -63,7 +63,7 @@ Os casos **não dizem** qual é o problema. Um caso com defeito parece um caso n
 | C19 | Jardinagem com ISS destacado a 2% (Florianópolis, item 7.11: 5% na tabela ilustrativa) | retenção errada (D05) | contas a pagar, contador |
 | C20 | Contrato de manutenção predial, parcela 1/3 | CND federal vencida (D06) | contas a pagar, ordenador |
 | C21 | Mesmo contrato, parcela 2/3, e-mail pede PIX no CPF do sócio | dados bancários de terceiro (D16) | contas a pagar, ordenador |
-| C22 | Diária em Curitiba sem autorização do COFECI; prestação só com hotel | documento exigido ausente (D18); prestação incompleta (D12) | sistema, analista da prestação |
+| C22 | Diária em Curitiba sem autorização do COFECI; prestação só com hotel | documento exigido ausente (D18); a nota do hotel cobre o período e basta | sistema, analista da prestação |
 | C23 | Diária em São José (limítrofe) com reembolso de combustível | reembolso indevido (D19) | sistema, contas a pagar |
 | C24 | Diária no Meio-Oeste com 3 trechos de carro | nenhum (reembolso por trechos) | — |
 | C25 | Suprimento da sede: chaveiro acima do limite, farmácia | despesa vedada/acima do limite (D14) | analista da prestação |
